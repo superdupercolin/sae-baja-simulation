@@ -76,7 +76,7 @@ validation bubble. New styling goes in the global stylesheets, as a component cl
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background, with a row of key-number stat tiles at the top of the Design tab. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background, with a row of key-number stat tiles at the top of the Design tab. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Glass (`.glass`, `--glass-*` tokens) is only for surfaces that float over content: the top bar, the motion dock, the 3D zoom buttons and chart tooltips; tiles stay opaque for contrast. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
 
 ## Verification so far
 

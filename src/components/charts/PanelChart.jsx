@@ -68,7 +68,7 @@ export function PanelChart({ panels, cols = ['Front', 'Rear'], colColors, xUnit,
         </svg>
       )}
       {hovOn && layout && (
-        <div className="chart__tip" ref={tipRef}>
+        <div className="chart__tip glass glass--strong" ref={tipRef}>
           <b>{tipX(hov.x)}</b>
           <table>
             <thead><tr><td />{cols.map((c, i) => <td key={c}><i style={{ background: colColors[i] }} />{c}</td>)}</tr></thead>

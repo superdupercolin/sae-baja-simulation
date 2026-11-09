@@ -38,7 +38,7 @@ function TopBar() {
   };
 
   return (
-    <div className="topbar">
+    <div className="topbar glass">
       <nav className="topbar__nav" aria-label="Sections">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>{label}</a>)}
       </nav>

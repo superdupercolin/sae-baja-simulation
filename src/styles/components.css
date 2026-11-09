@@ -1,5 +1,29 @@
 /* Components. Controls are 36px tall, 30px inside tables and bars. */
 
+/* ---- glass ----
+   Frosted, tinted surface with a light top edge and sheen. Use on things that float over content only;
+   tiles stay opaque so tables and drawings keep full contrast. Falls back to solid where blur is
+   unsupported or the user asks for less transparency. */
+.glass {
+  background:
+    linear-gradient(180deg, var(--glass-sheen), transparent 55%),
+    var(--glass-tint);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+}
+.glass--strong { background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--glass-tint-strong); }
+.glass .seg { background: var(--glass-fill); }
+.glass .btn:not(.btn--primary) { background: var(--glass-fill); border-color: var(--glass-border); }
+.glass .btn:not(.btn--primary):hover { background: color-mix(in srgb, var(--ink) 12%, transparent); border-color: var(--ink-2); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass--strong { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass--strong { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 /* ---- buttons ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -267,8 +291,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .chart__tip {
   position: absolute; z-index: 2; pointer-events: none; white-space: nowrap;
   padding: 6px 8px; font-size: 12px;
-  background: var(--surface); border: 1px solid var(--rule); border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(20, 30, 40, .12);
+  border-radius: 10px;
 }
 .chart__tip b { font-weight: 600; }
 .chart__tip table { border-collapse: collapse; margin-top: 4px; }
@@ -283,13 +306,10 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   display: flex; align-items: center; gap: 10px;
   max-width: calc(100vw - 24px);
   padding: 8px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--rule); border-radius: var(--tile-r);
-  box-shadow: 0 10px 30px rgba(20, 30, 40, .16), 0 2px 6px rgba(20, 30, 40, .08);
+  border-radius: var(--tile-r);
 }
 .dock:has(.dock__playback) { width: min(860px, calc(100vw - 24px)); }
-.dock__playback { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--rule); }
+.dock__playback { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--glass-border); }
 .dock__range { flex: 1 1 120px; min-width: 100px; }
 .dock__playback output { min-width: 62px; font: 500 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) {
@@ -302,7 +322,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .viewport { position: relative; }
 .viewport__tools {
   position: absolute; top: 8px; right: 8px;
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 3px; border-radius: 10px;
 }
-.viewport__tools .btn { background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(6px); }
-.viewport__tools .btn:disabled { opacity: .35; }
+.viewport__tools .btn:disabled { opacity: .35; background: transparent; border-color: transparent; }

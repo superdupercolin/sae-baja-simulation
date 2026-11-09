@@ -10,12 +10,10 @@
 
 /* ---- top bar: section links and page tabs ---- */
 .topbar {
-  position: sticky; top: 0; z-index: 20;
+  position: sticky; top: 10px; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0; margin-bottom: 20px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--rule);
+  padding: 6px 6px 6px 8px; margin-bottom: 22px;
+  border-radius: var(--tile-r);
 }
 .topbar__nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .topbar__nav::-webkit-scrollbar { display: none; }
@@ -23,10 +21,10 @@
   font: 500 14px var(--body); color: var(--ink-2); text-decoration: none;
   padding: 6px 10px; border-radius: 6px; white-space: nowrap;
 }
-.topbar__nav a:hover { color: var(--ink); background: var(--line); }
+.topbar__nav a:hover { color: var(--ink); background: var(--glass-fill); }
 .topbar__tabs { flex: none; }
 @media (max-width: 760px) {
-  .topbar { position: static; flex-direction: column; align-items: stretch; gap: 8px; background: none; backdrop-filter: none; }
+  .topbar { position: static; flex-direction: column; align-items: stretch; gap: 8px; padding: 6px; }
   .topbar__tabs { display: flex; order: -1; }
   .topbar__tabs button { flex: 1; }
 }
@@ -34,7 +32,7 @@
 .tabpanel { display: flex; flex-direction: column; gap: var(--section-gap); }
 
 /* ---- sections ---- */
-.section { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 72px; }
+.section { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 84px; }
 .section__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
 .section__title { display: flex; flex-direction: column; gap: 4px; max-width: 70ch; }
 .section__title p { color: var(--ink-2); font-size: 14px; }

@@ -25,7 +25,7 @@ export function MotionDock() {
   const running = pb.on ? pb.playing : playing;
 
   return (
-    <div className="dock" role="toolbar" aria-label="Car motion">
+    <div className="dock glass" role="toolbar" aria-label="Car motion">
       <Segmented label="Car motion" options={MOTIONS} value={motion} onChange={setMotion} />
       <IconButton variant="primary" icon={running ? 'pause' : 'play'} label={running ? 'Pause' : 'Play'} onClick={playMotion} />
       <IconButton icon="reset" label="Back to ride height" onClick={toRideHeight} />

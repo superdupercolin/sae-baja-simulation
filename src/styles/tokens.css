@@ -37,6 +37,17 @@
   /* controls */
   --ctl-h: 36px; --ctl-h-sm: 30px; --ctl-r: 8px;
 
+  /* glass: only for surfaces that float over content (dock, top bar, viewport buttons, tooltips) */
+  --glass-tint: color-mix(in srgb, var(--sheet) 58%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--sheet) 80%, transparent);   /* text-heavy: tooltips */
+  --glass-blur: 18px;
+  --glass-saturate: 1.7;
+  --glass-border: rgba(255, 255, 255, .7);
+  --glass-edge: rgba(255, 255, 255, .85);    /* top highlight */
+  --glass-sheen: rgba(255, 255, 255, .45);   /* light falling on the upper half */
+  --glass-shadow: 0 12px 32px rgba(20, 30, 40, .14), 0 2px 6px rgba(20, 30, 40, .06);
+  --glass-fill: color-mix(in srgb, var(--ink) 7%, transparent);  /* controls sitting on glass */
+
   color-scheme: light;
 }
 
@@ -48,6 +59,13 @@
     --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
     --ten: #3987e5; --com: #e66767;
     --tile-shadow: none;
+    --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
+    --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
+    --glass-border: rgba(255, 255, 255, .12);
+    --glass-edge: rgba(255, 255, 255, .16);
+    --glass-sheen: rgba(255, 255, 255, .05);
+    --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
+    --glass-fill: rgba(255, 255, 255, .07);
     color-scheme: dark;
   }
 }
@@ -58,6 +76,13 @@
   --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
   --ten: #3987e5; --com: #e66767;
   --tile-shadow: none;
+  --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
+  --glass-border: rgba(255, 255, 255, .12);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-sheen: rgba(255, 255, 255, .05);
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
+  --glass-fill: rgba(255, 255, 255, .07);
   color-scheme: dark;
 }
 

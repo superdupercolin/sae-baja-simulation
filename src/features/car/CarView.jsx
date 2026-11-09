@@ -77,7 +77,7 @@ export function CarView({ cur, ra }) {
     >
       <div className="viewport" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" />
-        <div className="viewport__tools" role="group" aria-label="Zoom">
+        <div className="viewport__tools glass" role="group" aria-label="Zoom">
           <IconButton size="sm" icon="plus" label="Zoom in" disabled={carZoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
           <IconButton size="sm" icon="minus" label="Zoom out" disabled={carZoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />
           <IconButton size="sm" icon="fit" label="Reset zoom" disabled={!zoomed} onClick={() => setCarZoom(ZOOM_RESET)} />
