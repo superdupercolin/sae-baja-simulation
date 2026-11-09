@@ -1,5 +1,5 @@
 // Target-based hardpoint optimizer (stage 1: Nelder-Mead over arm/shock points; stage 2: tie rod grid for bump steer)
-(function (root) {
+export default (function () {
   function create(K, H) {
     const { rollCenter, mirrorState, fitShock, clone } = H;
     const D2R = Math.PI / 180;
@@ -210,6 +210,5 @@
     return { VARS, TARGETS, metrics, applyVars, runner, minimizeToe, quickLimits };
   }
   const api = { create };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Opt = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  return api;
+})();

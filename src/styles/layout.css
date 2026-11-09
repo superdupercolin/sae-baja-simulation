@@ -1,0 +1,126 @@
+/* Page shell, sticky top bar, sections and the bento grid. */
+
+.page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--page-pad) var(--page-pad) 64px;
+}
+.page__head { padding-bottom: 18px; }
+.page__head p { margin-top: 6px; max-width: 68ch; color: var(--ink-2); }
+
+/* ---- top bar: section links and page tabs ---- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; margin-bottom: 20px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+.topbar__nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.topbar__nav::-webkit-scrollbar { display: none; }
+.topbar__nav a {
+  font: 500 14px var(--body); color: var(--ink-2); text-decoration: none;
+  padding: 6px 10px; border-radius: 6px; white-space: nowrap;
+}
+.topbar__nav a:hover { color: var(--ink); background: var(--line); }
+.topbar__tabs { flex: none; }
+@media (max-width: 760px) {
+  .topbar { position: static; flex-direction: column; align-items: stretch; gap: 8px; background: none; backdrop-filter: none; }
+  .topbar__tabs { display: flex; order: -1; }
+  .topbar__tabs button { flex: 1; }
+}
+
+.tabpanel { display: flex; flex-direction: column; gap: var(--section-gap); }
+
+/* ---- sections ---- */
+.section { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 72px; }
+.section__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
+.section__title { display: flex; flex-direction: column; gap: 4px; max-width: 70ch; }
+.section__title p { color: var(--ink-2); font-size: 14px; }
+.section__actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+
+/* ---- bento grid ----
+   12 columns. Phones: every tile full width. Tablets (700px+): md-span-N, else full width.
+   Desktop (1100px+): span-N and row spans. Tiles in a row stretch to the same height. */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.bento > * { grid-column: span 12; min-width: 0; }
+
+@media (min-width: 700px) {
+  .md-span-4 { grid-column: span 4; }
+  .md-span-5 { grid-column: span 5; }
+  .md-span-6 { grid-column: span 6; }
+  .md-span-7 { grid-column: span 7; }
+  .md-span-8 { grid-column: span 8; }
+}
+@media (min-width: 1100px) {
+  .span-2 { grid-column: span 2; }
+  .span-3 { grid-column: span 3; }
+  .span-4 { grid-column: span 4; }
+  .span-5 { grid-column: span 5; }
+  .span-6 { grid-column: span 6; }
+  .span-7 { grid-column: span 7; }
+  .span-8 { grid-column: span 8; }
+  .span-12 { grid-column: span 12; }
+  .rows-2 { grid-row: span 2; }
+}
+/* tablet: a row-spanning tile next to stacked tiles keeps its pairing */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .md-span-7.rows-2 { grid-row: span 2; }
+}
+
+/* ---- tiles ---- */
+.tile {
+  container-type: inline-size;
+  display: flex; flex-direction: column; gap: 12px;
+  min-width: 0;
+  padding: var(--tile-pad);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--tile-r);
+  box-shadow: var(--tile-shadow);
+}
+.tile--flush { padding: 0; gap: 0; overflow: hidden; }
+.tile--flush > .tile__head { padding: var(--tile-pad) var(--tile-pad) 8px; }
+.tile--accent { border-top: 3px solid var(--axle); }
+
+.tile__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 30px; }
+.tile__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile__title h3 { display: flex; align-items: center; }
+.tile__title-lg { font: 600 21px/1.15 var(--display); letter-spacing: .005em; }
+.tile__hint { font-size: 12.5px; color: var(--muted); }
+.tile__actions { display: flex; align-items: center; gap: 8px; }
+.tile__value { display: inline-flex; gap: 10px; font: 600 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile__value span { display: inline-flex; align-items: center; }
+.tile__foot { padding: 10px var(--tile-pad) var(--tile-pad); }
+
+/* A column of tiles that occupies one grid cell. */
+.stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+
+/* Cards nested inside a tile. */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.card {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--card-r);
+}
+.card h4 { margin: 0; }
+
+/* Two columns once the tile is wide enough. */
+.split { display: grid; gap: 18px; }
+@container (min-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---- feature layout ---- */
+.summary .tile { justify-content: center; }
+.car-view .travel-sliders { display: grid; gap: 4px 24px; }
+@container (min-width: 600px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr; } }
+
+.prose ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 90ch; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }

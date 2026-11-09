@@ -1,0 +1,78 @@
+// Fixed data shared across the app: shock presets, default designs, default vehicle and sim settings.
+export const D2R = Math.PI / 180;
+export const R2D = 180 / Math.PI;
+export const AXES = ['front', 'rear'];
+export const NAME = { front: 'Front', rear: 'Rear' };
+
+export const SHOCKS = {
+  'f3-156': { label: 'Float 3 Evol R, 15.6 × 4.3 in', ext: 15.6, stroke: 4.3 },
+  'f3-165': { label: 'Float 3 Evol R, 16.5 × 4.7 in', ext: 16.5, stroke: 4.7 },
+  'f3-1824': { label: 'Float 3 Evol R, 18.24 × 5.35 in', ext: 18.24, stroke: 5.35 },
+  f3rc2: { label: 'Float 3 Evol RC2, 20.06 × 5.65 in', ext: 20.06, stroke: 5.65 },
+  custom: { label: 'Custom length and stroke' },
+};
+
+export const DEFAULTS = {
+  front: {
+    pts: {
+      lcaF: [5, 6.5, 11], lcaR: [-5, 6.5, 11], ucaF: [4, 9, 18.1], ucaR: [-4, 9, 18.1],
+      lbj: [0, 24.6, 8], ubj: [-0.95, 23, 17], tri: [-3.5, 7.5, 14.2], tro: [-3.5, 23.4, 12.2],
+      shkL: [-1.5, 16, 9.8], shkU: [-1.5, 10, 23.65],
+    },
+    wc: [0, 27.5, 11.5], tireDia: 23, tireW: 7, rimDia: 10, staticCamber: -1, staticToe: 0,
+    shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30,
+  },
+  rear: {
+    pts: {
+      lcaF: [5, 7, 10.2], lcaR: [-5, 7, 10.2], ucaF: [4.5, 9.5, 17.9], ucaR: [-4.5, 9.5, 17.9],
+      lbj: [0, 23.6, 7.8], ubj: [0, 22.6, 16.8], tri: [-4.5, 8.4, 14.05], tro: [-4.5, 22.9, 12.4],
+      shkL: [3.5, 15, 9.6], shkU: [3.5, 10.5, 25.62],
+    },
+    wc: [0, 27, 11.5], tireDia: 23, tireW: 8, rimDia: 10, staticCamber: -1, staticToe: 0.5,
+    shockId: 'f3-1824', shock: { ext: 18.24, stroke: 5.35 }, shockOn: 'lower', sagTarget: 30,
+  },
+};
+
+// Hardpoint table rows, in display order.
+export const HARDPOINTS = (ax) => [
+  ['lcaF', 'Lower arm, front pivot'], ['lcaR', 'Lower arm, rear pivot'],
+  ['ucaF', 'Upper arm, front pivot'], ['ucaR', 'Upper arm, rear pivot'],
+  ['lbj', 'Lower ball joint'], ['ubj', 'Upper ball joint'],
+  ['tri', ax === 'front' ? 'Tie rod, inner (rack end)' : 'Toe link, inner (frame)'],
+  ['tro', ax === 'front' ? 'Tie rod, outer (steering arm)' : 'Toe link, outer (upright)'],
+  ['shkL', 'Shock, lower eye (on arm)'], ['shkU', 'Shock, upper eye (frame)'],
+  ['wc', 'Wheel center'],
+];
+
+export const VEH_DEF = { wb: 62, weight: 600, cgh: 20, fpct: 42 };
+export const VEH_LIMITS = { wb: [30, 120], weight: [200, 1200], cgh: [8, 40], fpct: [20, 70] };
+
+export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, mu: 0.8, brake: 0.8, wuF: 25, wuR: 30, kt: 200, prog: 1.6, zc: 0.3, zr: 0.6 };
+export const SIM_LIMITS = {
+  H: [0.1, 8], pitch0: [-30, 30], R: [5, 500], V: [1, 60], mu: [0.1, 1.5], brake: [0.05, 2],
+  wuF: [2, 150], wuR: [2, 150], kt: [20, 3000], prog: [1, 4], zc: [0.02, 2], zr: [0.02, 2],
+};
+
+export const OPT_DEF = {
+  front: { goals: { camB: -6, camD: 1, rch: 6, travel: 11, toe: 0 } },
+  rear: { goals: { camB: -6, camD: 0, rch: 5, travel: 12, toe: 0 } },
+};
+
+// Camera presets for the whole-car 3D view, in degrees.
+export const CAMS = { iso: { yaw: -38, pitch: 24 }, front: { yaw: 0, pitch: 4 }, side: { yaw: -90, pitch: 4 }, top: { yaw: 0, pitch: 89 } };
+
+// Travel-curve metrics.
+export const CURVES = [
+  { key: 'camber', title: 'Camber', unit: 'deg, top in is −', short: '°', minSpan: 4, dec: 2, sign: true, sfx: '°', zero: true },
+  { key: 'toe', title: 'Toe', unit: 'deg, toe-in is +', short: '°', minSpan: 1, dec: 2, sign: true, sfx: '°', zero: true },
+  { key: 'mr', title: 'Motion ratio', unit: 'shock ÷ wheel', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
+  { key: 'rch', title: 'Roll center', unit: 'in above ground', short: 'in', minSpan: 4, dec: 1, sign: false, sfx: ' in' },
+];
+
+export const LOAD_CASES = ['Static', 'Drop', 'Corner', 'Brake'];
+
+// localStorage keys (kept from the single-file version so saved designs carry over).
+export const STORE_KEYS = { geo: 'baja-aarm-kin-v1', veh: 'baja-aarm-veh', sim: 'baja-aarm-sim', opt: 'baja-aarm-opt-v1' };
+
+export const MPH = 1.46667; // ft/s per mph
+export const GFT = 32.174; // ft/s^2

@@ -14,19 +14,52 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 ## Layout
 
 ```
-src/kin.js      kinematic solver: prepare, solve(S, theta, rack), sweep, travelLimits, rollCenter, measure
-src/optcore.js  optimizer: Nelder-Mead over upper pivot z/y, lower pivot z, shock eye; stage 2 grid-searches the inner tie rod for least toe swing
-src/simcore.js  axleModel (cubic air spring with progression, digressive damper, bottom-out cup), drop(), corner()
-src/loads.js    link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
-src/app.html    the UI: HTML, CSS and all UI JavaScript; /*__KIN__*/ marks where the four modules are inlined
-build.py        python3 build.py (or npm run build)  ->  dist/index.html (single self-contained file)
-dist/index.html the current built page, identical to the published artifact; committed, served as-is
-server.js       Express 5 (ESM): static dist/, JSON routes under /api (GET /api/health), unknown /api -> 404 JSON,
-                everything else -> dist/index.html. PORT env, default 3000. npm start / npm run dev (nodemon, config in nodemon.json:
-                watches server.js and server/, ignores src/ and dist/ since static files need no restart)
+index.html              Vite entry (fonts, #root)
+src/main.jsx            mounts <App/>, imports the global stylesheet
+src/App.jsx             page header, sticky top bar (section links + Design / Assumptions tabs), the two tab panels
+
+src/engine/             calculation engines, plain ES modules with no DOM use (default export each):
+  kin.js                kinematic solver: prepare, solve(S, theta, rack), sweep, travelLimits, rollCenter, measure
+  optcore.js            optimizer: Nelder-Mead over upper pivot z/y, lower pivot z, shock eye; stage 2 grid-searches the inner tie rod
+  simcore.js            axleModel (cubic air spring with progression, digressive damper, bottom-out cup), drop(), corner()
+  loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
+
+src/lib/                pure functions on top of the engines (no React, no DOM except draw/):
+  constants.js          shock presets, default designs, vehicle/sim defaults and limits, camera presets, storage keys
+  format.js             fmt (true minus, fixed decimals), ticks, clone/clamp, localStorage helpers
+  geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
+                        derived values, bump-steer search, shock refit helpers, sweep CSV
+  sims.js               runSims -> { ax, drop, corner, loads } or { error }; playback range and frames for the 3D view
+  chartLayout.js        small-multiple chart layout (cells, scales, ticks, mark labels) and pointer -> x
+  draw/                 canvas renderers: frontView, scene3d (orbit view), sideView (roll axis), loadsDiagram; canvas.js helpers
+
+src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
+                        playback, link-load UI, optimizer, tab; all actions; animation loops (play, playback, optimizer);
+                        sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
+src/hooks/              useCurrents/useRollAxis (derived corner states), usePalette (CSS variables, follows light/dark),
+                        useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover), useElementWidth
+
+src/components/         reusable UI, no app state:
+  layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, header, flush), Stack
+  ui/                   Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField,
+                        Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
+                        Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
+  charts/PanelChart.jsx SVG small multiples with hover tooltip, drag-to-scrub and a playback cursor
+
+src/features/           one folder per page section: summary, car (CarView, Readouts, VehicleTile, PlaybackBar),
+                        geometry (FrontViewTile, OptimizerTile, DesignInputsTile), travel, sims, loads, notes
+src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
+                        components.css; index.css imports them in that order
+test/defaults.test.js   default-design numbers below (npm test)
+server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
+                        JSON routes under /api (GET /api/health), unknown /api -> 404 JSON. PORT env, default 3000.
+                        npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 ```
 
-The four engine files are plain JS with a UMD-style footer (`module.exports` in Node, globals `Kin`, `Opt`, `Sim`, `Loads` in the browser), so they can be required from Node for tests.
+Conventions: components read the store with narrow selectors (`useStore((s) => s.x)`) and call actions from
+`useStore.getState()`; heavy work stays in the store or `src/lib`, never in render. Number inputs keep what the user is
+typing and only take store changes while unfocused; `onCommit` may return an error string to show as the browser's
+validation bubble. New styling goes in the global stylesheets, as a component class or a token, not inline.
 
 ## Things that must stay true
 
@@ -34,12 +67,16 @@ The four engine files are plain JS with a UMD-style footer (`module.exports` in 
 - Sign conventions shown to users: camber negative = top in; toe positive = toe-in; loads + = tension, − = compression; wheel travel + = bump.
 - Known check: default front static shock force is 228.7 lb, matching a virtual-work check of 228.6 lb. Keep a test for this.
 - Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈11.8 in, RC 5.2 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 3.0° roll.
-- State (geometry, vehicle, sim settings) persists in localStorage keys `baja-aarm-*`.
+- State (geometry, vehicle, sim settings, optimizer settings) persists in localStorage keys `baja-aarm-*` (same keys as the old single-file version).
 
 ## Design system
 
-Defined in the `:root` comment at the top of the stylesheet in src/app.html: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background, with a row of key-number stat tiles at the top of the Design tab. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
 
 ## Verification so far
 
-Done with Playwright screenshots at 1360 px desktop and 390 px phone (dark mode), checking for page errors and horizontal overflow. There is no automated test suite yet.
+`npm test` checks the default-design numbers above. The React port was checked in Chrome (Playwright) against the old
+single-file page: readouts, drop, cornering and link-load tables match exactly; interaction checks cover play, sliders,
+roll mode, views, orbit, chart scrub, field edits, optimizer and undo, bump steer, shock presets, copy/load JSON, sim
+playback, sim settings, load table pinning, tabs and persistence. Screenshots at 1360 px light, 900 px dark and 390 px
+dark; no page errors or horizontal overflow.

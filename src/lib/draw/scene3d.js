@@ -1,0 +1,146 @@
+// Orbit-camera 3D renderer for one or both axles (painter's algorithm on projected primitives).
+import K from '../../engine/kin.js';
+import { mir } from '../geometry.js';
+import { FONT, FONT_BOLD, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
+
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh }
+export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
+  const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
+  ctx.clearRect(0, 0, w, h);
+  let yMax = 0, zMin = Infinity, zMax = -Infinity, xMin = Infinity, xMax = -Infinity;
+  items.forEach((it) => {
+    const B = it.M.bounds;
+    yMax = Math.max(yMax, B.yMax); zMin = Math.min(zMin, B.zMin); zMax = Math.max(zMax, B.zMax);
+    xMin = Math.min(xMin, it.xo - 11); xMax = Math.max(xMax, it.xo + 11);
+  });
+  if (opts.zExtra) zMax += opts.zExtra;
+  const XF = opts.xform || ((p) => p);
+  const xc = (xMin + xMax) / 2, zc = (zMin + zMax) / 2;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const raw = (p) => { const x = p[0] - xc, y = p[1], z = p[2] - zc; const qx = x * cy - y * sy, qy = x * sy + y * cy; return [qy, z * cp - qx * sp, qx * cp + z * sp]; };
+  const corners = [];
+  for (const x of [xMin, xMax]) for (const y of [-yMax, yMax]) for (const z of [zMin, zMax]) corners.push(raw([x, y, z]));
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  corners.forEach((c) => { minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]); minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]); });
+  const pad = 8, sc = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY));
+  const ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
+  const Pw = (p) => { const r = raw(p); return [ox + r[0] * sc, oy - r[1] * sc, r[2]]; };
+  const P = (p) => Pw(XF(p));
+
+  const prims = [];
+  const addLine = (a, b, col, wd, bias) => { const A = P(a), Bp = P(b); prims.push({ t: 'l', pts: [A, Bp], col, wd, d: (A[2] + Bp[2]) / 2 + (bias || 0) }); };
+  const addPoly = (arr, fill, stroke, wd, bias) => { const pts = arr.map(P); prims.push({ t: 'p', pts, fill, stroke, wd, d: pts.reduce((s, p) => s + p[2], 0) / pts.length + (bias || 0) }); };
+  const addRing = (arr, col, wd, bias) => { const pts = arr.map(P); prims.push({ t: 'r', pts, col, wd, d: pts.reduce((q, p) => q + p[2], 0) / pts.length + bias }); };
+  const addDot = (a, r, col) => { const A = P(a); prims.push({ t: 'd', pts: [A], r, col, d: A[2] + 0.3 }); };
+
+  // ground grid (world-fixed, not moved by the playback transform)
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line;
+  const gx0 = Math.floor((xMin - 6) / 6) * 6, gx1 = Math.ceil((xMax + 6) / 6) * 6;
+  for (let x = gx0; x <= gx1; x += 6) { const a = Pw([x, -yMax, 0]), b = Pw([x, yMax, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  for (let y = -Math.floor(yMax / 6) * 6; y <= yMax; y += 6) { const a = Pw([gx0, y, 0]), b = Pw([gx1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+
+  const fw = Math.max(2, Math.min(9, sc * 0.8));
+  const frames = [];
+  items.forEach((it) => {
+    const { ax, g, M, cur } = it, Lp = g.pts, col = C[ax];
+    const T = (p) => [p[0] + it.xo, p[1], p[2]];
+    const sidePts = (sgn) => { const m = sgn < 0 ? mir : (p) => p; return { lcaF: T(m(Lp.lcaF)), lcaR: T(m(Lp.lcaR)), ucaF: T(m(Lp.ucaF)), ucaR: T(m(Lp.ucaR)), shkU: T(m(Lp.shkU)) }; };
+    const FL = sidePts(1), FR = sidePts(-1);
+    frames.push({ ax, FL, FR });
+    [FL, FR].forEach((F) => {
+      addLine(F.lcaF, F.lcaR, C.frame, fw); addLine(F.ucaF, F.ucaR, C.frame, fw);
+      addLine(F.lcaF, F.ucaF, C.frame, fw); addLine(F.lcaR, F.ucaR, C.frame, fw);
+      const near = Math.abs(F.shkU[0] - F.ucaF[0]) < Math.abs(F.shkU[0] - F.ucaR[0]) ? F.ucaF : F.ucaR;
+      addLine(near, F.shkU, C.frame, fw);
+      addLine([F.shkU[0], F.shkU[1], F.lcaF[2]], F.shkU, C.frame, fw * 0.8);
+    });
+    ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU'].forEach((k) => addLine(FL[k], FR[k], C.frame, fw));
+    if (ax === 'front') addLine(T(cur.L.tri), T(cur.R.tri), C.frame, fw * 1.2);
+    [cur.L, cur.R].forEach((s0) => {
+      const s = {};
+      ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU'].forEach((k) => { s[k] = T(s0[k]); });
+      const aw = Math.max(1.6, Math.min(5, sc * 0.4));
+      addPoly([s.lcaF, s.lcaR, s.lbj], alpha(C.ink, 0.10), null, 0, -0.2);
+      addPoly([s.ucaF, s.ucaR, s.ubj], alpha(C.ink, 0.10), null, 0, -0.2);
+      addLine(s.lcaF, s.lbj, C.ink, aw); addLine(s.lcaR, s.lbj, C.ink, aw);
+      addLine(s.ucaF, s.ubj, C.ink, aw); addLine(s.ucaR, s.ubj, C.ink, aw);
+      addPoly([s.lbj, s.ubj, s.tro], alpha(col, 0.30), col, 2);
+      addLine(s.lbj, s.ubj, col, Math.max(2.5, Math.min(6, sc * 0.55)));
+      const kpMid = [(s.lbj[0] + s.ubj[0]) / 2, (s.lbj[1] + s.ubj[1]) / 2, (s.lbj[2] + s.ubj[2]) / 2];
+      addLine(kpMid, s.wc, col, Math.max(2, Math.min(5, sc * 0.45)));
+      addLine(s.tri, s.tro, C['ink-2'], Math.max(1.3, Math.min(3, sc * 0.25)));
+      if (ax === 'rear') addLine(T([0, Math.sign(s0.wc[1]) * 4.5, M.sw.s0.wc[2]]), s.wc, alpha(C.muted, 0.8), Math.max(2, Math.min(5, sc * 0.5)), -0.5);
+      const comp = g.shock.ext - g.shock.stroke, body = Math.max(1, comp - 1.4);
+      const dir = K.norm(K.sub(s.shkL, s.shkU));
+      const mid = K.add(s.shkU, K.mul(dir, Math.min(body, s0.shockLen)));
+      addLine(mid, s.shkL, C.shaft, Math.max(1.6, Math.min(3.5, sc * 0.3)), 0.05);
+      addLine(s.shkU, mid, C.shock, Math.max(3, Math.min(9, sc * 0.95)), 0.1);
+      const a = K.norm(s0.axis);
+      let r1 = K.cross(a, [0, 0, 1]); if (K.len(r1) < 1e-6) r1 = [1, 0, 0]; r1 = K.norm(r1);
+      const r2 = K.cross(a, r1);
+      const ring = (center, rad) => { const arr = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * 2 * Math.PI; arr.push(K.add(center, K.add(K.mul(r1, rad * Math.cos(t)), K.mul(r2, rad * Math.sin(t))))); } return arr; };
+      const ro = ring(K.add(s.wc, K.mul(a, g.tireW / 2)), g.tireDia / 2), ri = ring(K.add(s.wc, K.mul(a, -g.tireW / 2)), g.tireDia / 2), rim = ring(K.add(s.wc, K.mul(a, g.tireW * 0.2)), g.rimDia / 2);
+      addRing(ri, alpha(C.tire, 0.40), 1.3, -0.4); addRing(rim, alpha(C.tire, 0.35), 1, -0.1); addRing(ro, alpha(C.tire, 0.65), 1.6, 0);
+      for (let i = 0; i < 40; i += 5) addLine(ro[i], ri[i], alpha(C.tire, 0.22), 1);
+      const jr = sc < 4 ? 2.2 : 3;
+      [s.lbj, s.ubj, s.tro].forEach((p) => addDot(p, jr, C.ink));
+      addDot(s.shkU, jr, C.shock); addDot(s.shkL, jr, C.shock);
+    });
+  });
+  // tie the two axle frames together on the whole-car view
+  if (frames.length === 2) {
+    const f = frames.find((x) => x.ax === 'front'), r = frames.find((x) => x.ax === 'rear');
+    ['FL', 'FR'].forEach((side) => {
+      addLine(f[side].lcaR, r[side].lcaF, C.frame, fw * 0.9);
+      addLine(f[side].ucaR, r[side].ucaF, C.frame, fw * 0.9);
+      addLine(f[side].shkU, r[side].shkU, C.frame, fw * 0.7);
+    });
+  }
+  prims.sort((a, b) => a.d - b.d);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  prims.forEach((p) => {
+    if (p.t === 'l') { ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]); ctx.lineTo(p.pts[1][0], p.pts[1][1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
+    else if (p.t === 'r') { ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
+    else if (p.t === 'p') {
+      ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
+      if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(); }
+      if (p.stroke) { ctx.strokeStyle = p.stroke; ctx.lineWidth = p.wd; ctx.stroke(); }
+    } else {
+      const q = p.pts[0];
+      ctx.beginPath(); ctx.arc(q[0], q[1], p.r + 2, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+      ctx.beginPath(); ctx.arc(q[0], q[1], p.r, 0, 7); ctx.fillStyle = p.col; ctx.fill();
+    }
+  });
+
+  // roll axis and CG
+  if (opts.ra) {
+    const { ra, wb } = opts, ext = 10;
+    const pA = P([-ext, ra.yAt(-ext), ra.zAt(-ext)]), pB = P([wb + ext, ra.yAt(wb + ext), ra.zAt(wb + ext)]);
+    ctx.beginPath(); ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+    [[P([wb, ra.rf[0], ra.rf[1]]), C.front], [P([0, ra.rr[0], ra.rr[1]]), C.rear]].forEach(([p, col]) => {
+      ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fillStyle = col; ctx.fill();
+    });
+    const pc = P([ra.xcg, 0, opts.cgh]), pa = P([ra.xcg, ra.yAt(ra.xcg), ra.za]);
+    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pc[0], pc[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1; ctx.stroke();
+    cgSymbol(ctx, pc, 6.5, C);
+    ctx.font = FONT; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+    ctx.fillStyle = C['ink-2']; ctx.fillText('roll axis', pB[0] + 6, pB[1]);
+  }
+  // playback overlay text
+  if (opts.hud) {
+    ctx.font = FONT_BOLD(13); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    opts.hud.forEach((ln, i) => { ctx.fillStyle = i ? C['ink-2'] : C.ink; if (i) ctx.font = FONT_PX(12); ctx.fillText(ln, 10, 10 + i * 18); });
+  }
+  // axis triad
+  const o = [w - 40, h - 34], L3 = 20;
+  const tri = (v, lbl) => {
+    const r0 = raw([xc, 0, zc]), r1 = raw([xc + v[0], v[1], v[2] + zc]);
+    const dd = [r1[0] - r0[0], -(r1[1] - r0[1])], n = Math.hypot(dd[0], dd[1]);
+    const e = [o[0] + dd[0] / (n || 1) * L3 * Math.min(1, n), o[1] + dd[1] / (n || 1) * L3 * Math.min(1, n)];
+    ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(e[0], e[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = FONT_PX(11); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
+  };
+  tri([1, 0, 0], 'fwd'); tri([0, 1, 0], 'L'); tri([0, 0, 1], 'up');
+}

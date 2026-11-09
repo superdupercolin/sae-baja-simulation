@@ -4,7 +4,7 @@
 // the arm that CARRIES the shock. Equilibrium (3 forces + 3 moments) gives a 6x6 linear system A f = b.
 // Then that arm is solved on its own: moment about its pivot axis gives the shock force; the rest gives
 // the two pivot reactions (axial share split evenly between front and rear pivot).
-(function (root) {
+export default (function () {
   function create(K) {
     function solveLinear(A, b) {
       const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
@@ -72,6 +72,5 @@
     return { linkLoads, solveLinear };
   }
   const api = { create };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Loads = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  return api;
+})();

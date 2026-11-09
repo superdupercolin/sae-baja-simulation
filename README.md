@@ -1,25 +1,15 @@
 # Baja SAE suspension design tool
 
-A browser tool for designing front and rear double A-arm suspensions on Fox Float 3 air shocks. An Express server serves it.
+A browser tool for designing front and rear double A-arm suspensions on Fox Float 3 air shocks. React front end (Vite), served by Express.
 
 ## Run
 
 ```sh
 npm install
-npm start          # http://localhost:3000  (set PORT to change)
-npm run dev        # nodemon: restarts the server when server code changes
+npm run dev        # http://localhost:3000, React hot reload; nodemon restarts the server when server code changes
+npm test           # default-design results (node:test)
+npm run build      # Vite build -> dist/
+npm start          # production: serves dist/ (build first). Set PORT to change the port.
 ```
-
-You can also open `dist/index.html` directly in a browser. It is one self-contained file.
-
-## Edit
-
-The front end source is in `src/`. After editing it, rebuild the single-file page:
-
-```sh
-npm run build      # python3 build.py -> dist/index.html
-```
-
-`dist/index.html` is committed so the server can run without a build step.
 
 See CLAUDE.md for the architecture, conventions and the numbers to check after changes.

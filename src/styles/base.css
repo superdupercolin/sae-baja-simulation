@@ -1,0 +1,28 @@
+/* Element defaults. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--body);
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+h1 { font: 600 32px/1.1 var(--display); letter-spacing: .005em; }
+h2 { font: 600 25px/1.15 var(--display); letter-spacing: .005em; }
+h3 { font: 600 15px/1.3 var(--body); }
+h4 { font: 600 13.5px/1.3 var(--body); margin-bottom: 6px; }
+p { margin: 0; }
+figure { margin: 0; }
+a { color: var(--ink); }
+[hidden] { display: none !important; }
+
+button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible:not(.ctl) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  h1 { font-size: 26px; }
+  h2 { font-size: 21px; }
+}

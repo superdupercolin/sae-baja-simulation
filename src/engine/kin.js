@@ -1,6 +1,6 @@
 // Double A-arm kinematic solver (left corner; mirror for right).
 // Axes: X forward, Y left (outboard for left corner), Z up. Units: inches. Origin: ground, centerline, axle line.
-(function (root) {
+export default (function () {
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -223,6 +223,5 @@
   }
 
   const api = { add, sub, mul, dot, cross, len, norm, rot, rotDir, prepare, solve, sweep, travelLimits, rollCenter, spinAxis, measure, D2R, R2D };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Kin = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  return api;
+})();

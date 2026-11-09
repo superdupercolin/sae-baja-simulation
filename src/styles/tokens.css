@@ -1,0 +1,66 @@
+/* Design tokens.
+   A design review board for a Baja suspension lead: paper background, white drawing tiles in chromoly-slate ink,
+   Kashima gold as the only UI accent (actions, focus, shocks). Data colors are fixed and validated:
+   front blue, rear orange, tension blue, compression red. Barlow Semi Condensed for headings, IBM Plex Sans
+   for everything else. Sentence case everywhere. Light and dark mode. */
+:root {
+  /* surfaces and ink */
+  --paper: #f3f4f2; --sheet: #ffffff; --ink: #1f2a33; --ink-2: #56636c; --muted: #7a858c;
+  --rule: #d6dbde; --line: #e6e9ea; --axis: #c9cfd2; --frame: #b6bdc1;
+  /* accent */
+  --gold: #c8962e; --gold-d: #a97b1f; --on-gold: #1f2a33;
+  /* data */
+  --front: #2a78d6; --rear: #eb6834; --shock: #c8962e; --shaft: #8f989e; --tire: #2b3640;
+  --ten: #2a78d6; --com: #e34948;
+  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
+  /* roles */
+  --bg: var(--paper); --surface: var(--sheet);
+  --field: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --focus: color-mix(in srgb, var(--gold) 45%, transparent);
+  --axle: var(--front);
+
+  /* type */
+  --display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* layout */
+  --page-max: 1440px;
+  --page-pad: 28px;
+  --gap: 14px;          /* between tiles */
+  --tile-pad: 16px;
+  --tile-r: 16px;
+  --card-r: 12px;
+  --section-gap: 44px;
+  --tile-shadow: 0 1px 2px rgba(20, 30, 40, .04), 0 4px 16px rgba(20, 30, 40, .04);
+
+  /* controls */
+  --ctl-h: 36px; --ctl-h-sm: 30px; --ctl-r: 8px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111518; --sheet: #181d21; --ink: #e7ebee; --ink-2: #aeb8bf; --muted: #86919a;
+    --rule: #2d353b; --line: #232a2f; --axis: #3a434a; --frame: #4f5960;
+    --gold: #d6a548; --gold-d: #e2b45c; --on-gold: #111518;
+    --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
+    --ten: #3987e5; --com: #e66767;
+    --tile-shadow: none;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111518; --sheet: #181d21; --ink: #e7ebee; --ink-2: #aeb8bf; --muted: #86919a;
+  --rule: #2d353b; --line: #232a2f; --axis: #3a434a; --frame: #4f5960;
+  --gold: #d6a548; --gold-d: #e2b45c; --on-gold: #111518;
+  --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
+  --ten: #3987e5; --com: #e66767;
+  --tile-shadow: none;
+  color-scheme: dark;
+}
+
+@media (max-width: 620px) {
+  :root { --page-pad: 16px; --gap: 12px; --tile-pad: 14px; --section-gap: 32px; }
+}

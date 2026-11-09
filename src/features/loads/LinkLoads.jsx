@@ -1,0 +1,137 @@
+// Forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
+import { useRef } from 'react';
+import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Legend, Note, Swatch } from '../../components/ui/display.jsx';
+import { NumberField } from '../../components/ui/fields.jsx';
+import { Segmented } from '../../components/ui/Segmented.jsx';
+import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
+import { usePalette } from '../../hooks/useTheme.js';
+import { LOAD_CASES, NAME, SIM_LIMITS } from '../../lib/constants.js';
+import { drawLoadsDiagram } from '../../lib/draw/loadsDiagram.js';
+import { fmt } from '../../lib/format.js';
+import { memberName } from '../../lib/sims.js';
+import { useStore } from '../../state/store.js';
+
+const CASES = LOAD_CASES.map((label, i) => ({ value: i, label }));
+const AXLES = [{ value: 'front', label: 'Front' }, { value: 'rear', label: 'Rear' }];
+
+export function LinkLoads() {
+  const loads = useStore((s) => s.loads);
+  const brake = useStore((s) => s.sim.brake);
+  const { setLoads, setSim } = useStore.getState();
+  return (
+    <Section
+      id="sec-loads"
+      title="Link loads"
+      hint="Forces at every joint of the left corner, in lb, from static equilibrium. Plus is tension, minus is compression."
+      actions={
+        <>
+          <Segmented label="Load case" options={CASES} value={loads.ci} onChange={(ci) => setLoads({ ci })} />
+          <Segmented label="Corner" options={AXLES} value={loads.axle} onChange={(axle) => setLoads({ axle })} />
+          <NumberField id="ldBrake" label="Braking" unit="g" step={0.05} min={SIM_LIMITS.brake[0]} max={SIM_LIMITS.brake[1]} width="s" value={brake} onCommit={(v) => setSim('brake', v)} />
+        </>
+      }
+    >
+      <Bento>
+        <LoadsDiagram />
+        <LoadsTable />
+      </Bento>
+    </Section>
+  );
+}
+
+function useLoadCase() {
+  const data = useStore((s) => s.sims.loads);
+  const { ci, axle } = useStore((s) => s.loads);
+  return data ? data[axle][ci] : null;
+}
+
+function LoadsDiagram() {
+  const c = useLoadCase();
+  const { axle, hi, pin, cam } = useStore((s) => s.loads);
+  const g = useStore((s) => s.geo[axle]);
+  const setLoads = useStore((s) => s.setLoads);
+  const C = usePalette(axle);
+  const badges = useRef([]);
+  const active = hi || pin;
+
+  const ref = useCanvas((cv) => { badges.current = drawLoadsDiagram(cv, { c, g, axle, active, cam, C }); }, [c, g, axle, active, cam, C]);
+  const hit = (e) => {
+    const r = ref.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bd = 16;
+    badges.current.forEach((b) => { const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b.key; } });
+    return best;
+  };
+  useOrbit(ref, cam, (next) => setLoads({ cam: next }), {
+    minPitch: -20,
+    onHover: (e) => {
+      const k = e ? hit(e) : null;
+      if (e) ref.current.style.cursor = k ? 'pointer' : 'grab';
+      if (useStore.getState().loads.hi !== k) setLoads({ hi: k });
+    },
+    onTap: (e) => { const k = hit(e); const cur = useStore.getState().loads.pin; setLoads({ pin: k && cur !== k ? k : null, hi: k }); },
+  });
+
+  return (
+    <Tile span={6} as="figure" title="Force diagram" hint="Hover or tap a number, or a table row, to see where that load acts. Drag to orbit.">
+      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="Left corner with numbered links, force arrows and tire force" />
+      <Legend
+        small
+        label="Diagram key"
+        items={[
+          { kind: 'line', color: 'var(--ten)', weight: 3, label: 'tension (+)' },
+          { kind: 'line', color: 'var(--com)', weight: 3, label: 'compression (−)' },
+          { kind: 'ring', label: 'joint load' },
+          { kind: 'arrow', label: 'force on frame or upright' },
+        ]}
+      />
+    </Tile>
+  );
+}
+
+function LoadsTable() {
+  const c = useLoadCase();
+  const { ci, axle, hi, pin } = useStore((s) => s.loads);
+  const setLoads = useStore((s) => s.setLoads);
+  const active = hi || pin;
+  const L = c && c.L;
+  const sg = (x) => (Math.abs(x) < 0.5 ? '0' : fmt(x, 0, true));
+  const big = L ? Math.max(...L.members.map((m) => Math.abs(m.F))) : 0;
+  const rowProps = (key) => ({
+    className: active === key ? 'is-active' : undefined,
+    onPointerOver: () => setLoads({ hi: key }),
+    onClick: () => setLoads({ pin: pin === key ? null : key, hi: key }),
+  });
+
+  return (
+    <Tile span={6} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {LOAD_CASES[ci]}</h3>} flush>
+      <div className="table-wrap">
+        <table className="table table--readout table--loads" aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
+          {!L ? (
+            <tbody><tr><td>{c ? 'The linkage does not solve in this position.' : 'Waiting for the sims.'}</td></tr></tbody>
+          ) : (
+            <>
+              <thead><tr><th className="n" scope="col">#</th><th scope="col">Member</th><th scope="col">F</th><th scope="col">Fx</th><th scope="col">Fy</th><th scope="col">Fz</th></tr></thead>
+              <tbody>
+                <tr {...rowProps('tire')} data-k="tire" className={['is-tire', active === 'tire' && 'is-active'].filter(Boolean).join(' ')}>
+                  <td className="n"><span className="badge">T</span></td>
+                  <th scope="row">Tire, from the ground</th>
+                  <td>{fmt(Math.hypot(...c.F), 0)}</td><td>{sg(c.F[0])}</td><td>{sg(c.F[1])}</td><td>{sg(c.F[2])}</td>
+                </tr>
+                {L.members.map((m, i) => (
+                  <tr key={m.key} data-k={m.key} {...rowProps(m.key)}>
+                    <td className="n"><span className="badge">{i + 1}</span></td>
+                    <th scope="row">{memberName(axle, m.key, L)}</th>
+                    <td className={Math.abs(m.F) === big ? 'is-max' : undefined}>{m.kind === 'axial' ? sg(m.F) : fmt(m.F, 0)}</td>
+                    <td>{sg(m.vec[0])}</td><td>{sg(m.vec[1])}</td><td>{sg(m.vec[2])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </>
+          )}
+        </table>
+      </div>
+      <Note className="tile__foot">Fx forward, Fy outboard, Fz up. Components are the force on the frame at chassis mounts and on the upright at ball joints. For ball joints and pivots, F is the size of the load.</Note>
+    </Tile>
+  );
+}

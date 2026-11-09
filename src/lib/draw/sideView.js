@@ -1,0 +1,50 @@
+// Side view of the whole car: wheels, roll centers, roll axis, CG and its moment arm. Front on the left.
+import { fmt } from '../format.js';
+import { FONT, alpha, cgSymbol, fitCanvas, ground, pen } from './canvas.js';
+
+export function drawSideView(cv, { ra, veh, geo, cur, C }) {
+  const Rf = geo.front.tireDia / 2, Rr = geo.rear.tireDia / 2, R = Math.max(Rf, Rr);
+  const xMin = -R - 6, xMax = veh.wb + R + 6;
+  const zMax = Math.max(veh.cgh + 6, 2 * R + 10);
+  const rat = Math.max(0.36, Math.min(0.7, (zMax + 2) / (xMax - xMin) + 0.1));
+  const { ctx, w, h } = fitCanvas(cv, rat, rat);
+  ctx.clearRect(0, 0, w, h);
+  const { line, dot } = pen(ctx, C);
+  const pad = 12, foot = 34;
+  const sc = Math.min((w - 2 * pad) / (xMax - xMin), (h - pad - foot) / (zMax + 2));
+  const ox = (w - (xMax - xMin) * sc) / 2;
+  const S = (x, z) => [ox + (xMax - x) * sc, h - foot - z * sc];
+
+  ground(ctx, C, S(xMax, 0), S(xMin, 0), 3 * sc);
+  // wheels at their current height (body-fixed frame)
+  [['front', veh.wb, Rf], ['rear', 0, Rr]].forEach(([ax, x, r]) => {
+    const z = cur[ax].L.wc[2], c = S(x, z);
+    ctx.beginPath(); ctx.arc(c[0], c[1], r * sc, 0, 7); ctx.fillStyle = alpha(C.tire, 0.06); ctx.fill(); ctx.strokeStyle = alpha(C.tire, 0.55); ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(c[0], c[1], geo[ax].rimDia / 2 * sc, 0, 7); ctx.strokeStyle = alpha(C.tire, 0.3); ctx.lineWidth = 1; ctx.stroke();
+    dot(c, 2.5, C[ax]);
+  });
+  ctx.font = FONT; ctx.textBaseline = 'top'; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center';
+  const fa = S(veh.wb, 0), ra0 = S(0, 0);
+  ctx.fillText('Front axle', fa[0], fa[1] + 10); ctx.fillText('Rear axle', ra0[0], ra0[1] + 10);
+  ctx.fillStyle = C.muted; ctx.fillText(`${fmt(veh.wb, 1)} in wheelbase`, (fa[0] + ra0[0]) / 2, fa[1] + 10);
+  if (!ra) return;
+
+  // roll axis
+  line(S(xMin + 2, ra.zAt(xMin + 2)), S(xMax - 2, ra.zAt(xMax - 2)), C.ink, 1.5, [6, 4]);
+  const pf = S(veh.wb, ra.rf[1]), pr = S(0, ra.rr[1]);
+  dot(pf, 4.5, C.front); dot(pr, 4.5, C.rear);
+  ctx.textBaseline = 'bottom'; ctx.fillStyle = C['ink-2'];
+  ctx.textAlign = 'left'; ctx.fillText(`RC ${fmt(ra.rf[1], 1)} in`, pf[0] + 8, pf[1] - 6);
+  ctx.textAlign = 'right'; ctx.fillText(`RC ${fmt(ra.rr[1], 1)} in`, pr[0] - 8, pr[1] - 6);
+  // CG and moment arm
+  const pc = S(ra.xcg, veh.cgh), pa = S(ra.xcg, ra.za);
+  line(pa, pc, C['ink-2'], 1); line([pa[0] - 5, pa[1]], [pa[0] + 5, pa[1]], C['ink-2'], 1);
+  cgSymbol(ctx, pc, 7, C);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink;
+  ctx.fillText(`CG ${fmt(veh.cgh, 1)} in`, pc[0] + 12, pc[1]);
+  ctx.fillStyle = C['ink-2'];
+  if (w >= 480) ctx.fillText(`arm ${fmt(ra.arm, 1)} in`, pc[0] + 8, (pa[1] + pc[1]) / 2 + 4);
+  const pl = S(xMax - 3, ra.zAt(xMax - 3));
+  ctx.textAlign = 'left'; ctx.fillStyle = C.muted; ctx.textBaseline = 'bottom';
+  if (w >= 480) ctx.fillText('roll axis', pl[0], pl[1] - 5);
+}

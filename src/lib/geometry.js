@@ -1,0 +1,229 @@
+// Pure geometry helpers and the per-axle kinematic model built on the Kin engine.
+import K from '../engine/kin.js';
+import { R2D } from './constants.js';
+import { fmt } from './format.js';
+
+export const mir = (p) => [p[0], -p[1], p[2]];
+
+// Tire outline in the front (Y-Z) plane: four corners of a D × W rectangle around the wheel center.
+export function tireRect(wc, axis, D, W) {
+  let uy = axis[1], uz = axis[2];
+  const l = Math.hypot(uy, uz) || 1; uy /= l; uz /= l;
+  const vy = -uz, vz = uy, c = [wc[1], wc[2]];
+  const P = (a, b) => [c[0] + a * W / 2 * uy + b * D / 2 * vy, c[1] + a * W / 2 * uz + b * D / 2 * vz];
+  return [P(1, 1), P(1, -1), P(-1, -1), P(-1, 1)];
+}
+
+function viewBounds(g, pts) {
+  let yMax = 0, zMin = 0, zMax = 0;
+  pts.forEach((s) => {
+    tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach((c) => { yMax = Math.max(yMax, Math.abs(c[0])); zMax = Math.max(zMax, c[1]); zMin = Math.min(zMin, c[1]); });
+    zMin = Math.min(zMin, s.cp[2]);
+  });
+  zMax = Math.max(zMax, g.pts.shkU[2], g.pts.ucaF[2], g.pts.ucaR[2]);
+  return { yMax: yMax + 1.5, zMin: zMin - 1.5, zMax: zMax + 1.5 };
+}
+
+function intersect2(p1, p2, p3, p4) {
+  const d1 = [p2[0] - p1[0], p2[1] - p1[1]], d2 = [p4[0] - p3[0], p4[1] - p3[1]];
+  const den = d1[0] * d2[1] - d1[1] * d2[0];
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((p3[0] - p1[0]) * d2[1] - (p3[1] - p1[1]) * d2[0]) / den;
+  return [p1[0] + t * d1[0], p1[1] + t * d1[1]];
+}
+
+function frontIC(s) {
+  const lIn = [(s.lcaF[1] + s.lcaR[1]) / 2, (s.lcaF[2] + s.lcaR[2]) / 2];
+  const uIn = [(s.ucaF[1] + s.ucaR[1]) / 2, (s.ucaF[2] + s.ucaR[2]) / 2];
+  return intersect2(lIn, [s.lbj[1], s.lbj[2]], uIn, [s.ubj[1], s.ubj[2]]);
+}
+
+export function mirrorState(s) {
+  const o = {};
+  for (const k of ['lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU', 'cp', 'lcaF', 'lcaR', 'ucaF', 'ucaR']) o[k] = mir(s[k]);
+  o.axis = [s.axis[0], -s.axis[1], s.axis[2]];
+  o.camber = s.camber; o.toe = s.toe; o.shockLen = s.shockLen; o.travel = s.travel; o.theta = s.theta;
+  return o;
+}
+
+// Front-view roll center from the left and (mirrored) right corner states.
+export function rollCenter(L, R) {
+  const icL = frontIC(L), icR = frontIC(R);
+  if (!icL || !icR) return null;
+  return { icL, icR, rc: intersect2([L.cp[1], L.cp[2]], icL, [R.cp[1], R.cp[2]], icR) };
+}
+
+export function interp(series, x) {
+  if (!series.length || x < series[0][0] || x > series[series.length - 1][0]) return null;
+  for (let i = 1; i < series.length; i++) {
+    if (series[i][0] >= x) {
+      const a = series[i - 1], b = series[i], u = (x - a[0]) / ((b[0] - a[0]) || 1);
+      return a[1] + u * (b[1] - a[1]);
+    }
+  }
+  return null;
+}
+
+export function lerpArr(xs, ys, x) {
+  if (x <= xs[0]) return ys[0];
+  const n = xs.length;
+  if (x >= xs[n - 1]) return ys[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  const u = (x - xs[lo]) / ((xs[hi] - xs[lo]) || 1);
+  return ys[lo] + u * (ys[hi] - ys[lo]);
+}
+
+// Moves the shock's upper eye in Z so the shock sits at the sag target. Mutates g; false if it cannot reach.
+export function fitShock(g) {
+  const L = g.shock.ext - g.sagTarget / 100 * g.shock.stroke;
+  const sl = g.pts.shkL, su = g.pts.shkU;
+  const dx = su[0] - sl[0], dy = su[1] - sl[1], r2 = L * L - dx * dx - dy * dy;
+  if (r2 <= 0) return false;
+  su[2] = +(sl[2] + Math.sqrt(r2)).toFixed(3);
+  return true;
+}
+
+// ---------- per-axle model ----------
+
+// Kinematic sweep and view bounds for one design. Throws if the linkage does not assemble.
+export function buildModel(g, rack = 0) {
+  const S = K.prepare(g);
+  const sw = K.sweep(S, rack, 121);
+  if (!sw.pts.length) throw new Error('the linkage does not assemble');
+  let tMin = Infinity, tMax = -Infinity;
+  sw.pts.forEach((p) => {
+    tMin = Math.min(tMin, p.toe); tMax = Math.max(tMax, p.toe);
+    const rc = rollCenter(p, mirrorState(p));
+    p.rch = rc && rc.rc ? rc.rc[1] : NaN;
+  });
+  // Sims and loads always run with the wheels straight.
+  const sw0 = rack ? K.sweep(S, 0, 121) : sw;
+  return { S, sw, sw0, toeRange: tMax - tMin, bounds: viewBounds(g, sw.pts) };
+}
+
+export function staticFrac(M) {
+  const lim = M.sw.lim, span = lim.bump.theta - lim.droop.theta;
+  return span > 1e-9 ? -lim.droop.theta / span : 0.5;
+}
+const thetaFromF = (M, f) => M.sw.lim.droop.theta + (M.sw.lim.bump.theta - M.sw.lim.droop.theta) * f;
+export function fFromTheta(M, th) {
+  const lim = M.sw.lim, span = lim.bump.theta - lim.droop.theta;
+  return span > 1e-9 ? (th - lim.droop.theta) / span : 0.5;
+}
+
+// Arm angle that gives wheel travel t on a sweep (clamped to its ends).
+export function thetaAt(sw, t) {
+  const p = sw.pts;
+  if (t <= p[0].travel) return p[0].theta;
+  if (t >= p[p.length - 1].travel) return p[p.length - 1].theta;
+  for (let i = 1; i < p.length; i++) {
+    if (p[i].travel >= t) { const a = p[i - 1], b = p[i], u = (t - a.travel) / (b.travel - a.travel); return a.theta + u * (b.theta - a.theta); }
+  }
+  return 0;
+}
+
+export const fracForTravel = (M, t) => Math.max(0, Math.min(1, fFromTheta(M, thetaAt(M.sw, t))));
+
+// Left and right corner states at slider position f. In roll mode the right wheel moves opposite the left.
+export function currentState(M, f, rack, mode) {
+  const th = thetaFromF(M, f), z0 = M.sw.s0.wc[2];
+  const L = K.solve(M.S, th, rack); L.travel = L.wc[2] - z0;
+  const thR = mode === 'roll' ? thetaAt(M.sw, -L.travel) : th;
+  const Rraw = K.solve(M.S, thR, -rack); Rraw.travel = Rraw.wc[2] - z0;
+  return { L, R: mirrorState(Rraw), Rraw };
+}
+
+// Corner states for given left/right travel on the straight-ahead sweep (sim playback).
+export function stateAtTravel(M, sL, sR) {
+  const L = K.solve(M.S, thetaAt(M.sw0, sL), 0), Rr = K.solve(M.S, thetaAt(M.sw0, sR), 0);
+  L.travel = sL; Rr.travel = sR;
+  return { L, R: mirrorState(Rr), Rraw: Rr };
+}
+
+export const rcOf = (cur) => {
+  if (!cur) return null;
+  const r = rollCenter(cur.L, cur.R);
+  return r && r.rc ? r.rc : null;
+};
+
+export const seriesOf = (M, key) => M.sw.pts.filter((p) => isFinite(p[key])).map((p) => [p.travel, p[key]]);
+
+export const wheelTravel = (M) => M.sw.pts[M.sw.pts.length - 1].travel - M.sw.pts[0].travel;
+
+export function axleWidth(g, M) {
+  const s = K.solve(M.S, 0, 0);
+  let m = 0;
+  tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach((c) => { m = Math.max(m, c[0]); });
+  return 2 * m;
+}
+
+// Roll axis through the front and rear roll centers, with the CG moment arm.
+export function rollAxis(curF, curR, veh) {
+  const rf = rcOf(curF), rr = rcOf(curR);
+  if (!rf || !rr) return null;
+  const xcg = veh.wb * veh.fpct / 100; // CG distance ahead of the rear axle
+  const zAt = (x) => rr[1] + (rf[1] - rr[1]) * x / veh.wb;
+  const yAt = (x) => rr[0] + (rf[0] - rr[0]) * x / veh.wb;
+  const za = zAt(xcg);
+  return { rf, rr, xcg, za, arm: veh.cgh - za, slope: Math.atan2(rf[1] - rr[1], veh.wb) * R2D, zAt, yAt };
+}
+
+// Ride-height numbers listed under "Derived at ride height".
+export function derivedValues(ax, g, M) {
+  const P = g.pts, s = K.solve(M.S, 0, 0), S = M.S, fr = ax === 'front';
+  const kp = K.sub(P.ubj, P.lbj);
+  const ground = K.add(P.lbj, K.mul(kp, -P.lbj[2] / kp[2]));
+  const armLen = (bj, a, b) => { const u = K.norm(K.sub(a, b)); const v = K.sub(bj, b); return K.len(K.sub(v, K.mul(u, K.dot(v, u)))); };
+  const steerArm = (() => { const u = K.norm(kp); const v = K.sub(P.tro, P.lbj); return K.len(K.sub(v, K.mul(u, K.dot(v, u)))); })();
+  return [
+    ['Track (contact patches)', fmt(2 * s.cp[1], 2) + ' in'],
+    ['Kingpin inclination', fmt(Math.atan2(-kp[1], kp[2]) * R2D, 1) + '°'],
+    ['Caster', fmt(Math.atan2(-kp[0], kp[2]) * R2D, 1) + '°'],
+    ['Scrub radius', fmt(s.cp[1] - ground[1], 2) + ' in'],
+    ['Mechanical trail', fmt(ground[0] - s.cp[0], 2) + ' in'],
+    ['Lower arm length', fmt(armLen(P.lbj, P.lcaF, P.lcaR), 2) + ' in'],
+    ['Upper arm length', fmt(armLen(P.ubj, P.ucaF, P.ucaR), 2) + ' in'],
+    [fr ? 'Tie rod length' : 'Toe link length', fmt(S.trLen, 2) + ' in'],
+    [fr ? 'Steering arm' : 'Toe arm', fmt(steerArm, 2) + ' in'],
+    ['Shock at ride height', fmt(S.shockStatic, 2) + ' in'],
+    ['Shock compressed length', fmt(g.shock.ext - g.shock.stroke, 2) + ' in'],
+  ];
+}
+
+// Grid search over the inner tie rod / toe link end (Y, Z) for the least toe change through travel.
+export function bestInnerTieRod(g, M, rack) {
+  const lim = M.sw.lim;
+  const ths = Array.from({ length: 17 }, (_, i) => lim.droop.theta + (lim.bump.theta - lim.droop.theta) * i / 16);
+  const x = g.pts.tri[0];
+  const cost = (y, z) => {
+    const gg = JSON.parse(JSON.stringify(g)); gg.pts.tri = [x, y, z];
+    let S; try { S = K.prepare(gg); } catch { return Infinity; }
+    let mn = Infinity, mx = -Infinity;
+    for (const t of ths) { const s = K.solve(S, t, rack); if (!s) return Infinity; mn = Math.min(mn, s.toe); mx = Math.max(mx, s.toe); }
+    return mx - mn;
+  };
+  let best = { c: cost(g.pts.tri[1], g.pts.tri[2]), y: g.pts.tri[1], z: g.pts.tri[2] };
+  const y0 = best.y, z0 = best.z;
+  for (let y = Math.max(1, y0 - 3); y <= y0 + 3; y += 0.25) for (let z = z0 - 4; z <= z0 + 4; z += 0.25) { const c = cost(y, z); if (c < best.c) best = { c, y, z }; }
+  const yb = best.y, zb = best.z;
+  for (let y = yb - 0.3; y <= yb + 0.3; y += 0.02) for (let z = zb - 0.3; z <= zb + 0.3; z += 0.02) { if (y < 1) continue; const c = cost(y, z); if (c < best.c) best = { c, y, z }; }
+  return [x, +best.y.toFixed(2), +best.z.toFixed(2)];
+}
+
+// Moves the shock's lower eye onto the chosen arm, then refits the upper eye. Mutates g.
+export function moveLowerEye(g, arm) {
+  const P = g.pts;
+  g.shockOn = arm;
+  const a = arm === 'upper' ? [P.ucaF, P.ucaR, P.ubj, 0.62, 0.8] : [P.lcaF, P.lcaR, P.lbj, 0.55, 0.6];
+  const inMid = [(a[0][1] + a[1][1]) / 2, (a[0][2] + a[1][2]) / 2];
+  P.shkL = [+P.shkL[0].toFixed(2), +(inMid[0] + a[3] * (a[2][1] - inMid[0])).toFixed(2), +(inMid[1] + a[3] * (a[2][2] - inMid[1]) + a[4]).toFixed(2)];
+  return fitShock(g);
+}
+
+export function sweepCsv(M) {
+  const p = M.sw.pts, c0 = M.sw.s0.cp[1];
+  return ['travel_in,camber_deg,toe_deg,shock_len_in,motion_ratio,half_track_change_in']
+    .concat(p.map((s) => [s.travel, s.camber, s.toe, s.shockLen, s.mr, s.cp[1] - c0].map((v) => v.toFixed(4)).join(',')))
+    .join('\n');
+}

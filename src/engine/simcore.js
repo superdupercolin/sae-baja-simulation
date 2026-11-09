@@ -1,5 +1,5 @@
 // Drop (pitch-plane half car, time domain) and steady cornering (quasi-static roll) simulations
-(function (root) {
+export default (function () {
   const G = 386.09; // in/s^2
 
   // ---- per-axle model built from a kinematic sweep table ----
@@ -198,6 +198,5 @@
   }
 
   const api = { axleModel, drop, corner, G };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Sim = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  return api;
+})();
