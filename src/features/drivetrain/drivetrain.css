@@ -6,9 +6,6 @@
 .drive-table {overflow-x:auto;}
 .drive-table table {width:100%;border-collapse:collapse;font-size:13px; font-variant-numeric:tabular-nums;}
 .drive-table th,.drive-table td {padding:10px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap;}
-.discipline-nav {max-width:var(--page-max);margin:0 auto;padding:12px var(--page-pad) 0;display:flex;gap:16px;}
-.discipline-nav a {color:var(--ink-2);font-size:14px;text-decoration:none;padding:6px 0;}
-.discipline-nav a[aria-current="page"] {color:var(--ink);border-bottom:2px solid var(--accent, #c8962e);}
 .drive-info {display:inline-flex;align-self:flex-start;}
 .drive-info__button {display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--rule);border-radius:50%;background:var(--surface);color:var(--ink-2);font:600 14px Georgia,serif;cursor:pointer;}
 .drive-info__button:hover,.drive-info__button:focus-visible {border-color:var(--ink);outline:2px solid var(--rule);outline-offset:2px;}
