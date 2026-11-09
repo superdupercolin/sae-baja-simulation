@@ -16,7 +16,9 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 ```
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
-src/App.jsx             page header, sticky top bar (section links + Design / Assumptions tabs), the two tab panels
+src/Pages.jsx           hash routing between pages (#suspension, #drivetrain) under one Navbar
+src/App.jsx             suspension page: header and the two tab panels; exports SuspensionNav (section links + Design /
+                        Assumptions tabs), shown as the navbar's second row
 
 src/engine/             calculation engines, plain ES modules with no DOM use (default export each):
   kin.js                kinematic solver: prepare, solve(S, theta, rack), sweep, travelLimits, rollCenter, measure
@@ -42,6 +44,8 @@ src/hooks/              useCurrents/useRollAxis (derived corner states), usePale
 
 src/components/         reusable UI, no app state:
   layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, header, flush), Stack
+  layout/Navbar.jsx     sticky glass app bar: brand, page links, theme switch (system/light/dark, localStorage `baja-theme`,
+                        applied before paint by index.html), optional second row for the current page
   ui/                   Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
                         Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
@@ -76,7 +80,7 @@ validation bubble. New styling goes in the global stylesheets, as a component cl
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background, with a row of key-number stat tiles at the top of the Design tab. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Glass (`.glass`, `--glass-*` tokens) is only for surfaces that float over content: the top bar, the motion dock, the 3D zoom buttons and chart tooltips; tiles stay opaque for contrast. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background, with a row of key-number stat tiles at the top of the Design tab. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Glass: every bento tile is glass (`--tile-tint`, heavier than floating bars so tables and drawings keep contrast) over a fixed `--backdrop` of soft palette washes; floating surfaces (navbar, motion dock, 3D zoom buttons, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent so the tile shows through. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
 
 ## Verification so far
 

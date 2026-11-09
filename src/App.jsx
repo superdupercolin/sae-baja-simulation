@@ -15,7 +15,8 @@ const TABS = [
   { value: 'notes', label: 'Assumptions and sources', id: 'tabBtnNotes', controls: 'tabNotes' },
 ];
 
-function TopBar() {
+// Second row of the navbar on this page: section links and the Design / Assumptions tabs.
+export function SuspensionNav() {
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
 
@@ -23,7 +24,7 @@ function TopBar() {
   const changeTab = (t) => {
     setTab(t);
     requestAnimationFrame(() => {
-      const bar = document.querySelector('.topbar'), el = document.getElementById(t === 'notes' ? 'tabNotes' : 'tabDesign');
+      const bar = document.querySelector('.navbar-wrap'), el = document.getElementById(t === 'notes' ? 'tabNotes' : 'tabDesign');
       const sticky = bar && getComputedStyle(bar).position === 'sticky';
       const y = el.getBoundingClientRect().top + window.scrollY - (sticky ? bar.offsetHeight : 0) - 8;
       if (window.scrollY > y) window.scrollTo(0, y);
@@ -38,11 +39,11 @@ function TopBar() {
   };
 
   return (
-    <div className="topbar glass">
-      <nav className="topbar__nav" aria-label="Sections">
+    <div className="subnav">
+      <nav className="subnav__links" aria-label="Sections">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>{label}</a>)}
       </nav>
-      <Segmented tabs className="topbar__tabs" label="Page sections" options={TABS} value={tab} onChange={changeTab} />
+      <Segmented tabs className="subnav__tabs" label="Page sections" options={TABS} value={tab} onChange={changeTab} />
     </div>
   );
 }
@@ -55,7 +56,6 @@ export default function App() {
         <h1>Baja A-arm kinematics</h1>
         <p>Front and rear double A-arm suspensions, each designed on its own. Fox Float 3 air shocks set the travel. Inches and degrees.</p>
       </header>
-      <TopBar />
       <main id="tabDesign" role="tabpanel" aria-labelledby="tabBtnDesign" className="tabpanel" hidden={tab !== 'design'}>
         <Summary />
         <WholeCar />

@@ -1,5 +1,5 @@
 // One-of-many selector. As toggle buttons (aria-pressed) by default, or as tabs (role="tab").
-// options: [{ value, label, title?, controls? }]
+// options: [{ value, label, title?, ariaLabel?, controls? }]; label may be an icon, then give ariaLabel
 export function Segmented({ options, value, onChange, label, tabs = false, className, id }) {
   return (
     <div className={['seg', className].filter(Boolean).join(' ')} role={tabs ? 'tablist' : 'group'} aria-label={label} id={id}>
@@ -10,6 +10,7 @@ export function Segmented({ options, value, onChange, label, tabs = false, class
             key={String(o.value)}
             type="button"
             title={o.title}
+            aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
             {...(tabs ? { role: 'tab', 'aria-selected': on, 'aria-controls': o.controls, id: o.id } : { 'aria-pressed': on })}
           >

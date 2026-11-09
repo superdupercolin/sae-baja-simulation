@@ -47,6 +47,14 @@
   --glass-sheen: rgba(255, 255, 255, .45);   /* light falling on the upper half */
   --glass-shadow: 0 12px 32px rgba(20, 30, 40, .14), 0 2px 6px rgba(20, 30, 40, .06);
   --glass-fill: color-mix(in srgb, var(--ink) 7%, transparent);  /* controls sitting on glass */
+  /* tiles are glass too, tinted more heavily than floating bars so tables and drawings keep their contrast */
+  --tile-tint: color-mix(in srgb, var(--sheet) 74%, transparent);
+  --tile-blur: 14px;
+  /* soft washes of the palette behind the glass, fixed to the window */
+  --backdrop:
+    radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%),
+    radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 16%, transparent), transparent 70%),
+    radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 14%, transparent), transparent 70%);
 
   color-scheme: light;
 }
@@ -66,6 +74,11 @@
     --glass-sheen: rgba(255, 255, 255, .05);
     --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
     --glass-fill: rgba(255, 255, 255, .07);
+    --tile-tint: color-mix(in srgb, var(--sheet) 68%, transparent);
+    --backdrop:
+      radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%),
+      radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 13%, transparent), transparent 70%),
+      radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 10%, transparent), transparent 70%);
     color-scheme: dark;
   }
 }
@@ -83,6 +96,11 @@
   --glass-sheen: rgba(255, 255, 255, .05);
   --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
   --glass-fill: rgba(255, 255, 255, .07);
+  --tile-tint: color-mix(in srgb, var(--sheet) 68%, transparent);
+  --backdrop:
+    radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%),
+    radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 13%, transparent), transparent 70%),
+    radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 10%, transparent), transparent 70%);
   color-scheme: dark;
 }
 
