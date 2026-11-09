@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baja A-Arm Kinematics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Design review document for a Baja suspension lead.
+     Paper + drawing sheets in chromoly-slate ink; Kashima gold is the only chrome accent (actions, focus, shocks);
+     data keeps its own validated colors. Layout: sticky section bar; each section = title + purpose + controls,
+     then drawing left / numbers right on a 12-column grid. Sections are separated by rules, not cards. */
+  --paper:#f3f4f2; --sheet:#ffffff; --ink:#1f2a33; --ink-2:#56636c; --muted:#7a858c;
+  --rule:#d6dbde; --line:#e6e9ea; --axis:#c9cfd2; --frame:#b6bdc1;
+  --gold:#c8962e; --gold-d:#a97b1f; --on-gold:#1f2a33;
+  --front:#2a78d6; --rear:#eb6834; --shock:#c8962e; --shaft:#8f989e; --tire:#2b3640;
+  --ten:#2a78d6; --com:#e34948;
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
+  --bg:var(--paper); --surface:var(--sheet);
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --axle:var(--front);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#111518; --sheet:#181d21; --ink:#e7ebee; --ink-2:#aeb8bf; --muted:#86919a;
+    --rule:#2d353b; --line:#232a2f; --axis:#3a434a; --frame:#4f5960;
+    --gold:#d6a548; --gold-d:#e2b45c; --on-gold:#111518;
+    --front:#3987e5; --rear:#d95926; --shock:#d6a548; --shaft:#7d868d; --tire:#c7cdd1;
+    --ten:#3987e5; --com:#e66767;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#111518; --sheet:#181d21; --ink:#e7ebee; --ink-2:#aeb8bf; --muted:#86919a;
+  --rule:#2d353b; --line:#232a2f; --axis:#3a434a; --frame:#4f5960;
+  --gold:#d6a548; --gold-d:#e2b45c; --on-gold:#111518;
+  --front:#3987e5; --rear:#d95926; --shock:#d6a548; --shaft:#7d868d; --tire:#c7cdd1;
+  --ten:#3987e5; --com:#e66767;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);-webkit-text-size-adjust:100%}
+.wrap{max-width:1440px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:.01em;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.1}
+h2{font-size:24px;line-height:1.1}
+h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);font-weight:600}
+.sub{margin:4px 0 0;color:var(--ink-2);font-size:14px;max-width:70ch}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.jump{position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:8px 0;background:var(--bg)}
+.jump a{flex:1;text-align:center;text-decoration:none;font:600 14px var(--body);color:var(--ink);border:1px solid var(--axis);border-radius:8px;padding:8px 12px;background:var(--surface);display:flex;align-items:center;justify-content:center;gap:8px}
+.jump a i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.designs{display:grid;grid-template-columns:1fr;gap:28px;align-items:start}
+@media (min-width:1180px){.designs{grid-template-columns:1fr 1fr;gap:20px}.jump{display:none}}
+.design{container-type:inline-size;display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:64px}
+.dhead{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:4px solid var(--axle)}
+.dtitle{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dtitle .tag{font-size:13px;color:var(--ink-2)}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 10px 3px 6px;font-size:12.5px;color:var(--ink)}
+.pill .ic{font-style:normal;font-weight:700;font-size:11px;width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;flex:none}
+.pill.good .ic{background:var(--good)} .pill.warn .ic{background:var(--warn);color:#0b0b0b} .pill.crit .ic{background:var(--crit)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 12px}
+
+/* ===================== Components =====================
+   Buttons (text, primary, icon), one selector (segmented), number field (unit + stepper), select,
+   textarea, switch, checkbox, slider, disclosure. Heights: 36px controls, 30px inside tables and bars. */
+:root{ --ctl-h:36px; --ctl-h-sm:30px; --ctl-r:8px; --focus:color-mix(in srgb, var(--ink) 18%, transparent); --field:color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--ctl-h);padding:0 14px;border-radius:var(--ctl-r);border:1px solid var(--axis);background:var(--surface);color:var(--ink);font:600 13.5px var(--body);cursor:pointer;white-space:nowrap;transition:background-color .12s,border-color .12s}
+.btn:hover{border-color:var(--ink-2);background:var(--field)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn.pri:hover{background:color-mix(in srgb,var(--ink) 82%,var(--surface))}
+.btn.sm{height:var(--ctl-h-sm);padding:0 10px;font-size:12.5px}
+.btn.icon{width:var(--ctl-h);padding:0}
+.btn.icon.sm{width:var(--ctl-h-sm)}
+.btn svg{width:16px;height:16px;flex:none;display:block}
+.btn:disabled,.btn:disabled:hover{opacity:.45;cursor:default;background:var(--surface);border-color:var(--axis)}
+.btn.pri:disabled{background:var(--ink)}
+.seg{display:inline-flex;flex-wrap:wrap;padding:3px;gap:2px;border-radius:var(--ctl-r);background:var(--field);border:1px solid var(--line)}
+.seg button{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink-2);font:600 13px var(--body);cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--axis),0 1px 2px rgba(0,0,0,.06)}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld-l{font:500 12px var(--body);color:var(--ink-2);line-height:1.3}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-items:end}
+.ctl-wrap{position:relative;display:flex;align-items:stretch;height:var(--ctl-h);min-width:0;border:1px solid var(--axis);border-radius:var(--ctl-r);background:var(--field);overflow:hidden;transition:border-color .12s,box-shadow .12s,background-color .12s}
+.ctl-wrap:hover{border-color:var(--ink-2)}
+.ctl-wrap:focus-within{border-color:var(--ink);background:var(--surface);box-shadow:0 0 0 3px var(--focus)}
+.ctl-wrap:has(.ctl:user-invalid){border-color:var(--crit)}
+.ctl-wrap.sm{height:var(--ctl-h-sm)}
+.ctl-wrap.w-s{width:124px}
+.ctl{flex:1;width:100%;min-width:0;height:100%;padding:0 10px;border:0;background:transparent;color:var(--ink);font:500 14px var(--body);font-variant-numeric:tabular-nums;outline:none}
+.ctl-wrap.sm .ctl{font-size:13px;padding:0 8px}
+input.ctl[type=number]{-moz-appearance:textfield;appearance:textfield}
+input.ctl::-webkit-outer-spin-button,input.ctl::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ctl-wrap .unit{display:flex;align-items:center;padding:0 10px 0 2px;font:500 12px var(--body);color:var(--muted);white-space:nowrap;pointer-events:none}
+.stp{display:flex;flex-direction:column;width:22px;border-left:1px solid var(--line);flex:none}
+.stp button{flex:1;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0;min-height:0}
+.stp button:hover{background:var(--line);color:var(--ink)}
+.stp button+button{border-top:1px solid var(--line)}
+.stp button::before{content:"";width:5px;height:5px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:translateY(1px) rotate(45deg)}
+.stp button+button::before{transform:translateY(-1px) rotate(-135deg)}
+select.ctl{-webkit-appearance:none;appearance:none;cursor:pointer;font:500 13.5px var(--body);padding-right:30px}
+.ctl-wrap.sel::after{content:"";position:absolute;right:13px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid var(--ink-2);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+input.ctl.solo,textarea.ctl{flex:none;border:1px solid var(--axis);border-radius:6px;background:var(--field);transition:border-color .12s,box-shadow .12s,background-color .12s}
+input.ctl.solo{height:var(--ctl-h-sm);font-size:13px;padding:0 8px}
+textarea.ctl{height:auto;min-height:90px;padding:8px 10px;font:12px/1.45 var(--mono);resize:vertical;border-radius:var(--ctl-r)}
+input.ctl.solo:hover,textarea.ctl:hover{border-color:var(--ink-2)}
+input.ctl.solo:focus,textarea.ctl:focus{border-color:var(--ink);background:var(--surface);box-shadow:0 0 0 3px var(--focus)}
+input.ctl.solo:user-invalid{border-color:var(--crit)}
+.swt{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font:500 13px var(--body);color:var(--ink-2);user-select:none}
+.swt input{-webkit-appearance:none;appearance:none;width:32px;height:18px;border-radius:9px;background:var(--axis);position:relative;margin:0;cursor:pointer;transition:background-color .15s;flex:none}
+.swt input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.swt input:checked{background:var(--ink)}
+.swt input:checked::after{transform:translateX(14px)}
+.chk{-webkit-appearance:none;appearance:none;width:18px;height:18px;border:1.5px solid var(--axis);border-radius:5px;background:var(--surface);display:inline-grid;place-content:center;margin:0;cursor:pointer;vertical-align:middle;flex:none}
+.chk:hover{border-color:var(--ink-2)}
+.chk:checked{background:var(--ink);border-color:var(--ink)}
+.chk:checked::after{content:"";width:5px;height:9px;border:solid var(--surface);border-width:0 2px 2px 0;transform:translate(0,-1px) rotate(45deg)}
+.rng{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;align-items:center;gap:10px;min-width:0}
+.rng label{font:500 13px var(--body);color:var(--ink-2);white-space:nowrap;display:inline-flex;align-items:center}
+.rng output{font:500 13.5px var(--body);font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+.rngi{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0;cursor:pointer;--c:var(--ink);--p:50%}
+.rngi::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--p),var(--line) var(--p) 100%)}
+.rngi::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+.rngi::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
+.rngi::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--surface);border:2px solid var(--c);margin-top:-7px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.rngi::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--c)}
+.rngi:focus-visible{outline:none}
+.rngi:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--focus)}
+.rngi:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px var(--focus)}
+.sw{width:10px;height:3px;display:inline-block;border-radius:2px;margin-right:6px;vertical-align:middle;flex:none}
+details.dsc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font:600 14px var(--body);color:var(--ink);padding:6px 0;border-radius:6px}
+details.dsc>summary::-webkit-details-marker{display:none}
+details.dsc>summary::before{content:"";width:7px;height:7px;border:solid var(--ink-2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 3px}
+details.dsc[open]>summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+details.dsc>summary:hover::before{border-color:var(--ink)}
+details.dsc.lg>summary{padding:12px 14px}
+details.dsc.lg>summary .h{font:600 16px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--ink);display:block}
+details.dsc.lg>summary .hint{font:400 12.5px var(--body);color:var(--muted);display:block}
+button:focus-visible,summary:focus-visible,a:focus-visible,.chk:focus-visible,.swt input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tile{background:var(--surface);padding:9px 11px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .k{font-size:12px;color:var(--ink-2)}
+.tile .v{font:600 22px/1.15 var(--display);letter-spacing:.01em}
+.tile .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:8px;border-radius:4px;background:var(--line);margin:5px 0 2px;overflow:hidden}
+.gauge .bo{position:absolute;top:0;bottom:0;right:0;width:25%;background:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in srgb,var(--crit) 35%,transparent) 3px 5px)}
+.gauge .fill{position:absolute;top:0;bottom:0;left:0;background:var(--shock);border-radius:4px}
+.gauge .sag{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.views{display:grid;grid-template-columns:1fr;gap:12px}
+figure{margin:0}
+.view{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;justify-content:space-between}
+.cap .t{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cap .t span{font-size:12.5px;color:var(--muted)}
+canvas{display:block;width:100%;border-radius:6px;background:var(--surface)}
+canvas[hidden]{display:none}
+canvas.orbit{touch-action:none;cursor:grab}
+canvas.orbit:active{cursor:grabbing}
+.plots{display:grid;grid-template-columns:1fr;gap:12px}
+.plot{padding:10px 10px 6px;position:relative}
+.plot h3{font-size:13px;margin:0 2px 2px}
+.plot .u{font-size:12px;color:var(--muted);margin:0 2px 4px}
+.plot svg{display:block;width:100%;height:180px;touch-action:pan-y;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{font-weight:600}
+.setup{padding:0}
+.setup-body{padding:0 14px 14px;display:flex;flex-direction:column;gap:14px}
+.cards{display:grid;grid-template-columns:1fr;gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.msg{font-size:13px;color:var(--ink-2);min-height:1.2em;margin:0}
+.derived{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px;font-size:13px}
+.derived div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:3px 0}
+.derived span{color:var(--ink-2)} .derived b{font:600 13px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--ink-2);text-align:left;padding:6px 6px;border-bottom:1px solid var(--axis);white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.hp td:first-child{color:var(--ink-2);min-width:170px}
+.num td{font:500 12.5px var(--body);font-variant-numeric:tabular-nums;text-align:right}
+.num th{text-align:right}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.notes{padding:14px;font-size:13.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:8px}
+.notes a{color:var(--ink)}
+.notes ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;max-width:110ch}
+.tabpanel{display:flex;flex-direction:column;gap:16px}
+.tabpanel[hidden]{display:none}
+.top{flex-direction:column;align-items:stretch}
+.cap .hint{font-size:12.5px;color:var(--muted)}
+.travels{display:grid;grid-template-columns:1fr;gap:4px 24px}
+.readouts{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ro{width:100%;font-size:13.5px}
+.ro th,.ro td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.ro thead th{text-align:right;font-size:12.5px}
+.ro th[scope=row]{font-weight:400;color:var(--ink-2);text-align:left}
+.ro td{text-align:right;font:500 13.5px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ro tr.grp th{text-align:left;font:600 11.5px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:12px;border-bottom:1px solid var(--axis)}
+.ro .tx{font-family:var(--body);font-size:13px;color:var(--ink-2)}
+@media (max-width:520px){ .ro{font-size:12.5px} .ro th,.ro td{padding:5px 3px} .ro td{font-size:12.5px} .ro .sti{margin-right:3px} }
+.ro .sti{margin-right:6px;vertical-align:1px;width:14px;height:14px;font-size:9.5px;display:inline-grid}
+.vbox .vin{margin-top:8px}
+@media (min-width:700px){.travels{grid-template-columns:1fr 1fr}}
+.car{padding:12px;display:flex;flex-direction:column;gap:12px}
+.car .key{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2)}
+.car .key i{width:12px;height:4px;border-radius:2px;display:inline-block}
+#carNote{font-size:12.5px;color:var(--muted)}
+.carviews{display:grid;grid-template-columns:1fr;gap:12px}
+.cvfig{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap.sm h3{font-size:13px}
+.vehrow{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+.vtiles .v{font-size:20px}
+.vtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%}
+@media (min-width:980px){.carviews{grid-template-columns:3fr 2fr;align-items:start}}
+.combo{padding:12px;display:flex;flex-direction:column;gap:6px}
+.combo-wrap{position:relative}
+.combo-wrap svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);align-items:center}
+.legend .lk{display:inline-flex;align-items:center;gap:6px}
+.legend .ln{width:18px;height:2px;border-radius:1px;display:inline-block}
+.legend .dt{width:10px;height:10px;border-radius:50%;background:var(--ink-2);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--axis);display:inline-block}
+.tip table{border-collapse:collapse;margin-top:4px;width:auto}
+.tip td{border:0;padding:1px 6px 1px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tip td+td{text-align:right;padding-left:10px}
+.tip thead td{color:var(--muted)}
+.tip i{width:10px;height:2px;display:inline-block;margin-right:4px;vertical-align:middle}
+.pbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ctl-r);background:var(--bg)}
+.pbbar .rngi{flex:1 1 160px;min-width:120px;width:auto}
+.pbbar output{font:500 13px var(--body);font-variant-numeric:tabular-nums;min-width:66px}
+.pbbar[hidden]{display:none}
+.pbtag{font:600 13px var(--body);color:var(--ink)}
+.calc{font:500 13px var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sims{padding:12px;display:flex;flex-direction:column;gap:10px}
+.simgrid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+.loads{padding:12px;display:flex;flex-direction:column;gap:12px}
+.ldctl{align-items:flex-end}
+.ldgrid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media (min-width:1000px){ .ldgrid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)} }
+.ldfig{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ldleg{font-size:12px;gap:10px 14px}
+.ldleg .dt2{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink-2);display:inline-block}
+.ldleg .arr{width:18px;height:2px;background:var(--ink);position:relative;display:inline-block}
+.ldleg .arr::after{content:"";position:absolute;right:-1px;top:-3px;border-left:6px solid var(--ink);border-top:4px solid transparent;border-bottom:4px solid transparent}
+.lt td.n,.lt th.n{text-align:center;width:28px;padding-left:0;padding-right:0}
+.lt .badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--field);border:1px solid var(--axis);font:600 11px var(--body);color:var(--ink)}
+.lt tbody tr{cursor:pointer}
+.lt tbody tr:hover td,.lt tbody tr:hover th,.lt tbody tr.hi td,.lt tbody tr.hi th{background:var(--field)}
+.lt tbody tr.hi .badge{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.lt tr.tire th,.lt tr.tire td{border-bottom:1px solid var(--axis)}
+.ldnote{margin-top:6px}
+.loads .cap{align-items:flex-end}
+.ltgrid{display:grid;grid-template-columns:1fr;gap:16px 28px}
+@media (min-width:1000px){ .ltgrid{grid-template-columns:1fr 1fr} }
+.lt td{min-width:56px}
+.lt thead th{font-weight:600}
+.lt thead th.lth{text-align:left;font-size:13px;color:var(--ink)}
+@media (max-width:520px){ .lt td{min-width:0;font-size:12px;padding:5px 2px} .lt th[scope=row]{white-space:normal;font-size:12px;padding-right:4px} .lt thead th{font-size:11.5px;padding:5px 2px} .lt thead th.lth{font-size:12px} }
+.lt td.mx{font-weight:600;color:var(--ink)}
+.lt td{color:var(--ink-2)}
+.pagetabs{align-self:flex-start;margin-top:6px}
+.formbox{display:flex;flex-direction:column;gap:10px;padding:6px 0 4px 22px}
+.optt .ctl-wrap{width:92px}
+.hp .ctl{width:100%;min-width:72px}
+.hp td{padding:3px 4px}
+.ctl-ro{display:flex;align-items:center;height:var(--ctl-h);font:600 15px var(--body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.card .fgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.card .rng{grid-template-columns:auto 1fr auto}
+@media (min-width:980px){ .simgrid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }
+.simrow .calc{margin-right:4px}
+.combo .cap .hint{margin-left:2px}
+.simbody{display:flex;flex-direction:column;gap:10px}
+.simbody[hidden]{display:none}
+.simrow{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end}
+.stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stiles .v{font-size:20px;display:flex;align-items:center;gap:6px}
+.sti{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font:700 10px var(--body);color:#fff;flex:none}
+.sti.good{background:var(--good)} .sti.warn{background:var(--warn);color:#0b0b0b} .sti.crit{background:var(--crit)}
+.rt td:nth-child(n+2),.rt th:nth-child(n+2){text-align:right;white-space:nowrap}
+.rt td:nth-child(n+2){font:400 13px var(--mono);font-variant-numeric:tabular-nums}
+.rt td:first-child{color:var(--ink-2)}
+.rt .sw{width:10px;height:3px;display:inline-block;border-radius:2px;margin-right:6px;vertical-align:middle}
+.pill.sm{font:500 11.5px var(--body);padding:1px 8px 1px 3px;margin-left:6px;vertical-align:1px}
+.pill.sm .ic{width:13px;height:13px;font-size:9.5px}
+@media (max-width:600px){ .pill.sm .pt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .pill.sm{padding:1px 3px;margin-left:4px} .rt td,.rt th{padding:4px 4px} }
+.simset .derived{margin-top:4px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.simset .derived div{flex-direction:column;gap:2px;border-bottom:0;padding:0}
+.simset .derived span{font:500 12px var(--body)}
+.sims .cap .t span{font-size:12.5px;color:var(--muted)}
+.optgrid{display:grid;grid-template-columns:1fr;gap:14px}
+.optgrid>div{min-width:0}
+.optt .mn{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.optt td,.optt th{padding:4px 6px;vertical-align:middle}
+.optt th{font-size:12px}
+.optt td.lbl{color:var(--ink-2);min-width:120px}
+.optt .num{font:500 13px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.optt .ok,.optt .off{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;font:700 10px var(--body);color:#fff;margin-left:5px;vertical-align:1px}
+.optt .ok{background:var(--good)} .optt .off{background:var(--warn);color:#0b0b0b}
+.optt tr.dis td{opacity:.5}
+@container (min-width: 560px){ .cards{grid-template-columns:1fr 1fr} }
+@container (min-width: 900px){
+  .tiles{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .plots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .plot svg{height:200px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .optgrid{grid-template-columns:1fr 1fr}
+}
+@container (max-width: 520px){ .optt .bf{display:none} .optt .ctl-wrap{width:80px} .optt td,.optt th{padding:4px 3px} .optt td.lbl{min-width:100px} }
+@container (max-width: 470px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile .v{font-size:20px}
+}
+@media (max-width:620px){ .wrap{padding:14px 16px 40px;gap:12px} h1{font-size:25px} }
+
+/* ===================== Document layout v2 ===================== */
+body{background:var(--paper);font-size:15px}
+.wrap{max-width:1400px;padding:28px 28px 64px;gap:0}
+h1{font:600 30px/1.1 var(--display);letter-spacing:.005em}
+h2{font:600 24px/1.15 var(--display);letter-spacing:.005em}
+h3{font:600 14px/1.3 var(--body);text-transform:none;letter-spacing:0;color:var(--ink)}
+.top{gap:4px;padding-bottom:18px}
+.sub{font-size:15px;color:var(--ink-2);max-width:68ch;margin:6px 0 0}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;margin-bottom:8px;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
+.secnav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.secnav::-webkit-scrollbar{display:none}
+.secnav a{font:500 14px var(--body);color:var(--ink-2);text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}
+.secnav a:hover{color:var(--ink);background:var(--line)}
+.pagetabs{margin:0;align-self:auto;flex:none}
+.tabpanel{gap:0}
+.sec{display:flex;flex-direction:column;gap:16px;padding:28px 0 36px;border-top:1px solid var(--rule);background:none;border-radius:0;scroll-margin-top:64px}
+.tabpanel>.sec:first-child{border-top:0;padding-top:12px}
+.sec>.cap{align-items:flex-end;gap:10px 20px}
+.sec>.cap .t{flex-direction:column;align-items:flex-start;gap:4px;max-width:70ch}
+.sec>.cap .t .hint,.sec>.cap .t>span{font:400 14px/1.45 var(--body);color:var(--ink-2)}
+.sec>.cap .actions{gap:10px}
+.sheet,.cvfig canvas,.view canvas,.ldfig canvas{background:var(--sheet);border:1px solid var(--rule);border-radius:10px}
+.view.panel{background:none;border:0;padding:0}
+.cvfig .cap.sm{min-height:34px}
+.btn.pri{background:var(--gold);border-color:var(--gold-d);color:var(--on-gold)}
+.btn.pri:hover{background:color-mix(in srgb,var(--gold) 86%,var(--ink))}
+.btn.pri:disabled{background:var(--gold)}
+:root{--focus:color-mix(in srgb,var(--gold) 45%,transparent)}
+.ctl-wrap:focus-within,input.ctl.solo:focus,textarea.ctl:focus{border-color:var(--gold-d)}
+.seg{background:var(--line);border-color:transparent}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--sheet);box-shadow:0 1px 2px rgba(20,30,40,.12),0 0 0 1px var(--rule)}
+.swt input:checked{background:var(--gold-d)}
+.chk:checked{background:var(--ink);border-color:var(--ink)}
+/* tables: one style */
+.ro,.lt{font-size:14px}
+.ro thead th{font:600 12.5px var(--body);color:var(--ink-2);text-align:right;padding:6px 8px;border-bottom:1px solid var(--ink-2)}
+.ro thead th:first-child,.ro thead th.lth{text-align:left}
+.ro th,.ro td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.ro th[scope=row]{font:400 14px var(--body);color:var(--ink-2)}
+.ro td{font:500 14px var(--body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.ro tr.grp th{font:600 13px var(--body);text-transform:none;letter-spacing:0;color:var(--ink);padding:16px 8px 6px;border-bottom:1px solid var(--rule)}
+.ro tbody tr:first-child.grp th{padding-top:8px}
+.lt td{color:var(--ink)}
+.lt td.mx{font-weight:700}
+/* sims: chart left, numbers right */
+@media (min-width:980px){ .simgrid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)} }
+.simgrid>.combo-wrap{order:-1}
+.carviews{gap:24px}
+@media (min-width:980px){ .carviews{grid-template-columns:minmax(0,7fr) minmax(0,5fr)} .ldgrid{grid-template-columns:minmax(0,6fr) minmax(0,6fr)} }
+/* geometry section */
+.designs{gap:32px}
+.dhead{border-top:3px solid var(--axle);padding-top:10px}
+.dtitle h2{font-size:21px}
+.dtitle .tag{font-size:14px;color:var(--ink-2)}
+.design details.setup{background:none;border:0;border-top:1px solid var(--rule);border-radius:0}
+.design details.dsc.lg>summary{padding:12px 0}
+details.dsc.lg>summary .h{font:600 17px var(--display);text-transform:none;letter-spacing:.005em}
+.setup-body{padding:0 0 16px}
+.card{background:var(--sheet);border-color:var(--rule)}
+.card h3{margin-bottom:2px}
+.formbox{padding-left:20px}
+.legend{font-size:13px}
+.note{font-size:13px;color:var(--muted)}
+.tip{border-color:var(--rule);box-shadow:0 6px 18px rgba(20,30,40,.12)}
+.pbbar{background:var(--sheet);border-color:var(--rule)}
+.notes.panel{background:none;border:0;padding:24px 0}
+@media (max-width:620px){
+  .wrap{padding:18px 16px 48px}
+  h1{font-size:25px} h2{font-size:21px}
+  .bar{padding:8px 0}
+  .sec{padding:22px 0 28px}
+  .ro th,.ro td{padding:5px 4px}
+  .ro th[scope=row],.ro td{font-size:13px}
+}
+@media (max-width:760px){
+  .bar{position:static;flex-direction:column;align-items:stretch;gap:8px;background:none;backdrop-filter:none}
+  .bar .pagetabs{display:flex;order:-1}
+  .bar .pagetabs button{flex:1}
+}
+.notes{max-width:none;color:var(--ink);font-size:15px;gap:0;padding-top:12px}
+.notes>.cap{margin-bottom:12px}
+.notes .ngrp{display:grid;grid-template-columns:1fr;gap:6px 32px;padding:16px 0;border-top:1px solid var(--line)}
+.notes .ngrp h3{font:600 17px var(--display);letter-spacing:.005em;margin:0}
+.notes ul{margin:0;padding-left:18px;max-width:80ch;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
+.notes a{color:var(--ink)}
+@media (min-width:900px){ .notes .ngrp{grid-template-columns:200px minmax(0,1fr)} }
+/* cards inside the design inputs: ruled groups, not boxes */
+.design .card{background:none;border:0;border-top:1px solid var(--rule);border-radius:0;padding:12px 0 4px}
+.design .cards{gap:8px 28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Baja A-arm kinematics</h1>
+      <p class="sub">Front and rear double A-arm suspensions, each designed on its own. Fox Float 3 air shocks set the travel. Inches and degrees.</p>
+    </div>
+  </header>
+  <div class="bar">
+    <nav class="secnav" aria-label="Sections">
+      <a href="#sec-car">Whole car</a><a href="#sec-geo">Geometry</a><a href="#sec-travel">Travel curves</a><a href="#sec-sims">Simulations</a><a href="#sec-loads">Link loads</a>
+    </nav>
+    <nav class="seg pagetabs" role="tablist" aria-label="Page sections">
+      <button type="button" role="tab" id="tabBtnDesign" aria-selected="true" aria-controls="tabDesign">Design</button>
+      <button type="button" role="tab" id="tabBtnNotes" aria-selected="false" aria-controls="tabNotes">Assumptions and sources</button>
+    </nav>
+  </div>
+  <div id="tabDesign" role="tabpanel" aria-labelledby="tabBtnDesign" class="tabpanel">
+  <section class="sec car" id="sec-car" aria-label="Whole car">
+    <div class="cap">
+      <div class="t"><h2>Whole car</h2><span class="hint">Both suspensions on one chassis. Move each axle with its slider, or play both.</span></div>
+      <div class="actions">
+        <div class="seg" id="modeAll" role="group" aria-label="Wheel motion">
+          <button type="button" data-mode="heave" aria-pressed="true" title="Left and right wheels move together">Bump</button>
+          <button type="button" data-mode="roll" aria-pressed="false" title="Left and right wheels move opposite each other">Roll</button>
+        </div>
+        <button type="button" class="btn pri icon" id="carPlay" data-icon="play" aria-label="Play" title="Play"></button>
+        <button type="button" class="btn icon" id="carStatic" data-icon="reset" aria-label="Back to ride height" title="Back to ride height"></button>
+      </div>
+    </div>
+    <div class="carviews">
+      <figure class="cvfig">
+        <div class="cap sm">
+          <div class="seg" id="carChips" role="group" aria-label="View">
+            <button type="button" data-cam="iso" aria-pressed="true">Iso</button>
+            <button type="button" data-cam="front" aria-pressed="false">Front</button>
+            <button type="button" data-cam="side" aria-pressed="false">Side</button>
+            <button type="button" data-cam="top" aria-pressed="false">Top</button>
+            <button type="button" data-cam="axis" aria-pressed="false">Roll axis</button>
+          </div>
+          <span class="hint" id="viewHint">Drag to orbit. The dashed line is the roll axis.</span>
+        </div>
+        <canvas class="orbit" id="carCv" role="img" aria-label="Whole car in 3D with roll axis and CG"></canvas>
+        <canvas id="sideCv" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" hidden></canvas>
+        <div class="travels">
+          <div class="rng"><label for="front-travel"><i class="sw" style="background:var(--front)"></i>Front travel</label><input type="range" class="rngi" id="front-travel" min="0" max="1000" step="1" value="300" style="--c:var(--front)"><output id="front-travelOut" for="front-travel"></output></div>
+          <div class="rng"><label for="rear-travel"><i class="sw" style="background:var(--rear)"></i>Rear travel</label><input type="range" class="rngi" id="rear-travel" min="0" max="1000" step="1" value="300" style="--c:var(--rear)"><output id="rear-travelOut" for="rear-travel"></output></div>
+        </div>
+        <div class="pbbar" id="pbBar" hidden>
+          <span class="pbtag" id="pbTag"></span>
+          <button type="button" class="btn pri icon sm" id="pbPlay" data-icon="pause" aria-label="Pause" title="Pause"></button>
+          <input type="range" class="rngi" id="pbRange" min="0" max="1000" step="1" value="0" aria-label="Simulation playback position" style="--c:var(--shock)">
+          <output id="pbOut" for="pbRange"></output>
+          <div class="seg" id="pbSpeed" role="group" aria-label="Playback speed">
+            <button type="button" data-v="0.1" aria-pressed="false">0.1×</button><button type="button" data-v="0.25" aria-pressed="true">0.25×</button><button type="button" data-v="1" aria-pressed="false">1×</button>
+          </div>
+          <button type="button" class="btn icon sm" id="pbExit" data-icon="close" aria-label="Back to designs" title="Back to designs"></button>
+        </div>
+      </figure>
+      <div class="readouts">
+        <div class="tablewrap"><table class="ro" id="roTable" aria-live="polite"></table></div>
+        <details class="dsc vbox">
+          <summary>Vehicle weight and CG</summary>
+          <div class="formbox">
+            <div class="fgrid">
+              <div class="fld"><label class="fld-l" for="vWb">Wheelbase</label><span class="ctl-wrap"><input class="ctl" id="vWb" type="number" step="0.5" min="30" max="120"><span class="unit">in</span></span></div>
+              <div class="fld"><label class="fld-l" for="vW">Weight with driver</label><span class="ctl-wrap"><input class="ctl" id="vW" type="number" step="5" min="200" max="1200"><span class="unit">lb</span></span></div>
+              <div class="fld"><label class="fld-l" for="vCg">CG height</label><span class="ctl-wrap"><input class="ctl" id="vCg" type="number" step="0.5" min="8" max="40"><span class="unit">in</span></span></div>
+              <div class="fld"><label class="fld-l" for="vF">Front weight</label><span class="ctl-wrap"><input class="ctl" id="vF" type="number" step="0.5" min="20" max="70"><span class="unit">%</span></span></div>
+              <div><button type="button" class="btn icon" id="vReset" data-icon="reset" aria-label="Reset vehicle values" title="Reset vehicle values"></button></div>
+            </div>
+            <p class="note">Starting values are estimates from published Baja reports: CG 18 to 25 in high, 40 to 46% of weight on the front. Replace them with your car's measured numbers.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec geo" id="sec-geo" aria-label="Geometry">
+    <div class="cap">
+      <div class="t"><h2>Geometry</h2><span class="hint">Front and rear are separate designs. Each has its front view, an optimizer and the full set of hardpoints.</span></div>
+    </div>
+  <main class="designs">
+    <section class="design" id="front" style="--axle:var(--front)" aria-label="Front suspension design"></section>
+    <section class="design" id="rear" style="--axle:var(--rear)" aria-label="Rear suspension design"></section>
+  </main>
+  </section>
+  <section class="sec combo" id="sec-travel" aria-label="Front and rear kinematics through travel">
+    <div class="cap">
+      <div class="t"><h2>Travel curves</h2><span class="hint">Camber, toe, motion ratio and roll center from full droop to full bump. Drag across a chart to move both suspensions.</span></div>
+      <div class="legend" aria-label="Legend">
+        <span class="lk"><i class="ln" style="background:var(--front)"></i>Front corner</span>
+        <span class="lk"><i class="ln" style="background:var(--rear)"></i>Rear corner</span>
+        <span class="lk"><i class="dt"></i>Current position</span>
+      </div>
+    </div>
+    <div class="combo-wrap"><svg id="comboSvg" role="img" aria-label="Camber, toe, motion ratio and roll center height versus wheel travel, front and rear"></svg><div class="tip" id="comboTip"></div></div>
+  </section>
+  <section class="sec sims" id="sec-sims" aria-label="Simulations">
+    <div class="cap">
+      <div class="t"><h2>Simulations</h2><span class="hint">A drop onto flat ground and a steady turn, using both designs and the vehicle weight and CG.</span></div>
+      <div class="seg" id="simSeg" role="group" aria-label="Simulation">
+        <button type="button" data-sim="drop" aria-pressed="true">Drop</button>
+        <button type="button" data-sim="corner" aria-pressed="false">Cornering</button>
+      </div>
+    </div>
+    <div id="simDrop" class="simbody">
+      <div class="simrow">
+        <div class="fld"><label class="fld-l" for="simH">Drop height</label><span class="ctl-wrap w-s"><input class="ctl" id="simH" type="number" step="0.5" min="0.5" max="8"><span class="unit">ft</span></span></div>
+        <div class="fld"><label class="fld-l" for="simPitch">Nose-up pitch</label><span class="ctl-wrap w-s"><input class="ctl" id="simPitch" type="number" step="1" min="-30" max="30"><span class="unit">°</span></span></div>
+        <button type="button" class="btn pri" id="dropPlay3d" data-icon="play">Play in 3D</button>
+      </div>
+      <div class="simgrid">
+        <div class="tablewrap"><table class="ro" id="dropTable" aria-live="polite"></table></div>
+        <div class="combo-wrap"><svg id="dropSvg" role="img" aria-label="Drop test: wheel travel and chassis load over time"></svg><div class="tip" id="dropTip"></div></div>
+      </div>
+    </div>
+    <div id="simCorner" class="simbody" hidden>
+      <div class="simrow">
+        <div class="fld"><label class="fld-l" for="simR">Turn radius</label><span class="ctl-wrap w-s"><input class="ctl" id="simR" type="number" step="5" min="5" max="500"><span class="unit">ft</span></span></div>
+        <div class="fld"><label class="fld-l" for="simV">Speed</label><span class="ctl-wrap w-s"><input class="ctl" id="simV" type="number" step="1" min="1" max="60"><span class="unit">mph</span></span></div>
+        <div class="fld"><label class="fld-l" for="simMu">Grip (μ)</label><span class="ctl-wrap w-s"><input class="ctl" id="simMu" type="number" step="0.05" min="0.1" max="1.5"></span></div>
+        <div class="fld"><span class="fld-l">Lateral g</span><span class="calc ctl-ro" id="simAyOut"></span></div>
+        <button type="button" class="btn pri" id="cornerPlay3d" data-icon="play">Play in 3D</button>
+      </div>
+      <div class="simgrid">
+        <div class="tablewrap"><table class="ro" id="cornerTable" aria-live="polite"></table></div>
+        <div class="combo-wrap"><svg id="cornerSvg" role="img" aria-label="Cornering: outside tire camber and inside tire load versus speed"></svg><div class="tip" id="cornerTip"></div></div>
+      </div>
+    </div>
+    <details class="dsc simset">
+      <summary>Sim settings</summary>
+      <div class="formbox">
+        <div class="fgrid">
+          <div class="fld"><label class="fld-l" for="simWuF">Front unsprung, per corner</label><span class="ctl-wrap"><input class="ctl" id="simWuF" type="number" step="1"><span class="unit">lb</span></span></div>
+          <div class="fld"><label class="fld-l" for="simWuR">Rear unsprung, per corner</label><span class="ctl-wrap"><input class="ctl" id="simWuR" type="number" step="1"><span class="unit">lb</span></span></div>
+          <div class="fld"><label class="fld-l" for="simKt">Tire rate</label><span class="ctl-wrap"><input class="ctl" id="simKt" type="number" step="10"><span class="unit">lb/in</span></span></div>
+          <div class="fld"><label class="fld-l" for="simProg">Spring progression</label><span class="ctl-wrap"><input class="ctl" id="simProg" type="number" step="0.1"><span class="unit">×</span></span></div>
+          <div class="fld"><label class="fld-l" for="simZc">Compression damping</label><span class="ctl-wrap"><input class="ctl" id="simZc" type="number" step="0.05"><span class="unit">ζ</span></span></div>
+          <div class="fld"><label class="fld-l" for="simZr">Rebound damping</label><span class="ctl-wrap"><input class="ctl" id="simZr" type="number" step="0.05"><span class="unit">ζ</span></span></div>
+          <div><button type="button" class="btn icon" id="simReset" data-icon="reset" aria-label="Reset sim settings" title="Reset sim settings"></button></div>
+        </div>
+        <p class="note">Progression is the shock's spring force at full stroke compared with a straight line through its ride-height force. Damping is given as a ratio (ζ) of critical damping at ride height. All six are estimates; replace them with shock dyno and scale data when you have it.</p>
+        <div class="derived" id="simDerived"></div>
+      </div>
+    </details>
+    <p class="msg" id="simMsg" aria-live="polite"></p>
+  </section>
+  <section class="sec loads" id="sec-loads" aria-label="Link loads">
+    <div class="cap">
+      <div class="t"><h2>Link loads</h2><span class="hint">Forces at every joint of the left corner, in lb, from static equilibrium. Plus is tension, minus is compression.</span></div>
+      <div class="actions ldctl">
+        <div class="seg" id="ldCase" role="group" aria-label="Load case">
+          <button type="button" data-c="0" aria-pressed="false">Static</button><button type="button" data-c="1" aria-pressed="true">Drop</button><button type="button" data-c="2" aria-pressed="false">Corner</button><button type="button" data-c="3" aria-pressed="false">Brake</button>
+        </div>
+        <div class="seg" id="ldAxle" role="group" aria-label="Corner">
+          <button type="button" data-a="front" aria-pressed="true">Front</button><button type="button" data-a="rear" aria-pressed="false">Rear</button>
+        </div>
+        <div class="fld"><label class="fld-l" for="ldBrake">Braking</label><span class="ctl-wrap w-s"><input class="ctl" id="ldBrake" type="number" step="0.05" min="0.05" max="2"><span class="unit">g</span></span></div>
+      </div>
+    </div>
+    <div class="ldgrid">
+      <figure class="ldfig">
+        <canvas class="orbit" id="ldCv" role="img" aria-label="Left corner with numbered links, force arrows and tire force"></canvas>
+        <div class="legend ldleg" aria-label="Diagram key">
+          <span class="lk"><i class="ln" style="background:var(--ten);height:3px"></i>tension (+)</span>
+          <span class="lk"><i class="ln" style="background:var(--com);height:3px"></i>compression (−)</span>
+          <span class="lk"><i class="dt2"></i>joint load</span>
+          <span class="lk"><i class="arr"></i>force on frame or upright</span>
+        </div>
+        <p class="note" id="ldCap">Hover or tap a number, or a table row, to see where that load acts. Drag to orbit.</p>
+      </figure>
+      <div>
+        <div class="tablewrap"><table class="ro lt" id="loadTable" aria-live="polite"></table></div>
+        <p class="note ldnote">Fx forward, Fy outboard, Fz up. Components are the force on the frame at chassis mounts and on the upright at ball joints. For ball joints and pivots, F is the size of the load.</p>
+      </div>
+    </div>
+  </section>
+
+
+  </div>
+  <div id="tabNotes" role="tabpanel" aria-labelledby="tabBtnNotes" class="tabpanel" hidden>
+  <section class="sec notes" aria-label="Assumptions and sources">
+    <div class="cap"><div class="t"><h2>Assumptions and sources</h2><span class="hint">What each part of the Design tab assumes, and where the numbers come from.</span></div></div>
+    <div class="ngrp"><h3>Whole car</h3><ul>
+      <li>The whole-car view places the rear axle line at the origin and the front axle one wheelbase ahead (62 in by default, editable). Frame rails between the axles are schematic. The roll axis joins the front and rear roll centers at each design's current travel; the roll moment arm is the CG height minus the roll axis height directly under the CG.</li>
+      <li>CG height from Baja reports: University of Akron targeted an 18 in CG and measured 23 in (2014) and 18.5 in (2015) (<a href="https://core.ac.uk/download/232670538.pdf">Akron 2015 powertrain report</a>); another team measured 25.3 in with 54.3% rear bias on a 60 in wheelbase (<a href="https://www.scribd.com/doc/229366111/dr2">Design Review #2</a>). Teams commonly target 40/60 to 45/55 front/rear (<a href="https://www.nmt.edu/academics/mecheng/dc_posters_fall2020/baja_fall2020.pdf">NMT</a>, <a href="https://www.gcc.edu/Portals/0/SAE_Baja_Car_2016-17.pdf">GCC</a>).</li>
+    </ul></div>
+    <div class="ngrp"><h3>Geometry</h3><ul>
+      <li>Each design has its own hardpoints, shock, tire and travel. Changing one never changes the other.</li>
+      <li>Starting hardpoints are a representative Baja layout, not a specific team's car: 55 in front and 54 in rear track (center to center), 23 in tires, about 10 to 11 in of ground clearance at the lower pivots. Each design's overall width is checked against the Baja SAE 64 in limit, with wheels straight at static ride height.</li>
+      <li>Rigid links and spherical joints, no compliance. Front steering is a rack moving the inner tie rod ends sideways; the rear uses a fixed toe link. Camber is the wheel plane's lean in front view (− = top in). Toe is the wheel's heading in plan view (+ = toe-in). Motion ratio is shock length change divided by wheel travel.</li>
+      <li>Width rule: <a href="https://www.bajasae.net/content/BSAE_TechSheet_1-12-2017_RevA.pdf">Baja SAE tech sheet B1.1.2</a>.</li>
+    </ul></div>
+    <div class="ngrp"><h3>Shocks</h3><ul>
+      <li>Front default shock: Fox Factory Float 3 Evol R, 16.5 in extended, 11.8 in compressed, 4.7 in travel (<a href="https://ridefox.com/products/factory-series-1-5-float-3-evol-r-shock-pair">Fox 830-19-301</a>). Rear default: Float 3 Evol R at 18.24 in extended, 12.9 in compressed, 5.35 in travel (<a href="https://shop.motoneiges.ca/collections/vendors/products/fox-atv-shocks-float-3-evol-r-shocks">YFZ450R front fitment</a>). Other presets: 15.6 × 4.3 in (<a href="https://au.ridefox.com/products/factory-series-1-5-float-3-evol-r-shock-pair-58d1405d">830-19-111</a>) and Float 3 Evol RC2 at 20.06 × 5.65 in (<a href="https://www.autobarn.net/products/fox-powersports-fox-factory-race-series-float-3-evol-rc2-20-06-5-65-t14-779573">830-24-003</a>).</li>
+      <li>The hatched end of each shock gauge marks the last 25% of stroke, where the Float 3's secondary piston enters the bottom-out cup.</li>
+    </ul></div>
+    <div class="ngrp"><h3>Optimizer</h3><ul>
+      <li>The optimizer runs a Nelder-Mead search over the hardpoints you allow, scoring the squared miss on each target (tolerances: 1° for camber, 0.5 in for roll center, 0.3 in for travel), then grid-searches the inner tie rod or toe link end for the least toe swing. It is a starting point for CAD, not a final answer: check clearances and part strength after every run.</li>
+    </ul></div>
+    <div class="ngrp"><h3>Travel curves</h3><ul>
+      <li>The x axis is wheel-center travel from ride height (+ is bump), from full shock extension to full compression, with both wheels moving together.</li>
+    </ul></div>
+    <div class="ngrp"><h3>Simulations</h3><ul>
+      <li>Drop: the car falls with the suspension fully extended and lands on flat ground; time starts at touchdown and runs 1.2 s. Model: a pitch-plane half-car model (body heave and pitch, front and rear axle masses, tires as one-sided springs) stepped every 0.1 ms. Each shock is a progressive air spring set to hold the car at its design sag, a digressive compression and near-linear rebound damper, extra damping in the last 25% of stroke for the bottom-out cup, and a hard stop at full stroke. Pitch inertia assumes a dynamic index of 1. Tire rate defaults to 200 lb/in, the top of the 160 to 200 lb/in an ATV tire patent gives (<a href="https://patents.justia.com/patent/5879482">US 5,879,482</a>).</li>
+      <li>Cornering: a steady right turn at the set radius, with speed swept from standstill to the value set; grip doesn't limit the sweep, and the sweep stops if an inside wheel lifts. Model: quasi-static roll. Lateral acceleration comes from speed and turn radius as v² ÷ (g × R). The sliding speed uses the grip coefficient you enter (μ, an estimate for dirt), and the rigid rollover speed uses track ÷ (2 × CG height). Each axle's spring forces come from the same air spring model and that design's kinematics; lateral load transfer is split into the part carried through the links (roll center) and the part through the springs. Camber to the ground adds body roll to the design's camber at that wheel travel.</li>
+    </ul></div>
+    <div class="ngrp"><h3>Link loads</h3><ul>
+      <li>The upright and wheel are one rigid body. The arm without the shock is two two-force legs; with the tie rod (or toe link) and the three ball-joint force components of the shock-carrying arm, that is six unknowns, solved from six equilibrium equations as a 6×6 matrix (A·f = −F). The shock-carrying arm is then solved on its own: the moment about its pivot axis gives the shock force, and the rest gives the two pivot loads, with the load along the pivot axis split evenly. Loads are quasi-static: the unsprung weight hangs at the wheel center, unsprung inertia is ignored, and brakes are taken as outboard so the braking force acts at the contact patch. Signs: + is tension and − is compression for the shock, arm legs and tie rod; ball-joint and pivot loads are sizes. Fx, Fy and Fz are the force each part puts on the frame at chassis mounts, or on the upright at ball joints, for the left corner with x forward, y outboard and z up (flip Fy for the right corner). Load cases: static (1 g), drop (the drop sim's peak tire load at its max travel), corner (the outside tire at the end of the cornering sweep, with side force = tire load × lateral g) and braking at the set deceleration with load transfer to the front.</li>
+    </ul></div>
+  </section>
+  </div>
+</div>
+
+<script>
+/*__KIN__*/
+</script>
+<script>
+(function(){
+'use strict';
+const K = window.Kin;
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+const AXES = ['front','rear'];
+const NAME = { front:'Front', rear:'Rear' };
+
+function fmt(v, d, sign){
+  if (v === null || !isFinite(v)) return '–';
+  const p = Math.pow(10, d);
+  let r = Math.round(v*p)/p;
+  if (Object.is(r, -0) || Math.abs(r) < 0.5/p) r = 0;
+  const s = Math.abs(r).toFixed(d);
+  if (r < 0) return '−' + s;
+  return (sign && r > 0 ? '+' : '') + s;
+}
+
+const SHOCKS = {
+  'f3-156':  { label:'Float 3 Evol R, 15.6 × 4.3 in', ext:15.6, stroke:4.3 },
+  'f3-165':  { label:'Float 3 Evol R, 16.5 × 4.7 in', ext:16.5, stroke:4.7 },
+  'f3-1824': { label:'Float 3 Evol R, 18.24 × 5.35 in', ext:18.24, stroke:5.35 },
+  'f3rc2':   { label:'Float 3 Evol RC2, 20.06 × 5.65 in', ext:20.06, stroke:5.65 },
+  'custom':  { label:'Custom length and stroke' }
+};
+
+const DEFAULTS = {
+  front: {
+    pts: {
+      lcaF:[5,6.5,11], lcaR:[-5,6.5,11], ucaF:[4,9,18.1], ucaR:[-4,9,18.1],
+      lbj:[0,24.6,8], ubj:[-0.95,23,17], tri:[-3.5,7.5,14.2], tro:[-3.5,23.4,12.2],
+      shkL:[-1.5,16,9.8], shkU:[-1.5,10,23.65]
+    },
+    wc:[0,27.5,11.5], tireDia:23, tireW:7, rimDia:10, staticCamber:-1, staticToe:0,
+    shockId:'f3-165', shock:{ext:16.5, stroke:4.7}, shockOn:'lower', sagTarget:30
+  },
+  rear: {
+    pts: {
+      lcaF:[5,7,10.2], lcaR:[-5,7,10.2], ucaF:[4.5,9.5,17.9], ucaR:[-4.5,9.5,17.9],
+      lbj:[0,23.6,7.8], ubj:[0,22.6,16.8], tri:[-4.5,8.4,14.05], tro:[-4.5,22.9,12.4],
+      shkL:[3.5,15,9.6], shkU:[3.5,10.5,25.62]
+    },
+    wc:[0,27,11.5], tireDia:23, tireW:8, rimDia:10, staticCamber:-1, staticToe:0.5,
+    shockId:'f3-1824', shock:{ext:18.24, stroke:5.35}, shockOn:'lower', sagTarget:30
+  }
+};
+
+const STORE = 'baja-aarm-kin-v1';
+let GEO = clone(DEFAULTS);
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && saved.front && saved.rear && saved.front.pts && saved.rear.pts) GEO = saved;
+} catch(e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(GEO)); } catch(e) {} }
+
+// ---------- helpers ----------
+const mir = (p) => [p[0], -p[1], p[2]];
+function tireRect(wc, axis, D, W){
+  let uy = axis[1], uz = axis[2]; const l = Math.hypot(uy,uz) || 1; uy/=l; uz/=l;
+  const vy = -uz, vz = uy, c = [wc[1], wc[2]];
+  const P = (a,b) => [c[0] + a*W/2*uy + b*D/2*vy, c[1] + a*W/2*uz + b*D/2*vz];
+  return [P(1,1), P(1,-1), P(-1,-1), P(-1,1)];
+}
+function viewBounds(g, pts){
+  let yMax = 0, zMin = 0, zMax = 0;
+  pts.forEach(s => {
+    tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach(c => { yMax = Math.max(yMax, Math.abs(c[0])); zMax = Math.max(zMax, c[1]); zMin = Math.min(zMin, c[1]); });
+    zMin = Math.min(zMin, s.cp[2]);
+  });
+  zMax = Math.max(zMax, g.pts.shkU[2], g.pts.ucaF[2], g.pts.ucaR[2]);
+  return { yMax: yMax + 1.5, zMin: zMin - 1.5, zMax: zMax + 1.5 };
+}
+function intersect2(p1,p2,p3,p4){
+  const d1=[p2[0]-p1[0],p2[1]-p1[1]], d2=[p4[0]-p3[0],p4[1]-p3[1]];
+  const den = d1[0]*d2[1]-d1[1]*d2[0];
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((p3[0]-p1[0])*d2[1]-(p3[1]-p1[1])*d2[0])/den;
+  return [p1[0]+t*d1[0], p1[1]+t*d1[1]];
+}
+function frontIC(s){
+  const lIn = [(s.lcaF[1]+s.lcaR[1])/2, (s.lcaF[2]+s.lcaR[2])/2];
+  const uIn = [(s.ucaF[1]+s.ucaR[1])/2, (s.ucaF[2]+s.ucaR[2])/2];
+  return intersect2(lIn, [s.lbj[1], s.lbj[2]], uIn, [s.ubj[1], s.ubj[2]]);
+}
+function mirrorState(s){
+  const o = {};
+  for (const k of ['lbj','ubj','tro','tri','wc','shkL','shkU','cp','lcaF','lcaR','ucaF','ucaR']) o[k] = mir(s[k]);
+  o.axis = [s.axis[0], -s.axis[1], s.axis[2]];
+  o.camber = s.camber; o.toe = s.toe; o.shockLen = s.shockLen; o.travel = s.travel; o.theta = s.theta;
+  return o;
+}
+function rollCenter(L, R){
+  const icL = frontIC(L), icR = frontIC(R);
+  if (!icL || !icR) return null;
+  return { icL, icR, rc: intersect2([L.cp[1],L.cp[2]], icL, [R.cp[1],R.cp[2]], icR) };
+}
+function interp(series, x){
+  if (!series.length || x < series[0][0] || x > series[series.length-1][0]) return null;
+  for (let i=1;i<series.length;i++) if (series[i][0] >= x){ const a=series[i-1], b=series[i], u=(x-a[0])/((b[0]-a[0])||1); return a[1]+u*(b[1]-a[1]); }
+  return null;
+}
+function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function palette(ax){
+  const o = {}; ['bg','surface','ink','ink-2','muted','line','axis','frame','front','rear','shock','shaft','tire','good','warn','crit','ten','com','field'].forEach(n => o[n] = cssv('--'+n));
+  o.axle = o[ax]; return o;
+}
+function alpha(hex, a){
+  if (!hex || hex[0] !== '#') return hex;
+  let h = hex.slice(1); if (h.length===3) h = h.split('').map(c=>c+c).join('');
+  const n = parseInt(h,16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+function fitCanvas(cv, ratio, mobileRatio){
+  const w = cv.clientWidth || cv.parentElement.clientWidth;
+  const r = w < 520 ? Math.max(ratio, mobileRatio || ratio) : ratio;
+  const h = Math.max(180, Math.min(460, Math.round(w*r)));
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); cv.style.height = h+'px'; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w, h };
+}
+const FONT = '12px "IBM Plex Sans", system-ui, sans-serif';
+
+// ---------- per-design model ----------
+const model = {};
+function rebuild(d){
+  const g = GEO[d.ax];
+  const S = K.prepare(g);
+  const sw = K.sweep(S, d.rack, 121);
+  let tMin=Infinity, tMax=-Infinity;
+  sw.pts.forEach(p => { tMin=Math.min(tMin,p.toe); tMax=Math.max(tMax,p.toe); const rc = rollCenter(p, mirrorState(p)); p.rch = rc && rc.rc ? rc.rc[1] : NaN; });
+  model[d.ax] = { S, sw, toeRange: tMax - tMin, bounds: viewBounds(g, sw.pts) };
+  if (d.f === null || !isFinite(d.f)) d.f = staticFrac(d);
+}
+function staticFrac(d){ const lim = model[d.ax].sw.lim, span = lim.bump.theta - lim.droop.theta; return span > 1e-9 ? -lim.droop.theta/span : 0.5; }
+function thetaFromF(d, f){ const lim = model[d.ax].sw.lim; return lim.droop.theta + (lim.bump.theta - lim.droop.theta)*f; }
+function fFromTheta(d, th){ const lim = model[d.ax].sw.lim, span = lim.bump.theta - lim.droop.theta; return span > 1e-9 ? (th - lim.droop.theta)/span : 0.5; }
+function thetaForTravel(ax, t){
+  const p = model[ax].sw.pts;
+  if (t <= p[0].travel) return p[0].theta;
+  if (t >= p[p.length-1].travel) return p[p.length-1].theta;
+  for (let i=1;i<p.length;i++) if (p[i].travel >= t){ const a=p[i-1], b=p[i], u=(t-a.travel)/(b.travel-a.travel); return a.theta + u*(b.theta-a.theta); }
+  return 0;
+}
+function current(d){
+  const M = model[d.ax];
+  const th = thetaFromF(d, d.f), z0 = M.sw.s0.wc[2];
+  const L = K.solve(M.S, th, d.rack); L.travel = L.wc[2] - z0;
+  const thR = MODE === 'roll' ? thetaForTravel(d.ax, -L.travel) : th;
+  const Rraw = K.solve(M.S, thR, -d.rack); Rraw.travel = Rraw.wc[2] - z0;
+  return { L, R: mirrorState(Rraw), Rraw };
+}
+const corner0 = (ax) => K.solve(model[ax].S, 0, 0);
+
+// ---------- template ----------
+function template(ax){
+  const id = (n) => `${ax}-${n}`;
+  const F = (n, label, unit, attrs) => `<div class="fld"><label class="fld-l" for="${id(n)}">${label}</label><span class="ctl-wrap"><input class="ctl" id="${id(n)}" data-r="${n}" type="number" ${attrs}>${unit ? `<span class="unit">${unit}</span>` : ''}</span></div>`;
+  const fr = ax === 'front';
+  return `
+  <div class="dhead">
+    <div class="dtitle"><h2>${NAME[ax]} suspension</h2><span class="tag">Double A-arm with ${fr ? 'rack steering' : 'a fixed toe link'}</span></div>
+  </div>
+  <div class="views">
+    <figure class="panel view">
+      <div class="cap">
+        <div class="t"><h3>Front view</h3></div>
+        <label class="swt"><input type="checkbox" role="switch" data-r="rc" id="${id('rc')}" checked><span>Roll center</span></label>
+      </div>
+      <canvas data-r="fv" role="img" aria-label="${NAME[ax]} suspension, front view of both corners"></canvas>
+    </figure>
+  </div>
+  <details class="panel setup optbox dsc lg" data-r="optBox">
+    <summary><span><span class="h">${NAME[ax]} optimizer</span><span class="hint">Moves hardpoints to hit your targets</span></span></summary>
+    <div class="setup-body">
+      <div class="optgrid">
+        <div>
+          <h3 style="margin-bottom:6px">Targets</h3>
+          <div class="tablewrap"><table class="optt" data-r="optT"></table></div>
+        </div>
+        <div>
+          <h3 style="margin-bottom:6px">Hardpoints it may move</h3>
+          <div class="tablewrap"><table class="optt" data-r="optV"></table></div>
+          <p class="note" style="margin-top:6px">Ball joints, wheel center, track and sag stay fixed; the shock's upper eye moves to hold sag. Bump steer is fixed last by moving the inner ${fr ? 'tie rod' : 'toe link'} end. Runs with the wheels straight ahead.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn pri" data-r="optRun">Run optimizer</button>
+        <button type="button" class="btn" data-r="optUndo" disabled>Undo</button>
+        <span class="msg" data-r="optMsg" aria-live="polite"></span>
+      </div>
+    </div>
+  </details>
+  <details class="panel setup dsc lg" data-r="setup">
+    <summary><span><span class="h">${NAME[ax]} design inputs</span><span class="hint">Shock, wheel, ${fr ? 'steering' : 'toe link'}, hardpoints</span></span></summary>
+    <div class="setup-body">
+      <div class="cards">
+        <div class="card">
+          <h3>Shock</h3>
+          <div class="fld"><label class="fld-l" for="${id('shockSel')}">Model</label><span class="ctl-wrap sel"><select class="ctl" id="${id('shockSel')}" data-r="shockSel"></select></span></div>
+          <div class="fgrid">
+            ${F('shExt','Extended length','in','step="0.01"')}
+            ${F('shStroke','Stroke','in','step="0.01"')}
+            <div class="fld"><label class="fld-l" for="${id('shOn')}">Lower eye on</label><span class="ctl-wrap sel"><select class="ctl" id="${id('shOn')}" data-r="shOn"><option value="lower">Lower arm</option><option value="upper">Upper arm</option></select></span></div>
+            ${F('sagT','Sag target','%','step="1" min="5" max="60"')}
+          </div>
+          <div><button type="button" class="btn sm" data-r="fit">Move upper eye to hit sag</button></div>
+          <p class="msg" data-r="shockMsg"></p>
+        </div>
+        <div class="card">
+          <h3>Wheel</h3>
+          <div class="fgrid">
+            ${F('tDia','Tire diameter','in','step="0.5"')}
+            ${F('tW','Tire width','in','step="0.5"')}
+            ${F('rDia','Rim diameter','in','step="1"')}
+            ${F('sCam','Static camber','°','step="0.1"')}
+            ${F('sToe','Static toe, + in','°','step="0.05"')}
+          </div>
+        </div>
+        <div class="card">
+          <h3>${fr ? 'Steering' : 'Toe link'}</h3>
+          ${fr ? `<div class="rng"><label for="${id('rackR')}">Rack travel</label><input type="range" class="rngi" id="${id('rackR')}" data-r="rackR" min="-200" max="200" step="1" value="0"><output data-r="rackOut" for="${id('rackR')}">0.00 in</output></div>
+          <p class="note">+ moves the rack toward the car's left, which steers right with this rear-steer layout.</p>`
+          : `<p class="note">The toe link's inner end is fixed to the frame, so its position alone sets how toe changes with travel.</p>`}
+          <div><button type="button" class="btn sm" data-r="bump">${fr ? 'Minimize bump steer' : 'Minimize toe change'}</button></div>
+          <p class="msg" data-r="bumpMsg"></p>
+        </div>
+      </div>
+      <div><h3 style="margin-bottom:6px">Derived at ride height</h3><div class="derived" data-r="derived"></div></div>
+      <div>
+        <h3 style="margin-bottom:4px">Hardpoints, left corner</h3>
+        <p class="note" style="margin-bottom:8px">X forward, Y outboard from centerline, Z up from ground at ride height. Origin on this axle's centerline. The right corner mirrors these.</p>
+        <div class="tablewrap"><table class="hp" data-r="hp"></table></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn icon sm" data-r="reset" data-icon="reset" aria-label="Reset ${ax} design" title="Reset ${ax} design"></button>
+        <button type="button" class="btn sm" data-r="copyJson">Copy setup JSON</button>
+        <button type="button" class="btn sm" data-r="copyCsv">Copy sweep CSV</button>
+        <span class="msg" data-r="copyMsg"></span>
+      </div>
+      <details class="dsc" data-r="loadBox">
+        <summary>Load setup JSON</summary>
+        <div class="formbox">
+          <textarea class="ctl" data-r="loadTxt" placeholder='Paste JSON copied from "Copy setup JSON"' aria-label="${NAME[ax]} setup JSON"></textarea>
+          <div class="actions"><button type="button" class="btn sm" data-r="load">Load into ${ax} design</button><span class="msg" data-r="loadMsg"></span></div>
+        </div>
+      </details>
+      <details class="dsc">
+        <summary>Sweep table</summary>
+        <div class="tablewrap"><table class="num" data-r="sweep"></table></div>
+      </details>
+    </div>
+  </details>`;
+}
+
+// ---------- front view ----------
+function drawFront(d, cur, C){
+  // one scale and canvas height for both designs, so front and rear compare directly
+  const Bs = ['front','rear'].map(a => model[a] && model[a].bounds).filter(Boolean);
+  const B = { yMax: Math.max(...Bs.map(b => b.yMax)), zMin: Math.min(...Bs.map(b => b.zMin)), zMax: Math.max(...Bs.map(b => b.zMax)) }, g = GEO[d.ax];
+  const fit = Math.max(0.5, Math.min(0.75, (B.zMax - B.zMin)/(2*B.yMax) + 0.1));
+  const { ctx, w, h } = fitCanvas(d.q('fv'), fit, fit + 0.06);
+  ctx.clearRect(0,0,w,h);
+  const pad = 14;
+  const sc = Math.min((w-2*pad)/(2*B.yMax), (h-2*pad-14)/(B.zMax-B.zMin));
+  const ox = w/2, oy = h - pad - 14 - (-B.zMin)*sc;
+  const P = (p) => [ox + p[1]*sc, oy - p[2]*sc];
+  const Q = (yz) => [ox + yz[0]*sc, oy - yz[1]*sc];
+  const line = (a,b,col,wd,dash) => { ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.strokeStyle=col; ctx.lineWidth=wd; ctx.setLineDash(dash||[]); ctx.lineCap='round'; ctx.stroke(); ctx.setLineDash([]); };
+  const dot = (a,r,col) => { ctx.beginPath(); ctx.arc(a[0],a[1],r+2,0,7); ctx.fillStyle=C.surface; ctx.fill(); ctx.beginPath(); ctx.arc(a[0],a[1],r,0,7); ctx.fillStyle=col; ctx.fill(); };
+  line(Q([0,B.zMin+0.5]), Q([0,B.zMax-0.5]), C.line, 1, [4,4]);
+  const sides = [cur.L, cur.R];
+  sides.forEach(s => {
+    const y = s.cp[1], z = s.cp[2], half = g.tireW/2 + 3.5;
+    line(Q([y-half, z]), Q([y+half, z]), C['ink-2'], 1.5);
+    ctx.save(); ctx.strokeStyle = C.axis; ctx.lineWidth = 1;
+    for (let k=-half; k<half; k+=1.4){ const a = Q([y+k, z]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0]-5, a[1]+6); ctx.stroke(); }
+    ctx.restore();
+  });
+  const Lp = g.pts, fw = Math.max(3, sc*0.9);
+  const ins = (side) => {
+    const m = side < 0 ? mir : (p)=>p;
+    return { lo: m([0,(Lp.lcaF[1]+Lp.lcaR[1])/2,(Lp.lcaF[2]+Lp.lcaR[2])/2]), up: m([0,(Lp.ucaF[1]+Lp.ucaR[1])/2,(Lp.ucaF[2]+Lp.ucaR[2])/2]), sh: m(Lp.shkU) };
+  };
+  const iL = ins(1), iR = ins(-1);
+  [[iL.lo,iR.lo],[iL.lo,iL.up],[iR.lo,iR.up],[iL.up,iL.sh],[iR.up,iR.sh],[iL.sh,iR.sh],[iL.up,iR.up]].forEach(([a,b]) => line(P(a),P(b),C.frame,fw));
+  sides.forEach(s => {
+    const r = tireRect(s.wc, s.axis, g.tireDia, g.tireW).map(Q);
+    ctx.beginPath(); r.forEach((c,i)=> i?ctx.lineTo(c[0],c[1]):ctx.moveTo(c[0],c[1])); ctx.closePath();
+    ctx.fillStyle = alpha(C.tire, 0.10); ctx.fill(); ctx.strokeStyle = alpha(C.tire, 0.55); ctx.lineWidth = 1.5; ctx.lineJoin='round'; ctx.stroke();
+    const rr = tireRect(s.wc, s.axis, g.rimDia, g.tireW*0.78).map(Q);
+    ctx.beginPath(); rr.forEach((c,i)=> i?ctx.lineTo(c[0],c[1]):ctx.moveTo(c[0],c[1])); ctx.closePath();
+    ctx.strokeStyle = alpha(C.tire, 0.35); ctx.lineWidth = 1; ctx.stroke();
+  });
+  if (d.showRC){
+    const rc = rollCenter(cur.L, cur.R);
+    if (rc){
+      [[cur.L, rc.icL],[cur.R, rc.icR]].forEach(([s, ic]) => {
+        line(Q([s.lbj[1],s.lbj[2]]), Q(ic), alpha(C.muted,0.7), 1, [3,4]);
+        line(Q([s.ubj[1],s.ubj[2]]), Q(ic), alpha(C.muted,0.7), 1, [3,4]);
+        line(Q([s.cp[1],s.cp[2]]), Q(ic), alpha(C.axle,0.65), 1, [5,4]);
+      });
+      if (rc.rc){
+        const p = Q(rc.rc);
+        if (p[0]>0 && p[0]<w && p[1]>0 && p[1]<h){
+          ctx.beginPath(); ctx.moveTo(p[0]-7,p[1]); ctx.lineTo(p[0]+7,p[1]); ctx.moveTo(p[0],p[1]-7); ctx.lineTo(p[0],p[1]+7);
+          ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+          dot(p, 3.5, C.axle);
+          ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign='left'; ctx.textBaseline='middle';
+          ctx.fillText('RC ' + fmt(rc.rc[1],1) + ' in', p[0]+10, p[1]-8);
+        }
+      }
+    }
+  }
+  sides.forEach(s => {
+    const aw = Math.max(2.5, sc*0.45);
+    line(P(s.lcaF), P(s.lbj), C.ink, aw); line(P(s.lcaR), P(s.lbj), C.ink, aw);
+    line(P(s.ucaF), P(s.ubj), C.ink, aw); line(P(s.ucaR), P(s.ubj), C.ink, aw);
+    line(P(s.tri), P(s.tro), C['ink-2'], Math.max(1.5, sc*0.28));
+    const kpMid = [(s.lbj[0]+s.ubj[0])/2,(s.lbj[1]+s.ubj[1])/2,(s.lbj[2]+s.ubj[2])/2];
+    const a=P(s.lbj), b=P(s.ubj), c=P(s.tro), m=P(s.wc);
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(m[0],m[1]); ctx.closePath();
+    ctx.fillStyle = alpha(C.axle, 0.22); ctx.fill();
+    line(a, b, C.axle, Math.max(3, sc*0.6)); line(P(kpMid), m, C.axle, Math.max(2.5, sc*0.45));
+    line(c, P([s.tro[0], (s.lbj[1]+s.ubj[1])/2, s.tro[2]]), C.axle, 1.5);
+    drawShock2D(ctx, P(s.shkU), P(s.shkL), s.shockLen, g, sc, C);
+    [s.lbj, s.ubj, s.tro].forEach(p => dot(P(p), 3.2, C.ink));
+    [s.lcaF, s.ucaF, s.tri].forEach(p => dot(P(p), 2.6, C['ink-2']));
+    dot(m, 3, C.axle);
+  });
+  ctx.font = '600 12px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
+  ctx.textAlign = 'right'; ctx.fillText('Left', w - 8, 8);
+  ctx.textAlign = 'left'; ctx.fillText('Right', 8, 8);
+  const sb0 = [8, h - 10], sb1 = [8 + 12*sc, h - 10];
+  line(sb0, sb1, C['ink-2'], 1.5); line([sb0[0], sb0[1]-4],[sb0[0], sb0[1]+2], C['ink-2'],1.5); line([sb1[0], sb1[1]-4],[sb1[0], sb1[1]+2], C['ink-2'],1.5);
+  ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('12 in', sb1[0] + 6, h - 4);
+}
+function drawShock2D(ctx, top, bot, curLen, g, sc, C){
+  const comp = g.shock.ext - g.shock.stroke, bodyLen = Math.max(1, comp - 1.4);
+  const dx = bot[0]-top[0], dy = bot[1]-top[1];
+  const frac = Math.min(1, bodyLen / Math.max(curLen, 1e-6));
+  const mid = [top[0] + dx*frac, top[1] + dy*frac];
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(mid[0],mid[1]); ctx.lineTo(bot[0],bot[1]); ctx.strokeStyle = C.shaft; ctx.lineWidth = Math.max(2, sc*0.32); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(top[0],top[1]); ctx.lineTo(mid[0],mid[1]); ctx.strokeStyle = C.shock; ctx.lineWidth = Math.max(5, sc*1.0); ctx.stroke();
+  [top, bot].forEach(p => { ctx.beginPath(); ctx.arc(p[0],p[1],4.5,0,7); ctx.fillStyle = C.surface; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.shock; ctx.stroke(); });
+}
+
+// ---------- 3D view (shared renderer for one axle or the whole car) ----------
+const CAMS = { iso:{yaw:-38, pitch:24}, front:{yaw:0, pitch:4}, side:{yaw:-90, pitch:4}, top:{yaw:0, pitch:89} };
+function renderScene(cv, cam, items, C, ratio, mobileRatio, opts){
+  const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
+  ctx.clearRect(0,0,w,h);
+  let yMax=0, zMin=Infinity, zMax=-Infinity, xMin=Infinity, xMax=-Infinity;
+  items.forEach(it => { const B = model[it.d.ax].bounds; yMax=Math.max(yMax,B.yMax); zMin=Math.min(zMin,B.zMin); zMax=Math.max(zMax,B.zMax); xMin=Math.min(xMin,it.xo-11); xMax=Math.max(xMax,it.xo+11); });
+  if (opts && opts.zExtra) zMax += opts.zExtra;
+  const XF = (opts && opts.xf) || ((p) => p);
+  const xc = (xMin+xMax)/2, zc = (zMin+zMax)/2;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const raw = (p) => { const x=p[0]-xc, y=p[1], z=p[2]-zc; const qx = x*cy - y*sy, qy = x*sy + y*cy; return [qy, z*cp - qx*sp, qx*cp + z*sp]; };
+  const corners = [];
+  for (const x of [xMin, xMax]) for (const y of [-yMax, yMax]) for (const z of [zMin, zMax]) corners.push(raw([x,y,z]));
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  corners.forEach(c => { minX=Math.min(minX,c[0]); maxX=Math.max(maxX,c[0]); minY=Math.min(minY,c[1]); maxY=Math.max(maxY,c[1]); });
+  const pad = 8, sc = Math.min((w-2*pad)/(maxX-minX), (h-2*pad)/(maxY-minY));
+  const ox = w/2 - (minX+maxX)/2*sc, oy = h/2 + (minY+maxY)/2*sc;
+  const Pw = (p) => { const r = raw(p); return [ox + r[0]*sc, oy - r[1]*sc, r[2]]; };
+  const P = (p) => Pw(XF(p));
+  const prims = [];
+  const addLine = (a,b,col,wd,bias) => { const A=P(a), Bp=P(b); prims.push({t:'l', pts:[A,Bp], col, wd, d:(A[2]+Bp[2])/2 + (bias||0)}); };
+  const addPoly = (arr,fill,stroke,wd,bias) => { const pts = arr.map(P); prims.push({t:'p', pts, fill, stroke, wd, d: pts.reduce((s,p)=>s+p[2],0)/pts.length + (bias||0)}); };
+  const addRing = (arr,col,wd,bias) => { const pts = arr.map(P); prims.push({t:'r', pts, col, wd, d: pts.reduce((q,p)=>q+p[2],0)/pts.length + bias}); };
+  const addDot = (a,r,col) => { const A=P(a); prims.push({t:'d', pts:[A], r, col, d:A[2]+0.3}); };
+  // ground grid
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line;
+  const gx0 = Math.floor((xMin-6)/6)*6, gx1 = Math.ceil((xMax+6)/6)*6;
+  for (let x=gx0; x<=gx1; x+=6) { const a=Pw([x,-yMax,0]), b=Pw([x,yMax,0]); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+  for (let y=-Math.floor(yMax/6)*6; y<=yMax; y+=6) { const a=Pw([gx0,y,0]), b=Pw([gx1,y,0]); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+  const fw = Math.max(2, Math.min(9, sc*0.8));
+  const frames = [];
+  items.forEach(it => {
+    const d = it.d, cur = it.cur, g = GEO[d.ax], Lp = g.pts, col = C[d.ax];
+    const T = (p) => [p[0] + it.xo, p[1], p[2]];
+    const sidePts = (sgn) => { const m = sgn<0 ? mir : (p)=>p; return { lcaF:T(m(Lp.lcaF)), lcaR:T(m(Lp.lcaR)), ucaF:T(m(Lp.ucaF)), ucaR:T(m(Lp.ucaR)), shkU:T(m(Lp.shkU)) }; };
+    const FL = sidePts(1), FR = sidePts(-1);
+    frames.push({ ax:d.ax, FL, FR });
+    [FL, FR].forEach(F => {
+      addLine(F.lcaF, F.lcaR, C.frame, fw); addLine(F.ucaF, F.ucaR, C.frame, fw);
+      addLine(F.lcaF, F.ucaF, C.frame, fw); addLine(F.lcaR, F.ucaR, C.frame, fw);
+      const near = Math.abs(F.shkU[0]-F.ucaF[0]) < Math.abs(F.shkU[0]-F.ucaR[0]) ? F.ucaF : F.ucaR;
+      addLine(near, F.shkU, C.frame, fw);
+      addLine([F.shkU[0], F.shkU[1], F.lcaF[2]], F.shkU, C.frame, fw*0.8);
+    });
+    ['lcaF','lcaR','ucaF','ucaR','shkU'].forEach(k => addLine(FL[k], FR[k], C.frame, fw));
+    if (d.ax === 'front') addLine(T(cur.L.tri), T(cur.R.tri), C.frame, fw*1.2);
+    [cur.L, cur.R].forEach(s0 => {
+      const s = {}; ['lcaF','lcaR','ucaF','ucaR','lbj','ubj','tro','tri','wc','shkL','shkU'].forEach(k => s[k] = T(s0[k]));
+      const aw = Math.max(1.6, Math.min(5, sc*0.4));
+      addPoly([s.lcaF, s.lcaR, s.lbj], alpha(C.ink, 0.10), null, 0, -0.2);
+      addPoly([s.ucaF, s.ucaR, s.ubj], alpha(C.ink, 0.10), null, 0, -0.2);
+      addLine(s.lcaF, s.lbj, C.ink, aw); addLine(s.lcaR, s.lbj, C.ink, aw);
+      addLine(s.ucaF, s.ubj, C.ink, aw); addLine(s.ucaR, s.ubj, C.ink, aw);
+      addPoly([s.lbj, s.ubj, s.tro], alpha(col, 0.30), col, 2);
+      addLine(s.lbj, s.ubj, col, Math.max(2.5, Math.min(6, sc*0.55)));
+      const kpMid = [(s.lbj[0]+s.ubj[0])/2,(s.lbj[1]+s.ubj[1])/2,(s.lbj[2]+s.ubj[2])/2];
+      addLine(kpMid, s.wc, col, Math.max(2, Math.min(5, sc*0.45)));
+      addLine(s.tri, s.tro, C['ink-2'], Math.max(1.3, Math.min(3, sc*0.25)));
+      if (d.ax === 'rear') addLine(T([0, Math.sign(s0.wc[1])*4.5, model.rear.sw.s0.wc[2]]), s.wc, alpha(C.muted, 0.8), Math.max(2, Math.min(5, sc*0.5)), -0.5);
+      const comp = g.shock.ext - g.shock.stroke, body = Math.max(1, comp - 1.4);
+      const dir = K.norm(K.sub(s.shkL, s.shkU));
+      const mid = K.add(s.shkU, K.mul(dir, Math.min(body, s0.shockLen)));
+      addLine(mid, s.shkL, C.shaft, Math.max(1.6, Math.min(3.5, sc*0.3)), 0.05);
+      addLine(s.shkU, mid, C.shock, Math.max(3, Math.min(9, sc*0.95)), 0.1);
+      const a = K.norm(s0.axis);
+      let r1 = K.cross(a, [0,0,1]); if (K.len(r1) < 1e-6) r1 = [1,0,0]; r1 = K.norm(r1); const r2 = K.cross(a, r1);
+      const ring = (center, rad) => { const arr=[]; for (let i=0;i<=40;i++){ const t=i/40*2*Math.PI; arr.push(K.add(center, K.add(K.mul(r1, rad*Math.cos(t)), K.mul(r2, rad*Math.sin(t))))); } return arr; };
+      const ro = ring(K.add(s.wc, K.mul(a, g.tireW/2)), g.tireDia/2), ri = ring(K.add(s.wc, K.mul(a, -g.tireW/2)), g.tireDia/2), rim = ring(K.add(s.wc, K.mul(a, g.tireW*0.2)), g.rimDia/2);
+      addRing(ri, alpha(C.tire,0.40), 1.3, -0.4); addRing(rim, alpha(C.tire,0.35), 1, -0.1); addRing(ro, alpha(C.tire,0.65), 1.6, 0);
+      for (let i=0;i<40;i+=5) addLine(ro[i], ri[i], alpha(C.tire,0.22), 1);
+      const jr = sc < 4 ? 2.2 : 3;
+      [s.lbj, s.ubj, s.tro].forEach(p => addDot(p, jr, C.ink));
+      addDot(s.shkU, jr, C.shock); addDot(s.shkL, jr, C.shock);
+    });
+  });
+  // tie the two axle frames together on the whole-car view
+  if (frames.length === 2){
+    const f = frames.find(x => x.ax === 'front'), r = frames.find(x => x.ax === 'rear');
+    ['FL','FR'].forEach(side => {
+      addLine(f[side].lcaR, r[side].lcaF, C.frame, fw*0.9);
+      addLine(f[side].ucaR, r[side].ucaF, C.frame, fw*0.9);
+      addLine(f[side].shkU, r[side].shkU, C.frame, fw*0.7);
+    });
+  }
+  prims.sort((a,b) => a.d - b.d);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  prims.forEach(p => {
+    if (p.t === 'l'){ ctx.beginPath(); ctx.moveTo(p.pts[0][0],p.pts[0][1]); ctx.lineTo(p.pts[1][0],p.pts[1][1]); ctx.strokeStyle=p.col; ctx.lineWidth=p.wd; ctx.stroke(); }
+    else if (p.t === 'r'){ ctx.beginPath(); p.pts.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.strokeStyle=p.col; ctx.lineWidth=p.wd; ctx.stroke(); }
+    else if (p.t === 'p'){ ctx.beginPath(); p.pts.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath(); if (p.fill){ctx.fillStyle=p.fill; ctx.fill();} if (p.stroke){ctx.strokeStyle=p.stroke; ctx.lineWidth=p.wd; ctx.stroke();} }
+    else { const q=p.pts[0]; ctx.beginPath(); ctx.arc(q[0],q[1],p.r+2,0,7); ctx.fillStyle=C.surface; ctx.fill(); ctx.beginPath(); ctx.arc(q[0],q[1],p.r,0,7); ctx.fillStyle=p.col; ctx.fill(); }
+  });
+  if (opts && opts.ra){
+    const ra = opts.ra, wb = opts.wb, ext = 10;
+    const pA = P([-ext, ra.yAt(-ext), ra.zAt(-ext)]), pB = P([wb+ext, ra.yAt(wb+ext), ra.zAt(wb+ext)]);
+    ctx.beginPath(); ctx.moveTo(pA[0],pA[1]); ctx.lineTo(pB[0],pB[1]); ctx.strokeStyle=C.ink; ctx.lineWidth=1.5; ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+    [[P([wb, ra.rf[0], ra.rf[1]]), C.front], [P([0, ra.rr[0], ra.rr[1]]), C.rear]].forEach(([p,col]) => { ctx.beginPath(); ctx.arc(p[0],p[1],6,0,7); ctx.fillStyle=C.surface; ctx.fill(); ctx.beginPath(); ctx.arc(p[0],p[1],4.5,0,7); ctx.fillStyle=col; ctx.fill(); });
+    const pc = P([ra.xcg, 0, opts.cgh]), pa = P([ra.xcg, ra.yAt(ra.xcg), ra.za]);
+    ctx.beginPath(); ctx.moveTo(pa[0],pa[1]); ctx.lineTo(pc[0],pc[1]); ctx.strokeStyle=C['ink-2']; ctx.lineWidth=1; ctx.stroke();
+    cgSymbol(ctx, pc, 6.5, C);
+    ctx.font = FONT; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+    ctx.fillStyle = C['ink-2']; ctx.fillText('roll axis', pB[0] + 6, pB[1]);
+  }
+  if (opts && opts.hud){ ctx.font = '600 13px "IBM Plex Sans", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    opts.hud.forEach((ln, i) => { ctx.fillStyle = i ? C['ink-2'] : C.ink; if (i) ctx.font = '12px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillText(ln, 10, 10 + i*18); }); }
+  const o = [w-40, h-34], L3 = 20;
+  const tri = (v, lbl) => { const r0 = raw([xc,0,zc]), r1 = raw([xc+v[0],v[1],v[2]+zc]); const dd=[r1[0]-r0[0], -(r1[1]-r0[1])]; const n=Math.hypot(dd[0],dd[1]); const e=[o[0]+dd[0]/(n||1)*L3*Math.min(1,n), o[1]+dd[1]/(n||1)*L3*Math.min(1,n)];
+    ctx.beginPath(); ctx.moveTo(o[0],o[1]); ctx.lineTo(e[0],e[1]); ctx.strokeStyle=C['ink-2']; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.font='11px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillStyle=C['ink-2']; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(lbl, e[0]+(e[0]-o[0])*0.35, e[1]+(e[1]-o[1])*0.35); };
+  tri([1,0,0],'fwd'); tri([0,1,0],'L'); tri([0,0,1],'up');
+}
+
+// ---------- whole car: vehicle, roll axis, CG ----------
+const VEH_DEF = { wb:62, weight:600, cgh:20, fpct:42 };
+const CAR = { cam:{ yaw:-32*D2R, pitch:22*D2R }, raf:0, view:'3d', veh:{ ...VEH_DEF } };
+try { const v = JSON.parse(localStorage.getItem('baja-aarm-veh') || 'null'); if (v) Object.keys(VEH_DEF).forEach(k => { if (Number.isFinite(v[k])) CAR.veh[k] = v[k]; }); } catch(e) {}
+function saveVeh(){ try { localStorage.setItem('baja-aarm-veh', JSON.stringify(CAR.veh)); } catch(e) {} }
+function rcOf(ax){ const d = D[ax]; if (!d || !d.last) return null; const r = rollCenter(d.last.L, d.last.R); return r && r.rc ? r.rc : null; }
+function rollAxis(){
+  const v = CAR.veh, rf = rcOf('front'), rr = rcOf('rear');
+  if (!rf || !rr) return null;
+  const xcg = v.wb * v.fpct/100;               // CG distance ahead of the rear axle
+  const zAt = (x) => rr[1] + (rf[1] - rr[1]) * x / v.wb;
+  const yAt = (x) => rr[0] + (rf[0] - rr[0]) * x / v.wb;
+  const za = zAt(xcg);
+  return { rf, rr, xcg, za, arm: v.cgh - za, slope: Math.atan2(rf[1]-rr[1], v.wb)*R2D, zAt, yAt };
+}
+function cgSymbol(ctx, p, r, C){
+  ctx.beginPath(); ctx.arc(p[0],p[1],r+2,0,7); ctx.fillStyle=C.surface; ctx.fill();
+  ctx.beginPath(); ctx.arc(p[0],p[1],r,0,7); ctx.fillStyle=C.surface; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle=C.ink; ctx.stroke();
+  ctx.fillStyle = C.ink;
+  [[0,Math.PI/2],[Math.PI,Math.PI*1.5]].forEach(([a,b]) => { ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.arc(p[0],p[1],r,a,b); ctx.closePath(); ctx.fill(); });
+}
+function drawCar(){
+  if (!D.front || !D.rear || !D.front.last || !D.rear.last) return;
+  const C = palette('front'), v = CAR.veh, ra = rollAxis();
+  const fr = PB.on ? pbFrame() : null;
+  if (fr) renderScene($('carCv'), CAR.cam, fr.items, C, 0.56, 0.8, { xf: fr.xf, zExtra: fr.zExtra, hud: fr.hud });
+  else renderScene($('carCv'), CAR.cam, [{ d:D.rear, cur:D.rear.last, xo:0 }, { d:D.front, cur:D.front.last, xo:v.wb }], C, 0.56, 0.8, { ra, wb:v.wb, cgh:v.cgh });
+  if (CAR.view === 'axis') drawSide(ra, C);
+  renderReadouts(ra);
+  renderCombo();
+}
+function updateCar(){ if (CAR.raf) return; CAR.raf = requestAnimationFrame(() => { CAR.raf = 0; drawCar(); }); }
+function drawSide(ra, C){
+  const v = CAR.veh, Rf = GEO.front.tireDia/2, Rr = GEO.rear.tireDia/2, R = Math.max(Rf, Rr);
+  const xMin = -R - 6, xMax = v.wb + R + 6;
+  const zMax = Math.max(v.cgh + 6, 2*R + 10);
+  const rat = Math.max(0.36, Math.min(0.7, (zMax + 2)/(xMax - xMin) + 0.1));
+  const cv = $('sideCv'); const { ctx, w, h } = fitCanvas(cv, rat, rat);
+  ctx.clearRect(0,0,w,h);
+  const pad = 12, foot = 34;
+  const sc = Math.min((w - 2*pad)/(xMax - xMin), (h - pad - foot)/(zMax + 2));
+  const ox = (w - (xMax - xMin)*sc)/2;
+  const S = (x, z) => [ox + (xMax - x)*sc, h - foot - z*sc];   // front on the left
+  const line = (a,b,col,wd,dash) => { ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.strokeStyle=col; ctx.lineWidth=wd; ctx.setLineDash(dash||[]); ctx.lineCap='round'; ctx.stroke(); ctx.setLineDash([]); };
+  const dot = (p,r,col) => { ctx.beginPath(); ctx.arc(p[0],p[1],r+2,0,7); ctx.fillStyle=C.surface; ctx.fill(); ctx.beginPath(); ctx.arc(p[0],p[1],r,0,7); ctx.fillStyle=col; ctx.fill(); };
+  // ground
+  line(S(xMin,0), S(xMax,0), C['ink-2'], 1.5);
+  ctx.strokeStyle = C.axis; ctx.lineWidth = 1;
+  for (let x = xMin; x < xMax; x += 3){ const a = S(x,0); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(a[0]-5,a[1]+6); ctx.stroke(); }
+  // wheels at their current height (body-fixed frame)
+  [['front', v.wb, Rf], ['rear', 0, Rr]].forEach(([ax, x, r]) => {
+    const z = D[ax].last.L.wc[2], c = S(x, z);
+    ctx.beginPath(); ctx.arc(c[0], c[1], r*sc, 0, 7); ctx.fillStyle = alpha(C.tire, 0.06); ctx.fill(); ctx.strokeStyle = alpha(C.tire, 0.55); ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(c[0], c[1], GEO[ax].rimDia/2*sc, 0, 7); ctx.strokeStyle = alpha(C.tire, 0.3); ctx.lineWidth = 1; ctx.stroke();
+    dot(c, 2.5, C[ax]);
+  });
+  ctx.font = FONT; ctx.textBaseline = 'top'; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center';
+  const fa = S(v.wb, 0), ra0 = S(0, 0);
+  ctx.fillText('Front axle', fa[0], fa[1] + 10); ctx.fillText('Rear axle', ra0[0], ra0[1] + 10);
+  ctx.fillStyle = C.muted; ctx.fillText(`${fmt(v.wb,1)} in wheelbase`, (fa[0]+ra0[0])/2, fa[1] + 10);
+  if (!ra) return;
+  // roll axis
+  line(S(xMin+2, ra.zAt(xMin+2)), S(xMax-2, ra.zAt(xMax-2)), C.ink, 1.5, [6,4]);
+  const pf = S(v.wb, ra.rf[1]), pr = S(0, ra.rr[1]);
+  dot(pf, 4.5, C.front); dot(pr, 4.5, C.rear);
+  ctx.textBaseline = 'bottom'; ctx.fillStyle = C['ink-2'];
+  ctx.textAlign = 'left'; ctx.fillText(`RC ${fmt(ra.rf[1],1)} in`, pf[0] + 8, pf[1] - 6);
+  ctx.textAlign = 'right'; ctx.fillText(`RC ${fmt(ra.rr[1],1)} in`, pr[0] - 8, pr[1] - 6);
+  // CG and moment arm
+  const pc = S(ra.xcg, v.cgh), pa = S(ra.xcg, ra.za);
+  line(pa, pc, C['ink-2'], 1); line([pa[0]-5,pa[1]],[pa[0]+5,pa[1]], C['ink-2'], 1);
+  cgSymbol(ctx, pc, 7, C);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink;
+  ctx.fillText(`CG ${fmt(v.cgh,1)} in`, pc[0] + 12, pc[1]);
+  ctx.fillStyle = C['ink-2'];
+  if (w >= 480) ctx.fillText(`arm ${fmt(ra.arm,1)} in`, pc[0] + 8, (pa[1] + pc[1])/2 + 4);
+  const pl = S(xMax - 3, ra.zAt(xMax - 3));
+  ctx.textAlign = 'left'; ctx.fillStyle = C.muted; ctx.textBaseline = 'bottom';
+  if (w >= 480) ctx.fillText('roll axis', pl[0], pl[1] - 5);
+}
+
+// ---------- readouts table (front | rear) ----------
+const sti = (state) => `<span class="sti ${state}" aria-label="${{good:'OK',warn:'check',crit:'problem'}[state]}">${{good:'✓',warn:'!',crit:'×'}[state]}</span>`;
+function renderReadouts(ra){
+  if (!D.front || !D.rear || !D.front.last || !D.rear.last) return;
+  const roll = MODE === 'roll', v = CAR.veh;
+  const two = (d) => roll || (d.ax === 'front' && Math.abs(d.rack) > 1e-6);
+  const lr = (d, a, b, dec) => two(d) ? `${fmt(a,1,true)} / ${fmt(b,1,true)}` : fmt(a, dec, true);
+  const row = (label, fn) => `<tr><th scope="row">${label}</th>${AXES.map(ax => `<td>${fn(D[ax], D[ax].last, GEO[ax], model[ax])}</td>`).join('')}</tr>`;
+  const grp = (t) => `<tr class="grp"><th colspan="3" scope="colgroup">${t}</th></tr>`;
+  const one = (label, val) => `<tr><th scope="row">${label}</th><td colspan="2">${val}</td></tr>`;
+  const Wf = v.weight*v.fpct/100;
+  let h = `<thead><tr><th></th><th scope="col"><i class="sw" style="background:var(--front)"></i>Front</th><th scope="col"><i class="sw" style="background:var(--rear)"></i>Rear</th></tr></thead><tbody>`;
+  h += grp(roll ? 'At current travel, left / right' : 'At current travel');
+  h += row('Camber (°)', (d,c) => lr(d, c.L.camber, c.Rraw.camber, 2));
+  h += row('Toe (°)', (d,c) => lr(d, c.L.toe, c.Rraw.toe, 2));
+  h += row('Shock stroke used', (d,c,g) => { const p = (g.shock.ext - c.L.shockLen)/g.shock.stroke*100; return `${p > 90 ? sti(p > 100 ? 'crit' : 'warn') : ''}${fmt(p,0)}%`; });
+  h += row('Motion ratio', (d,c) => fmt(interp(seriesOf(d.ax,'mr'), c.L.travel),3));
+  h += row('Roll center (in)', (d) => { const r = rcOf(d.ax); return r ? fmt(r[1],1) : '–'; });
+  h += row('Ground clearance (in)', (d,c,g) => fmt(Math.min(g.pts.lcaF[2], g.pts.lcaR[2]) - Math.min(c.L.cp[2], c.R.cp[2]),1));
+  h += row('Half-track change (in)', (d,c,g,M) => fmt(c.L.cp[1] - M.sw.s0.cp[1],2,true));
+  h += grp('Design checks');
+  h += row('Width, 64 in max', (d) => { const W = axleWidth(d.ax); return sti(W <= 64 ? 'good' : 'crit') + fmt(W,1); });
+  h += row('Sag at ride height', (d,c,g,M) => { const sg = (g.shock.ext - M.S.shockStatic)/g.shock.stroke*100; return sti(sg < 0 || sg > 100 ? 'crit' : sg < 18 || sg > 45 ? 'warn' : 'good') + fmt(sg,0) + '%'; });
+  h += row('Travel limited by', (d,c,g,M) => { const geo = M.sw.lim.bump.limited !== 'shock' || M.sw.lim.droop.limited !== 'shock'; return geo ? sti('warn') + '<span class="tx">linkage</span>' : sti('good') + '<span class="tx">shock</span>'; });
+  h += row('Bump steer (°)', (d,c,g,M) => sti(M.toeRange < 0.5 ? 'good' : M.toeRange < 1.5 ? 'warn' : 'crit') + fmt(M.toeRange,2));
+  h += grp('Whole car');
+  h += one('Roll axis slope', ra ? `${fmt(ra.slope,1,true)}° <span class="tx">${ra.rf[1] >= ra.rr[1] ? 'front up' : 'rear up'}</span>` : '–');
+  h += one('Roll moment arm', ra ? `${fmt(ra.arm,1)} in` : '–');
+  h += one('Roll moment at 1 g', ra ? `${fmt(v.weight*ra.arm/12,0)} lb·ft` : '–');
+  h += one('Axle loads, front / rear', `${fmt(Wf,0)} / ${fmt(v.weight - Wf,0)} lb`);
+  $('roTable').innerHTML = h + '</tbody>';
+}
+
+// ---------- generic multi-panel chart ----------
+function niceTicks(lo, hi, n){
+  const raw = (hi - lo) / Math.max(1,n);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw || 1))), nm = raw/mag;
+  const step = (nm < 1.5 ? 1 : nm < 3 ? 2 : nm < 7 ? 5 : 10) * mag;
+  const out = []; for (let v = Math.ceil(lo/step)*step; v <= hi + step*1e-6; v += step) out.push(+v.toFixed(10));
+  return { ticks: out, step };
+}
+function tickFmt(v, step){ return fmt(v, step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3, false); }
+function seriesOf(ax, key){ return model[ax].sw.pts.filter(p => isFinite(p[key])).map(p => [p.travel, p[key]]); }
+const esc = (t) => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+// cfg: { panels:[{title, unit, dec, sign, sfx, minSpan, zero, series:[{name, color, pts, faint}], marks:[{x,y,color,label}], refs:[{y,color,label}]}], cols:['Front','Rear'], xUnit, xDec, tipX:(x)=>string, fixedX:[x0,x1] }
+function renderPanels(svg, tip, cfg, hov){
+  const C = palette('front');
+  const W = svg.clientWidth || 600;
+  const P = cfg.panels, cols = cfg.colsFor ? cfg.colsFor(W) : (W >= 760 && P.length > 1 ? 2 : 1), rows = Math.ceil(P.length/cols);
+  const ph = cfg.ph ? cfg.ph(cols, W) : (cols === 2 ? 170 : 140), head = 20, foot = 24, gapX = cfg.gapX || 30, gapY = 12, l = 44, r = 12;
+  const cellW = (W - gapX*(cols-1))/cols, cellH = head + ph + foot, H = rows*cellH + (rows-1)*gapY;
+  let x0 = Infinity, x1 = -Infinity;
+  if (cfg.fixedX){ [x0, x1] = cfg.fixedX; }
+  else P.forEach(pn => pn.series.forEach(se => se.pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); })));
+  if (!isFinite(x0) || x1 - x0 < 1e-9){ x0 = 0; x1 = 1; }
+  const pw = cellW - l - r;
+  const xt = niceTicks(x0, x1, pw > 420 ? 6 : pw > 200 ? 4 : 3);
+  if (!cfg.fixedX){ x0 = Math.min(x0, xt.ticks[0]); x1 = Math.max(x1, xt.ticks[xt.ticks.length-1]); }
+  const cells = [];
+  let s = '';
+  P.forEach((pn, i) => {
+    const col = i % cols, row = Math.floor(i/cols);
+    const cx = col*(cellW + gapX), cy = row*(cellH + gapY);
+    const L = cx + l, T = cy + head, B = T + ph;
+    const X = (v) => L + (v - x0)/(x1 - x0)*pw;
+    const ys = [];
+    pn.series.forEach(se => se.pts.forEach(p => { if (p[0] >= x0 - 1e-9 && p[0] <= x1 + 1e-9 && isFinite(p[1])) ys.push(p[1]); }));
+    (pn.marks || []).forEach(m => isFinite(m.y) && ys.push(m.y));
+    (pn.refs || []).forEach(m => isFinite(m.y) && ys.push(m.y));
+    if (pn.zero) ys.push(0);
+    let y0 = ys.length ? Math.min(...ys) : 0, y1 = ys.length ? Math.max(...ys) : 1;
+    if (y1 - y0 < pn.minSpan){ const m = (y0+y1)/2; y0 = m - pn.minSpan/2; y1 = m + pn.minSpan/2; }
+    const yp = (y1-y0)*0.1; y0 -= yp; y1 += yp;
+    const yt = niceTicks(y0, y1, ph >= 150 ? 4 : 3);
+    const Y = (v) => T + (1 - (v - y0)/(y1 - y0))*ph;
+    cells.push({ L, R: L + pw, T, B, cy, X, Y, pn });
+    s += `<text x="${cx}" y="${cy+13}" font-size="12"><tspan font-weight="600" fill="${C.ink}" font-size="13">${esc(pn.title)}</tspan>${cellW >= pn.title.length*8 + pn.unit.length*6 + 20 ? `<tspan dx="8" fill="${C.muted}">${esc(pn.unit)}</tspan>` : (pn.short ? `<tspan dx="6" fill="${C.muted}">${esc(pn.short)}</tspan>` : '')}</text>`;
+    yt.ticks.forEach(v => { if (v < y0 || v > y1) return;
+      s += `<line x1="${L}" x2="${L+pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${Math.abs(v)<1e-9 && pn.zero !== false ? C.axis : C.line}" stroke-width="1"/>`;
+      s += `<text x="${L-6}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" font-size="11" fill="${C.muted}" style="font-variant-numeric:tabular-nums">${tickFmt(v, yt.step)}</text>`; });
+    xt.ticks.forEach(v => { if (v < x0 - 1e-9 || v > x1 + 1e-9) return;
+      if (Math.abs(v) < 1e-9 && cfg.xZero) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${B}" stroke="${C.axis}" stroke-width="1"/>`;
+      const isLast = v === xt.ticks[xt.ticks.length-1], anc = isLast && X(v) > L + pw - 30 ? 'end' : 'middle';
+      s += `<text x="${anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)}" y="${B+16}" text-anchor="${anc}" font-size="11" fill="${C.muted}" style="font-variant-numeric:tabular-nums">${tickFmt(v, xt.step)}${isLast ? ' '+cfg.xUnit : ''}</text>`; });
+    s += `<line x1="${L}" x2="${L+pw}" y1="${B}" y2="${B}" stroke="${C.axis}" stroke-width="1"/>`;
+    (pn.refs || []).forEach(rf => { if (!isFinite(rf.y)) return; const yy = Y(rf.y);
+      s += `<line x1="${L}" x2="${L+pw}" y1="${yy}" y2="${yy}" stroke="${rf.color}" stroke-opacity="0.55" stroke-width="1"/>`;
+      if (rf.label) s += `<text x="${L+4}" y="${yy-4}" text-anchor="start" font-size="10.5" fill="${C.muted}">${esc(rf.label)}</text>`; });
+    pn.series.forEach(se => { const pts = se.pts.filter(p => isFinite(p[1])); if (pts.length < 2) return;
+      s += `<path d="${pts.map((p,j)=>(j?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; });
+    const placed = [];
+    (pn.marks || []).forEach(m => { if (!isFinite(m.y)) return;
+      const mx = X(m.x), my = Y(m.y);
+      s += `<circle cx="${mx}" cy="${my}" r="5" fill="${m.color}" stroke="${C.surface}" stroke-width="2.5"/>`;
+      if (m.label){
+        const anchor = mx > L + pw - 70 ? 'end' : mx < L + 50 ? 'start' : 'middle';
+        const hit = (yy) => placed.some(q => Math.abs(q.x - mx) < 80 && Math.abs(q.y - yy) < 13) || pn.marks.some(o => o !== m && isFinite(o.y) && Math.abs(X(o.x) - mx) < 40 && Math.abs(Y(o.y) - (yy - 4)) < 9);
+        const cands = [my - 10, my + 18].filter(yy => yy > T + 8 && yy < B - 2);
+        const ly = cands.find(yy => !hit(yy));
+        if (ly === undefined) return;
+        placed.push({ x: mx, y: ly });
+        s += `<text x="${mx + (anchor==='end' ? -6 : anchor==='start' ? 6 : 0)}" y="${ly}" text-anchor="${anchor}" font-size="11" fill="${C['ink-2']}" style="font-variant-numeric:tabular-nums">${esc(m.label)}</text>`;
+      } });
+    if (hov && hov.x !== null && hov.x !== undefined){
+      const hx = X(hov.x);
+      s += `<line x1="${hx}" x2="${hx}" y1="${T}" y2="${B}" stroke="${C['ink-2']}" stroke-width="1"/>`;
+      pn.series.forEach(se => { const v = interp(se.pts, hov.x); if (v !== null && isFinite(v)) s += `<circle cx="${hx}" cy="${Y(v)}" r="4" fill="${se.color}" stroke="${C.surface}" stroke-width="2"/>`; });
+    }
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  svg.innerHTML = s;
+  if (hov && hov.x !== null && hov.x !== undefined){
+    const colsT = cfg.cols;
+    const head = `<tr><td></td>${colsT.map((c,i) => `<td><i style="background:${cfg.colColors[i]}"></i>${c}</td>`).join('')}</tr>`;
+    const body = P.map(pn => {
+      const val = (se) => { const v = interp(se.pts, hov.x); return v === null ? '–' : fmt(v, pn.dec, pn.sign) + pn.sfx; };
+      const solo = pn.series.length === 1 && !colsT.includes(pn.series[0].name);
+      const cells = solo ? `<td colspan="${colsT.length}">${val(pn.series[0])}</td>` : colsT.map(c => { const se = pn.series.find(x => x.name === c); return se ? `<td>${val(se)}</td>` : '<td></td>'; }).join('');
+      return `<tr><td>${esc(pn.title)}</td>${cells}</tr>`; }).join('');
+    tip.innerHTML = `<b>${cfg.tipX(hov.x)}</b><table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    tip.style.display = 'block';
+    const wrap = svg.parentElement.getBoundingClientRect();
+    let tx = hov.px + 14; const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (tx + tw > wrap.width - 4) tx = hov.px - tw - 14;
+    tip.style.left = Math.max(0, tx) + 'px'; tip.style.top = Math.max(0, Math.min(hov.py - th/2, H - th)) + 'px';
+  } else tip.style.display = 'none';
+  return { cells, x0, x1 };
+}
+function panelX(layout, x, y){
+  if (!layout || !layout.cells.length) return null;
+  const cell = layout.cells.find(c => x >= c.L - 20 && x <= c.R + 20 && y >= c.cy && y <= c.B + 26) || layout.cells.reduce((a, c) => Math.abs(x - (c.L+c.R)/2) < Math.abs(x - (a.L+a.R)/2) ? c : a);
+  const t = layout.x0 + (x - cell.L)/(cell.R - cell.L)*(layout.x1 - layout.x0);
+  return Math.max(layout.x0, Math.min(layout.x1, t));
+}
+function bindPanels(svg, st, redraw, onScrub, onHover){
+  const at = (e) => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  svg.addEventListener('pointermove', e => { const [x,y] = at(e); st.hov = { x: panelX(st.layout, x, y), px: x, py: y }; if (st.drag && onScrub) onScrub(st.hov.x); redraw(); if (onHover) onHover(st.hov.x); });
+  svg.addEventListener('pointerleave', () => { st.hov = null; st.drag = false; redraw(); });
+  if (onScrub) svg.addEventListener('pointerdown', e => { const [x,y] = at(e); st.drag = true; st.hov = { x: panelX(st.layout, x, y), px: x, py: y }; onScrub(st.hov.x); });
+  window.addEventListener('pointerup', () => { st.drag = false; });
+}
+
+// ---------- combined front vs rear plot ----------
+const CP = [
+  { key:'camber', title:'Camber', unit:'deg, top in is −', short:'°', minSpan:4, dec:2, sign:true, sfx:'°' },
+  { key:'toe', title:'Toe', unit:'deg, toe-in is +', short:'°', minSpan:1, dec:2, sign:true, sfx:'°' },
+  { key:'mr', title:'Motion ratio', unit:'shock ÷ wheel', short:'', minSpan:0.2, dec:3, sign:false, sfx:'' },
+  { key:'rch', title:'Roll center', unit:'in above ground', short:'in', minSpan:4, dec:1, sign:false, sfx:' in' }
+];
+const COMBO = { hov:null, drag:false, layout:null };
+function curVal(ax, key){
+  const d = D[ax]; if (!d || !d.last) return null;
+  if (key === 'mr') return interp(seriesOf(ax,'mr'), d.last.L.travel);
+  if (key === 'rch'){ const r = rcOf(ax); return r ? r[1] : null; }
+  return d.last.L[key];
+}
+function renderCombo(){
+  if (!D.front || !D.rear || !D.front.last || !D.rear.last) return;
+  const C = palette('front');
+  const panels = CP.map(c => ({ ...c, zero: c.key === 'camber' || c.key === 'toe',
+    series: ['rear','front'].map(ax => ({ name: NAME[ax], color: C[ax], pts: seriesOf(ax, c.key) })),
+    marks: ['rear','front'].map(ax => ({ x: D[ax].last.L.travel, y: curVal(ax, c.key), color: C[ax] })).filter(m => m.y !== null) }));
+  COMBO.layout = renderPanels($('comboSvg'), $('comboTip'), { panels, cols:['Front','Rear'], colColors:[C.front, C.rear], xUnit:'in', xZero:true, colsFor: (W) => W >= 880 ? 4 : 2, ph: (c, W) => c === 4 ? 120 : 96, gapX: 22, tipX: (x) => `${fmt(x,2,true)} in wheel travel` }, COMBO.hov);
+}
+function comboScrub(t){
+  AXES.forEach(ax => { const d = D[ax]; stopPlay(d); d.f = Math.max(0, Math.min(1, fFromTheta(d, thetaForTravel(ax, t)))); syncSlider(d); update(d); });
+  if (typeof setCarPlayLabel === 'function') setCarPlayLabel();
+}
+
+// ---------- simulations ----------
+const SIM_DEF = { H:2, pitch0:0, R:30, V:20, mu:0.8, brake:0.8, wuF:25, wuR:30, kt:200, prog:1.6, zc:0.3, zr:0.6 };
+const MPH = 1.46667, GFT = 32.174; // ft/s per mph, ft/s^2
+const latG = (mph, R) => Math.pow(mph*MPH, 2)/(GFT*R);
+const mphAt = (g, R) => Math.sqrt(Math.max(0, g)*GFT*R)/MPH;
+const SIMS = { tab:'drop', p:{ ...SIM_DEF }, raf:0, drop:null, corner:null, dropSt:{ hov:null, layout:null }, cornerSt:{ hov:null, layout:null } };
+try { const v = JSON.parse(localStorage.getItem('baja-aarm-sim') || 'null'); if (v) Object.keys(SIM_DEF).forEach(k => { if (Number.isFinite(v[k])) SIMS.p[k] = v[k]; }); } catch(e) {}
+function saveSim(){ try { localStorage.setItem('baja-aarm-sim', JSON.stringify(SIMS.p)); } catch(e) {} }
+function sweep0(ax){ const M = model[ax]; if (!M.sw0) M.sw0 = (D[ax] && D[ax].rack) ? K.sweep(M.S, 0, 121) : M.sw; return M.sw0; }
+function thetaAt(sw, t){
+  const p = sw.pts; if (t <= p[0].travel) return p[0].theta; if (t >= p[p.length-1].travel) return p[p.length-1].theta;
+  for (let i=1;i<p.length;i++) if (p[i].travel >= t){ const a=p[i-1], b=p[i], u=(t-a.travel)/(b.travel-a.travel); return a.theta + u*(b.theta-a.theta); }
+  return 0;
+}
+function axleModels(){
+  const v = CAR.veh, sp = SIMS.p, out = {};
+  for (const ax of AXES){
+    const g = GEO[ax], sw = sweep0(ax);
+    const tab = sw.pts.filter(p => isFinite(p.mr)).map(p => ({ s:p.travel, L:p.shockLen, mr:p.mr, camber:p.camber, toe:p.toe }));
+    const Wc = (ax === 'front' ? v.weight*v.fpct/100 : v.weight*(1 - v.fpct/100))/2;
+    const wu = ax === 'front' ? sp.wuF : sp.wuR;
+    if (Wc - wu <= 1) return null;
+    out[ax] = Sim.axleModel({ tab, ext:g.shock.ext, stroke:g.shock.stroke, sprungCorner: Wc - wu, prog: sp.prog, zetaC: sp.zc, zetaR: sp.zr });
+  }
+  return out;
+}
+function rcAtSim(ax, so, si){
+  const sw = sweep0(ax), S = model[ax].S;
+  const L = K.solve(S, thetaAt(sw, so), 0), Rr = K.solve(S, thetaAt(sw, si), 0);
+  if (!L || !Rr) return 0;
+  const R = mirrorState(Rr), r = rollCenter(L, R);
+  return r && r.rc ? r.rc[1] - (L.cp[2] + R.cp[2])/2 : 0;
+}
+function scheduleSims(){ if (SIMS.raf) return; SIMS.raf = requestAnimationFrame(() => { SIMS.raf = 0; runSims(); }); }
+function runSims(){
+  if (!D.front || !D.rear || !model.front || !model.rear) return;
+  AXES.forEach(ax => { model[ax].sw0 = null; });
+  const ax = axleModels(), v = CAR.veh, sp = SIMS.p;
+  const vv = { W: v.weight, fpct: v.fpct, wb: v.wb, cgh: v.cgh };
+  const Wu = { front: sp.wuF, rear: sp.wuR };
+  renderSimSettings(ax);
+  if (!ax){ $('simMsg').textContent = 'Unsprung weight is more than the corner load. Check the weights.'; return; }
+  $('simMsg').textContent = '';
+  {
+    SIMS.drop = Sim.drop(vv, ax, { H: sp.H*12, pitch0: sp.pitch0, kt: sp.kt, Wu, T: 1.2 });
+    SIMS.dropAx = ax; renderDrop(); if (PB.on) { pbSync(); updateCar(); }
+  }
+  {
+    const track = { front: 2*sweep0('front').s0.cp[1], rear: 2*sweep0('rear').s0.cp[1] };
+    const speeds = Array.from({ length: 41 }, (_, i) => sp.V*i/40);
+    SIMS.corner = Sim.corner(vv, ax, { ays: speeds.map(x => latG(x, sp.R)), Wu, track, tireR: (GEO.front.tireDia + GEO.rear.tireDia)/4 }, rcAtSim);
+    SIMS.corner.rows.forEach((row, i) => { row.v = speeds[i]; });
+    SIMS.cornerAx = ax; renderCorner(); if (PB.on) { pbSync(); updateCar(); }
+  }
+  renderLoads();
+}
+const LOADS = Loads.create(K);
+const LD = { ci:1, axle:'front', hi:null, pin:null, cam:{ yaw:-24*D2R, pitch:12*D2R }, data:null, badges:[] };
+const LD_CASES = ['Static','Drop','Corner','Brake'];
+function memberName(ax, key, L){
+  return { shock:'Shock', legF:`${L.twoName} arm, front leg`, legR:`${L.twoName} arm, rear leg`, twoBJ:`${L.twoName} ball joint`, rigBJ:`${L.rigName} ball joint`,
+           pivF:`${L.rigName} arm, front pivot`, pivR:`${L.rigName} arm, rear pivot`, tie: ax === 'front' ? 'Tie rod' : 'Toe link' }[key];
+}
+function computeLoads(){
+  if (!SIMS.drop || !SIMS.corner || !SIMS.corner.rows.length) return null;
+  const v = CAR.veh, sp = SIMS.p, last = SIMS.corner.rows[SIMS.corner.rows.length-1];
+  const shift = v.weight*v.cgh*sp.brake/v.wb;
+  const out = {};
+  for (const ax of AXES){
+    const g = GEO[ax], S = model[ax].S, sw = sweep0(ax), Wu = ax === 'front' ? sp.wuF : sp.wuR;
+    const Wc = (ax === 'front' ? v.weight*v.fpct/100 : v.weight*(1 - v.fpct/100))/2;
+    const Wb = Math.max(0, Wc + (ax === 'front' ? 1 : -1)*shift/2);
+    const at = (travel) => K.solve(S, thetaAt(sw, travel), 0);
+    out[ax] = [
+      { F:[0, 0, Wc], s: at(0) },
+      { F:[0, 0, SIMS.drop[ax].tireMax], s: at(SIMS.drop[ax].sMax) },
+      { F:[0, -last[ax].out*last.ay, last[ax].out], s: at(last[ax].so) },
+      { F:[-Wb*sp.brake, 0, Wb], s: at(0) },
+    ].map(c => ({ F: c.F, s: c.s, Wu, L: c.s ? LOADS.linkLoads(c.s, g, c.F, Wu) : null }));
+  }
+  return out;
+}
+function renderLoads(){
+  LD.data = computeLoads(); if (!LD.data) return;
+  const c = LD.data[LD.axle][LD.ci], L = c.L;
+  [...$('ldCase').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === LD.ci));
+  [...$('ldAxle').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.a === LD.axle));
+  if (!L){ $('loadTable').innerHTML = '<tbody><tr><td>The linkage does not solve in this position.</td></tr></tbody>'; return; }
+  const sg = (x) => Math.abs(x) < 0.5 ? '0' : fmt(x, 0, true);
+  const big = Math.max(...L.members.map(m => Math.abs(m.F)));
+  let h = `<thead><tr><th class="n" scope="col">#</th><th scope="col" class="lth"><i class="sw" style="background:var(--${LD.axle})"></i>${NAME[LD.axle]} corner, ${LD_CASES[LD.ci]}</th><th scope="col">F</th><th scope="col">Fx</th><th scope="col">Fy</th><th scope="col">Fz</th></tr></thead><tbody>`;
+  h += `<tr class="tire" data-k="tire"><td class="n"><span class="badge">T</span></td><th scope="row">Tire, from the ground</th><td>${fmt(Math.hypot(...c.F),0)}</td><td>${sg(c.F[0])}</td><td>${sg(c.F[1])}</td><td>${sg(c.F[2])}</td></tr>`;
+  L.members.forEach((m, i) => {
+    const F = m.kind === 'axial' ? sg(m.F) : fmt(m.F, 0);
+    h += `<tr data-k="${m.key}" class="${LD.hi === m.key || LD.pin === m.key ? 'hi' : ''}"><td class="n"><span class="badge">${i+1}</span></td><th scope="row">${memberName(LD.axle, m.key, L)}</th>` +
+      `<td class="${Math.abs(m.F) === big ? 'mx' : ''}">${F}</td><td>${sg(m.vec[0])}</td><td>${sg(m.vec[1])}</td><td>${sg(m.vec[2])}</td></tr>`;
+  });
+  $('loadTable').innerHTML = h + '</tbody>';
+  drawLoads();
+}
+function ldSetHi(key){ key = key || LD.pin; if (LD.hi === key) return; LD.hi = key; [...$('loadTable').querySelectorAll('tbody tr')].forEach(r => r.classList.toggle('hi', r.dataset.k === (key || LD.pin))); drawLoads(); }
+function drawLoads(){
+  const cv = $('ldCv'); const { ctx, w, h } = fitCanvas(cv, 0.72, 0.9);
+  ctx.clearRect(0, 0, w, h);
+  if (!LD.data) return;
+  const c = LD.data[LD.axle][LD.ci], L = c.L, s = c.s, g = GEO[LD.axle], P = g.pts;
+  if (!L || !s) return;
+  const C = palette(LD.axle);
+  const R = g.tireDia/2;
+  const a = K.norm(s.axis);
+  let r1 = K.cross(a, [0,0,1]); if (K.len(r1) < 1e-6) r1 = [1,0,0]; r1 = K.norm(r1); const r2 = K.cross(a, r1);
+  const ring = (center, rad, n) => Array.from({ length: (n||48) + 1 }, (_, i) => { const t = i/(n||48)*2*Math.PI; return K.add(center, K.add(K.mul(r1, rad*Math.cos(t)), K.mul(r2, rad*Math.sin(t)))); });
+  const tireO = ring(K.add(s.wc, K.mul(a, g.tireW/2)), R), tireI = ring(K.add(s.wc, K.mul(a, -g.tireW/2)), R);
+  // force scale: longest arrow about 7 in
+  const fmax = Math.max(Math.hypot(...c.F), ...L.members.map(m => K.len(m.vec)), 1);
+  const k = 7/fmax;
+  const TO = [s.cp[0] + 9, (P.lcaF[1] + P.lcaR[1])/2, s.cp[2]], TL = 4;
+  const fitPts = [P.lcaF, P.lcaR, P.ucaF, P.ucaR, s.tri, P.shkU, s.lbj, s.ubj, s.tro, s.wc, s.cp, K.sub(s.cp, K.mul(c.F, k)), TO, K.add(TO, [TL,0,0]), K.add(TO, [0,TL,0]), K.add(TO, [0,0,TL])].concat(tireO.filter((_, i) => i % 6 === 0), L.members.map(m => K.add(m.at, K.mul(m.vec, k))));
+  const cy = Math.cos(LD.cam.yaw), sy = Math.sin(LD.cam.yaw), cp = Math.cos(LD.cam.pitch), sp = Math.sin(LD.cam.pitch);
+  const ctr = fitPts.reduce((acc, p) => K.add(acc, p), [0,0,0]).map(v => v/fitPts.length);
+  const raw = (p) => { const x = p[0]-ctr[0], y = p[1]-ctr[1], z = p[2]-ctr[2]; const qx = x*cy - y*sy, qy = x*sy + y*cy; return [qy, z*cp - qx*sp, qx*cp + z*sp]; };
+  let mnx=Infinity,mxx=-Infinity,mny=Infinity,mxy=-Infinity;
+  fitPts.forEach(p => { const r = raw(p); mnx=Math.min(mnx,r[0]); mxx=Math.max(mxx,r[0]); mny=Math.min(mny,r[1]); mxy=Math.max(mxy,r[1]); });
+  const pad = 26, sc = Math.min((w-2*pad)/(mxx-mnx || 1), (h-2*pad)/(mxy-mny || 1));
+  const ox = w/2 - (mnx+mxx)/2*sc, oy = h/2 + (mny+mxy)/2*sc;
+  const Pp = (p) => { const r = raw(p); return [ox + r[0]*sc, oy - r[1]*sc]; };
+  const line = (a, b, col, wd, alpha) => { const A = Pp(a), B = Pp(b); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1; };
+  const poly = (arr, col, wd, alpha) => { ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath(); arr.forEach((p, i) => { const q = Pp(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.stroke(); ctx.globalAlpha = 1; };
+  const arrow = (from, to, col, wd) => {
+    const A = Pp(from), B = Pp(to), dx = B[0]-A[0], dy = B[1]-A[1], len = Math.hypot(dx, dy); if (len < 2) return;
+    const ux = dx/len, uy = dy/len, hl = Math.min(11, len*0.45);
+    ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0]-ux*hl*0.8, B[1]-uy*hl*0.8); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(B[0],B[1]); ctx.lineTo(B[0]-ux*hl - uy*hl*0.5, B[1]-uy*hl + ux*hl*0.5); ctx.lineTo(B[0]-ux*hl + uy*hl*0.5, B[1]-uy*hl - ux*hl*0.5); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  };
+  const active = LD.hi || LD.pin;
+  const fade = (key) => active && active !== key ? 0.22 : 1;
+  // ground line under the contact patch
+  line(K.add(s.cp, [0, -R*0.6, 0]), K.add(s.cp, [0, R*0.5, 0]), C.axis, 1.5);
+  // tire
+  poly(tireI, C.tire, 1, 0.16); poly(tireO, C.tire, 1.2, 0.28);
+  // upright
+  ctx.beginPath(); [s.lbj, s.ubj, s.tro].forEach((p, i) => { const q = Pp(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+  ctx.fillStyle = alpha(C.tire, active ? 0.06 : 0.12); ctx.fill();
+  line(s.lbj, s.ubj, C.ink, 3, active ? 0.35 : 0.85);
+  line([(s.lbj[0]+s.ubj[0])/2,(s.lbj[1]+s.ubj[1])/2,(s.lbj[2]+s.ubj[2])/2], s.wc, C.ink, 2.5, active ? 0.35 : 0.85);
+  // the shock-carrying arm is drawn as a rigid frame in ink
+  const rg = L.rig;
+  [rg.f, rg.r].forEach(p => line(p, rg.bj, C['ink-2'], 2.5, active && !['rigBJ','pivF','pivR'].includes(active) ? 0.3 : 0.9));
+  // axial members, colored by sign, width by size
+  const big = Math.max(...L.members.map(m => Math.abs(m.F)), 1);
+  L.members.forEach(m => { if (m.kind !== 'axial') return;
+    line(m.from, m.to, m.F >= 0 ? C.ten : C.com, 1.5 + 6*Math.abs(m.F)/big, fade(m.key)); });
+  // frame mounts
+  [P.lcaF, P.lcaR, P.ucaF, P.ucaR, P.shkU, s.tri].forEach(p => { const q = Pp(p); ctx.fillStyle = C.frame; ctx.fillRect(q[0]-4, q[1]-4, 8, 8); });
+  // joint loads as rings sized by load
+  L.members.forEach(m => { if (m.kind !== 'joint') return; const q = Pp(m.at); const rr = 4 + 8*m.F/big;
+    ctx.globalAlpha = fade(m.key); ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, 7); ctx.fillStyle = C.surface; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C['ink-2']; ctx.stroke(); ctx.globalAlpha = 1; });
+  // tire force arrow: from below into the contact patch
+  ctx.globalAlpha = active && active !== 'tire' ? 0.35 : 1;
+  arrow(K.sub(s.cp, K.mul(c.F, k)), s.cp, C.ink, 2.5);
+  ctx.globalAlpha = 1;
+  // coordinate triad: the directions Fx, Fy and Fz are measured in
+  [[[TL,0,0],'x fwd'],[[0,TL,0],'y out'],[[0,0,TL],'z up']].forEach(([v, lbl]) => {
+    const e = K.add(TO, v); arrow(TO, e, C.muted, 1.5);
+    const A = Pp(TO), B = Pp(e), dx = B[0]-A[0], dy = B[1]-A[1], n = Math.hypot(dx, dy) || 1;
+    ctx.font = '600 11px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, B[0] + dx/n*16, B[1] + dy/n*12);
+  });
+  { const A = Pp(TO); ctx.beginPath(); ctx.arc(A[0], A[1], 2.5, 0, 7); ctx.fillStyle = C.muted; ctx.fill(); }
+  // badges
+  LD.badges = [];
+  const badge = (key, label, p, dx, dy) => {
+    const q = Pp(p), x = q[0] + dx, on = active === key; let y = q[1] + dy;
+    for (let t = 0; t < 4 && LD.badges.some(b => Math.hypot(b.x - x, b.y - y) < 21); t++) y += 21;
+    ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fillStyle = on ? C.ink : C.surface; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = on ? C.ink : C.axis; ctx.stroke();
+    ctx.font = '600 11px "IBM Plex Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? C.surface : C.ink; ctx.fillText(label, x, y + 0.5);
+    LD.badges.push({ key, x, y });
+  };
+  const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+  L.members.forEach((m, i) => {
+    if (m.kind === 'axial'){ const f = { legF:0.3, legR:0.72, shock:0.55, tie:0.45 }[m.key] || 0.5; badge(m.key, String(i+1), K.add(m.from, K.mul(K.sub(m.to, m.from), f)), 0, -12); }
+    else badge(m.key, String(i+1), m.at, m.key === 'pivR' || m.key === 'pivF' ? -16 : 16, -14);
+  });
+  badge('tire', 'T', K.sub(s.cp, K.mul(c.F, k*0.55)), 16, 0);
+  // the highlighted load: arrow at its point plus a label
+  if (active){
+    let at, vec, text;
+    if (active === 'tire'){ at = K.sub(s.cp, K.mul(c.F, k)); vec = c.F; text = `Tire ${fmt(Math.hypot(...c.F),0)} lb`; }
+    else { const m = L.members.find(x => x.key === active); if (m){ at = m.at; vec = m.vec; text = `${memberName(LD.axle, m.key, L)}: ${m.kind === 'axial' ? fmt(m.F,0,true) : fmt(m.F,0)} lb`; } }
+    if (at){
+      if (active !== 'tire') arrow(at, K.add(at, K.mul(vec, k)), C.ink, 3);
+      const q = Pp(active === 'tire' ? s.cp : at);
+      const sub = `Fx ${fmt(vec[0],0,true)}, Fy ${fmt(vec[1],0,true)}, Fz ${fmt(vec[2],0,true)} lb`;
+      const pt = active === 'tire' ? s.cp : at;
+      const loc = `at x ${fmt(pt[0],1)}, y ${fmt(pt[1],1)}, z ${fmt(pt[2],1)} in`;
+      ctx.font = '600 12.5px "IBM Plex Sans", system-ui, sans-serif';
+      const w1 = ctx.measureText(text).width; ctx.font = '12px "IBM Plex Sans", system-ui, sans-serif';
+      const tw = Math.max(w1, ctx.measureText(sub).width, ctx.measureText(loc).width) + 16, th = 54;
+      let bx = q[0] + 14, by = q[1] - th - 8; if (bx + tw > w - 4) bx = q[0] - tw - 14; if (by < 4) by = q[1] + 14; bx = Math.max(4, bx);
+      ctx.fillStyle = C.surface; ctx.strokeStyle = C.axis; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 6) : ctx.rect(bx, by, tw, th); ctx.fill(); ctx.stroke();
+      ctx.font = '600 12.5px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(text, bx + 8, by + 5);
+      ctx.font = '12px "IBM Plex Sans", system-ui, sans-serif'; ctx.fillStyle = C['ink-2']; ctx.fillText(sub, bx + 8, by + 21); ctx.fillStyle = C.muted; ctx.fillText(loc, bx + 8, by + 36);
+    }
+  }
+}
+function initLoads(){
+  $('ldCase').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LD.ci = +b.dataset.c; renderLoads(); });
+  $('ldAxle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LD.axle = b.dataset.a; renderLoads(); });
+  const tb = $('loadTable');
+  tb.addEventListener('pointerover', e => { const r = e.target.closest('tbody tr'); if (r) ldSetHi(r.dataset.k); });
+  tb.addEventListener('pointerleave', () => ldSetHi(null));
+  tb.addEventListener('click', e => { const r = e.target.closest('tbody tr'); if (!r) return; LD.pin = LD.pin === r.dataset.k ? null : r.dataset.k; ldSetHi(r.dataset.k); });
+  const cv = $('ldCv'); let drag = null;
+  const hit = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 16; LD.badges.forEach(b => { const d = Math.hypot(b.x - x, b.y - y); if (d < bd){ bd = d; best = b.key; } }); return best; };
+  cv.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY, yaw:LD.cam.yaw, pitch:LD.cam.pitch, moved:false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (drag){ const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) drag.moved = true;
+      if (drag.moved){ LD.cam.yaw = drag.yaw + dx*0.008; LD.cam.pitch = Math.max(-20*D2R, Math.min(89*D2R, drag.pitch + dy*0.006)); drawLoads(); } return; }
+    const k = hit(e); cv.style.cursor = k ? 'pointer' : 'grab'; ldSetHi(k || null);
+  });
+  cv.addEventListener('pointerup', e => { if (drag && !drag.moved){ const k = hit(e); LD.pin = k && LD.pin !== k ? k : null; ldSetHi(k || null); } drag = null; });
+  cv.addEventListener('pointerleave', () => { if (!drag) ldSetHi(null); });
+}
+const stile = (k, v, state) => /* state: good | warn | crit | null */ `<div class="tile"><div class="k">${k}</div><div class="v">${state ? `<span class="sti ${state}" aria-hidden="true">${{good:'✓',warn:'!',crit:'×'}[state]}</span>` : ''}${v}</div></div>`;
+function flag(state, text){ const icon = { good:'✓', warn:'!', crit:'×' }[state]; return ` <span class="pill ${state} sm" title="${text}"><span class="ic" aria-hidden="true">${icon}</span><span class="pt">${text}</span></span>`; }
+function simRow(label, f, r){ return `<tr><th scope="row">${label}</th><td>${f(r.front, 'front')}</td><td>${f(r.rear, 'rear')}</td></tr>`; }
+const simOne = (label, val) => `<tr><th scope="row">${label}</th><td colspan="2">${val}</td></tr>`;
+const simGrp = (t) => `<tr class="grp"><th colspan="3" scope="colgroup">${t}</th></tr>`;
+const simHead = `<thead><tr><th></th><th scope="col"><i class="sw" style="background:var(--front)"></i>Front</th><th scope="col"><i class="sw" style="background:var(--rear)"></i>Rear</th></tr></thead>`;
+function renderDrop(){
+  const r = SIMS.drop; if (!r) return;
+  const C = palette('front'), rec = r.rec, ax = SIMS.dropAx;
+  const ser = (key) => rec.t.map((t,i) => [t, rec[key][i]]);
+  const mk = (key, axn, col, sfx, dec) => { let k = 0; rec[key].forEach((v,i) => { if (v > rec[key][k]) k = i; }); return { x: rec.t[k], y: rec[key][k], color: col, label: `${fmt(rec[key][k], dec, sfx === ' in')}${sfx}` }; };
+  const nzk = rec.nz.reduce((k, v, i) => v > rec.nz[k] ? i : k, 0);
+  const panels = [
+    { title:'Wheel travel', unit:'in, + is bump', short:'in', dec:2, sign:true, sfx:' in', minSpan:4, zero:true,
+      series:[{ name:'Rear', color:C.rear, pts:ser('sr') }, { name:'Front', color:C.front, pts:ser('sf') }],
+      refs:[{ y: ax.front.sMax, color: C.front }, { y: ax.rear.sMax, color: C.rear, label:'full bump' }],
+      marks:[mk('sr','rear',C.rear,' in',1), mk('sf','front',C.front,' in',1)] },
+    { title:'Chassis load', unit:'g felt by the driver', short:'g', dec:2, sign:false, sfx:' g', minSpan:2, zero:true,
+      series:[{ name:'Car', color:C.ink, pts:ser('nz') }],
+      marks:[{ x: rec.t[nzk], y: rec.nz[nzk], color: C.ink, label: `${fmt(rec.nz[nzk],1)} g` }] },
+  ];
+  SIMS.dropSt.layout = renderPanels($('dropSvg'), $('dropTip'), { panels, cols:['Front','Rear'], colColors:[C.front, C.rear], xUnit:'s', fixedX:[0, rec.t[rec.t.length-1]], colsFor: () => 1, ph: () => 118, tipX: (x) => `${fmt(x,3)} s after touchdown` }, SIMS.dropSt.hov);
+  if (PB.on && PB.kind === 'drop') drawCursor($('dropSvg'), SIMS.dropSt.layout, PB.t);
+  const bottomed = r.front.overtravel > 0.005 || r.rear.overtravel > 0.005;
+  const used = (a) => { const st = a.overtravel > 0.005 ? 'crit' : a.xMaxPct > 90 ? 'warn' : 'good'; return sti(st) + `${fmt(Math.min(a.xMaxPct, 999),0)}%`; };
+  $('dropTable').innerHTML = simHead + '<tbody>' +
+    simGrp(`Drop from ${fmt(SIMS.p.H,2)} ft`) +
+    simOne('Touchdown speed', `${fmt(r.v0/12,1)} ft/s`) +
+    simOne('Peak chassis load', `${fmt(r.nz.max,1)} g`) +
+    simOne('Pitch range', `${fmt(r.pitch.min,1,true)} to ${fmt(r.pitch.max,1,true)}°`) +
+    simOne('Bottomed out', bottomed ? sti('crit') + '<span class="tx">yes</span>' : sti('good') + '<span class="tx">no</span>') +
+    simGrp('Per axle, at the worst moment') +
+    simRow('Max bump travel (in)', a => fmt(a.sMax,2,true), r) +
+    simRow('Shock stroke used', used, r) +
+    simRow('Peak shock force (lb)', a => fmt(a.shockMax,0), r) +
+    simRow('Peak tire load (lb)', a => fmt(a.tireMax,0), r) +
+    simRow('Wheels off ground (s)', a => a.air > 0.005 ? fmt(a.air,2) : '0', r) +
+    simRow('Camber at max bump (°)', a => fmt(a.camber,1,true), r) + '</tbody>';
+}
+function renderCorner(){
+  const r = SIMS.corner; if (!r || !r.rows.length) return;
+  const C = palette('front'), rows = r.rows, last = rows[rows.length-1], sp = SIMS.p;
+  const ser = (fn) => rows.map(w => [w.v, fn(w)]);
+  const endMark = (fn, col, lab) => ({ x: last.v, y: fn(last), color: col, label: lab });
+  const panels = [
+    { title:'Outside tire camber', unit:'deg to ground, top in is −', short:'°', dec:2, sign:true, sfx:'°', minSpan:3, zero:true,
+      series:[{ name:'Rear', color:C.rear, pts:ser(w => w.rear.camO) }, { name:'Front', color:C.front, pts:ser(w => w.front.camO) }],
+      marks:[endMark(w => w.rear.camO, C.rear, `${fmt(last.rear.camO,1,true)}°`), endMark(w => w.front.camO, C.front, `${fmt(last.front.camO,1,true)}°`)] },
+    { title:'Inside tire load', unit:'lb, 0 means it lifts', short:'lb', dec:0, sign:false, sfx:' lb', minSpan:100, zero:true,
+      series:[{ name:'Rear', color:C.rear, pts:ser(w => w.rear.inn) }, { name:'Front', color:C.front, pts:ser(w => w.front.inn) }],
+      refs:[{ y:0, color:C.crit, label:'lift' }],
+      marks:[endMark(w => w.rear.inn, C.rear, `${fmt(last.rear.inn,0)} lb`), endMark(w => w.front.inn, C.front, `${fmt(last.front.inn,0)} lb`)] },
+  ];
+  SIMS.cornerSt.layout = renderPanels($('cornerSvg'), $('cornerTip'), { panels, cols:['Front','Rear'], colColors:[C.front, C.rear], xUnit:'mph', fixedX:[0, Math.max(last.v, 0.5)], colsFor: () => 1, ph: () => 118, tipX: (x) => `${fmt(x,1)} mph, ${fmt(latG(x, sp.R),2)} g` }, SIMS.cornerSt.hov);
+  if (PB.on && PB.kind === 'corner') drawCursor($('cornerSvg'), SIMS.cornerSt.layout, PB.t);
+  const liftAy = [r.lift.front, r.lift.rear].filter(x => x !== null);
+  const liftEnd = r.lift.rear !== null && (r.lift.front === null || r.lift.rear <= r.lift.front) ? 'rear' : 'front';
+  let liftV = last.v;
+  if (liftAy.length && rows.length > 1){ const a = rows[rows.length-2][liftEnd].inn, b = last[liftEnd].inn, va = rows[rows.length-2].v; liftV = b < a ? va + (a/(a - b))*(last.v - va) : last.v; }
+  const slideV = mphAt(sp.mu, sp.R), rollV = mphAt(r.ssf, sp.R);
+  const pair = (a, b, dec, sign, sfx) => `${fmt(a,dec,sign)} / ${fmt(b,dec,sign)}${sfx||''}`;
+  const strokePct = (a, axn) => { const pct = a.xo / GEO[axn].shock.stroke * 100; return (pct > 90 ? sti(pct > 100 ? 'crit' : 'warn') : '') + `${fmt(pct,0)}%`; };
+  $('cornerTable').innerHTML = simHead + '<tbody>' +
+    simGrp(`${fmt(last.v,1)} mph on a ${fmt(sp.R,0)} ft radius`) +
+    simOne('Lateral g', `${fmt(last.ay,2)} g`) +
+    simOne('Body roll', `${fmt(last.phi,1)}°`) +
+    simOne('Tires start to slide', (slideV < sp.V ? sti('warn') : sti('good')) + `${fmt(slideV,1)} mph`) +
+    simOne('Inside wheel lifts', liftAy.length ? sti('crit') + `<span class="tx">${liftEnd}</span> ${fmt(liftV,1)} mph` : sti('good') + '<span class="tx">no</span>') +
+    simOne('Rigid rollover speed', (rollV < sp.V ? sti('crit') : '') + `${fmt(rollV,1)} mph`) +
+    simOne('Front share of load transfer', `${fmt(last.lltdF,0)}%`) +
+    simGrp('Per axle, outside / inside wheel') +
+    simRow('Wheel travel (in)', a => pair(a.so, a.si, 1, true), last) +
+    simRow('Camber to ground (°)', a => pair(a.camO, a.camI, 1, true), last) +
+    simRow('Tire load (lb)', a => (a.inn <= 0 ? sti('crit') : a.inn < 25 ? sti('warn') : '') + pair(a.out, Math.max(0, a.inn), 0, false), last) +
+    simRow('Outside shock stroke', strokePct, last) +
+    simRow('Roll center (in)', a => fmt(a.rc,1), last) + '</tbody>';
+}
+function renderSimSettings(ax){
+  if (!ax){ $('simDerived').innerHTML = ''; return; }
+  const it = (k, f, r) => `<div><span>${k}</span><b>${f} / ${r}</b></div>`; /* label above value */
+  $('simDerived').innerHTML =
+    it('Wheel rate, F / R (lb/in)', fmt(ax.front.kw,1), fmt(ax.rear.kw,1)) +
+    it('Ride frequency, F / R (Hz)', fmt(ax.front.freq,2), fmt(ax.rear.freq,2)) +
+    it('Shock force at sag, F / R (lb)', fmt(ax.front.Fsag,0), fmt(ax.rear.Fsag,0)) +
+    it('Compression, F / R (lb·s/in)', fmt(ax.front.cComp,1), fmt(ax.rear.cComp,1)) +
+    it('Rebound, F / R (lb·s/in)', fmt(ax.front.cReb,1), fmt(ax.rear.cReb,1));
+}
+function showSimPeak(){
+  if (SIMS.tab === 'drop' && SIMS.drop){
+    setMode('heave'); AXES.forEach(ax => { const d = D[ax]; stopPlay(d);
+      d.f = Math.max(0, Math.min(1, fFromTheta(d, thetaForTravel(ax, SIMS.drop[ax].sMax)))); syncSlider(d); update(d); });
+  } else if (SIMS.corner && SIMS.corner.rows.length){
+    const last = SIMS.corner.rows[SIMS.corner.rows.length-1];
+    setMode('roll'); AXES.forEach(ax => { const d = D[ax]; stopPlay(d);
+      d.f = Math.max(0, Math.min(1, fFromTheta(d, thetaForTravel(ax, (last[ax].so - last[ax].si)/2)))); syncSlider(d); update(d); });
+  }
+  if (typeof setCarPlayLabel === 'function') setCarPlayLabel();
+}
+function initSims(){
+  const p = SIMS.p;
+  const ids = { simH:'H', simPitch:'pitch0', simR:'R', simV:'V', simMu:'mu', ldBrake:'brake', simWuF:'wuF', simWuR:'wuR', simKt:'kt', simProg:'prog', simZc:'zc', simZr:'zr' };
+  const lim = { H:[0.1,8], pitch0:[-30,30], R:[5,500], V:[1,60], mu:[0.1,1.5], brake:[0.05,2], wuF:[2,150], wuR:[2,150], kt:[20,3000], prog:[1,4], zc:[0.02,2], zr:[0.02,2] };
+  const fill = () => Object.entries(ids).forEach(([id,k]) => $(id).value = p[k]);
+  fill();
+  Object.entries(ids).forEach(([id,k]) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (!(v >= lim[k][0] && v <= lim[k][1])) return; p[k] = v; saveSim(); syncChips(); scheduleSims(); }));
+  const syncChips = () => {
+    $('simAyOut').textContent = `${fmt(latG(p.V, p.R),2)} g`;
+  };
+  $('simSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SIMS.tab = b.dataset.sim;
+    [...$('simSeg').children].forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('simDrop').hidden = SIMS.tab !== 'drop'; $('simCorner').hidden = SIMS.tab !== 'corner'; runSims(); });
+  $('simReset').addEventListener('click', () => { Object.assign(p, SIM_DEF); saveSim(); fill(); syncChips(); scheduleSims(); });
+  const follow = (kind) => (x) => { if (!PB.on || PB.kind !== kind || x === null) return; PB.playing = false; PB.t = x; pbSync(); updateCar(); };
+  bindPanels($('dropSvg'), SIMS.dropSt, renderDrop, null, follow('drop')); bindPanels($('cornerSvg'), SIMS.cornerSt, renderCorner, null, follow('corner'));
+  syncChips();
+}
+
+// ---------- simulation playback in the whole-car 3D view ----------
+const PB = { on:false, kind:'drop', t:0, playing:false, last:0, raf:0, speed:0.25 };
+function setPbSpeed(v){ PB.speed = v; [...$('pbSpeed').children].forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.v - v) < 1e-9)); }
+function pbRange(){
+  if (PB.kind === 'drop' && SIMS.drop){ const r = SIMS.drop; return [-(r.v0/Sim.G) - 0.2, r.rec.t[r.rec.t.length-1]]; }
+  if (PB.kind === 'corner' && SIMS.corner && SIMS.corner.rows.length){ return [0, SIMS.corner.rows[SIMS.corner.rows.length-1].v]; }
+  return null;
+}
+function lerpArr(xs, ys, x){
+  if (x <= xs[0]) return ys[0]; const n = xs.length; if (x >= xs[n-1]) return ys[n-1];
+  let lo = 0, hi = n - 1; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  const u = (x - xs[lo])/((xs[hi] - xs[lo]) || 1); return ys[lo] + u*(ys[hi] - ys[lo]);
+}
+function curAt(ax, sL, sR){
+  const sw = sweep0(ax), S = model[ax].S;
+  const L = K.solve(S, thetaAt(sw, sL), 0), Rr = K.solve(S, thetaAt(sw, sR), 0);
+  L.travel = sL; Rr.travel = sR;
+  return { L, R: mirrorState(Rr), Rraw: Rr };
+}
+function pbFrame(){
+  const v = CAR.veh, xcg = v.wb*v.fpct/100;
+  if (PB.kind === 'drop' && SIMS.drop){
+    const r = SIMS.drop, rec = r.rec, t = PB.t;
+    let zc, th, sf, sr, nz = 0, xf = 0, xr = 0;
+    if (t <= 0){ const tt = Math.max(t, -r.v0/Sim.G); zc = rec.zc[0] - r.v0*tt - 0.5*Sim.G*tt*tt; th = rec.th[0]; sf = rec.sf[0]; sr = rec.sr[0]; }
+    else { const L = (k) => lerpArr(rec.t, rec[k], t); zc = L('zc'); th = L('th'); sf = L('sf'); sr = L('sr'); nz = L('nz'); xf = L('xf'); xr = L('xr'); }
+    const a = th*D2R, ca = Math.cos(a), sa = Math.sin(a);
+    const XF = (p) => { const dx = p[0]-xcg, dz = p[2]-v.cgh; return [xcg + dx*ca - dz*sa, p[1], v.cgh + dx*sa + dz*ca + zc]; };
+    const pf = xf/GEO.front.shock.stroke*100, pr = xr/GEO.rear.shock.stroke*100;
+    const hud = t <= 0
+      ? [`Falling from ${fmt(SIMS.p.H,2)} ft`, `${fmt(-t,2)} s to touchdown`]
+      : [`t = ${fmt(t,3)} s after touchdown`, `chassis ${fmt(nz,1)} g, shock stroke F ${fmt(pf,0)}% / R ${fmt(pr,0)}%${pf > 100 || pr > 100 ? ', bottomed' : ''}`];
+    return { items: [{ d:D.rear, cur:curAt('rear', sr, sr), xo:0 }, { d:D.front, cur:curAt('front', sf, sf), xo:v.wb }], xf: XF, zExtra: SIMS.p.H*12 + 2, hud };
+  }
+  if (PB.kind === 'corner' && SIMS.corner && SIMS.corner.rows.length){
+    const rows = SIMS.corner.rows, xs = rows.map(w => w.v), g = PB.t, ayNow = lerpArr(xs, rows.map(w => w.ay), g);
+    const L = (fn) => lerpArr(xs, rows.map(fn), g);
+    const phi = L(w => w.phi), hra = L(w => w.hra);
+    const ph = -phi*D2R, cp = Math.cos(ph), sp = Math.sin(ph);
+    const XF = (p) => { const dz = p[2] - hra; return [p[0], p[1]*cp - dz*sp, hra + p[1]*sp + dz*cp]; };
+    const fo = L(w => w.front.so), fi = L(w => w.front.si), ro = L(w => w.rear.so), ri = L(w => w.rear.si);
+    const hud = [`${fmt(g,1)} mph on a ${fmt(SIMS.p.R,0)} ft radius, ${fmt(ayNow,2)} g, roll ${fmt(phi,1)}°`, `inside tire load F ${fmt(Math.max(0, L(w => w.front.inn)),0)} lb / R ${fmt(Math.max(0, L(w => w.rear.inn)),0)} lb`];
+    return { items: [{ d:D.rear, cur:curAt('rear', ro, ri), xo:0 }, { d:D.front, cur:curAt('front', fo, fi), xo:v.wb }], xf: XF, zExtra: 0, hud };
+  }
+  return null;
+}
+function pbSync(){
+  const rg = pbRange(); if (!rg) return;
+  $('pbRange').value = Math.round((PB.t - rg[0])/(rg[1] - rg[0])*1000); paintRange($('pbRange'));
+  $('pbOut').textContent = PB.kind === 'drop' ? `${fmt(PB.t,3,true)} s` : `${fmt(PB.t,1)} mph`;
+  setIconBtn($('pbPlay'), PB.playing ? 'pause' : 'play', PB.playing ? 'Pause' : 'Play');
+  $('pbTag').textContent = PB.kind === 'drop' ? `Drop from ${fmt(SIMS.p.H,2)} ft` : `Cornering on a ${fmt(SIMS.p.R,0)} ft radius`;
+  const st = PB.kind === 'drop' ? SIMS.dropSt : SIMS.cornerSt, svg = $(PB.kind === 'drop' ? 'dropSvg' : 'cornerSvg');
+  drawCursor(svg, st.layout, PB.t);
+}
+function drawCursor(svg, layout, x){
+  let g = svg.querySelector('g.pbcur');
+  if (!layout || !PB.on){ if (g) g.remove(); return; }
+  if (!g){ g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'pbcur'); svg.appendChild(g); }
+  if (x < layout.x0 || x > layout.x1){ g.innerHTML = ''; return; }
+  const C = palette('front');
+  g.innerHTML = layout.cells.map(c => `<line x1="${c.X(x)}" x2="${c.X(x)}" y1="${c.T}" y2="${c.B}" stroke="${C.shock}" stroke-width="2"/>`).join('');
+}
+function pbStart(kind){
+  if (kind === 'drop' && !SIMS.drop) return; if (kind === 'corner' && !SIMS.corner) return;
+  AXES.forEach(a => stopPlay(D[a])); if (typeof setCarPlayLabel === 'function') setCarPlayLabel();
+  PB.on = true; PB.kind = kind; const rg = pbRange(); PB.t = rg[0]; PB.playing = true; PB.last = 0;
+  $('pbBar').hidden = false;
+  setPbSpeed(kind === 'drop' ? 0.25 : 1);
+  pbSync(); updateCar();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('carCv').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  if (!PB.raf) PB.raf = requestAnimationFrame(pbTick);
+}
+function pbStop(){ PB.playing = false; pbSync(); }
+function pbExit(){ PB.on = false; PB.playing = false; $('pbBar').hidden = true; drawCursor($('dropSvg'), null); drawCursor($('cornerSvg'), null); updateCar(); }
+function pbTick(ts){
+  PB.raf = 0;
+  if (!PB.on) return;
+  if (PB.playing){
+    const rg = pbRange(); if (!rg){ pbExit(); return; }
+    const dt = PB.last ? Math.min(0.05, (ts - PB.last)/1000) : 0; PB.last = ts;
+    const speed = PB.speed || 0.25;
+    if (PB.kind === 'drop') PB.t += dt*speed;
+    else PB.t += dt*speed*(rg[1]/3);                    // sweep the corner in about 3 s at 1x
+    if (PB.t > rg[1]){ PB.t = rg[1]; PB.playing = false; }
+    pbSync(); drawCar();
+  } else PB.last = 0;
+  if (PB.playing) PB.raf = requestAnimationFrame(pbTick);
+}
+function initPlayback(){
+  $('dropPlay3d').addEventListener('click', () => pbStart('drop'));
+  $('cornerPlay3d').addEventListener('click', () => pbStart('corner'));
+  $('pbPlay').addEventListener('click', () => {
+    if (PB.playing){ pbStop(); return; }
+    const rg = pbRange(); if (!rg) return;
+    if (PB.t >= rg[1] - 1e-9) PB.t = rg[0];
+    PB.playing = true; PB.last = 0; pbSync(); if (!PB.raf) PB.raf = requestAnimationFrame(pbTick);
+  });
+  $('pbRange').addEventListener('input', e => { const rg = pbRange(); if (!rg) return; PB.playing = false; PB.t = rg[0] + (+e.target.value/1000)*(rg[1] - rg[0]); pbSync(); updateCar(); });
+  $('pbExit').addEventListener('click', pbExit);
+  $('pbSpeed').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPbSpeed(+b.dataset.v); });
+}
+
+// ---------- readouts ----------
+function tile(k, v, extra){ return `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${extra||''}</div>`; }
+function axleWidth(ax){
+  const s = corner0(ax), g = GEO[ax]; let m = 0;
+  tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach(c => m = Math.max(m, c[0]));
+  return 2*m;
+}
+function renderDerived(d){
+  const g = GEO[d.ax], P = g.pts, s = corner0(d.ax), S = model[d.ax].S, fr = d.ax === 'front';
+  const kp = K.sub(P.ubj, P.lbj);
+  const ground = K.add(P.lbj, K.mul(kp, -P.lbj[2]/kp[2]));
+  const armLen = (bj, a, b) => { const u = K.norm(K.sub(a,b)); const v = K.sub(bj, b); return K.len(K.sub(v, K.mul(u, K.dot(v,u)))); };
+  const steerArm = (() => { const u = K.norm(kp); const v = K.sub(P.tro, P.lbj); return K.len(K.sub(v, K.mul(u, K.dot(v,u)))); })();
+  const items = [
+    ['Track (contact patches)', fmt(2*s.cp[1],2)+' in'],
+    ['Kingpin inclination', fmt(Math.atan2(-kp[1], kp[2])*R2D,1)+'°'],
+    ['Caster', fmt(Math.atan2(-kp[0], kp[2])*R2D,1)+'°'],
+    ['Scrub radius', fmt(s.cp[1] - ground[1],2)+' in'],
+    ['Mechanical trail', fmt(ground[0] - s.cp[0],2)+' in'],
+    ['Lower arm length', fmt(armLen(P.lbj,P.lcaF,P.lcaR),2)+' in'],
+    ['Upper arm length', fmt(armLen(P.ubj,P.ucaF,P.ucaR),2)+' in'],
+    [fr?'Tie rod length':'Toe link length', fmt(S.trLen,2)+' in'],
+    [fr?'Steering arm':'Toe arm', fmt(steerArm,2)+' in'],
+    ['Shock at ride height', fmt(S.shockStatic,2)+' in'],
+    ['Shock compressed length', fmt(g.shock.ext - g.shock.stroke,2)+' in'],
+  ];
+  d.q('derived').innerHTML = items.map(([a,b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+}
+const HP = (ax) => [
+  ['lcaF','Lower arm, front pivot'], ['lcaR','Lower arm, rear pivot'],
+  ['ucaF','Upper arm, front pivot'], ['ucaR','Upper arm, rear pivot'],
+  ['lbj','Lower ball joint'], ['ubj','Upper ball joint'],
+  ['tri', ax==='front' ? 'Tie rod, inner (rack end)' : 'Toe link, inner (frame)'],
+  ['tro', ax==='front' ? 'Tie rod, outer (steering arm)' : 'Toe link, outer (upright)'],
+  ['shkL', 'Shock, lower eye (on arm)'], ['shkU', 'Shock, upper eye (frame)'],
+  ['wc', 'Wheel center']
+];
+function fillInputs(d){
+  const g = GEO[d.ax];
+  const sel = d.q('shockSel');
+  sel.innerHTML = Object.entries(SHOCKS).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join('');
+  sel.value = g.shockId in SHOCKS ? g.shockId : 'custom';
+  d.q('shExt').value = g.shock.ext; d.q('shStroke').value = g.shock.stroke; d.q('shOn').value = g.shockOn; d.q('sagT').value = g.sagTarget;
+  d.q('tDia').value = g.tireDia; d.q('tW').value = g.tireW; d.q('rDia').value = g.rimDia; d.q('sCam').value = g.staticCamber; d.q('sToe').value = g.staticToe;
+  if (d.ax === 'front'){ d.q('rackR').value = Math.round(d.rack*100); d.q('rackOut').textContent = fmt(d.rack,2,true) + ' in'; paintRange(d.q('rackR')); }
+  const rows = HP(d.ax).map(([k, label]) => {
+    const p = k === 'wc' ? g.wc : g.pts[k];
+    return `<tr><td>${label}</td>` + [0,1,2].map(i => `<td><input class="ctl solo" type="number" step="0.05" id="${d.ax}-hp-${k}-${i}" data-k="${k}" data-i="${i}" value="${p[i]}" aria-label="${label} ${'XYZ'[i]}"></td>`).join('') + '</tr>';
+  }).join('');
+  d.q('hp').innerHTML = `<thead><tr><th>Point</th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody>${rows}</tbody>`;
+}
+function refreshHpInputs(d){
+  const g = GEO[d.ax];
+  HP(d.ax).forEach(([k]) => { const p = k==='wc' ? g.wc : g.pts[k]; [0,1,2].forEach(i => { const el = $(`${d.ax}-hp-${k}-${i}`); if (el && document.activeElement !== el) el.value = +p[i].toFixed(3); }); });
+}
+function renderSweepTable(d){
+  const p = model[d.ax].sw.pts, c0 = model[d.ax].sw.s0.cp[1];
+  const step = Math.max(1, Math.round(p.length/24));
+  const rows = p.filter((_,i) => i % step === 0 || i === p.length-1).map(s => `<tr><td>${fmt(s.travel,2,true)}</td><td>${fmt(s.camber,2,true)}</td><td>${fmt(s.toe,3,true)}</td><td>${fmt(s.shockLen,2)}</td><td>${fmt(s.mr,3)}</td><td>${fmt(s.cp[1]-c0,2,true)}</td></tr>`).join('');
+  d.q('sweep').innerHTML = `<thead><tr><th>Travel (in)</th><th>Camber (°)</th><th>Toe (°)</th><th>Shock (in)</th><th>Motion ratio</th><th>Half-track Δ (in)</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+
+// ---------- optimizer ----------
+const OPT = Opt.create(K, { rollCenter, mirrorState, fitShock, clone });
+const OPT_DEF = {
+  front: { goals:{ camB:-6, camD:1, rch:6, travel:11, toe:0 } },
+  rear:  { goals:{ camB:-6, camD:0, rch:5, travel:12, toe:0 } }
+};
+const OPTKEY = 'baja-aarm-opt-v1';
+let OPTSAVED = {}; try { OPTSAVED = JSON.parse(localStorage.getItem(OPTKEY) || '{}') || {}; } catch(e) {}
+function initOpt(d){
+  const sv = OPTSAVED[d.ax] || {};
+  d.opt = {
+    targets: OPT.TARGETS.map(t => ({ ...t, on: sv.on && t.id in sv.on ? sv.on[t.id] : true, goal: sv.goals && Number.isFinite(sv.goals[t.id]) ? sv.goals[t.id] : OPT_DEF[d.ax].goals[t.id], weight:1 })),
+    vars: OPT.VARS.map(v => ({ ...v, on: sv.von && v.id in sv.von ? sv.von[v.id] : true, range: sv.range && Number.isFinite(sv.range[v.id]) ? sv.range[v.id] : v.range })),
+    before: null, moved: null, undo: null, running: false
+  };
+}
+function saveOpt(){
+  try {
+    const o = {}; AXES.forEach(a => { const p = D[a].opt; o[a] = { on: Object.fromEntries(p.targets.map(t => [t.id, t.on])), goals: Object.fromEntries(p.targets.map(t => [t.id, t.goal])), von: Object.fromEntries(p.vars.map(v => [v.id, v.on])), range: Object.fromEntries(p.vars.map(v => [v.id, v.range])) }; });
+    localStorage.setItem(OPTKEY, JSON.stringify(o));
+  } catch(e) {}
+}
+function buildOptTables(d){
+  const id = (n) => `${d.ax}-opt-${n}`;
+  d.q('optT').innerHTML = `<thead><tr><th></th><th>Target</th><th>Goal</th><th class="num bf">Before</th><th class="num">Now</th></tr></thead><tbody>` +
+    d.opt.targets.map(t => `<tr data-t="${t.id}"><td><input class="chk" type="checkbox" id="${id('on-'+t.id)}" data-on="${t.id}" ${t.on?'checked':''} aria-label="Use ${t.label}"></td>` +
+      `<td class="lbl"><label for="${id('on-'+t.id)}">${t.label}</label></td>` +
+      `<td>${t.id==='toe' ? '<span class="mn">minimum</span>' : `<span class="ctl-wrap sm"><input class="ctl" type="number" step="${t.id==='rch'||t.id==='travel'?0.25:0.5}" data-goal="${t.id}" value="${t.goal}" aria-label="${t.label} goal"><span class="unit">${t.unit.trim()}</span></span>`}</td>` +
+      `<td class="num bf" data-before="${t.id}">–</td><td class="num" data-now="${t.id}">–</td></tr>`).join('') + '</tbody>';
+  d.q('optV').innerHTML = `<thead><tr><th></th><th>Hardpoint</th><th>Range ±</th><th class="num">Moved</th></tr></thead><tbody>` +
+    d.opt.vars.map(v => `<tr data-v="${v.id}"><td><input class="chk" type="checkbox" id="${id('v-'+v.id)}" data-von="${v.id}" ${v.on?'checked':''} aria-label="Allow moving ${v.label}"></td>` +
+      `<td class="lbl"><label for="${id('v-'+v.id)}">${v.label}</label></td>` +
+      `<td><span class="ctl-wrap sm"><input class="ctl" type="number" step="0.25" min="0.25" max="6" data-range="${v.id}" value="${v.range}" aria-label="${v.label} range"><span class="unit">in</span></span></td>` +
+      `<td class="num" data-moved="${v.id}">–</td></tr>`).join('') + '</tbody>';
+  d.q('optT').addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.on){ d.opt.targets.find(t => t.id === el.dataset.on).on = el.checked; }
+    if (el.dataset.goal){ const v = parseFloat(el.value); if (isFinite(v)) d.opt.targets.find(t => t.id === el.dataset.goal).goal = v; }
+    saveOpt(); renderOpt(d);
+  });
+  d.q('optV').addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.von){ d.opt.vars.find(v => v.id === el.dataset.von).on = el.checked; }
+    if (el.dataset.range){ const v = parseFloat(el.value); if (v > 0 && v <= 6) d.opt.vars.find(x => x.id === el.dataset.range).range = v; }
+    saveOpt(); renderOpt(d);
+  });
+  d.q('optRun').addEventListener('click', () => runOpt(d));
+  d.q('optUndo').addEventListener('click', () => {
+    if (!d.opt.undo) return;
+    GEO[d.ax] = d.opt.undo; d.opt.undo = null; d.opt.before = null; d.opt.moved = null; d.f = null;
+    rebuild(d); fillInputs(d); geoChanged(d);
+    d.q('optUndo').disabled = true; d.q('optMsg').textContent = 'Restored the hardpoints from before the run.';
+  });
+}
+function targetCell(t, v){
+  if (v === null || v === undefined || !isFinite(v)) return '–';
+  const txt = fmt(v, t.dec, !!t.sign) + t.unit;
+  if (!t.on) return txt;
+  const ok = t.id === 'toe' ? v <= 0.25 : Math.abs(v - t.goal) <= t.scale;
+  return txt + (ok ? '<span class="ok" title="within tolerance" aria-label="within tolerance">✓</span>' : '<span class="off" title="outside tolerance" aria-label="outside tolerance">!</span>');
+}
+function renderOpt(d){
+  if (!d.opt) return;
+  const m = OPT.metrics(GEO[d.ax]);
+  d.opt.targets.forEach(t => {
+    const row = d.q('optT').querySelector(`tr[data-t="${t.id}"]`); if (row) row.classList.toggle('dis', !t.on);
+    const now = d.q('optT').querySelector(`[data-now="${t.id}"]`); if (now) now.innerHTML = m ? targetCell(t, m[t.id]) : '–';
+    const bf = d.q('optT').querySelector(`[data-before="${t.id}"]`); if (bf) bf.innerHTML = d.opt.before ? (fmt(d.opt.before[t.id], t.dec, !!t.sign) + t.unit) : '–';
+  });
+  d.opt.vars.forEach(v => {
+    const row = d.q('optV').querySelector(`tr[data-v="${v.id}"]`); if (row) row.classList.toggle('dis', !v.on);
+    const mv = d.q('optV').querySelector(`[data-moved="${v.id}"]`);
+    if (mv){ const x = d.opt.moved && d.opt.moved[v.id]; mv.innerHTML = x ? `${fmt(x.d, 2, true)} in${x.lim ? ' <span class="off" title="hit its range limit" aria-label="hit its range limit">!</span>' : ''}` : '–'; }
+  });
+}
+function runOpt(d){
+  if (d.opt.running) return;
+  const targets = d.opt.targets.filter(t => t.on);
+  const vars = d.opt.vars.filter(v => v.on);
+  const msg = d.q('optMsg');
+  if (!targets.length){ msg.textContent = 'Turn on at least one target.'; return; }
+  if (!vars.length && !targets.some(t => t.id === 'toe')){ msg.textContent = 'Allow at least one hardpoint to move.'; return; }
+  const base = clone(GEO[d.ax]);
+  const before = OPT.metrics(base);
+  const R = OPT.runner(base, vars, targets, { maxEvals: 900 });
+  d.opt.running = true; d.q('optRun').disabled = true; d.q('optRun').textContent = 'Running…';
+  const t0 = performance.now();
+  const step = () => {
+    const st = R.tick(24);
+    if (!st.done){ msg.textContent = `Searching: ${st.evals} layouts tried`; requestAnimationFrame(step); return; }
+    const res = R.result;
+    d.opt.running = false; d.q('optRun').disabled = false; d.q('optRun').textContent = 'Run optimizer';
+    if (!res || !res.g || !res.metrics){ msg.textContent = 'No layout in these ranges assembles and fits the shock. Try smaller ranges.'; return; }
+    // round to 0.01 in for buildable numbers
+    const g = res.g; Object.values(g.pts).forEach(p => { for (let i = 0; i < 3; i++) p[i] = Math.round(p[i]*100)/100; });
+    d.opt.undo = base; d.opt.before = before;
+    d.opt.moved = {};
+    vars.forEach((v, k) => { const u = Math.max(-1, Math.min(1, (res.u || [])[k] || 0)); d.opt.moved[v.id] = { d: u*v.range, lim: Math.abs(u) > 0.98 }; });
+    GEO[d.ax] = g; d.f = null;
+    rebuild(d); fillInputs(d); geoChanged(d);
+    d.q('optUndo').disabled = false;
+    const m = OPT.metrics(g);
+    const hits = targets.filter(t => m && (t.id === 'toe' ? m.toe <= 0.25 : Math.abs(m[t.id] - t.goal) <= t.scale)).length;
+    const SHORT = { uz:'upper arm height', uy:'upper arm width', lz:'lower arm height', sy:'shock eye position' };
+    const atLim = vars.filter(v => d.opt.moved[v.id].lim).map(v => SHORT[v.id] || v.id);
+    msg.textContent = `Done in ${((performance.now()-t0)/1000).toFixed(1)} s. ${hits} of ${targets.length} targets within tolerance.` + (atLim.length ? ` ${atLim.join(' and ').replace(/^./, c => c.toUpperCase())} hit ${atLim.length > 1 ? 'their range limits' : 'its range limit'}; widen ${atLim.length > 1 ? 'them' : 'it'} if you can.` : '');
+    renderOpt(d);
+  };
+  requestAnimationFrame(step);
+}
+
+function setMode(m){ MODE = m; [...$('modeAll').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === m)); updateAll(); }
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('.secnav a'); if (!a) return;
+  if (!$('tabDesign').hidden) return;
+  e.preventDefault(); setTab('design');
+  requestAnimationFrame(() => { const t = document.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView(); });
+});
+function setTab(t){
+  const notes = t === 'notes';
+  $('tabDesign').hidden = notes; $('tabNotes').hidden = !notes;
+  $('tabBtnDesign').setAttribute('aria-selected', !notes); $('tabBtnNotes').setAttribute('aria-selected', notes);
+  if (!notes){ updateAll(); updateCar(); scheduleSims(); }
+  const bar = document.querySelector('.bar'), el = notes ? $('tabNotes') : $('tabDesign');
+  const y = el.getBoundingClientRect().top + window.scrollY - (bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0) - 8;
+  if (window.scrollY > y) window.scrollTo(0, y);
+}
+// ---------- update ----------
+const ICON = {
+  play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6l7.6-4.8z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.3 3.2h2.6v9.6H4.3zM9.1 3.2h2.6v9.6H9.1z" fill="currentColor"/></svg>',
+  reset: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.3 8.6A4.8 4.8 0 1 0 4.8 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.9 1.9v2.7H2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+};
+function setIconBtn(el, name, label){ if (!el) return; el.innerHTML = ICON[name]; el.setAttribute('aria-label', label); el.title = label; }
+function fillIcons(root){ (root || document).querySelectorAll('[data-icon]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ICON[b.dataset.icon]); }); }
+function addSteppers(root){
+  (root || document).querySelectorAll('.ctl-wrap:not(.sm):not(.sel)').forEach(w => {
+    const inp = w.querySelector('input[type=number]'); if (!inp || w.querySelector('.stp')) return;
+    const box = document.createElement('span'); box.className = 'stp';
+    box.innerHTML = '<button type="button" tabindex="-1" aria-hidden="true" data-d="1"></button><button type="button" tabindex="-1" aria-hidden="true" data-d="-1"></button>';
+    box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; try { +b.dataset.d > 0 ? inp.stepUp() : inp.stepDown(); } catch(err) { return; } inp.dispatchEvent(new Event('input', { bubbles:true })); });
+    w.appendChild(box);
+  });
+}
+const D = {};
+let MODE = 'heave';
+function paintRange(el){ if (!el) return; const lo = +el.min, hi = +el.max; el.style.setProperty('--p', ((+el.value - lo)/((hi - lo) || 1)*100) + '%'); }
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('rngi')) paintRange(e.target); });
+function syncSlider(d){ const el = $(`${d.ax}-travel`); el.value = Math.round(d.f*1000); paintRange(el); }
+function update(d){ if (d.raf) return; d.raf = requestAnimationFrame(() => { d.raf = 0; draw(d); }); }
+function updateAll(){ AXES.forEach(a => update(D[a])); }
+function draw(d){
+  const C = palette(d.ax);
+  const cur = current(d); d.last = cur;
+  $(`${d.ax}-travelOut`).textContent = fmt(cur.L.travel,2,true) + ' in';
+  drawFront(d, cur, C);
+  updateCar();
+}
+function geoChanged(d){
+  rebuild(d); renderDerived(d); renderSweepTable(d); refreshHpInputs(d); syncSlider(d); save(); renderOpt(d); scheduleSims();
+  updateAll(); // the other design's plots share axis ranges
+}
+function stopPlay(d){ d.playing = false; setIconBtn($('carPlay'), 'play', 'Play'); }
+function tick(d, ts){
+  if (!d.playing) return;
+  if (!d.playT0) d.playT0 = ts;
+  d.f = 0.5 - 0.5*Math.cos(((ts - d.playT0)/4200 % 1)*2*Math.PI);
+  syncSlider(d); draw(d);
+  requestAnimationFrame(t => tick(d, t));
+}
+function fitShock(g){
+  const L = g.shock.ext - g.sagTarget/100*g.shock.stroke;
+  const sl = g.pts.shkL, su = g.pts.shkU;
+  const dx = su[0]-sl[0], dy = su[1]-sl[1], r2 = L*L - dx*dx - dy*dy;
+  if (r2 <= 0) return false;
+  su[2] = +(sl[2] + Math.sqrt(r2)).toFixed(3); return true;
+}
+
+// ---------- design instance ----------
+function makeDesign(ax){
+  const root = $(ax);
+  root.innerHTML = template(ax);
+  const d = { ax, root, f:null, mode:'heave', rack:0, showRC:true, playing:false, playT0:0, raf:0, last:null, plots:{},
+              cam:{ yaw:CAMS.iso.yaw*D2R, pitch:CAMS.iso.pitch*D2R } };
+  d.q = (r) => root.querySelector(`[data-r="${r}"]`);
+  D[ax] = d;
+  fillInputs(d); initOpt(d); buildOptTables(d);
+
+  $(`${ax}-travel`).addEventListener('input', e => { AXES.forEach(a => D[a] && stopPlay(D[a])); d.f = +e.target.value/1000; update(d); });
+  d.q('rc').addEventListener('change', e => { d.showRC = e.target.checked; update(d); });
+
+  d.q('hp').addEventListener('input', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.k) return;
+    const v = parseFloat(el.value); if (!isFinite(v)) return;
+    const g = GEO[ax], k = el.dataset.k, i = +el.dataset.i, prev = clone(g);
+    if (k === 'wc') g.wc[i] = v; else g.pts[k][i] = v;
+    try { rebuild(d); if (!model[ax].sw.pts.length) throw new Error('no solution'); }
+    catch(err){ GEO[ax] = prev; rebuild(d); el.setCustomValidity('The linkage cannot assemble with this value'); el.reportValidity(); return; }
+    el.setCustomValidity(''); geoChanged(d);
+  });
+  const numInput = (r, fn) => d.q(r).addEventListener('input', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; fn(GEO[ax], v); geoChanged(d); });
+  numInput('tDia', (g,v) => { if (v > 8) g.tireDia = v; });
+  numInput('tW', (g,v) => { if (v > 2) g.tireW = v; });
+  numInput('rDia', (g,v) => { if (v > 4) g.rimDia = v; });
+  numInput('sCam', (g,v) => { g.staticCamber = v; });
+  numInput('sToe', (g,v) => { g.staticToe = v; });
+  numInput('sagT', (g,v) => { g.sagTarget = Math.max(5, Math.min(60, v)); });
+  numInput('shExt', (g,v) => { if (v > 4){ g.shock.ext = v; g.shockId = 'custom'; d.q('shockSel').value = 'custom'; } });
+  numInput('shStroke', (g,v) => { if (v > 0.5 && v < g.shock.ext - 2){ g.shock.stroke = v; g.shockId = 'custom'; d.q('shockSel').value = 'custom'; } });
+  d.q('shockSel').addEventListener('change', e => {
+    const g = GEO[ax], k = e.target.value; g.shockId = k;
+    if (k !== 'custom'){
+      g.shock.ext = SHOCKS[k].ext; g.shock.stroke = SHOCKS[k].stroke; d.q('shExt').value = g.shock.ext; d.q('shStroke').value = g.shock.stroke;
+      const ok = fitShock(g);
+      d.q('shockMsg').textContent = ok ? `Upper eye moved to Z ${fmt(g.pts.shkU[2],2)} in for ${g.sagTarget}% sag.` : 'This shock cannot reach the lower eye from the current upper eye. Move the upper eye in X or Y.';
+    }
+    d.f = null; geoChanged(d);
+  });
+  d.q('shOn').addEventListener('change', e => {
+    const g = GEO[ax], P = g.pts; g.shockOn = e.target.value;
+    const arm = g.shockOn === 'upper' ? [P.ucaF, P.ucaR, P.ubj, 0.62, 0.8] : [P.lcaF, P.lcaR, P.lbj, 0.55, 0.6];
+    const inMid = [(arm[0][1]+arm[1][1])/2, (arm[0][2]+arm[1][2])/2];
+    P.shkL = [ +P.shkL[0].toFixed(2), +(inMid[0] + arm[3]*(arm[2][1]-inMid[0])).toFixed(2), +(inMid[1] + arm[3]*(arm[2][2]-inMid[1]) + arm[4]).toFixed(2) ];
+    const ok = fitShock(g);
+    d.q('shockMsg').textContent = ok ? `Lower eye moved onto the ${g.shockOn} arm and the upper eye refit for ${g.sagTarget}% sag.` : 'Lower eye moved, but the shock cannot reach. Adjust the upper eye.';
+    d.f = null; geoChanged(d);
+  });
+  d.q('fit').addEventListener('click', () => { const g = GEO[ax], ok = fitShock(g);
+    d.q('shockMsg').textContent = ok ? `Upper eye Z set to ${fmt(g.pts.shkU[2],2)} in.` : 'The shock cannot reach from this upper eye X and Y. Move it closer to the lower eye.';
+    d.f = null; geoChanged(d); });
+  if (ax === 'front'){
+    const setRack = (v) => { d.rack = Math.max(-2, Math.min(2, v)); d.q('rackOut').textContent = fmt(d.rack,2,true) + ' in'; rebuild(d); renderSweepTable(d); updateAll(); };
+    d.q('rackR').addEventListener('input', e => setRack(+e.target.value/100));
+  }
+  d.q('bump').addEventListener('click', () => {
+    const g = GEO[ax], lim = model[ax].sw.lim;
+    const ths = Array.from({length:17}, (_,i) => lim.droop.theta + (lim.bump.theta - lim.droop.theta)*i/16);
+    const x = g.pts.tri[0];
+    const cost = (y, z) => { const gg = clone(g); gg.pts.tri = [x, y, z]; let S; try { S = K.prepare(gg); } catch(e){ return Infinity; }
+      let mn = Infinity, mx = -Infinity; for (const t of ths){ const s = K.solve(S, t, d.rack); if (!s) return Infinity; mn = Math.min(mn, s.toe); mx = Math.max(mx, s.toe); } return mx - mn; };
+    const before = model[ax].toeRange;
+    let best = { c: cost(g.pts.tri[1], g.pts.tri[2]), y: g.pts.tri[1], z: g.pts.tri[2] };
+    const y0 = best.y, z0 = best.z;
+    for (let y = Math.max(1, y0-3); y <= y0+3; y += 0.25) for (let z = z0-4; z <= z0+4; z += 0.25){ const c = cost(y,z); if (c < best.c) best = {c,y,z}; }
+    const yb = best.y, zb = best.z;
+    for (let y = yb-0.3; y <= yb+0.3; y += 0.02) for (let z = zb-0.3; z <= zb+0.3; z += 0.02){ if (y < 1) continue; const c = cost(y,z); if (c < best.c) best = {c,y,z}; }
+    g.pts.tri = [x, +best.y.toFixed(2), +best.z.toFixed(2)];
+    geoChanged(d);
+    d.q('bumpMsg').textContent = `Inner ${ax==='front'?'tie rod':'toe link'} end moved to Y ${fmt(best.y,2)}, Z ${fmt(best.z,2)} in. Toe swing ${fmt(before,2)}° → ${fmt(model[ax].toeRange,2)}°.`;
+  });
+  d.q('reset').addEventListener('click', () => { GEO[ax] = clone(DEFAULTS[ax]); d.rack = 0; d.f = null; rebuild(d); fillInputs(d); geoChanged(d); d.q('shockMsg').textContent=''; d.q('bumpMsg').textContent=''; });
+  const copyText = async (txt, msg) => { try { await navigator.clipboard.writeText(txt); d.q('copyMsg').textContent = msg; }
+    catch(e){ d.q('loadTxt').value = txt; d.q('loadBox').open = true; d.q('copyMsg').textContent = 'Clipboard is blocked here. The text is in the box below; select and copy it.'; } };
+  d.q('copyJson').addEventListener('click', () => copyText(JSON.stringify({ design: ax, ...GEO[ax] }, null, 1), `Copied the ${ax} setup.`));
+  d.q('copyCsv').addEventListener('click', () => {
+    const p = model[ax].sw.pts, c0 = model[ax].sw.s0.cp[1];
+    const lines = ['travel_in,camber_deg,toe_deg,shock_len_in,motion_ratio,half_track_change_in'].concat(p.map(s => [s.travel, s.camber, s.toe, s.shockLen, s.mr, s.cp[1]-c0].map(v => v.toFixed(4)).join(',')));
+    copyText(lines.join('\n'), `Copied ${p.length} rows for the ${ax} design.`);
+  });
+  d.q('load').addEventListener('click', () => {
+    try {
+      const o = JSON.parse(d.q('loadTxt').value), g = clone(GEO[ax]);
+      if (!o.pts) throw new Error('missing "pts".');
+      for (const k of Object.keys(g.pts)) { if (!Array.isArray(o.pts[k]) || o.pts[k].length !== 3 || !o.pts[k].every(Number.isFinite)) throw new Error(`point "${k}" needs three numbers.`); g.pts[k] = o.pts[k]; }
+      ['tireDia','tireW','rimDia','staticCamber','staticToe','sagTarget'].forEach(k => { if (Number.isFinite(o[k])) g[k] = o[k]; });
+      if (Array.isArray(o.wc) && o.wc.length === 3 && o.wc.every(Number.isFinite)) g.wc = o.wc;
+      if (o.shock && Number.isFinite(o.shock.ext) && Number.isFinite(o.shock.stroke)) g.shock = { ext:o.shock.ext, stroke:o.shock.stroke };
+      if (o.shockId) g.shockId = o.shockId in SHOCKS ? o.shockId : 'custom';
+      if (o.shockOn === 'upper' || o.shockOn === 'lower') g.shockOn = o.shockOn;
+      const prev = GEO[ax]; GEO[ax] = g; d.f = null;
+      try { rebuild(d); if (!model[ax].sw.pts.length) throw new Error('the linkage does not assemble.'); }
+      catch(err){ GEO[ax] = prev; rebuild(d); throw err; }
+      fillInputs(d); geoChanged(d); d.q('loadMsg').textContent = `Loaded into the ${ax} design.`;
+    } catch(err){ d.q('loadMsg').textContent = 'Could not load: ' + err.message; }
+  });
+  return d;
+}
+
+function init(){
+  AXES.forEach(ax => { const d = makeDesign(ax); rebuild(d); });
+  AXES.forEach(ax => { const d = D[ax]; renderDerived(d); renderSweepTable(d); syncSlider(d); draw(d); renderOpt(d); });
+}
+try { init(); } catch(err){ GEO = clone(DEFAULTS); AXES.forEach(a => { delete D[a]; delete model[a]; }); init(); }
+
+const VIN = { vWb:['wb',30,120], vW:['weight',200,1200], vCg:['cgh',8,40], vF:['fpct',20,70] };
+function fillVeh(){ Object.entries(VIN).forEach(([id,[k]]) => $(id).value = CAR.veh[k]); }
+Object.entries(VIN).forEach(([id,[k,lo,hi]]) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (!(v >= lo && v <= hi)) return; CAR.veh[k] = v; saveVeh(); updateCar(); scheduleSims(); }));
+$('vReset').addEventListener('click', () => { CAR.veh = { ...VEH_DEF }; saveVeh(); fillVeh(); updateCar(); scheduleSims(); });
+fillVeh();
+bindPanels($('comboSvg'), COMBO, renderCombo, comboScrub);
+initSims(); initPlayback(); initLoads(); fillIcons(); addSteppers();
+document.querySelectorAll('.rngi').forEach(paintRange);
+scheduleSims();
+$('carChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  CAR.view = b.dataset.cam === 'axis' ? 'axis' : '3d';
+  if (CAR.view === '3d'){ const c = CAMS[b.dataset.cam]; CAR.cam.yaw = c.yaw*D2R; CAR.cam.pitch = c.pitch*D2R; }
+  $('carCv').hidden = CAR.view !== '3d'; $('sideCv').hidden = CAR.view !== 'axis';
+  $('viewHint').textContent = CAR.view === 'axis' ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit. The dashed line is the roll axis.';
+  [...$('carChips').children].forEach(x => x.setAttribute('aria-pressed', x === b)); updateCar(); });
+(function(){ const cv = $('carCv'); let drag = null;
+  cv.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY, yaw:CAR.cam.yaw, pitch:CAR.cam.pitch }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; CAR.cam.yaw = drag.yaw + (e.clientX - drag.x)*0.008; CAR.cam.pitch = Math.max(-10*D2R, Math.min(89*D2R, drag.pitch + (e.clientY - drag.y)*0.006));
+    [...$('carChips').children].forEach(x => x.setAttribute('aria-pressed', 'false')); updateCar(); });
+  cv.addEventListener('pointerup', () => { drag = null; }); cv.addEventListener('pointercancel', () => { drag = null; });
+})();
+function setCarPlayLabel(){ const on = D.front.playing && D.rear.playing; setIconBtn($('carPlay'), on ? 'pause' : 'play', on ? 'Pause' : 'Play'); }
+$('carPlay').addEventListener('click', () => {
+  if (PB.on) pbExit();
+  if (D.front.playing && D.rear.playing){ AXES.forEach(a => stopPlay(D[a])); setCarPlayLabel(); return; }
+  const t0 = performance.now();
+  AXES.forEach(a => { const d = D[a]; d.playT0 = t0; if (!d.playing){ d.playing = true; requestAnimationFrame(t => tick(d, t)); } });
+  setCarPlayLabel();
+});
+$('carStatic').addEventListener('click', () => {
+  if (PB.on) pbExit(); AXES.forEach(a => { const d = D[a]; stopPlay(d); d.f = staticFrac(d); syncSlider(d); update(d); }); setCarPlayLabel(); });
+$('modeAll').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setMode(b.dataset.mode); });
+$('tabBtnDesign').addEventListener('click', () => setTab('design'));
+$('tabBtnNotes').addEventListener('click', () => setTab('notes'));
+updateCar();
+new ResizeObserver(() => { updateAll(); updateCar(); if (SIMS.tab === 'drop') renderDrop(); else renderCorner(); drawLoads(); }).observe(document.body);
+const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => { updateAll(); updateCar(); });
+new MutationObserver(() => { updateAll(); updateCar(); }).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme','class'] });
+})();
+</script>
+</body>
+</html>

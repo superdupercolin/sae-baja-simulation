@@ -1,0 +1,19 @@
+{
+  "name": "baja-suspension",
+  "version": "0.1.0",
+  "description": "Baja SAE double A-arm suspension design tool, served by Express",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "python3 build.py",
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
