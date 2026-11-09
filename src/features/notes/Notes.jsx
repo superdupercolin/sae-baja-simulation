@@ -1,4 +1,5 @@
 // What each part of the Design tab assumes, and where the numbers come from.
+import { DrivetrainNotes } from './DrivetrainNotes.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 
 const A = ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>;
@@ -61,9 +62,11 @@ const GROUPS = [
   },
 ];
 
+// Its own page, linked from the navbar (#assumptions).
 export function Notes() {
   return (
-    <Section title="Assumptions and sources" hint="What each part of the Design tab assumes, and where the numbers come from.">
+    <div className="page page__body">
+    <Section title="Assumptions and sources" hint="Model assumptions and references for suspension and drivetrain.">
       <Bento>
         {GROUPS.map((g) => (
           <Tile key={g.title} span={g.span} title={g.title} className="prose">
@@ -72,5 +75,7 @@ export function Notes() {
         ))}
       </Bento>
     </Section>
+    <DrivetrainNotes />
+    </div>
   );
 }

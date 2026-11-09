@@ -35,3 +35,27 @@
 @media(max-width:600px){.drive-cvt {grid-template-columns:1fr;}.drive-flow__node {min-width:110px;}}
 .drive-sizing {display:flex;flex-direction:column;gap:16px;}
 .drive-sizing > .btn {align-self:flex-start;}
+.engine-chart {width:100%;min-width:0;}
+.engine-chart svg {display:block;width:100%;font:12px var(--body);}
+.engine-chart__pill {pointer-events:none;font-variant-numeric:tabular-nums;font-weight:500;}
+.drive-shafts {display:flex;flex-wrap:wrap;gap:10px;}
+.drive-shafts > span {display:flex;align-items:center;gap:10px;}
+.drive-shafts button[aria-pressed="true"] {border-color:var(--gold);background:var(--field);box-shadow:inset 0 -2px var(--gold);}
+.drive-engine-data summary {cursor:pointer;color:var(--ink-2);font-size:14px;padding:8px 0;}
+.drive-engine-data > div {display:flex;flex-direction:column;gap:12px;max-width:520px;padding:12px 0;}
+.drive-sweep-readout {min-height:40px;font-size:13px;line-height:1.5;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+.drive-shafts {--shaft-cvt:#159c82;--shaft-intermediate:#a875df;}
+.engine-chart {--shaft-cvt:#159c82;--shaft-intermediate:#a875df;}
+.drive-shafts button[aria-pressed="false"] {opacity:.55;}
+.drive-acceleration-controls {display:flex;align-items:center;flex-wrap:wrap;gap:20px;font-size:13px;color:var(--ink-2);}
+.drive-acceleration-controls .field {max-width:180px;}
+/* Use the available page width, including space taken by the setup drawer. */
+.drive-page {container-type:inline-size;container-name:drivetrain;}
+.drive-page .bento > * {grid-column:span 12;}
+@container drivetrain (min-width:580px) {
+ .drive-page .bento > .span-3 {grid-column:span 6;}
+}
+@container drivetrain (min-width:980px) {
+ .drive-page .bento > .span-3 {grid-column:span 3;}
+ .drive-page .bento > .span-6 {grid-column:span 6;}
+}

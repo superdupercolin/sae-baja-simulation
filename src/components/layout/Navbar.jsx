@@ -1,5 +1,6 @@
 // App navbar: brand, links between the engineering pages, theme switch, and an optional second row for the
 // current page's own navigation. Sticky glass bar at the top of the window.
+import { VehicleSetupButton } from '../../features/vehicle/VehicleSetup.jsx';
 import { useThemePreference } from '../../hooks/useTheme.js';
 import { Icon } from '../ui/Icon.jsx';
 import { Segmented } from '../ui/Segmented.jsx';
@@ -20,7 +21,7 @@ function BrandMark() {
   );
 }
 
-// pages: [{ href, label, current }]; children: the current page's second row (optional).
+// pages: [{ href, label, short?, current }] (short is shown on phones); children: the current page's second row (optional).
 export function Navbar({ pages, children }) {
   const [theme, setTheme] = useThemePreference();
   return (
@@ -33,9 +34,14 @@ export function Navbar({ pages, children }) {
             <small>Design tools</small>
           </a>
           <nav className="navbar__links" aria-label="Engineering pages">
-            {pages.map((p) => <a key={p.href} href={p.href} aria-current={p.current ? 'page' : undefined}>{p.label}</a>)}
+            {pages.map((p) => (
+              <a key={p.href} href={p.href} aria-current={p.current ? 'page' : undefined} aria-label={p.short ? p.label : undefined}>
+                {p.short ? <><span className="navbar__long">{p.label}</span><span className="navbar__short" aria-hidden="true">{p.short}</span></> : p.label}
+              </a>
+            ))}
           </nav>
           <div className="navbar__end">
+            <VehicleSetupButton />
             <Segmented className="navbar__theme" label="Color theme" options={THEMES} value={theme} onChange={setTheme} />
           </div>
         </div>

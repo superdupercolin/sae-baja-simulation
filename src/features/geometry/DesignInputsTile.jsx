@@ -1,3 +1,4 @@
+import { VehicleSetupButton } from '../vehicle/VehicleSetup.jsx';
 // Every input of one design: shock, wheel, steering or toe link, hardpoints, plus setup import/export.
 import { useMemo, useState } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
@@ -89,9 +90,6 @@ function ShockCard({ ax, msg, setMsg }) {
 }
 
 const WHEEL = [
-  ['tireDia', 'Tire diameter', 'in', 0.5, (v) => v > 8],
-  ['tireW', 'Tire width', 'in', 0.5, (v) => v > 2],
-  ['rimDia', 'Rim diameter', 'in', 1, (v) => v > 4],
   ['staticCamber', 'Static camber', '°', 0.1, () => true],
   ['staticToe', 'Static toe, + in', '°', 0.05, () => true],
 ];
@@ -101,6 +99,8 @@ function WheelCard({ ax }) {
   const editGeo = useStore((s) => s.editGeo);
   return (
     <Card title="Wheel">
+      <KeyValues items={[['Tire diameter', `${fmt(g.tireDia, 1)} in`], ['Tire width', `${fmt(g.tireW, 1)} in`], ['Rim diameter', `${fmt(g.rimDia, 0)} in`]]} />
+      <div><VehicleSetupButton section="tires">Edit tires in vehicle setup</VehicleSetupButton></div>
       <div className="field-grid field-grid--narrow">
         {WHEEL.map(([k, label, unit, step, ok]) => (
           <NumberField key={k} id={`${ax}-${k}`} label={label} unit={unit} step={step} value={g[k]} onCommit={(v) => { if (ok(v)) editGeo(ax, (gg) => { gg[k] = v; }); }} />

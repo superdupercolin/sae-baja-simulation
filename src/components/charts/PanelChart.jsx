@@ -100,15 +100,15 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
   return (
     <g>
       {!noTitle && (
-        <text x={cx} y={cy + 13} fontSize="12">
-          <tspan fontWeight="600" fill={C.ink} fontSize="13">{pn.title}</tspan>
-          {c.showUnit ? <tspan dx="8" fill={C.muted}>{pn.unit}</tspan> : pn.short ? <tspan dx="6" fill={C.muted}>{pn.short}</tspan> : null}
+        <text x={cx} y={cy + 13} fontSize="12" fill="var(--ink)">
+          <tspan fontWeight="600" fill="var(--ink)" fontSize="13">{pn.title}</tspan>
+          {c.showUnit ? <tspan dx="8" fill="var(--ink-2)">{pn.unit}</tspan> : pn.short ? <tspan dx="6" fill="var(--ink-2)">{pn.short}</tspan> : null}
         </text>
       )}
       {yt.ticks.filter((v) => v >= y0 && v <= y1).map((v) => (
         <g key={`y${v}`}>
           <line x1={L} x2={L + pw} y1={Y(v)} y2={Y(v)} stroke={Math.abs(v) < 1e-9 && pn.zero !== false ? C.axis : C.line} strokeWidth="1" />
-          <text x={L - 6} y={Y(v)} textAnchor="end" dominantBaseline="middle" fontSize="11" fill={C.muted} style={num}>{tickFmt(v, yt.step)}</text>
+          <text x={L - 6} y={Y(v)} textAnchor="end" dominantBaseline="middle" fontSize="11" fill="var(--ink-2)" style={num}>{tickFmt(v, yt.step)}</text>
         </g>
       ))}
       {xt.ticks.filter((v) => v >= x0 - 1e-9 && v <= x1 + 1e-9).map((v) => {
@@ -116,7 +116,7 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
         return (
           <g key={`x${v}`}>
             {Math.abs(v) < 1e-9 && xZero && <line x1={X(v)} x2={X(v)} y1={T} y2={B} stroke={C.axis} strokeWidth="1" />}
-            <text x={anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)} y={B + 16} textAnchor={anc} fontSize="11" fill={C.muted} style={num}>
+            <text x={anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)} y={B + 16} textAnchor={anc} fontSize="11" fill="var(--ink-2)" style={num}>
               {tickFmt(v, xt.step)}{isLast ? ' ' + xUnit : ''}
             </text>
           </g>
@@ -126,7 +126,7 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
       {(pn.refs || []).filter((rf) => isFinite(rf.y)).map((rf, i) => (
         <g key={`r${i}`}>
           <line x1={L} x2={L + pw} y1={Y(rf.y)} y2={Y(rf.y)} stroke={rf.color} strokeOpacity="0.55" strokeWidth="1" />
-          {rf.label && <text x={L + 4} y={Y(rf.y) - 4} fontSize="10.5" fill={C.muted}>{rf.label}</text>}
+          {rf.label && <text x={L + 4} y={Y(rf.y) - 4} fontSize="10.5" fill="var(--ink-2)">{rf.label}</text>}
         </g>
       ))}
       {pn.series.map((se) => {
@@ -135,7 +135,7 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
         return <path key={se.name} d={pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ')} fill="none" stroke={se.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />;
       })}
       {(pn.marks || []).filter((m) => isFinite(m.y)).map((m, i) => <circle key={`m${i}`} cx={X(m.x)} cy={Y(m.y)} r="5" fill={m.color} stroke={C.surface} strokeWidth="2.5" />)}
-      {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill={C['ink-2']} style={num}>{lb.text}</text>)}
+      {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill="var(--ink-2)" style={num}>{lb.text}</text>)}
       {hovX !== null && (
         <g>
           <line x1={X(hovX)} x2={X(hovX)} y1={T} y2={B} stroke={C['ink-2']} strokeWidth="1" />

@@ -90,3 +90,42 @@ export function sizeGears(c,curve,target) {
  const candidates=[...found.values()].sort((a,b)=>a.volume-b.volume).slice(0,12).map(x=>({...x,top:performance(x.design,curve).top}));
  return {candidates,nominal,demand,reason:candidates.length?'':'No candidates in this bounded search meet all enabled targets. Relax speed, force or packaging limits.'};
 }
+
+// Shaft speeds follow wheel speed downstream of a slipping CVT clutch.
+// Torque is before tire traction clipping; unavailable engine data stays null.
+export function shaftPoints(c,curve,result,shaft){
+ return result.samples.map(p=>{
+  let rpm=p.rpm,torque=p.valid?torqueAt(curve,p.rpm):null;
+  if(shaft!=='engine'){
+   if(c.cvt){rpm=p.mph*.44704/(Math.PI*c.diameter*.0254)*60*result.box.ratio;torque=torque===null?null:torque*p.cvt*c.efficiency;}
+   const count=shaft==='axle'?c.stages:shaft==='intermediate'?1:0;
+   for(let i=0;i<count;i++){const g=result.box.gears[i],ratio=g.g/g.p;rpm/=ratio;torque=torque===null?null:torque*ratio*c.mesh;}
+  }
+  return {speed:p.mph,rpm,torque};
+ });
+}
+
+// Full-throttle, level-ground point-mass acceleration. Midpoint integration;
+// the existing CVT law supplies quasi-static ratio and clutch-slip torque.
+export function acceleration(c,curve,{duration=30,dt=.02}={}) {
+ if(!c.cvt)return {error:'Launch simulation needs the CVT clutch model. Enable the CVT to simulate from rest.'};
+ const upper=Math.min(c.governor,curve.at(-1)[0]);
+ if(c.engagement<curve[0][0]||Math.max(c.engagement,c.shift)>upper)return {error:'Engine data and RPM limit must cover both engagement and target shift RPM.'};
+ if(!(duration>0&&duration<=120&&dt>0&&dt<=1))return {error:'Invalid simulation duration or time step.'};
+ const box=gearbox(c,curve),ceiling=upper/(box.ratio*c.high)*Math.PI*c.diameter*.0254/60;
+ const dataLimited=curve.at(-1)[0]<c.governor;
+ const at=v=>operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/.44704);
+ const rows=[{time:0,mph:0,distance:0}],times={10:null,20:null,30:null};
+ let time=0,v=0,distance=0,reason='duration';
+ while(time<duration-1e-9){
+  const h=Math.min(dt,duration-time),a=at(v).net/c.mass;
+  const mid=Math.max(0,Math.min(ceiling,v+a*h/2));
+  const next=Math.max(0,Math.min(ceiling,v+at(mid).net/c.mass*h));
+  const previousMph=v/.44704,mph=next/.44704;
+  for(const target of [10,20,30])if(times[target]===null&&previousMph<target&&mph>=target)times[target]=time+h*(target-previousMph)/(mph-previousMph);
+  distance+=(v+next)*h/2;time+=h;v=next;
+  rows.push({time,mph,distance});
+  if(dataLimited&&v>=ceiling){reason='engine-data-limit';break;}
+ }
+ return {rows,times,reason,final:rows.at(-1),ceiling:ceiling/.44704};
+}

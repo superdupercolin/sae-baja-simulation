@@ -28,3 +28,23 @@ test('stage geometry can vary independently without changing reduction',()=>{
  assert.equal(b.gears[1].dp,72);
  assert.ok(b.gears[1].sigma<a.gears[1].sigma);
 });
+
+test('shaft curves preserve wheel speed through clutch slip and mesh power losses',async()=>{
+ const {shaftPoints}=await import('../src/engine/drivetrain.js');
+ const result=performance(defaults,defaultCurve);
+ const engine=shaftPoints(defaults,defaultCurve,result,'engine');
+ const cvt=shaftPoints(defaults,defaultCurve,result,'cvt');
+ const axle=shaftPoints(defaults,defaultCurve,result,'axle');
+ assert.equal(engine[0].rpm,defaults.engagement);
+ assert.equal(cvt[0].rpm,0);assert.equal(axle[0].rpm,0);
+ const i=100;
+ const expected=axle[i].speed*.44704/(Math.PI*defaults.diameter*.0254)*60;
+ assert.ok(Math.abs(axle[i].rpm-expected)<1e-9);
+ assert.ok(Math.abs(axle[i].torque/cvt[i].torque-result.box.ratio*defaults.mesh**defaults.stages)<1e-9);
+});
+test('shaft curves retain unavailable torque outside engine data',async()=>{
+ const {shaftPoints}=await import('../src/engine/drivetrain.js');
+ const c={...defaults,cvt:false};
+ const pts=shaftPoints(c,defaultCurve,performance(c,defaultCurve),'axle');
+ assert.equal(pts[0].torque,null);
+});

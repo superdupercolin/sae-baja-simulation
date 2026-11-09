@@ -1,3 +1,4 @@
+import { VehicleSetupButton } from '../vehicle/VehicleSetup.jsx';
 // Drop and cornering sims using both designs and the vehicle weight and CG, with 3D playback.
 import { PanelChart } from '../../components/charts/PanelChart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
@@ -155,7 +156,7 @@ function CornerSim() {
         <div className="field-grid">
           <SimField k="R" label="Turn radius" unit="ft" step={5} />
           <SimField k="V" label="Speed" unit="mph" step={1} />
-          <SimField k="mu" label="Grip (μ)" step={0.05} />
+          <Field label="Grip (μ)"><span className="readout readout--action">{fmt(sim.mu, 2)}<VehicleSetupButton section="traction">Edit</VehicleSetupButton></span></Field>
           <Field label="Lateral g"><span className="readout">{fmt(latG(sim.V, sim.R), 2)} g</span></Field>
         </div>
         <div><Button variant="primary" icon="play" disabled={!r} onClick={() => playIn3d('corner')}>Play in 3D</Button></div>
