@@ -7,7 +7,7 @@ A browser tool for designing front and rear double A-arm suspensions on Fox Floa
 ```sh
 npm install
 npm start          # http://localhost:3000  (set PORT to change)
-npm run dev        # restarts the server when server.js changes
+npm run dev        # nodemon: restarts the server when server code changes
 ```
 
 You can also open `dist/index.html` directly in a browser. It is one self-contained file.

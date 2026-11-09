@@ -22,7 +22,8 @@ src/app.html    the UI: HTML, CSS and all UI JavaScript; /*__KIN__*/ marks where
 build.py        python3 build.py (or npm run build)  ->  dist/index.html (single self-contained file)
 dist/index.html the current built page, identical to the published artifact; committed, served as-is
 server.js       Express 5 (ESM): static dist/, JSON routes under /api (GET /api/health), unknown /api -> 404 JSON,
-                everything else -> dist/index.html. PORT env, default 3000. npm start / npm run dev
+                everything else -> dist/index.html. PORT env, default 3000. npm start / npm run dev (nodemon, config in nodemon.json:
+                watches server.js and server/, ignores src/ and dist/ since static files need no restart)
 ```
 
 The four engine files are plain JS with a UMD-style footer (`module.exports` in Node, globals `Kin`, `Opt`, `Sim`, `Loads` in the browser), so they can be required from Node for tests.
