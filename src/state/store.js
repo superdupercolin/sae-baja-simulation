@@ -119,6 +119,7 @@ export const useStore = create((set, get) => {
     veh: loadNumbers(STORE_KEYS.veh, VEH_DEF),
     carView: 'iso', // camera preset, 'axis' for the side view, null after orbiting
     carCam: { yaw: -32 * D2R, pitch: 22 * D2R },
+    carZoom: { z: 1, px: 0, py: 0 }, // zoom factor and pan (px) of the 3D view
 
     // ---- sims ----
     sim: loadNumbers(STORE_KEYS.sim, SIM_DEF),
@@ -246,17 +247,28 @@ export const useStore = create((set, get) => {
     setSimTab: (simTab) => set({ simTab }),
 
     // whole-car camera
-    setCarView: (view) => set(view === 'axis' ? { carView: view } : { carView: view, carCam: { yaw: CAMS[view].yaw * D2R, pitch: CAMS[view].pitch * D2R } }),
+    setCarView: (view) => set(view === 'axis' ? { carView: view } : { carView: view, carCam: { yaw: CAMS[view].yaw * D2R, pitch: CAMS[view].pitch * D2R }, carZoom: { z: 1, px: 0, py: 0 } }),
+    setCarZoom: (carZoom) => set({ carZoom }),
     orbitCar: (carCam) => set({ carCam, carView: null }),
 
     // sim playback in the whole-car view
-    pbStart: (kind) => {
+    // Loads a sim into the 3D view at its start; autoplay runs it straight away.
+    pbStart: (kind, autoplay = true) => {
       const s = get(), rg = playbackRange(kind, s.sims);
       if (!rg) return;
-      set({ playing: false, pb: { on: true, kind, t: rg[0], playing: true, speed: kind === 'drop' ? 0.25 : 1 } });
+      set({ playing: false, simTab: kind, pb: { on: true, kind, t: rg[0], playing: autoplay, speed: kind === 'drop' ? 0.25 : 1 } });
       pbLast = 0;
-      if (!pbRaf) pbRaf = requestAnimationFrame(pbTick);
+      if (autoplay && !pbRaf) pbRaf = requestAnimationFrame(pbTick);
     },
+    // One selector for what the car does: 'heave' | 'roll' move the wheels; 'drop' | 'corner' play a sim.
+    setMotion: (m) => {
+      const s = get();
+      if (m === 'drop' || m === 'corner') { if (!(s.pb.on && s.pb.kind === m)) s.pbStart(m, false); return; }
+      if (s.pb.on) s.pbExit();
+      set({ mode: m });
+    },
+    // Play/pause whichever motion is selected.
+    playMotion: () => { const s = get(); if (s.pb.on) s.pbToggle(); else s.togglePlay(); },
     pbToggle: () => {
       const { pb, sims } = get();
       if (pb.playing) { set({ pb: { ...pb, playing: false } }); return; }

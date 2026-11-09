@@ -3,7 +3,7 @@ import K from '../../engine/kin.js';
 import { mir } from '../geometry.js';
 import { FONT, FONT_BOLD, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
 
-// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh }
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh, zoom: { z, px, py } }
 export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
   ctx.clearRect(0, 0, w, h);
@@ -22,8 +22,14 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   for (const x of [xMin, xMax]) for (const y of [-yMax, yMax]) for (const z of [zMin, zMax]) corners.push(raw([x, y, z]));
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   corners.forEach((c) => { minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]); minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]); });
-  const pad = 8, sc = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY));
-  const ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
+  const pad = 8;
+  let sc = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY));
+  let ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
+  // user zoom and pan about the canvas center: x' = w/2 + (x − w/2)·z + px
+  if (opts.zoom) {
+    const { z, px, py } = opts.zoom;
+    sc *= z; ox = w / 2 + (ox - w / 2) * z + px; oy = h / 2 + (oy - h / 2) * z + py;
+  }
   const Pw = (p) => { const r = raw(p); return [ox + r[0] * sc, oy - r[1] * sc, r[2]]; };
   const P = (p) => Pw(XF(p));
 

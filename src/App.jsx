@@ -1,4 +1,5 @@
 import { Segmented } from './components/ui/Segmented.jsx';
+import { MotionDock } from './features/car/MotionDock.jsx';
 import { WholeCar } from './features/car/WholeCar.jsx';
 import { Geometry } from './features/geometry/Geometry.jsx';
 import { LinkLoads } from './features/loads/LinkLoads.jsx';
@@ -66,6 +67,7 @@ export default function App() {
       <div id="tabNotes" role="tabpanel" aria-labelledby="tabBtnNotes" className="tabpanel" hidden={tab !== 'notes'}>
         <Notes />
       </div>
+      {tab === 'design' && <MotionDock />}
     </div>
   );
 }

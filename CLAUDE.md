@@ -37,7 +37,8 @@ src/state/store.js      zustand store: designs + models, rack, slider positions,
                         playback, link-load UI, optimizer, tab; all actions; animation loops (play, playback, optimizer);
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
 src/hooks/              useCurrents/useRollAxis (derived corner states), usePalette (CSS variables, follows light/dark),
-                        useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover), useElementWidth
+                        useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover; optional zoom/pan:
+                        wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
   layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, header, flush), Stack
@@ -46,7 +47,7 @@ src/components/         reusable UI, no app state:
                         Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
   charts/PanelChart.jsx SVG small multiples with hover tooltip, drag-to-scrub and a playback cursor
 
-src/features/           one folder per page section: summary, car (CarView, Readouts, VehicleTile, PlaybackBar),
+src/features/           one folder per page section: summary, car (CarView, Readouts, VehicleTile, MotionDock),
                         geometry (FrontViewTile, OptimizerTile, DesignInputsTile), travel, sims, loads, notes
 src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
                         components.css; index.css imports them in that order
@@ -55,6 +56,10 @@ server.js               Express 5 (ESM). Dev: Vite as middleware on the same por
                         JSON routes under /api (GET /api/health), unknown /api -> 404 JSON. PORT env, default 3000.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 ```
+
+MotionDock is a fixed bar at the bottom of the Design tab: one selector for bump / roll / drop / corner, play/pause for
+the selected motion, and back to ride height (which also leaves sim playback). Drop and corner add a scrubber and speed.
+The scroll wheel zooms the 3D car view when the pointer is over it.
 
 Conventions: components read the store with narrow selectors (`useStore((s) => s.x)`) and call actions from
 `useStore.getState()`; heavy work stays in the store or `src/lib`, never in render. Number inputs keep what the user is

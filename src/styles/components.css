@@ -277,11 +277,32 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .chart__tip thead td { color: var(--muted); }
 .chart__tip i { display: inline-block; width: 10px; height: 2px; margin-right: 4px; vertical-align: middle; }
 
-/* ---- sim playback bar ---- */
-.playback {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  padding: 8px 10px; border-radius: var(--card-r); background: var(--field); border: 1px solid var(--line);
+/* ---- floating dock: wheel motion / sim playback controls ---- */
+.dock {
+  position: fixed; z-index: 30; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--rule); border-radius: var(--tile-r);
+  box-shadow: 0 10px 30px rgba(20, 30, 40, .16), 0 2px 6px rgba(20, 30, 40, .08);
 }
-.playback__tag { font: 600 13px var(--body); }
-.playback__range { flex: 1 1 160px; min-width: 120px; width: auto; }
-.playback output { min-width: 66px; font: 500 13px var(--body); font-variant-numeric: tabular-nums; }
+.dock:has(.dock__playback) { width: min(860px, calc(100vw - 24px)); }
+.dock__playback { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--rule); }
+.dock__range { flex: 1 1 120px; min-width: 100px; }
+.dock__playback output { min-width: 62px; font: 500 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) {
+  .dock { left: 12px; right: 12px; bottom: 12px; transform: none; max-width: none; flex-wrap: wrap; justify-content: space-between; }
+  .dock:has(.dock__playback) { width: auto; }
+  .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; }
+}
+
+/* ---- 3D viewport with zoom buttons ---- */
+.viewport { position: relative; }
+.viewport__tools {
+  position: absolute; top: 8px; right: 8px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.viewport__tools .btn { background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(6px); }
+.viewport__tools .btn:disabled { opacity: .35; }

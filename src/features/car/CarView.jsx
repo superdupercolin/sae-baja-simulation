@@ -1,16 +1,17 @@
-// Whole-car viewport: 3D orbit view or roll-axis side view, per-axle travel sliders, and sim playback controls.
+// Whole-car viewport: zoomable 3D orbit view or roll-axis side view, and per-axle travel sliders.
+// Motion and sim playback controls live in the floating MotionDock.
 import { useMemo } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
+import { IconButton } from '../../components/ui/Button.jsx';
 import { RangeField } from '../../components/ui/fields.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
-import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { renderScene } from '../../lib/draw/scene3d.js';
 import { drawSideView } from '../../lib/draw/sideView.js';
 import { fmt } from '../../lib/format.js';
 import { playbackFrame } from '../../lib/sims.js';
 import { useStore } from '../../state/store.js';
-import { PlaybackBar } from './PlaybackBar.jsx';
 
 const VIEWS = [
   { value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' },
@@ -24,10 +25,11 @@ export function CarView({ cur, ra }) {
   const f = useStore((s) => s.f);
   const carView = useStore((s) => s.carView);
   const carCam = useStore((s) => s.carCam);
+  const carZoom = useStore((s) => s.carZoom);
   const pb = useStore((s) => s.pb);
   const sims = useStore((s) => s.sims);
   const sim = useStore((s) => s.sim);
-  const { setCarView, orbitCar, setTravel } = useStore.getState();
+  const { setCarView, orbitCar, setTravel, setCarZoom } = useStore.getState();
   const C = usePalette();
   const axisView = carView === 'axis';
 
@@ -39,12 +41,15 @@ export function CarView({ cur, ra }) {
   const sceneRef = useCanvas((cv) => {
     const item = (ax, c, xo) => ({ ax, g: geo[ax], M: models[ax], cur: c, xo });
     if (frame) {
-      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, 0.56, 0.8, { xform: frame.xform, zExtra: frame.zExtra, hud: frame.hud });
+      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, 0.56, 0.8, { xform: frame.xform, zExtra: frame.zExtra, hud: frame.hud, zoom: carZoom });
     } else {
-      renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, 0.56, 0.8, { ra, wb: veh.wb, cgh: veh.cgh });
+      renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, 0.56, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom });
     }
-  }, [frame, cur, ra, geo, models, veh, carCam, C, axisView]);
-  useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10 });
+  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView]);
+  useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10, view: carZoom, onZoom: setCarZoom });
+  // buttons zoom about the canvas center
+  const zoomBy = (factor) => { const cv = sceneRef.current; setCarZoom(zoomAbout(carZoom, factor, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };
+  const zoomed = carZoom.z !== 1 || carZoom.px !== 0 || carZoom.py !== 0;
 
   const sideRef = useCanvas((cv) => { if (axisView) drawSideView(cv, { ra, veh, geo, cur, C }); }, [axisView, ra, veh, geo, cur, C]);
 
@@ -68,15 +73,21 @@ export function CarView({ cur, ra }) {
       className="car-view"
       as="figure"
       title={<Segmented label="View" options={VIEWS} value={carView} onChange={setCarView} />}
-      hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit. The dashed line is the roll axis.'}
+      hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis.'}
     >
-      <canvas ref={sceneRef} className="drawing drawing--orbit" hidden={axisView} role="img" aria-label="Whole car in 3D with roll axis and CG" />
+      <div className="viewport" hidden={axisView}>
+        <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" />
+        <div className="viewport__tools" role="group" aria-label="Zoom">
+          <IconButton size="sm" icon="plus" label="Zoom in" disabled={carZoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
+          <IconButton size="sm" icon="minus" label="Zoom out" disabled={carZoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />
+          <IconButton size="sm" icon="fit" label="Reset zoom" disabled={!zoomed} onClick={() => setCarZoom(ZOOM_RESET)} />
+        </div>
+      </div>
       <canvas ref={sideRef} className="drawing" hidden={!axisView} role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" />
       <div className="travel-sliders">
         {travel('front')}
         {travel('rear')}
       </div>
-      {pb.on && <PlaybackBar />}
     </Tile>
   );
 }

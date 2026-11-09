@@ -3,7 +3,7 @@
 .page {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--page-pad) var(--page-pad) 64px;
+  padding: var(--page-pad) var(--page-pad) 120px; /* room for the floating dock */
 }
 .page__head { padding-bottom: 18px; }
 .page__head p { margin-top: 6px; max-width: 68ch; color: var(--ink-2); }
@@ -89,7 +89,7 @@
 .tile--accent { border-top: 3px solid var(--axle); }
 
 .tile__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 30px; }
-.tile__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile__title { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .tile__title h3 { display: flex; align-items: center; }
 .tile__title-lg { font: 600 21px/1.15 var(--display); letter-spacing: .005em; }
 .tile__hint { font-size: 12.5px; color: var(--muted); }
