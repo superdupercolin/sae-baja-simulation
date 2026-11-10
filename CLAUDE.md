@@ -72,7 +72,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         (judged at shown precision), signature. Each row also says what it is (`about`) and where
                         it is calculated (`source`), which /api/study/model hands to agents
   evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
-                        path, { path, value } or { path, by }, checked against limits and read back), evaluateCar,
+                        path, { path, value } or { path, by }, checked against limits and read back, or by an op: OPS
+                        fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
                         PARAMETERS / TESTS / describeModel, GUIDANCE (how the settings behave, each checked in study.test.js;
                         also the MCP instructions)
@@ -178,7 +179,8 @@ server.js               Express 5 (ESM). Dev: Vite as middleware on the same por
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 server/api.js           /api: GET /health, /profiles, /study, JSON 404 and error handler
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
-                        saved profile's id or a profile; `changes` edit it first. studyHandlers is shared with MCP
+                        saved profile's id or a profile; `changes` edit it first. Results list the hardpoints the changes moved;
+                        a sweep's `after` changes are made at every point. studyHandlers is shared with MCP
 server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
                         get_profile, evaluate_car, compare_cars, sweep_setting on studyHandlers; INSTRUCTIONS tell the
                         model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
