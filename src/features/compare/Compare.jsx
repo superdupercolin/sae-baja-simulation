@@ -1,8 +1,10 @@
 // Compare: saved profiles (and the setup on screen) side by side under the same tests, for design trade-offs. One
 // column per car; each number shows its difference from the chosen baseline column, and the best of a row is marked.
 // The results come from lib/compare (the same models, sims and checks the pages use), worked out in state/compare.
+// A saved car's column can also be shown on the other pages' charts and drawings (state/overlay).
 import { useEffect, useMemo } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Button } from '../../components/ui/Button.jsx';
 import { Checkbox, SelectField } from '../../components/ui/fields.jsx';
 import { Status } from '../../components/ui/display.jsx';
 import { bestColumns, COMPARE_GROUPS, overallState, signature } from '../../lib/compare.js';
@@ -10,6 +12,7 @@ import { fmt } from '../../lib/format.js';
 import { profileOf } from '../../lib/profiles.js';
 import { MAX_COLUMNS, useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
+import { useOverlay } from '../../state/overlay.js';
 import { useProfiles } from '../../state/profiles.js';
 import { useStore } from '../../state/store.js';
 
@@ -87,6 +90,7 @@ function Cell({ row, m, base, isBase, best }) {
 function Table({ columns }) {
   const results = useCompare((s) => s.results);
   const baselineKey = useCompare((s) => s.baseline);
+  const shown = useOverlay((s) => s.id);
   const ms = columns.map((c) => results[c.sig]);
   const bi = Math.max(0, columns.findIndex((c) => c.key === baselineKey));
   const n = columns.length;
@@ -100,6 +104,13 @@ function Table({ columns }) {
               <th scope="col" key={c.key}>
                 {ms[i] && !ms[i].error && <Status size="sm" state={overallState(ms[i])} />}
                 {c.name}{i === bi && n > 1 && <span className="compare__tag">baseline</span>}
+                {c.key !== CURRENT && (
+                  <Button size="sm" className="compare__show" aria-pressed={shown === c.key}
+                    title="Draw this car on the suspension and drivetrain pages, dashed and dotted beside the setup on screen"
+                    onClick={() => useOverlay.getState().show(shown === c.key ? null : c.key)}>
+                    {shown === c.key ? 'Shown on the pages' : 'Show on the pages'}
+                  </Button>
+                )}
               </th>
             ))}
           </tr>
@@ -136,7 +147,7 @@ export function Compare() {
   useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="page compare-page" id="compare-content" aria-label="Compare">
-      <Section title="Compare profiles" hint="Saved profiles and the setup on screen, side by side. Every car runs the same tests: the suspension sims' test inputs (Settings, Sims tab on the suspension page) and the drivetrain's event runs. Each number shows its difference from the baseline column; the best of a row is in gold where more or less is clearly better.">
+      <Section title="Compare profiles" hint="Saved profiles and the setup on screen, side by side. Every car runs the same tests: the suspension sims' test inputs (Settings, Sims tab on the suspension page) and the drivetrain's event runs. Each number shows its difference from the baseline column; the best of a row is in gold where more or less is clearly better. Show on the pages draws a saved car on the suspension and drivetrain pages, dashed and dotted beside the setup on screen.">
         <Bento>
           <Tile span={12} title="Cars"><Picker columns={columns} /></Tile>
           <Tile span={12} title="Results" flush>

@@ -65,9 +65,9 @@ export function ProfilesMenu() {
       </div>
       {shown && (
         <div className="saved-menu__now">
-          <span className="saved-menu__label">Compared on the charts (dotted and dashed)</span>
+          <span className="saved-menu__label">Shown on the pages (dashed and dotted beside this setup)</span>
           <b>{shown.name}</b>
-          <Button size="sm" onClick={() => show(null)}>Stop comparing</Button>
+          <Button size="sm" onClick={() => show(null)}>Stop showing</Button>
         </div>
       )}
       <p className="note">A profile is the whole car: vehicle settings and tires, the front and rear designs, and the drivetrain with its engine curve. Profiles are shared with everyone using this server. Simulation test inputs and optimizer settings stay as they are.</p>
@@ -91,7 +91,7 @@ export function ProfilesMenu() {
                 <>
                   <Button size="sm" disabled={busy} onClick={() => act(() => st().loadProfile(p.id))}>Load</Button>
                   <Button size="sm" aria-pressed={shownId === p.id} title="Draw it on the charts and drawings beside the car on screen"
-                    onClick={() => show(shownId === p.id ? null : p.id)}>{shownId === p.id ? 'Comparing' : 'Compare'}</Button>
+                    onClick={() => show(shownId === p.id ? null : p.id)}>{shownId === p.id ? 'Shown on the pages' : 'Show on the pages'}</Button>
                   <Button size="sm" aria-label={`Download ${p.name}`} onClick={() => download(p.id)}>Download</Button>
                   <Button size="sm" className="btn--quiet" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p.id)}>Delete</Button>
                 </>

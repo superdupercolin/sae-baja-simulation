@@ -295,6 +295,9 @@
 /* (.table thead th, in components.css, loads later and keeps headers on one line) */
 .table.compare-table thead th { white-space: normal; vertical-align: bottom; }
 .compare__tag { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+/* (.btn, in components.css, loads later: this needs the table's specificity to sit on its own line) */
+.table.compare-table thead .compare__show { display: flex; width: fit-content; margin: 6px 0 0 auto; font-weight: 500; }
+.compare__show[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
 .compare-table thead .status { margin-right: 6px; vertical-align: -2px; }
 .compare-table td .status { margin-left: 6px; }
 .compare-table td.is-best { color: var(--gold-d); font-weight: 650; }

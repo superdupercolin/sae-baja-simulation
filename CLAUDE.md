@@ -97,7 +97,8 @@ src/state/profiles.js   the team's profiles, from /api/profiles (fetched when th
                         tag `profile`) / put back what was there before / delete / file export and import
 src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), baseline, and results by signature, worked out
                         one column per tick off the render; a column reruns only when its profile or the test inputs change
-src/state/overlay.js    the profile compared on the charts (`baja-overlay-v1`), picked with Compare in the Profiles menu:
+src/state/overlay.js    the profile shown on the pages (`baja-overlay-v1`), picked with Show on the pages in the Profiles
+                        menu or a Compare page column:
                         useOverlayCar (its car, built once per profile version and test inputs). Suspension: each axle's
                         compared design (2D drawing, dashed in the 3D car view on its own wheelbase, travel curves) unless the Geometry Compare menu or an optimizer result picks another, and dotted
                         lines on the simulation charts. Drivetrain: DriveWorkspace `compared` (its performance and runs),
@@ -127,7 +128,7 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
 src/features/compare/   Compare page: Cars (pick, baseline) and Results (CompareTable-style table; on phones the row labels
-                        stay put while the cars scroll sideways). Its Settings drawer has Vehicle and Sims tabs
+                        stay put while the cars scroll sideways; a saved car's header can show it on the pages). Its Settings drawer has Vehicle and Sims tabs
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;

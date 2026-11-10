@@ -167,8 +167,9 @@ const Plot = memo(function Plot({ layout, C, xUnit, xZero }) {
           pen = true; n++;
         });
         if (n < 2) return null;
+        // a baseline (a compared design or profile) is heavier than a plain dashed series, so it reads in both themes
         const dash = se.dash || se.base;
-        return <path key={se.name} d={d} fill="none" stroke={se.color} strokeWidth={dash ? 1.5 : 2} strokeDasharray={typeof se.dash === 'string' ? se.dash : dash ? '5 4' : undefined} strokeOpacity={dash ? 0.8 : 1} strokeLinejoin="round" strokeLinecap="round" />;
+        return <path key={se.name} d={d} fill="none" stroke={se.color} strokeWidth={se.base ? 2.25 : dash ? 1.5 : 2} strokeDasharray={typeof se.dash === 'string' ? se.dash : dash ? '5 4' : undefined} strokeOpacity={se.base ? 0.95 : dash ? 0.8 : 1} strokeLinejoin="round" strokeLinecap="round" />;
       })}
       {(pn.marks || []).filter((m) => isFinite(m.y)).map((m, i) => <circle key={`m${i}`} cx={X(m.x)} cy={Y(m.y)} r="5" fill={m.color} stroke={C.surface} strokeWidth="2.5" />)}
       {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill="var(--ink-2)" style={num}>{lb.text}</text>)}

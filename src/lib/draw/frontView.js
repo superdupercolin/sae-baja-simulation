@@ -111,11 +111,11 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
   // baseline ghost, drawn over the design so it shows where they overlap: dashed linkage, tire outline and
   // hollow markers at its points
   if (ghost) {
-    const gc = alpha(C.muted, 0.9), gw = 1.25, dash = [4, 3];
+    const gc = alpha(C.muted, 0.95), gw = 1.75, dash = [5, 3];
     [ghost.L, ghost.R].forEach((s) => {
       const r = tireRect(s.wc, s.axis, ghostG.tireDia, ghostG.tireW).map(Q);
       ctx.beginPath(); r.forEach((c, i) => (i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]))); ctx.closePath();
-      ctx.strokeStyle = alpha(C.muted, 0.6); ctx.lineWidth = 1; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = alpha(C.muted, 0.75); ctx.lineWidth = 1.25; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
       [[s.lcaF, s.lbj], [s.lcaR, s.lbj], [s.ucaF, s.ubj], [s.ucaR, s.ubj], [s.lbj, s.ubj], [s.tri, s.tro], [s.shkL, s.shkU]]
         .forEach(([a, b]) => line(P(a), P(b), gc, gw, dash));
       [s.lbj, s.ubj, s.tro, s.tri, s.shkL, s.shkU, s.lcaF, s.ucaF].forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });

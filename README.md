@@ -97,7 +97,7 @@ its difference from the baseline car you choose, the best of each row is marked,
 fail per car. Rows cover the car, suspension geometry, the drop and cornering sims, drivetrain performance (top speed,
 launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
 
-To see a change against a saved car on the pages themselves, press **Compare** beside it in the Profiles menu: it is
+To see a change against a saved car on the pages themselves, press **Show on the pages** beside it in the Profiles menu or in its Compare page column: it is
 drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 

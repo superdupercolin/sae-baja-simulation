@@ -97,7 +97,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   // compared designs: dashed, thin, in the axle's color, on top of the car so they stay readable
   const DASH = [5, 4];
   (opts.ghosts || []).forEach((gh) => {
-    const T = (p) => [p[0] + gh.xo, p[1], p[2]], col = alpha(C[gh.ax], 0.75), wd = 1.5;
+    const T = (p) => [p[0] + gh.xo, p[1], p[2]], col = alpha(C[gh.ax], 0.95), wd = 2;
     const s0 = gh.M.sw0.s0;
     [s0, mirrorState(s0)].forEach((st) => {
       const s = {};
@@ -109,7 +109,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       const r2 = K.cross(a, r1), c0 = K.add(s.wc, K.mul(a, gh.g.tireW / 2)), rad = gh.g.tireDia / 2;
       for (let i = 0; i < 40; i++) {
         const at = (j) => { const t = j / 40 * 2 * Math.PI; return K.add(c0, K.add(K.mul(r1, rad * Math.cos(t)), K.mul(r2, rad * Math.sin(t)))); };
-        if (i % 2 === 0) addLine(at(i), at(i + 1), col, 1.2, 50);
+        if (i % 2 === 0) addLine(at(i), at(i + 1), col, 1.6, 50);
       }
     });
   });
