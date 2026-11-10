@@ -151,6 +151,7 @@ export function DesignView({ ax, cur }) {
         </label>
         {base && <Legend small items={[{ kind: 'line', color: 'var(--ink)', label: 'This design' }, { kind: 'dash', label: base.label }]} />}
         {compare && !base && <span className="note">That design does not assemble, so it can't be drawn.</span>}
+        {base && base.candidate && <span className="note">Showing the optimizer result{compare ? ' instead of the compared design' : ''} until you apply or discard it.</span>}
         <Message>{msg}</Message>
       </figcaption>
     </Tile>

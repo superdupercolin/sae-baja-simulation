@@ -143,7 +143,7 @@ export default (function () {
     const cp = contactPoint(wc, axis, g.tireDia / 2);
     // upper arm: inboard points fixed; LBJ/UBJ moving
     return {
-      theta, lbj, ubj, tro, tri, wc, axis, shkL, shkU: P.shkU, shockLen,
+      theta, lbj, ubj, tro, tri, wc, axis, shkL, shkU: P.shkU, shockLen, F,
       camber: m.camber, toe: m.toe, cp,
       lcaF: P.lcaF, lcaR: P.lcaR, ucaF: P.ucaF, ucaR: P.ucaR,
     };
@@ -171,6 +171,11 @@ export default (function () {
     if (Math.abs(den) < 1e-9) return null;
     const t = ((p3[0] - p1[0]) * d2[1] - (p3[1] - p1[1]) * d2[0]) / den;
     return [p1[0] + t * d1[0], p1[1] + t * d1[1]];
+  }
+
+  // Where a point fixed to the upright (given at ride height) is in solved state s
+  function carry(S, s, p) {
+    return add(s.lbj, applyFrames(s.F, S.F0, sub(p, S.g.pts.lbj)));
   }
 
   // Find theta limits where shock reaches full extension (droop) and full compression (bump)
@@ -222,6 +227,6 @@ export default (function () {
     return { pts: out, lim, s0 };
   }
 
-  const api = { add, sub, mul, dot, cross, len, norm, rot, rotDir, prepare, solve, sweep, travelLimits, rollCenter, spinAxis, measure, D2R, R2D };
+  const api = { add, sub, mul, dot, cross, len, norm, rot, rotDir, prepare, solve, carry, sweep, travelLimits, rollCenter, spinAxis, measure, D2R, R2D };
   return api;
 })();

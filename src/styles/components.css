@@ -115,6 +115,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .stepper button + button::before { transform: translateY(-1px) rotate(-135deg); }
 
 /* select */
+.ctl-wrap--compact { height: var(--ctl-h-sm); }
+.ctl-wrap--compact select.ctl { font-size: 13px; padding-left: 8px; padding-right: 26px; }
+.ctl-wrap--compact::after { right: 10px; }
 .ctl-wrap--select select.ctl { -webkit-appearance: none; appearance: none; cursor: pointer; font: 500 13.5px var(--body); padding-right: 30px; }
 .ctl-wrap--select::after {
   content: ""; position: absolute; right: 13px; top: 50%;
@@ -155,6 +158,8 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   vertical-align: middle; cursor: pointer;
 }
 .check:hover { border-color: var(--ink-2); }
+.check:disabled { opacity: .4; cursor: not-allowed; }
+.check:disabled:hover { border-color: var(--axis); }
 .check:checked { background: var(--ink); border-color: var(--ink); }
 .check:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--surface); border-width: 0 2px 2px 0; transform: translate(0, -1px) rotate(45deg); }
 

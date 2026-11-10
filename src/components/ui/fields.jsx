@@ -79,10 +79,10 @@ export function NumberField({ label, id, ...rest }) {
   );
 }
 
-// options: [[value, label]]
-export function Select({ id, value, onChange, options, label }) {
+// options: [[value, label]]. size 'sm': table-row height.
+export function Select({ id, value, onChange, options, label, size }) {
   return (
-    <span className="ctl-wrap ctl-wrap--select">
+    <span className={`ctl-wrap ctl-wrap--select${size === 'sm' ? ' ctl-wrap--compact' : ''}`}>
       <select className="ctl" id={id} value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -109,8 +109,8 @@ export function Switch({ checked, onChange, children }) {
   );
 }
 
-export function Checkbox({ id, checked, onChange, label }) {
-  return <input className="check" type="checkbox" id={id} checked={checked} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
+export function Checkbox({ id, checked, onChange, label, disabled, title }) {
+  return <input className="check" type="checkbox" id={id} checked={checked} disabled={disabled} title={title} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
 }
 
 // Bare slider with its filled track painted from --p. color sets the track and thumb color.

@@ -43,12 +43,14 @@ export function HardpointEditor({ ax }) {
     if (row && !row.contains(document.activeElement)) row.scrollIntoView({ block: 'nearest' });
   }, [sel]);
 
+  // Change under each point: from the compared design to this one, or for an optimizer result, the move it would make
   const delta = (k) => {
     if (!base) return null;
     const a = k === 'wc' ? g.wc : g.pts[k], b = k === 'wc' ? base.g.wc : base.g.pts[k];
-    const d = a.map((v, i) => v - b[i]);
+    const d = a.map((v, i) => (base.candidate ? b[i] - v : v - b[i]));
     return d.some((v) => Math.abs(v) >= 0.005) ? d : null;
   };
+  const deltaLabel = base && base.candidate ? 'Result Δ' : 'Δ';
 
   return (
     <Tile
@@ -58,7 +60,7 @@ export function HardpointEditor({ ax }) {
       className="hp-editor"
       title="Hardpoints"
       infoLabel={`${NAME[ax]} hardpoints`}
-      hint="Left corner; the right corner mirrors it. X forward, Y outboard from the centerline, Z up from the ground at ride height, all in inches. The wheel center's height is set by the tire radius. With Compare on, the change from that design shows under each moved point."
+      hint="Left corner; the right corner mirrors it. X forward, Y outboard from the centerline, Z up from the ground at ride height, all in inches. The wheel center's height is set by the tire radius. With Compare on, the change from that design shows under each moved point; while an optimizer result is shown, the move it would make."
       actions={(
         <>
           <IconButton size="sm" icon="undo" label={`Undo (${hist.past.length})`} disabled={!hist.past.length} onClick={() => undo(ax)} />
@@ -85,7 +87,7 @@ export function HardpointEditor({ ax }) {
                     <tr key={k} className={on ? 'is-selected' : undefined} onPointerDown={() => setEdit({ sel: k })} onFocus={() => setEdit({ sel: k })}>
                       <th scope="row" className="table__label">
                         {labels[k]}
-                        {d && <span className="hp-table__delta">Δ {d.map((v) => fmt(v, 2, true)).join(', ')}</span>}
+                        {d && <span className="hp-table__delta">{deltaLabel} {d.map((v) => fmt(v, 2, true)).join(', ')}</span>}
                       </th>
                       {[0, 1, 2].map((i) => (
                         <td key={i}>

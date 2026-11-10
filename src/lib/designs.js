@@ -42,10 +42,17 @@ export function uniqueName(list, ax, name) {
   return `${name} ${i}`;
 }
 
-// Largest hardpoint move between two designs, in inches.
-export function maxMove(a, b) {
-  let m = 0;
-  for (const k of POINT_KEYS) for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.pts[k][i] - b.pts[k][i]));
-  for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.wc[i] - b.wc[i]));
-  return m;
+// Points that differ between two designs: [{ key, d: [dx, dy, dz] }] with d = to − from, in table order
+// (wheel center last). Moves under `min` in every axis are left out.
+export function pointMoves(from, to, min = 0.005) {
+  const out = [];
+  for (const k of [...POINT_KEYS, 'wc']) {
+    const a = k === 'wc' ? from.wc : from.pts[k], b = k === 'wc' ? to.wc : to.pts[k];
+    const d = b.map((v, i) => v - a[i]);
+    if (d.some((v) => Math.abs(v) >= min)) out.push({ key: k, d });
+  }
+  return out;
 }
+
+// Largest hardpoint move between two designs, in inches.
+export const maxMove = (a, b) => pointMoves(a, b, 0).reduce((m, p) => Math.max(m, ...p.d.map(Math.abs)), 0);

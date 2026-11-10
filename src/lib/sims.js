@@ -12,7 +12,7 @@ export const G_IN = Sim.G;
 export const latG = (mph, R) => Math.pow(mph * MPH, 2) / (GFT * R);
 export const mphAt = (g, R) => Math.sqrt(Math.max(0, g) * GFT * R) / MPH;
 
-const cornerWeight = (ax, veh) => (ax === 'front' ? veh.weight * veh.fpct / 100 : veh.weight * (1 - veh.fpct / 100)) / 2;
+export const cornerWeight = (ax, veh) => (ax === 'front' ? veh.weight * veh.fpct / 100 : veh.weight * (1 - veh.fpct / 100)) / 2;
 
 function axleModels(geo, models, veh, sp) {
   const out = {};

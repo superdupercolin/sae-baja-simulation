@@ -48,6 +48,8 @@ export function TravelCurves() {
     ]]));
   }, [models, C, baseF, baseR]);
   const comparing = baseF || baseR;
+  const bases = [baseF, baseR].filter(Boolean);
+  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design' : 'Compared design';
 
   return (
     <Section
@@ -55,7 +57,7 @@ export function TravelCurves() {
       label="Front and rear kinematics through travel"
       title="Travel curves"
       hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The numbers by each title are the current values (left / right wheel in roll or when steered). Drag across a chart to move both suspensions."
-      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: 'Compared design' }] : [])]} />}
+      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: dashLabel }] : [])]} />}
     >
       <Bento>
         {CURVES.map((c) => {

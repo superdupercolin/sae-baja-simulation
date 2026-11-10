@@ -4,11 +4,8 @@ import { Bento, Tile } from '../../components/layout/Bento.jsx';
 import { Status, Swatch } from '../../components/ui/display.jsx';
 import { AXES } from '../../lib/constants.js';
 import { fmt } from '../../lib/format.js';
-import { axleWidth } from '../../lib/geometry.js';
+import { checkDrop, checkLimit, checkSag, checkSteer, checkWidth, worst } from '../../lib/checks.js';
 import { useStore } from '../../state/store.js';
-
-const RANK = { good: 0, warn: 1, crit: 2 };
-const worst = (...states) => states.filter(Boolean).reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'good');
 
 // One check: title, hint (info button), overall status and per-axle (or single) lines.
 function Check({ title, hint, state, lines, sub }) {
@@ -38,14 +35,14 @@ export function DesignChecks() {
   const sim = useStore((s) => s.sim);
   const per = (fn) => AXES.map((ax) => fn(ax, geo[ax], models[ax]));
 
-  const width = per((ax, g, M) => { const W = axleWidth(g, M); return [W, W <= 64 ? 'good' : 'crit']; });
-  const sag = per((ax, g, M) => { const s = (g.shock.ext - M.S.shockStatic) / g.shock.stroke * 100; return [s, s < 0 || s > 100 ? 'crit' : s < 18 || s > 45 ? 'warn' : 'good']; });
-  const limit = per((ax, g, M) => { const linkage = M.sw.lim.bump.limited !== 'shock' || M.sw.lim.droop.limited !== 'shock'; return [linkage ? 'linkage' : 'shock', linkage ? 'warn' : 'good']; });
-  const steer = per((ax, g, M) => [M.toeRange, M.toeRange < 0.5 ? 'good' : M.toeRange < 1.5 ? 'warn' : 'crit']);
+  const width = per((ax, g, M) => checkWidth(g, M));
+  const sag = per((ax, g, M) => checkSag(g, M));
+  const limit = per((ax, g, M) => checkLimit(g, M));
+  const steer = per((ax, g, M) => checkSteer(g, M));
   const axLines = (vals, show) => AXES.map((ax, i) => [ax === 'front' ? 'Front' : 'Rear', show(vals[i][0]), vals[i][1]]);
 
   const drop = sims.drop;
-  const dropAx = drop && AXES.map((ax) => [drop[ax].xMaxPct, drop[ax].overtravel > 0.005 ? 'crit' : drop[ax].xMaxPct > 90 ? 'warn' : 'good']);
+  const dropAx = drop && AXES.map((ax) => checkDrop(sims, ax));
   const corner = sims.corner && sims.corner.rows.length ? sims.corner : null;
   const lift = corner && (corner.lift.front !== null || corner.lift.rear !== null);
   const last = corner && corner.rows[corner.rows.length - 1];

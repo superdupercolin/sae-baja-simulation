@@ -169,19 +169,28 @@ export function rollAxis(curF, curR, veh) {
   return { rf, rr, xcg, za, arm: veh.cgh - za, slope: Math.atan2(rf[1] - rr[1], veh.wb) * R2D, zAt, yAt };
 }
 
+// Kingpin inclination and caster (deg) of the steering axis through ball joints lbj -> ubj; with the contact patch
+// cp, scrub radius and mechanical trail (in) where that axis meets the ground (z = 0).
+export function kingpinFacts(lbj, ubj, cp) {
+  const kp = K.sub(ubj, lbj);
+  const ground = K.add(lbj, K.mul(kp, -lbj[2] / kp[2]));
+  return {
+    kpi: Math.atan2(-kp[1], kp[2]) * R2D,
+    caster: Math.atan2(-kp[0], kp[2]) * R2D,
+    scrub: cp[1] - ground[1],
+    trail: ground[0] - cp[0],
+  };
+}
+
 // Ride-height numbers for the hardpoint editor (inches and degrees).
 export function rideFacts(g, M) {
   const P = g.pts, s = K.solve(M.S, 0, 0), S = M.S;
   const kp = K.sub(P.ubj, P.lbj);
-  const ground = K.add(P.lbj, K.mul(kp, -P.lbj[2] / kp[2]));
   const u = K.norm(kp), v = K.sub(P.tro, P.lbj);
   const lower = armInfo(g, 'lower'), upper = armInfo(g, 'upper');
   return {
     track: 2 * s.cp[1],
-    kpi: Math.atan2(-kp[1], kp[2]) * R2D,
-    caster: Math.atan2(-kp[0], kp[2]) * R2D,
-    scrub: s.cp[1] - ground[1],
-    trail: ground[0] - s.cp[0],
+    ...kingpinFacts(P.lbj, P.ubj, s.cp),
     lowerLen: lower.length, lowerAng: lower.angle, upperLen: upper.length, upperAng: upper.angle,
     tieRod: S.trLen,
     steerArm: K.len(K.sub(v, K.mul(u, K.dot(v, u)))),
@@ -192,24 +201,31 @@ export function rideFacts(g, M) {
   };
 }
 
-// Grid search over the inner tie rod / toe link end (Y, Z) for the least toe change through travel.
-export function bestInnerTieRod(g, M, rack) {
-  const lim = M.sw.lim;
-  const ths = Array.from({ length: 17 }, (_, i) => lim.droop.theta + (lim.bump.theta - lim.droop.theta) * i / 16);
+// Grid search over the inner tie rod / toe link end (Y, Z) for the least toe change over the arm angles `ths`
+// (coarse 0.25 in grid over ±3 in Y and ±4 in Z, then 0.02 in around the best). Returns { before, after, tri }.
+export function tieRodSearch(g, ths, rack = 0) {
   const x = g.pts.tri[0];
-  const cost = (y, z) => {
+  const swing = (y, z) => {
     const gg = JSON.parse(JSON.stringify(g)); gg.pts.tri = [x, y, z];
     let S; try { S = K.prepare(gg); } catch { return Infinity; }
     let mn = Infinity, mx = -Infinity;
     for (const t of ths) { const s = K.solve(S, t, rack); if (!s) return Infinity; mn = Math.min(mn, s.toe); mx = Math.max(mx, s.toe); }
     return mx - mn;
   };
-  let best = { c: cost(g.pts.tri[1], g.pts.tri[2]), y: g.pts.tri[1], z: g.pts.tri[2] };
+  const before = swing(g.pts.tri[1], g.pts.tri[2]);
+  let best = { c: before, y: g.pts.tri[1], z: g.pts.tri[2] };
   const y0 = best.y, z0 = best.z;
-  for (let y = Math.max(1, y0 - 3); y <= y0 + 3; y += 0.25) for (let z = z0 - 4; z <= z0 + 4; z += 0.25) { const c = cost(y, z); if (c < best.c) best = { c, y, z }; }
+  for (let y = Math.max(1, y0 - 3); y <= y0 + 3; y += 0.25) for (let z = z0 - 4; z <= z0 + 4; z += 0.25) { const c = swing(y, z); if (c < best.c) best = { c, y, z }; }
   const yb = best.y, zb = best.z;
-  for (let y = yb - 0.3; y <= yb + 0.3; y += 0.02) for (let z = zb - 0.3; z <= zb + 0.3; z += 0.02) { if (y < 1) continue; const c = cost(y, z); if (c < best.c) best = { c, y, z }; }
-  return [x, +best.y.toFixed(2), +best.z.toFixed(2)];
+  for (let y = yb - 0.3; y <= yb + 0.3; y += 0.02) for (let z = zb - 0.3; z <= zb + 0.3; z += 0.02) { if (y < 1) continue; const c = swing(y, z); if (c < best.c) best = { c, y, z }; }
+  return { before, after: best.c, tri: [x, +best.y.toFixed(2), +best.z.toFixed(2)] };
+}
+
+// Inner tie rod end for the least bump steer over a model's travel (17 positions, droop to bump).
+export function bestInnerTieRod(g, M, rack) {
+  const lim = M.sw.lim;
+  const ths = Array.from({ length: 17 }, (_, i) => lim.droop.theta + (lim.bump.theta - lim.droop.theta) * i / 16);
+  return tieRodSearch(g, ths, rack).tri;
 }
 
 // Moves the shock's lower eye onto the chosen arm, then refits the upper eye. Mutates g.

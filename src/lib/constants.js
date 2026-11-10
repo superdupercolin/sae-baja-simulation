@@ -68,9 +68,22 @@ export const SIM_LIMITS = {
   wuF: [2, 150], wuR: [2, 150], kt: [20, 3000], prog: [1, 4], zc: [0.02, 2], zr: [0.02, 2],
 };
 
+// Optimizer goals (or limits) per axle. Kinds, tolerances, priorities and hard flags default in engine/optcore.js.
 export const OPT_DEF = {
-  front: { goals: { camB: -6, camD: 1, rch: 6, travel: 11, toe: 0 } },
-  rear: { goals: { camB: -6, camD: 0, rch: 5, travel: 12, toe: 0 } },
+  front: {
+    goals: {
+      camB: -6, camD: 1, camGain: -0.5, rch: 6, rcMove: 0, rcLat: 0, travel: 11, mr: 0.45, mrProg: 1, shockForce: 250,
+      unused: 0, toe: 0, halfTrack: 0, scrub: 1.5, kpi: 10, caster: 6, trail: 0.75, anti: 0, casterChange: 0,
+      clearance: 3.5, shockEye: 25, shockClear: 1.25, armGap: 0.5, bjRim: 1, width: 64,
+    },
+  },
+  rear: {
+    goals: {
+      camB: -6, camD: 0, camGain: -0.4, rch: 5, rcMove: 0, rcLat: 0, travel: 12, mr: 0.45, mrProg: 1, shockForce: 350,
+      unused: 0, toe: 0, halfTrack: 0, scrub: 2.5, kpi: 6, caster: 0, trail: 0, anti: 0, casterChange: 0,
+      clearance: 1.75, shockEye: 27, shockClear: 1.25, armGap: 0.5, bjRim: 1, width: 64,
+    },
+  },
 };
 
 // Camera presets for the whole-car 3D view, in degrees.

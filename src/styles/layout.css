@@ -145,6 +145,17 @@
 /* Two columns once the tile is wide enough. */
 .split { display: grid; gap: 18px; }
 @container (min-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* optimizer: the previewed result's point moves and design checks, under the settings */
+.opt-result { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.opt-lower { margin-top: 18px; }
+.opt-targets .table__label { min-width: 220px; }
+.opt-targets__fixed { display: block; font-size: 11.5px; color: var(--muted); }
+.opt-targets__hard { text-align: center; }
+.opt-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.opt-vars__part { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.opt-vars__part .switch { font-weight: 400; }
+.opt-help { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.opt-help b { font-weight: 600; color: var(--ink); }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 

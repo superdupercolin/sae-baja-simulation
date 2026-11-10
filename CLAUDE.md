@@ -22,8 +22,12 @@ src/App.jsx             suspension page sections and the motion dock; exports Su
                         the navbar's second row
 
 src/engine/             calculation engines, plain ES modules with no DOM use (default export each):
-  kin.js                kinematic solver: prepare, solve(S, theta, rack), sweep, travelLimits, rollCenter, measure
-  optcore.js            optimizer: Nelder-Mead over upper pivot z/y, lower pivot z, shock eye; stage 2 grid-searches the inner tie rod
+  kin.js                kinematic solver: prepare, solve(S, theta, rack), carry (upright-fixed point), sweep, travelLimits,
+                        rollCenter, measure
+  optcore.js            optimizer: metrics(g, ctx) for ~23 targets and hard limits (goal / at least / at most / minimize,
+                        tolerance, priority, hard); 18 variables in presets (arm pivots and tilts, ball joints, shock
+                        mounts, track); Nelder-Mead with random restarts and an escalating hard-limit penalty; stage 2
+                        grid-searches the inner tie rod (lib/geometry tieRodSearch)
   simcore.js            axleModel (cubic air spring with progression, digressive damper, bottom-out cup), drop(), corner()
   loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
 
@@ -34,14 +38,16 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
-  history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers; download.js
+  history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
+  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift), shared by
+                        DesignChecks and the optimizer's before / after table
   sims.js               runSims -> { ax, drop, corner, loads } or { error }; playback range and frames for the 3D view
   chartLayout.js        small-multiple chart layout (cells, scales, ticks, mark labels) and pointer -> x
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view), sideView (roll axis), loadsDiagram; canvas.js helpers
 
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
-                        playback, link-load UI, optimizer, design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
+                        playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
 src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model), usePalette (CSS variables, follows light/dark),
                         useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover; optional zoom/pan:
@@ -64,7 +70,7 @@ src/styles/             global CSS only (no CSS modules): tokens.css, base.css, 
                         components.css; index.css imports them in that order
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 test/defaults.test.js   default-design numbers below (npm test); editing.test.js: tire grounding, undo/redo, saved
-                        designs and files
+                        designs and files; optimizer.test.js: result preview, apply / discard, stale results
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         JSON routes under /api (GET /api/health), unknown /api -> 404 JSON. PORT env, default 3000.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
@@ -85,7 +91,9 @@ Design editing: every design change goes through `editGeo`, which records an und
 so a run of small edits (typing one field, one drag, arrow nudges) is one step; drags pass `sims: false` and call
 `flushSims` at the end. Dragging or nudging first calls `beginEdit` (that axle to ride height, wheels straight). The
 wheel center's Z is set by the tire: `setTire` moves the whole design by the change in radius so the contact patch stays
-on the ground, and loading a design re-grounds it. Saved designs (`baja-aarm-designs-v1`) are per axle; Compare draws one
+on the ground, and loading a design re-grounds it. An optimizer run doesn't change the design: its result is
+drawn as the ghost (ahead of Compare) until Apply (one `editGeo`, tag `optimizer`) or Discard; any change to that
+axle's design discards it, and a run whose design changed mid-search is dropped. Saved designs (`baja-aarm-designs-v1`) are per axle; Compare draws one
 (or the default, or the layout before the last optimizer run) as a dashed ghost in the drawing and the travel curves.
 
 Conventions: components read the store with narrow selectors (`useStore((s) => s.x)`) and call actions from
