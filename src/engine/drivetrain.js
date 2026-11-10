@@ -1,3 +1,4 @@
+import { responseSystem, rk4 } from './response.js';
 // SI internally. Ratios always mean input speed / output speed.
 export const defaultCurve = [[1800,17],[2200,18.2],[2600,18.8],[3000,18.6],[3400,18.1],[3800,17.5]];
 // The drivetrain design. A model input `c` is this plus the vehicle (lib/vehicle vehicleDriveInputs): mass (kg),
@@ -150,23 +151,27 @@ const speedCeiling=(c,curve,box)=>mphAtWheelRpm(Math.min(c.governor,curve.at(-1)
 // while its speed is tied to wheel speed. Accelerating (and the slope) moves load onto the rear tires by
 // force × CG height / wheelbase. When the tires are the limit the car takes what the grip gives, and that grip
 // depends on the acceleration through the load, so the two are solved together. Wheelspin itself isn't tracked.
-function launchState(c,curve,box,v,slope,ceiling) {
+function launchState(c,curve,box,v,slope,ceiling,normalLoad) {
  const op=operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/MPH);
  const r=c.diameter*INCH/2, weight=c.mass*GRAV, resist=roadLoad(c,v,slope);
  const hL=c.cgRatio??0, shift=(c.transfer??0)*c.mass*hL; // load onto the driven tires per m/s²
  const wheel=(c.wheelInertia??0)/(r*r), free=(c.transfer?2:0)*wheel, driven=4*wheel-free;
  const engine=op.tied?(c.engineInertia??0)*(box.ratio*op.cvt)**2*box.efficiency/(r*r):0;
  const level=weight*(Math.cos(slope)*c.driven+(c.transfer??0)*Math.sin(slope)*hL), all=weight*Math.cos(slope);
- const loadAt=a=>Math.max(0,Math.min(all,level+shift*a));
+ const loadAt=a=>normalLoad ?? Math.max(0,Math.min(all,level+shift*a));
  let a=(op.drive-resist)/(c.mass+free+driven+engine), load=loadAt(a), force=resist+(c.mass+free)*a, limit='engine';
  if(force>c.mu*load) {
   limit='grip';
+  if (normalLoad !== undefined) {
+   load=normalLoad; force=c.mu*load; a=(force-resist)/(c.mass+free);
+  } else {
   const den=c.mass+free-c.mu*shift;
   a=den>0?(c.mu*level-resist)/den:Infinity;
   // every bit of weight on the driven tires (the other axle lifting), or none
   if(level+shift*a>all) a=(c.mu*all-resist)/(c.mass+free);
   else if(level+shift*a<0) a=-resist/(c.mass+free);
   load=loadAt(a); force=c.mu*load;
+  }
  }
  return {a,force,load,grip:c.mu*load,limit,lift:load>=all&&c.driven<1,rpm:op.rpm,cvt:op.cvt,phase:op.phase};
 }
@@ -177,31 +182,58 @@ const runError=(c,curve)=>!c.cvt?'Launch simulation needs the CVT clutch model. 
 // until (ft) ends the run at that distance; splits (ft) are timed on the way; ratio replaces the gearbox reduction.
 // rows: { time (s), mph, distance (m), feet, rpm, cvt (ratio), phase (operatingPoint's), force and grip (N), accel (g), limit }.
 // reason: 'duration', 'distance', 'engine-data-limit' or 'stalled' (stopped, and can't pull away: see stall).
-export function acceleration(c,curve,{duration=30,dt=.02,grade=0,entry=0,until,splits=[100,150],ratio}={}) {
+export function acceleration(c,curve,{duration=30,dt=.02,grade=0,entry=0,until,splits=[100,150],ratio,suspension}={}) {
  const error=runError(c,curve);
  if(error)return {error};
  if(!(duration>0&&duration<=120&&dt>0&&dt<=1&&grade>=0&&entry>=0))return {error:'Invalid simulation duration, time step, grade or entry speed.'};
  const built=gearbox(c,curve),box=ratio?{...built,ratio}:built,ceiling=speedCeiling(c,curve,box),slope=Math.atan(grade/100);
  const dataLimited=curve.at(-1)[0]<c.governor;
- const at=v=>launchState(c,curve,box,v,slope,ceiling);
+ // Integrate body and wheels with speed. Each RK stage uses the current tire
+ // loads for grip and the resulting acceleration for the body's pitch moment.
+ const system=suspension && responseSystem('drive',suspension.v,suspension.ax,suspension.p);
+ let q=Array(14).fill(0);
+ const normal=Math.cos(slope), along=Math.sin(slope);
+ if(system) {
+  dt=Math.min(dt,.001);
+  // Start on the grade in settled equilibrium, held by the brakes.
+  if(grade) for(let t=0;t<4;t+=dt) q=rk4(q,dt,q=>system.deriv(q,0,along,normal).d);
+ }
+ const body=(q,a=0)=>system.deriv(q,0,a/GRAV+along,normal);
+ const at=(v,position=q)=>{
+  const tire=system ? body(position).tire : null;
+  const load=tire ? tire.reduce((sum,f,i)=>sum+((suspension.driveAxle==='all'||(suspension.driveAxle==='front'?i<2:i>=2))?f:0),0)*4.4482216152605 : undefined;
+  return launchState(c,curve,box,v,slope,ceiling,load);
+ };
  const times={10:null,20:null,30:null},marks=splits.map(feet=>({feet,time:null,mph:null}));
  let time=0,v=Math.min(entry*MPH,ceiling),distance=0,reason='duration',state=at(v),stall=null;
- const row=()=>({time,mph:v/MPH,distance,feet:distance/FT,rpm:state.rpm,cvt:state.cvt,phase:state.phase,force:state.force,grip:state.grip,accel:v===0&&state.a<0?0:state.a/GRAV,limit:state.limit,lift:state.lift});
- const rows=[row()];
+ const actualAcceleration=()=>v===0&&state.a<0||system&&v>=ceiling&&state.a>0?0:state.a;
+ const row=()=>({time,mph:v/MPH,distance,feet:distance/FT,rpm:state.rpm,cvt:state.cvt,phase:state.phase,force:state.force,grip:state.grip,accel:actualAcceleration()/GRAV,limit:state.limit,lift:state.lift});
+ const samples=[];
+ const record=()=>{ if(system) { const b=body(q,actualAcceleration()); samples.push({t:time,travel:b.travel,tire:b.tire,nz:b.nz,z:q[0],pitch:q[1],roll:q[2]}); } };
+ const rows=[row()]; record();
  while(time<duration-1e-9){
   if(v===0&&!(state.a>0)){reason='stalled';stall={time,feet:distance/FT,limit:state.limit};break;}
   const h=Math.min(dt,duration-time);
   const mid=Math.max(0,Math.min(ceiling,v+state.a*h/2));
-  const next=Math.max(0,Math.min(ceiling,v+at(mid).a*h));
+  let next;
+  if(system) {
+   const integrated=rk4([...q,v],h,y=>{
+    const speed=Math.max(0,Math.min(ceiling,y[14])), a=at(speed,y).a;
+    const actual=(speed<=0&&a<0)||(speed>=ceiling&&a>0)?0:a;
+    return [...body(y,actual).d,actual];
+   });
+   q=integrated.slice(0,14); next=Math.max(0,Math.min(ceiling,integrated[14]));
+  } else next=Math.max(0,Math.min(ceiling,v+at(mid).a*h));
   const previousMph=v/MPH,mph=next/MPH,step=(v+next)*h/2;
   for(const target of [10,20,30])if(times[target]===null&&previousMph<target&&mph>=target)times[target]=time+h*(target-previousMph)/(mph-previousMph);
   for(const mark of marks)if(mark.time===null&&distance<mark.feet*FT&&distance+step>=mark.feet*FT){const part=(mark.feet*FT-distance)/step;mark.time=time+h*part;mark.mph=previousMph+(mph-previousMph)*part;}
   distance+=step;time+=h;v=next;state=at(v);
-  rows.push(row());
+  if(!system || time-rows.at(-1).time>=.01-1e-9) { rows.push(row()); record(); }
   if(dataLimited&&v>=ceiling){reason='engine-data-limit';break;}
   if(until&&distance>=until*FT){reason='distance';break;}
  }
- return {rows,times,splits:marks,reason,stall,final:rows.at(-1),ceiling:ceiling/MPH};
+ if(time>rows.at(-1).time+1e-9) { rows.push(row()); record(); }
+ return {rows,times,splits:marks,reason,stall,final:rows.at(-1),ceiling:ceiling/MPH,...(system?{suspension:samples}:{})};
 }
 // The steepest grade the car can pull away on from rest, and what sets it: { grade (%), degrees, limit, capped }.
 // capped: still pulling away at 60°, the steepest slope tried. null without a clutch model or engine data at engagement.
@@ -218,12 +250,12 @@ export function steepestGrade(c,curve) {
 // Acceleration event times against gearbox reduction, everything else as designed: { ratio (the design's), rows:
 // [{ ratio, t100, t150 }] (s, null when the distance isn't reached in 60 s), best (the row with the quickest 150 ft) }.
 // The default span and count put one row on the design's own reduction.
-export function reductionSweep(c,curve,{span=[.5,2],count=46}={}) {
+export function reductionSweep(c,curve,{span=[.5,2],count=46,suspension}={}) {
  if(runError(c,curve))return {error:runError(c,curve)};
  const ratio=gearbox(c,curve).ratio;
  const rows=Array.from({length:count},(_,i)=>{
   const x=ratio*(span[0]+(span[1]-span[0])*i/(count-1));
-  const [t100,t150]=acceleration(c,curve,{duration:60,dt:.01,until:150,ratio:x}).splits.map(s=>s.time);
+  const [t100,t150]=acceleration(c,curve,{suspension,duration:60,dt:.01,until:150,ratio:x}).splits.map(s=>s.time);
   return {ratio:x,t100,t150};
  });
  const best=rows.reduce((b,r)=>r.t150!==null&&(!b||r.t150<b.t150)?r:b,null);

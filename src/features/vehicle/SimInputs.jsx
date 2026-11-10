@@ -14,7 +14,7 @@ export function SimField({ k, label, unit, step }) {
     onCommit={(x) => { if (!(x >= lo && x <= hi)) return `Enter ${lo} to ${hi}.`; useStore.getState().setSim(k, x); return ''; }} />;
 }
 
-export function SimInputs() {
+export function SimInputs({ reset = true }) {
   const scenario = useStore((s) => s.scenario);
   const keys = SCENARIO_INPUTS.flatMap((g) => g.inputs.map((i) => i[0]));
   return <>
@@ -25,6 +25,6 @@ export function SimInputs() {
         {g.inputs.map(([k, label, unit, step]) => <SimField key={k} k={k} label={label} unit={unit} step={step} />)}
       </SettingGroup>;
     })}
-    <div className="vehicle-drawer__foot"><Button size="sm" onClick={() => useStore.getState().resetSim(keys)}>Reset test inputs</Button></div>
+    {reset && <div className="vehicle-drawer__foot"><Button size="sm" onClick={() => useStore.getState().resetSim(keys)}>Reset test inputs</Button></div>}
   </>;
 }

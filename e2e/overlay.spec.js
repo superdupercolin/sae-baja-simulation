@@ -44,6 +44,7 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
   await geo.getByRole('button', { name: '2D', exact: true }).click();
   await expect(geo.getByLabel('Compare with').locator('option:checked')).toHaveText(`Compared profile: ${name}`);
   await geo.getByRole('button', { name: 'Whole car', exact: true }).click();
+  await open(page, 'simulation');
   const sims = page.locator('#sec-sims');
   await expect(sims.getByText(legend)).toBeVisible();
   await expect(dotted(sims).first()).toBeAttached();
@@ -51,7 +52,7 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
   // kept across a reload, and on the drivetrain page too
   await page.reload();
   await expect(page.locator('#sec-sims').getByText(legend)).toBeVisible();
-  await open(page, 'drivetrain');
+  await page.getByRole('button', { name: 'Acceleration', exact: true }).click();
   await expect(page.locator('#drive-sims').getByText(legend)).toBeVisible();
   await expect(dotted(page.locator('#drive-sims')).first()).toBeAttached();
   await expect(page.getByText(legend).first()).toBeVisible();

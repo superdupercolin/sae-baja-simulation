@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { buildCar } from '../lib/compare.js';
 import { loadJSON, saveJSON } from '../lib/format.js';
 import { useProfiles } from './profiles.js';
+import { useDriveSims } from './driveSims.js';
 import { useStore } from './store.js';
 
 const KEY = 'baja-overlay-v1';
@@ -29,14 +30,15 @@ let built = { key: null, car: null };
 export function useOverlayCar() {
   const entry = useOverlayEntry();
   const sim = useStore((s) => s.sim);
+  const inputs = useDriveSims(s => s.inputs);
   return useMemo(() => {
     if (!entry) return null;
-    const key = `${entry.id}:${entry.version}:${entry.at}:${JSON.stringify(sim)}`;
+    const key = `${entry.id}:${entry.version}:${entry.at}:${JSON.stringify([sim, inputs])}`;
     if (built.key !== key) {
       let car;
-      try { car = buildCar(entry.profile, sim); } catch (e) { car = { error: e.message }; }
+      try { car = buildCar(entry.profile, sim, inputs); } catch (e) { car = { error: e.message }; }
       built = { key, car: { id: entry.id, name: entry.name, ...car } };
     }
     return built.car;
-  }, [entry, sim]);
+  }, [entry, sim, inputs]);
 }

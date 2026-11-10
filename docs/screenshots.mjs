@@ -40,10 +40,9 @@ async function scenario(page, name, fraction) {
   await dock.locator('input[type=range]').fill(String(Math.round(fraction * 1000)));
 }
 
-// The suspension page at the end of the cornering sweep.
+// The suspension design page.
 {
   const page = await open('suspension', 1440, 1190);
-  await scenario(page, 'Corner', 1);
   await shoot(page, 'suspension.png');
 }
 
@@ -61,7 +60,7 @@ async function scenario(page, name, fraction) {
 
 // Simulations and link loads just after touchdown in the drop.
 {
-  const page = await open('suspension', 1440, 1000);
+  const page = await open('simulation', 1440, 1000);
   await scenario(page, 'Drop', 0.38);
   await shoot(page, 'sims.png', '#sec-sims', 110);
 }

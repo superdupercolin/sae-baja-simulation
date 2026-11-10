@@ -158,7 +158,7 @@ export function Compare() {
   useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="page compare-page" id="compare-content" aria-label="Compare">
-      <Section title="Compare profiles" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests (the simulations' test inputs in Settings, and the drivetrain's fixed 100 and 150 ft runs). Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.">
+      <Section title="Compare profiles" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.">
         <Bento>
           <Tile span={12} title="Cars"><Picker /></Tile>
           <Tile span={12} title="Results" flush>

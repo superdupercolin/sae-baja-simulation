@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { IconButton } from '../../components/ui/Button.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { useDriveSims } from '../../state/driveSims.js';
+import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { KeyValues, Status } from '../../components/ui/display.jsx';
@@ -29,7 +30,7 @@ const TAB_HELP = {
  design: 'One axle\'s design: hardpoints, shock, spring and damping, and wheel alignment. Front and rear are separate designs; every change can be undone, and versions saved from the Designs menu. The drawing and results stay on the page beside this panel.',
  optimize: 'Searches for hardpoints of one axle that hold your limits and come as close as they can to your targets, moving only the points you allow. Set those three things, then run. The result is drawn dashed in the 2D drawing and the travel curves until you apply it (one undo step) or discard it.',
  vehicle: 'The car shared by every page: weight and CG, unsprung weight, tires, drive, grip and road load. Tire sizes belong to the car, not to an axle design: saved and loaded designs use these tires.',
- sim: 'Test conditions for the suspension simulations. The car itself comes from the Vehicle and Design tabs.',
+ sim: 'One set of test conditions for the vehicle simulations. Designs are edited on Suspension and Drivetrain.',
  'drive-design': 'Engine curve, CVT, gears and strength settings. Applied design changes save on this device.',
  'drive-sim': 'Test conditions for the drivetrain simulations and the landing check. The car itself comes from the Vehicle and Design tabs.',
  'drive-sizing': 'Find gears for performance and packaging targets. Preview a candidate on the page, then apply it to save or discard it to return to your design.',
@@ -42,10 +43,10 @@ const HELP = {
  road: 'Rolling resistance and drag area determine road load in the drivetrain speed model. Air density is held at 1.225 kg/m³.',
 };
 // Page-specific design tools share the same Vehicle settings.
-const SECTIONS = [{value:'design',label:'Design'},{value:'optimize',label:'Optimize'},{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Sims'}];
+const SECTIONS = [{value:'design',label:'Design'},{value:'optimize',label:'Optimize'},{value:'vehicle',label:'Vehicle'}];
 // Compare: the vehicle (the current setup's column) and the suspension test inputs every column runs.
-const COMPARE_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Sims'}];
-const DRIVE_SECTIONS = [{value:'drive-design',label:'Design'},{value:'drive-sizing',label:'Size gears'},{value:'vehicle',label:'Vehicle'},{value:'drive-sim',label:'Sims'}];
+const COMPARE_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Tests'}];
+const DRIVE_SECTIONS = [{value:'drive-design',label:'Design'},{value:'drive-sizing',label:'Size gears'},{value:'vehicle',label:'Vehicle'}];
 const VEHICLE_FIELDS = [['weight','Weight with driver','lb',5],['fpct','Front weight','%',.5],['cgh','CG height','in',.5],['wb','Wheelbase','in',.5]];
 const AXLES = [['front','Front','var(--front)'],['rear','Rear','var(--rear)']];
 const TIRE_FIELDS = [['tireDia','Nominal diameter','in',.1],['tireW','Tire width','in',.1],['rimDia','Rim diameter','in',.1],['rollFactor','Rolling diameter factor','×',.01]];
@@ -61,10 +62,19 @@ function Num({ label, value, unit, limits: [min, max], step, commit }) {
 }
 const Warn = ({ children }) => <p className="setting-group__warn"><Status state="warn" size="sm" />{children}</p>;
 
+const CLOSE_MS = 180; // the slide-out (vehicleSetup.css vehicle-leave)
 export function VehicleSetup({ page }){
  const setup=useSettingsDrawer(),veh=useStore(s=>s.veh);
  const drive=useDriveInputs(),closeRef=useRef(null),bodyRef=useRef(null);
  const close=()=>useSettingsDrawer.getState().setOpen(false);
+ // closing: the drawer stays on screen while it slides out (vehicleSetup.css .is-closing), then hides
+ const [shown,setShown]=useState(setup.open);
+ useEffect(()=>{
+  if(setup.open){setShown(true);return undefined;}
+  const t=setTimeout(()=>setShown(false),CLOSE_MS);
+  return ()=>clearTimeout(t);
+ },[setup.open]);
+ const closing=shown&&!setup.open;
  useEffect(()=>{
   if(!setup.open)return;
   const previous=document.activeElement;
@@ -78,12 +88,12 @@ export function VehicleSetup({ page }){
  const vehNum = (k, label, unit, step) => <Num key={k} label={label} value={veh[k]} unit={unit} limits={VEH_LIMITS[k]} step={step} commit={setVeh(k)} />;
  const suspension = page === 'suspension';
  const drivetrain = page === 'drivetrain';
- const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'compare' ? COMPARE_SECTIONS : [];
- const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : 'vehicle';
+ const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'compare' || page === 'simulation' ? COMPARE_SECTIONS : [];
+ const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : page === 'simulation' ? 'sim' : 'vehicle';
  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
- return <aside id="vehicle-setup-drawer" className={`vehicle-drawer glass${setup.open?' is-open':''}`} role="dialog" aria-label="Settings" hidden={!setup.open}>
+ return <aside id="vehicle-setup-drawer" className={`vehicle-drawer glass${setup.open?' is-open':''}${closing?' is-closing':''}`} role="dialog" aria-label="Settings" hidden={!shown} inert={closing||undefined}>
   <header className="vehicle-drawer__head">
-   <div className="vehicle-drawer__title"><h2>Settings</h2><InfoTip label="Settings">Vehicle settings are shared by both pages. {TAB_HELP[tab]}</InfoTip></div>
+   <div className="vehicle-drawer__title"><h2>Settings</h2><InfoTip label="Settings">Vehicle settings are shared by every page. {TAB_HELP[tab]}</InfoTip></div>
    <IconButton ref={closeRef} icon="close" label="Close settings" onClick={close} />
   </header>
   {sections.length > 0 && <div className="vehicle-drawer__sections"><Segmented label="Setup section" value={tab} onChange={setup.setSection} options={sections} /></div>}
@@ -120,8 +130,8 @@ export function VehicleSetup({ page }){
      {vehNum('cdA', 'Drag area CdA', 'm²', .1)}
     </SettingGroup>
    </>}
-   {tab === 'sim' && <SimInputs />}
-   {tab === 'drive-sim' && <DriveSimInputs />}
+   {tab === 'sim' && <><SimInputs reset={false} /><DriveSimInputs reset={false} />
+    <div className="vehicle-drawer__foot"><Button size="sm" onClick={() => { useStore.getState().resetSim(); useDriveSims.getState().resetInputs(); }}>Reset test inputs</Button></div></>}
   </div>
   {tab === 'optimize' && <OptimizerActions />}
   {tab === 'drive-sizing' && <GearSizingActions />}

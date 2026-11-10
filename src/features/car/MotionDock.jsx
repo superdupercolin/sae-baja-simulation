@@ -13,11 +13,11 @@ export function MotionDock() {
   const playing = useStore((s) => s.playing);
   const on = useStore((s) => s.pb.on);
   const pbPlaying = useStore((s) => s.pb.playing);
-  const { setMotion, playMotion, toRideHeight } = useStore.getState();
+  const { setMotion, playMotion } = useStore.getState();
 
   return (
     <Dock scenarios={SCENARIOS} scenario={scenario} onScenario={setMotion} running={on ? pbPlaying : playing} onPlay={playMotion}
-      resetLabel="Back to ride height" onReset={toRideHeight} settings={<SettingsButton className="dock__settings" />}>
+      resetLabel="Back to the start" onReset={() => useStore.getState().pbStart(scenario, false)} settings={<SettingsButton className="dock__settings" />}>
       {on && <PlaybackControls />}
     </Dock>
   );
@@ -29,6 +29,6 @@ function PlaybackControls() {
   const sims = useStore((s) => s.sims);
   const { pbSeek, pbSetSpeed } = useStore.getState();
   const rg = playbackRange(pb.kind, sims);
-  if (!rg) return null;
+  if (!rg || rg[1] <= rg[0]) return null;
   return <DockPlayback range={rg} t={pb.t} onSeek={pbSeek} readout={`${fmt(pb.t, 2)} s`} speeds={SPEEDS} speed={pb.speed} onSpeed={pbSetSpeed} />;
 }

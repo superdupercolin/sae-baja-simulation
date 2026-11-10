@@ -1,14 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultCurve, performance, sizeGears, sizingDefaults } from '../../engine/drivetrain.js';
-import { driveEvents, landingCheck, runDriveSims } from '../../lib/driveSims.js';
-import { useDriveSims } from '../../state/driveSims.js';
+import { landingCheck } from '../../lib/driveSims.js';
 import { useStore } from '../../state/store.js';
 import { useDriveInputs } from '../../hooks/useDriveInputs.js';
 import { readDriveSettings, validCurve } from '../../lib/driveSettings.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useSettingsDrawer } from '../../state/settingsDrawer.js';
-import { useOverlayEntry } from '../../state/overlay.js';
-import { driveOf } from '../../lib/compare.js';
+import { useOverlayCar } from '../../state/overlay.js';
 
 const DriveContext = createContext(null);
 const curveText = (curve) => curve.map(p => p.join(', ')).join('\n');
@@ -36,20 +34,16 @@ export function DriveWorkspace({ children }) {
   const c = useMemo(() => preview ? { ...base, ...readDriveSettings(preview.design) } : base, [base, preview]);
   const result = useMemo(() => performance(c, curve), [c, curve]);
   const comparisons = useMemo(() => [1, 2].map(stages => performance(c, curve, stages)), [c, curve]);
-  // simulations: both runs for the charts and the dock, each architecture's event numbers, and the landing check
-  // against the suspension's drop sim
-  const simInputs = useDriveSims(s => s.inputs);
-  const sims = useMemo(() => runDriveSims(c, curve, simInputs), [c, curve, simInputs]);
-  const events = useMemo(() => [1, 2].map(stages => driveEvents({ ...c, stages }, curve)), [c, curve]);
-  const drop = useStore(s => s.sims.drop), driveAxle = useStore(s => s.veh.driveAxle);
+  const vehicleSims = useStore(s => s.sims);
+  const suspension = vehicleSims.suspension;
+  const drop = vehicleSims.drop, driveAxle = useStore(s => s.veh.driveAxle);
   const landing = useMemo(() => landingCheck(c, result.box, drop, driveAxle), [c, result, drop, driveAxle]);
-  // the profile shown on the charts (state/overlay): its own drivetrain and vehicle, under the same test inputs
-  const shown = useOverlayEntry();
+  const overlay = useOverlayCar();
   const compared = useMemo(() => {
-    if (!shown) return null;
-    const { c: oc, curve: ocurve } = driveOf(shown.profile);
-    return { name: shown.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: runDriveSims(oc, ocurve, simInputs) };
-  }, [shown, simInputs]);
+    if (!overlay || overlay.error) return null;
+    const { c: oc, curve: ocurve } = overlay.drive;
+    return { name: overlay.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: overlay.sims.runs, suspension: overlay.sims.suspension };
+  }, [overlay]);
   useEffect(() => setSelected(null), [signature]);
   // a curve put in place elsewhere (a profile) shows in the curve editor
   useEffect(() => { setText(curveText(curve)); setError(''); }, [curve]);
@@ -74,7 +68,7 @@ export function DriveWorkspace({ children }) {
     useDriveStore.getState().replaceDrive({ settings: preview.design });
     setSearch(null); setSelected(null); setNotice('Gear design applied and saved.');
   };
-  return <DriveContext.Provider value={{ c, base, curve, result, comparisons, sims, events, landing, compared, text, setText, error, applyCurve, update,
+  return <DriveContext.Provider value={{ c, base, curve, result, comparisons, suspension, landing, compared, text, setText, error, applyCurve, update,
     target, setTarget, search, stale, preview, setSelected, runSearch, applyPreview, notice,
     discardPreview: () => { setSelected(null); setNotice('Preview discarded.'); },
     customCurve: JSON.stringify(curve) !== JSON.stringify(defaultCurve),

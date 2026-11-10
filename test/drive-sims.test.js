@@ -120,35 +120,20 @@ globalThis.requestAnimationFrame = (f) => { frames.push(f); return frames.length
 const { useDriveSims } = await import('../src/state/driveSims.js');
 const S = () => useDriveSims.getState();
 
-test('dock: play runs to the end and stops, play again starts over, and a new run or scenario stops playback', () => {
-  S().setEnd(4);
-  S().togglePlay();
-  assert.equal(S().pb.playing, true);
-  frames.shift()(1000);           // first frame sets the clock's start
-  frames.shift()(1040);           // 40 ms later
-  assert.ok(Math.abs(S().pb.t - 0.04) < 1e-9);
-  S().setSpeed(5);
-  frames.shift()(1080);
-  assert.ok(Math.abs(S().pb.t - 0.24) < 1e-9);
-  S().seek(3.99);
-  assert.equal(S().pb.playing, false);
-  frames.shift()(1120);           // the frame already asked for finds playback paused and stops the loop
-  assert.equal(frames.length, 0);
-  S().togglePlay();
-  frames.shift()(2000); frames.shift()(2050);
-  assert.deepEqual([S().pb.t, S().pb.playing], [4, false]);
-  S().togglePlay();
-  assert.deepEqual([S().pb.t, S().pb.playing], [0, true], 'play at the end starts over');
-  S().setEnd(2);
-  assert.deepEqual([S().pb.t, S().pb.playing], [0, false], 'a new run stops playback');
-  S().seek(99);
-  assert.equal(S().pb.t, 2);
-  S().setScenario('hill');
-  assert.deepEqual([S().scenario, S().pb.t, S().pb.playing], ['hill', 0, false]);
-  S().seek(1); S().toStart();
-  assert.equal(S().pb.t, 0);
-  S().setEnd(0); S().togglePlay();
-  assert.equal(S().pb.playing, false, 'nothing to play without a run');
+test('shared playback: either model uses one clock, clamped to the selected scenario', async () => {
+  const { useStore } = await import('../src/state/store.js');
+  const state = () => useStore.getState();
+  state().setMotion('accel');
+  state().pbSeek(99);
+  assert.equal(state().pb.t, state().sims.scenarios.accel.t.at(-1));
+  state().playMotion();
+  assert.equal(state().pb.t, 0);
+  assert.equal(state().pb.playing, true);
+  state().setMotion('drop');
+  assert.equal(state().pb.playing, false);
+  assert.equal(state().pb.kind, 'drop');
+  state().pbSeek(-99);
+  assert.equal(state().pb.t, state().sims.scenarios.drop.t[0]);
 });
 
 test('dock: test inputs save and reset', () => {

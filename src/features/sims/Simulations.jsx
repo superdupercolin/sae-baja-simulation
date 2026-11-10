@@ -29,8 +29,8 @@ export function Simulations() {
   const [hoverX, setHoverX] = useState(null); // one crosshair across the four charts
   const overlay = useOverlayCar();
   const compared = overlay && overlay.sims && !overlay.sims.error ? overlay.name : null;
-  return <Section id="sec-sims" title="Simulations"
-    hint={`The same four response plots for every scenario; pick and play one in the bottom dock, which moves the car, readouts and chart cursors together. Point at a chart to read all four at that time; drag to scrub. ${name}: ${SCENARIO_HINT[scenario]} Chassis load is the resultant support acceleration in g; static is 1 g. Test inputs (drop height, turn radius, road bump, braking) are in Settings (the gear in the bottom bar) under Sims, unsprung weight and tire rate under Vehicle and Tires; spring progression and damping are per axle in the Shock tile under Geometry.`}
+  return <Section id="sec-sims" title="Suspension response"
+    hint={`${name}: ${SCENARIO_HINT[scenario]} All plots and animated views follow one playback clock. Drag a chart to scrub. Chassis load is resultant support acceleration; static is 1 g. Test conditions are in Settings under Tests; spring and damper settings remain on Suspension.`}
     actions={<Legend small items={[
       { kind: 'line', color: 'var(--front)', label: 'Front left' }, { kind: 'dash', color: 'var(--front)', label: 'Front right' },
       { kind: 'line', color: 'var(--rear)', label: 'Rear left' }, { kind: 'dash', color: 'var(--rear)', label: 'Rear right' },

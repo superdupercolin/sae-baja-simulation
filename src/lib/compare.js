@@ -4,7 +4,7 @@ import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
 import { BENDING_MIN, checkBending, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
-import { driveEvents, landingCheck } from './driveSims.js';
+import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
 import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
 import { runSims, scenarioLoad } from './sims.js';
 import { vehicleDriveInputs } from './vehicle.js';
@@ -22,7 +22,7 @@ const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when 
 // One profile's car put together the way the pages put the current one together: each design on the profile's
 // tires and grounded, its model, and the sims under the test inputs. { veh, geo, models, sims } or { error } if a
 // design doesn't assemble (sims may itself be { error }). Shared by the comparison and the charts' compared car.
-export function buildCar(profile, sim) {
+export function buildCar(profile, sim, driveInputs) {
   const veh = profile.vehicle, geo = {}, models = {};
   for (const ax of AXES) {
     const g = fitTires(JSON.parse(JSON.stringify(profile.designs[ax])), veh.tires[ax]);
@@ -30,7 +30,7 @@ export function buildCar(profile, sim) {
     try { models[ax] = buildModel(g, 0); } catch (e) { return { error: `The ${ax} design does not assemble: ${e.message}` }; }
     geo[ax] = g;
   }
-  return { veh, geo, models, sims: runSims(geo, models, veh, sim) };
+  return { veh, geo, models, drive: driveOf(profile), sims: runSims(geo, models, veh, sim, { ...driveOf(profile), inputs: driveInputs || readDriveSimInputs(sim) }) };
 }
 
 // The drivetrain of a profile as the drivetrain page takes it: settings with the vehicle's inputs, and the curve.
@@ -68,7 +68,7 @@ export function profileMetrics(profile, sim) {
 
   const { c, curve } = driveOf(profile);
   const perf = performance(c, curve);
-  const events = driveEvents(c, curve);
+  const events = driveEvents(c, curve, sims.suspension);
   const landing = ok ? landingCheck(c, perf.box, sims.drop, veh.driveAxle) : null;
   const gears = perf.box.gears, bending = Math.min(...gears.map((g) => g.safety));
   const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;

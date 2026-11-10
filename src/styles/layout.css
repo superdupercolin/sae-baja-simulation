@@ -238,47 +238,23 @@
   #sec-loads .bento > .span-6 { grid-column: span 6; }
 }
 
-/* Suspension page, 1400+: travel curves across the top, then Geometry (car or drawing) with Simulations beside it
-   (1800+, both the same height, the sim charts filling theirs) or below it as a row of four (1400 to 1799, where a
-   side column would stack the four charts far taller than the car). The optimizer (2D only) and Link loads follow
-   full width; they have no explicit row, so they fill in under whatever is above them. */
-@container workspace (min-width: 1400px) {
+/* Design pages retain geometry, travel tradeoffs and static link loads. */
+@container workspace (min-width: 1800px) {
   .suspension-page .page__body {
     display: grid;
     grid-template-columns: minmax(0, 1080px) minmax(380px, 1fr);
     align-items: stretch;
     gap: 24px;
   }
-  .suspension-page .page__body > .section {
-    display: flex;
-    min-width: 0;
-    padding-bottom: 0;
-    order: initial;
-  }
-  .suspension-page #sec-travel { grid-column: 1 / -1; grid-row: 1; }
+  .suspension-page .drive-heading { grid-column: 1 / -1; }
+  .suspension-page .page__body > .section { min-width: 0; }
   .suspension-page #sec-geo { grid-column: 1; grid-row: 2; }
-  .suspension-page #sec-sims { grid-column: 2; grid-row: 2; container: compact-sims / inline-size; }
+  .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }
   .suspension-page #sec-loads { grid-column: 1 / -1; }
+  .suspension-page #sec-travel > .bento > .curve-tile { grid-column: span 6; }
   .suspension-page .page__body > .section > .section__head { min-height: 32px; }
   .suspension-page .page__body > .section > .bento { flex: 1 1 auto; align-content: stretch; }
   .suspension-page .geo-main { align-content: start; }
-}
-@container workspace (min-width: 1800px) {
-  .suspension-page #sec-geo, .suspension-page #sec-sims { grid-row: 1; }
-  .suspension-page #sec-loads { grid-column: 1; grid-row: 2; }
-  .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }
-  .suspension-page #sec-travel > .bento > .curve-tile { grid-column: span 6; }
-}
-@container workspace (min-width: 1400px) and (max-width: 1799px) {
-  .suspension-page #sec-geo { grid-column: 1 / -1; }
-  .suspension-page #sec-sims { grid-column: 1 / -1; grid-row: auto; }
-  .suspension-page #sec-sims > .bento > .response-chart { grid-column: span 3; }
-}
-@container compact-sims (max-width: 850px) {
-  #sec-sims > .bento > * { grid-column: span 12; grid-row: auto; }
-}
-@container compact-sims (min-width: 600px) {
-  #sec-sims > .bento > .response-chart { grid-column: span 6; }
 }
 
 /* ---- Compare page: cars to pick, then one column per car ---- */

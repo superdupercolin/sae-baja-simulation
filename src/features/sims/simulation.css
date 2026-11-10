@@ -1,0 +1,16 @@
+.simulation-page { display: flex; flex-direction: column; gap: 28px; container: simulation / inline-size; }
+.simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.simulation-views > .tile { grid-column: auto; }
+.simulation-views .car-view { height: clamp(280px, 40svh, 380px); min-height: 0; }
+.simulation-views .viewport { flex: 1 1 0; min-height: 0; }
+.simulation-views .viewport > canvas { position: absolute; inset: 0; height: 100%; }
+.simulation-page .drive-sim-grid > * { grid-column: span 12; }
+@container simulation (min-width: 700px) {
+  .simulation-page .drive-sim-grid > * { grid-column: span 6; }
+}
+@container simulation (min-width: 1000px) {
+  .simulation-page .simulation-views:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+@container simulation (min-width: 1400px) {
+  .simulation-page .drive-sim-grid > * { grid-column: span 3; }
+}

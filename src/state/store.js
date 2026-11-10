@@ -14,8 +14,15 @@ import { OPT, activeVars, canChange, finishRun, initOpt, optContext, optSaved, r
 
 // the optimizer's helpers now live in lib/optimizer; these names stay importable from here
 export { OPT, activeVars, canChange, initOpt, optContext };
-import { readVehicle } from '../lib/vehicle.js';
+import { useDriveStore } from './drive.js';
+import { useDriveSims } from './driveSims.js';
+import { readVehicle, vehicleDriveInputs } from '../lib/vehicle.js';
 
+
+const simulate = (geo, models, veh, sim) => {
+  const { settings, curve } = useDriveStore.getState();
+  return runSims(geo, models, veh, sim, { c: { ...settings, ...vehicleDriveInputs(veh) }, curve, inputs: useDriveSims.getState().inputs });
+};
 
 // ---------- initial state from localStorage ----------
 // The vehicle, gathered once from the older places its values lived and saved in its own key from then on.
@@ -80,7 +87,7 @@ export const useStore = create((set, get) => {
     simsRaf = requestAnimationFrame(() => {
       simsRaf = 0;
       const s = get();
-      const patch = { sims: runSims(s.geo, s.models, s.veh, s.sim) };
+      const patch = { sims: simulate(s.geo, s.models, s.veh, s.sim) };
       if (s.pb.on) {
         const range = playbackRange(s.scenario, patch.sims);
         patch.pb = { ...s.pb, on: !!range, t: range ? clamp(s.pb.t, range[0], range[1]) : 0, playing: false };
@@ -156,6 +163,7 @@ export const useStore = create((set, get) => {
     f: { front: staticFrac(models0.front), rear: staticFrac(models0.rear) }, // travel slider position, 0 = full droop, 1 = full bump
     showRC: { front: true, rear: true },
     mode: 'heave', // heave = wheels together, roll = opposite
+    simulationView: false,
     scenario: 'static', // global dock selection for geometry, simulations and loads
     playing: false,
 
@@ -167,7 +175,7 @@ export const useStore = create((set, get) => {
 
     // ---- sims ----
     sim: sim0, // scenario test inputs
-    sims: runSims(geo0, models0, veh0, sim0),
+    sims: simulate(geo0, models0, veh0, sim0),
     pb: { on: true, kind: 'static', t: 0, playing: false, speed: 1 },
 
     // ---- link loads ----
@@ -190,12 +198,14 @@ export const useStore = create((set, get) => {
     // motion
     setTravel: (ax, f) => {
       const s = get();
+      if (!s.simulationView) { set({ f: { ...s.f, [ax]: f } }); return; }
       const scenario = s.scenario === 'roll' ? 'roll' : 'heave';
       set({ scenario, mode: scenario, pb: { ...s.pb, on: false, playing: false } });
       stopPlay(); set((s) => ({ f: { ...s.f, [ax]: f } }));
     },
     scrubTravel: (t) => {
       const s = get(), scenario = s.scenario === 'roll' ? 'roll' : 'heave';
+      if (!s.simulationView) { set({ f: { front: fracForTravel(s.models.front, t), rear: fracForTravel(s.models.rear, t) } }); return; }
       set({ scenario, mode: scenario, pb: { ...s.pb, on: false, playing: false } });
       stopPlay();
       const { models } = get();
@@ -241,7 +251,7 @@ export const useStore = create((set, get) => {
     // so the drawing shows the design positions being edited.
     beginEdit: (ax) => {
       const s = get();
-      const patch = { scenario: 'heave', mode: 'heave', pb: { ...s.pb, on: false, playing: false }, playing: false, f: { ...s.f, [ax]: staticFrac(s.models[ax]) } };
+      const patch = { mode: 'heave', pb: { ...s.pb, playing: false }, playing: false, f: { ...s.f, [ax]: staticFrac(s.models[ax]) } };
       if (ax === 'front' && s.rack) {
         try { const M = buildModel(s.geo.front, 0); patch.rack = 0; patch.models = { ...s.models, front: M }; patch.f.front = staticFrac(M); } catch { /* keep steering */ }
       }
@@ -433,7 +443,10 @@ export const useStore = create((set, get) => {
       pbLast = 0;
       if (!pbRaf) pbRaf = requestAnimationFrame(pbTick);
     },
-    pbSeek: (t) => set((s) => ({ pb: { ...s.pb, t, playing: false } })),
+    pbSeek: (t) => set((s) => {
+      const range = playbackRange(s.scenario, s.sims);
+      return { pb: { ...s.pb, t: range ? clamp(t, ...range) : 0, playing: false } };
+    }),
     pbSetSpeed: (speed) => set((s) => ({ pb: { ...s.pb, speed } })),
     pbExit: () => get().setMotion('static'),
 
@@ -536,3 +549,7 @@ export const useStore = create((set, get) => {
     },
   };
 });
+
+// Design and test changes invalidate the same set of vehicle simulations.
+useDriveStore.subscribe(() => useStore.getState().flushSims());
+useDriveSims.subscribe(() => useStore.getState().flushSims());

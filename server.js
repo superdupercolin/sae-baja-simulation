@@ -1,6 +1,6 @@
 // Express server for the Baja suspension design tool.
 // Development (default): Vite runs as middleware on the same port, with hot reload for the React app.
-// Production (NODE_ENV=production): serves the Vite build in dist/ (run `npm run build` first).
+// Production (NODE_ENV=production or --production, which `npm start` passes): serves the Vite build in dist/ (run `npm run build` first).
 // The team's profiles are kept in SQLite at $DATA_DIR/baja.db (default ./data; /data in the Docker image).
 // Agents connect to /mcp (server/mcp.js) for the design study tools.
 import express from 'express';
@@ -17,6 +17,9 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 // This machine only, unless HOST says otherwise (the Docker image sets 0.0.0.0; compose publishes it on 127.0.0.1).
 const HOST = process.env.HOST || '127.0.0.1';
+// A flag rather than NODE_ENV=production in the npm script, which Windows shells can't run. Set before express() so
+// Express sees production too (no stack traces in error pages).
+if (process.argv.includes('--production')) process.env.NODE_ENV = 'production';
 const isProd = process.env.NODE_ENV === 'production';
 const dataDir = path.resolve(root, process.env.DATA_DIR || 'data');
 fs.mkdirSync(dataDir, { recursive: true });

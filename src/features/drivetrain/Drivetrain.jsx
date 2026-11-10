@@ -7,20 +7,18 @@ import { CompareTable, Group, Row } from '../../components/ui/CompareTable.jsx';
 import { Status } from '../../components/ui/display.jsx';
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { useStore } from '../../state/store.js';
-import { DriveDock } from './DriveDock.jsx';
-import { DriveSimulations } from './DriveSims.jsx';
+import { useDriveAnalysis } from '../../hooks/useDriveAnalysis.js';
 import { ReductionSweep } from './ReductionSweep.jsx';
 import { EngineChart } from './EngineChart.jsx';
 import { DriveChart, TradeCurves, PowerFlow, ToothLoads } from './Visuals.jsx';
 import { GearDiagram } from './GearDiagram.jsx';
 import { rowAt } from '../../lib/driveSims.js';
-import { useDriveSims } from '../../state/driveSims.js';
 import { DiameterSweep } from './DiameterSweep.jsx';
-import { openDriveSettings, useDrive } from './DriveWorkspace.jsx';
+import { useDrive } from './DriveWorkspace.jsx';
 import './drivetrain.css';
 
 const f = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '—';
-export const DRIVE_SECTIONS = [['drive-gears', 'Gearbox'], ['drive-performance', 'Performance'], ['drive-sims', 'Simulations'], ['drive-shafts', 'Shafts'], ['drive-tradeoffs', 'Tradeoffs']];
+export const DRIVE_SECTIONS = [['drive-gears', 'Gearbox'], ['drive-performance', 'Performance'], ['drive-shafts', 'Shafts'], ['drive-tradeoffs', 'Tradeoffs']];
 export function DrivetrainNav() {
   return <nav className="subnav subnav__links" aria-label="Drivetrain sections">
     {DRIVE_SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
@@ -28,7 +26,10 @@ export function DrivetrainNav() {
 }
 
 const LIMITED_BY = { engine: 'Engine torque', grip: 'Tire grip' };
-function GearReadouts({ gears, comparisons, events, landing, c }) {
+function GearReadouts({ gears, comparisons, landing, c }) {
+  const { curve, suspension } = useDrive();
+  const analysis = useDriveAnalysis('events', c, curve, suspension);
+  const events = analysis?.result || [{}, {}];
   const dropHeight = useStore(s => s.sim.H);
   const columns = gears.map((_, index) => [`Stage ${index + 1}`, index === 0 ? 'var(--front)' : 'var(--rear)']);
   const row = (label, value) => <Row label={label} values={gears.map(value)} />;
@@ -44,8 +45,11 @@ function GearReadouts({ gears, comparisons, events, landing, c }) {
       {row('Pinion outside Ø (mm)', g => f(g.outerP))}
       {row('Gear outside Ø (mm)', g => f(g.outerG))}
     </CompareTable>
+    <a className="note" href="#sim-landing">View landing simulation</a>
     <section className="drive-architecture" aria-label="Architecture comparison">
       <div className="drive-architecture__head"><h4>Architecture comparison</h4><InfoTip label="Architecture comparison">Single and double reduction using the current tooth counts. This comparison does not resize either design.</InfoTip></div>
+      {!analysis && <p role="status">Calculating event times…</p>}
+      {analysis?.error && <p role="status">{analysis.error}</p>}
       <CompareTable columns={comparisons.map((_, index) => [`${index + 1} stage${index ? 's' : ''}${c.stages === index + 1 ? ' · current' : ''}`, 'var(--muted)'])}>
         <Row label="Reduction" values={comparisons.map(r => `${f(r.box.ratio, 2)}:1`)} />
         <Row label="Top speed (mph)" values={comparisons.map(r => f(r.top))} />
@@ -65,21 +69,20 @@ export default function Drivetrain() {
     setShowDrivetrain(value);
     saveJSON('baja-drivetrain-context-v1', value);
   }
-  const { c, curve, result, comparisons, events, landing, compared, customCurve, preview, applyPreview, discardPreview } = useDrive();
-  const edit = <Button size="sm" aria-controls="vehicle-setup-drawer" onClick={() => openDriveSettings()}>Edit design</Button>;
+  const { c, curve, result, comparisons, landing, compared, customCurve, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
-    <header className="drive-heading"><h1>Drivetrain</h1><span className="drive-provenance">{customCurve ? 'Custom engine curve' : 'Illustrative engine curve'} · {c.cvt ? 'Ideal CVT' : 'Fixed coupling'}</span></header>
+    <header className="drive-heading"><h1>Drivetrain</h1><a href="#simulation">Simulate this design</a><span className="drive-provenance">{customCurve ? 'Custom engine curve' : 'Illustrative engine curve'} · {c.cvt ? 'Ideal CVT' : 'Fixed coupling'}</span></header>
     {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate</strong> · Page results reflect this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
-      <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings or size gears from performance and packaging targets." actions={<>{edit}<Button size="sm" aria-controls="vehicle-setup-drawer" onClick={() => openDriveSettings('drive-sizing')}>Size gears</Button></>}>
+      <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">
         <Bento className="drive-gear-grid">
-          <Tile title="Shaft layout" unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view" hint="Gear pitch circles to scale in mm. Seen from the side, shafts into the page. Engine, CVT, connections and the wheel are schematic; component locations do not define packaging. The CVT's belt sits at the ratio the selected simulation has at the dock's time, so playing or scrubbing a run moves it in on one pulley and out on the other; the pulley sizes are those of a belt of constant length, not your CVT's dimensions. Collinear shaft layout. Numbers under the drawing are stage center distances. Two-stage gears share an intermediate shaft in separate axial planes. Reduction is for the gearbox alone, excluding the CVT." actions={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>}>
-            <LiveGearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
+          <Tile title="Shaft layout" unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view" hint="Gear pitch circles to scale in mm. Seen from the side, shafts into the page. Engine, CVT, connections and the wheel are schematic; component locations do not define packaging. The CVT is shown at its launch ratio; animated playback is on Simulation. Pulley sizes are schematic. Collinear shaft layout. Numbers under the drawing are stage center distances. Two-stage gears share an intermediate shaft in separate axial planes. Reduction is for the gearbox alone, excluding the CVT." actions={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>}>
+            <GearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
           </Tile>
           <div className="drive-tooth-loads">
             {result.box.gears.map((gear, index) => <Tile key={index} title={`Stage ${index + 1} tooth loads`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
           </div>
-          <GearReadouts gears={result.box.gears} comparisons={comparisons} events={events} landing={landing} c={c} />
+          <GearReadouts gears={result.box.gears} comparisons={comparisons} landing={landing} c={c} />
         </Bento>
       </Section>
       <Section id="drive-performance" title="Performance" hint="Preliminary estimates using the current vehicle, engine and gearing. Settings holds the engine curve and RPM limits.">
@@ -90,7 +93,6 @@ export default function Drivetrain() {
           <Tile span={6} title="Acceleration time versus reduction" className="drive-chart-tile" hint="Seconds from rest to 100 ft and 150 ft at full throttle on level ground, for gearbox reductions from half to twice this design's, everything else unchanged (the acceleration simulation, run once per reduction). Too little reduction and the car is short of force off the line; too much and it runs out of engine speed before the finish."><ReductionSweep c={c} curve={curve} /></Tile>
         </Bento>
       </Section>
-      <DriveSimulations />
       <Section id="drive-shafts" title="Shaft comparison" hint="Each shaft toggle controls both aligned plots. Torque is before the tire grip limit; gaps indicate RPM outside engine data. During clutch slip, downstream RPM follows wheel speed.">
         <Tile title="Shaft RPM and torque"><PowerFlow c={c} curve={curve} result={result} /></Tile>
       </Section>
@@ -101,14 +103,13 @@ export default function Drivetrain() {
         </Bento>
       </Section>
     </div>
-    <DriveDock />
   </main>;
 }
 
 // The shaft layout with its CVT at the ratio of the selected run at the dock's playback time.
-function LiveGearDiagram(props) {
-  const t = useDriveSims(s => s.pb.t);
-  const run = useDrive().sims[useDriveSims(s => s.scenario)];
+export function LiveGearDiagram(props) {
+  const t = useStore(s => s.pb.t);
+  const run = useStore(s => s.sims.runs?.[s.scenario]);
   return <GearDiagram {...props} ratio={rowAt(run, t)?.cvt} />;
 }
 

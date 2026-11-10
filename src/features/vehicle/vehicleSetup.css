@@ -64,4 +64,7 @@
   .vehicle-drawer { top: 8px; right: 8px; bottom: 8px; max-width: calc(100vw - 16px); }
 }
 @keyframes vehicle-enter { from { transform: translateX(calc(100% + 12px)); } to { transform: translateX(0); } }
-@media (prefers-reduced-motion: reduce) { .vehicle-drawer { animation: none; } }
+/* closing slides it back out the way it came (VehicleSetup keeps it shown for the 180 ms) */
+.vehicle-drawer.is-closing { animation: vehicle-leave .18s ease-in forwards; pointer-events: none; }
+@keyframes vehicle-leave { from { transform: translateX(0); } to { transform: translateX(calc(100% + 12px)); } }
+@media (prefers-reduced-motion: reduce) { .vehicle-drawer, .vehicle-drawer.is-closing { animation: none; } .vehicle-drawer.is-closing { visibility: hidden; } }
