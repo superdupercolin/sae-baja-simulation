@@ -76,7 +76,7 @@ test('simulation load ranges stay fixed during scrubbing and follow the selected
   await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
   expect(await ranges.allTextContents()).not.toEqual(rear);
   await page.getByRole('link', { name: 'Suspension', exact: true }).click();
-  await expect(page.locator('#sec-loads .load-range')).toHaveCount(0);
+  await expect(page.locator('#sec-loads')).toHaveCount(0);
 });
 
 test('drivetrain is usable before background analysis finishes and caches results across visits', async ({ page }) => {

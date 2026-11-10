@@ -1,4 +1,5 @@
-// Forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
+// Forces at every joint of one corner for the selected test (Simulation page only), with a 3D force diagram and each
+// load's (min, max) over the run.
 import { useMemo, useRef } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Note, Swatch } from '../../components/ui/display.jsx';
@@ -32,7 +33,7 @@ export function LinkLoads() {
 function useLoadCase() {
   const sims = useStore((s) => s.sims);
   const { axle } = useStore((s) => s.loads);
-  const scenario = useStore((s) => s.simulationView ? s.scenario : 'static');
+  const scenario = useStore((s) => s.scenario);
   const pb = useStore((s) => s.pb);
   const geo = useStore((s) => s.geo);
   const models = useStore((s) => s.models);
@@ -88,10 +89,9 @@ function LoadsDiagram() {
 function LoadsTable() {
   const c = useLoadCase();
   const { axle, hi, pin } = useStore((s) => s.loads);
-  const scenario = useStore((s) => s.simulationView ? s.scenario : 'static');
-  const simulation = useStore(s => s.simulationView);
+  const scenario = useStore((s) => s.scenario);
   const sims = useStore(s => s.sims), geo = useStore(s => s.geo), models = useStore(s => s.models), sim = useStore(s => s.sim);
-  const extrema = useMemo(() => simulation ? scenarioLoadRanges(scenario, sims, geo, models, sim, axle) : null, [simulation, scenario, sims, geo, models, sim, axle]);
+  const extrema = useMemo(() => scenarioLoadRanges(scenario, sims, geo, models, sim, axle), [scenario, sims, geo, models, sim, axle]);
   const setLoads = useStore((s) => s.setLoads);
   const active = hi || pin;
   const L = c && c.L;

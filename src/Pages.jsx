@@ -12,7 +12,7 @@ import { Compare } from './features/compare/Compare.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
-const pageOf = (hash) => (['#simulation', '#sec-sims', '#drive-sims', '#sim-landing'].includes(hash) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' ? 'assumptions' : hash === '#compare' ? 'compare' : 'suspension');
+const pageOf = (hash) => (['#simulation', '#sec-sims', '#drive-sims', '#sim-landing', '#sec-loads'].includes(hash) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' ? 'assumptions' : hash === '#compare' ? 'compare' : 'suspension');
 
 export default function Pages() {
   const setupOpen=useSettingsDrawer(s=>s.open);
