@@ -1,11 +1,12 @@
-// Compare: a saved profile beside the setup on screen, with each number's difference from the baseline column; the
-// cars picked are kept across a reload. Specs share one profiles database, so this one uses its own names.
+// Compare: the car on screen against one saved car, picked from a dropdown. The table shows both with each number's
+// difference from the car on screen, the same choice draws the car on the other pages' charts, and it is kept across
+// a reload. Specs share one profiles database, so this one uses its own names.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
 
 const unique = (name) => `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-test('a saved profile and the current setup side by side, with differences from the baseline', async ({ page }) => {
+test('the car on screen against a saved car: differences, the charts follow, kept across a reload', async ({ page }) => {
   const errors = watchErrors(page);
   const name = unique('Before diet');
   await open(page, 'compare');
@@ -23,21 +24,26 @@ test('a saved profile and the current setup side by side, with differences from 
   await page.keyboard.press('Escape');
 
   const results = page.locator('.compare-table');
-  await page.getByRole('checkbox', { name }).check();
-  await expect(results.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
   const row = (label) => results.locator('tr', { has: page.getByRole('rowheader', { name: label, exact: true }) });
-  // current setup first (the baseline), then the saved car: 40 lb heavier, and slower to 150 ft
+  // nothing picked: the car on screen alone
+  await expect(results.locator('thead th')).toHaveCount(2);
+  const pick = page.getByLabel('Compare the car on screen with');
+  await pick.selectOption({ label: name });
+  await expect(results.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
+  // the car on screen first, then the saved car: 40 lb heavier, and slower to 150 ft
   await expect(row('Weight with driver (lb)').locator('td')).toHaveText(['560 (best)', /^600\s*\+40$/]);
   await expect(row('Weight with driver (lb)').locator('td').first()).toHaveClass(/is-best/);
   await expect(row('Wheel travel, front (in)').locator('td')).toHaveText(['10.3', '10.3']);
   await expect(row('Time to 150 ft (s)').locator('td').nth(1)).toContainText('+');
 
-  // the other car as the baseline turns the differences round
-  await page.getByLabel('Differences from').selectOption({ label: name });
-  await expect(row('Weight with driver (lb)').locator('td')).toHaveText([/^560 \(best\)\s*−40$/, '600']);
+  // the same choice draws it on the charts
+  await open(page, 'suspension');
+  await expect(page.locator('#sec-travel').getByText(`Compared: ${name}`)).toBeVisible();
 
-  await page.reload();
-  await expect(page.getByRole('checkbox', { name })).toBeChecked();
+  await page.goto('/#compare');
+  await expect(page.getByLabel('Compare the car on screen with')).toHaveValue(/.+/);
   await expect(row('Weight with driver (lb)').locator('td')).toHaveCount(2);
+  await page.getByLabel('Compare the car on screen with').selectOption({ label: 'Nothing' });
+  await expect(row('Weight with driver (lb)').locator('td')).toHaveCount(1);
   errors.check();
 });

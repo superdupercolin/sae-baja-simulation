@@ -1,69 +1,48 @@
-// Compare: saved profiles (and the setup on screen) side by side under the same tests, for design trade-offs. One
-// column per car; each number shows its difference from the chosen baseline column, and the best of a row is marked.
-// The results come from lib/compare (the same models, sims and checks the pages use), worked out in state/compare.
-// A saved car's column can also be shown on the other pages' charts and drawings (state/overlay).
+// Compare: the car on screen against one saved car, under the same tests, for design trade-offs. Picking the car here
+// (or Compare in the Profiles menu) is the one choice that also draws it on every chart and drawing (state/overlay);
+// each number shows its difference from the car on screen, and the better of the two is marked where more or less is
+// clearly better. The results come from lib/compare (the same models, sims and checks the pages use), in state/compare.
 import { useEffect, useMemo } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
-import { Button } from '../../components/ui/Button.jsx';
-import { Checkbox, SelectField } from '../../components/ui/fields.jsx';
+import { SelectField } from '../../components/ui/fields.jsx';
 import { Status } from '../../components/ui/display.jsx';
 import { bestColumns, COMPARE_GROUPS, overallState, signature } from '../../lib/compare.js';
 import { scoreMetrics } from '../../lib/evaluate.js';
 import { useObjectives } from '../../state/objectives.js';
 import { fmt } from '../../lib/format.js';
 import { profileOf } from '../../lib/profiles.js';
-import { MAX_COLUMNS, useCompare } from '../../state/compare.js';
+import { useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
-import { useOverlay } from '../../state/overlay.js';
+import { useOverlay, useOverlayEntry } from '../../state/overlay.js';
 import { useProfiles } from '../../state/profiles.js';
 import { useStore } from '../../state/store.js';
 
 const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const CURRENT = 'current';
 
-// The cars picked, in order: [{ key, name, profile, sig }]
+// The columns: the car on screen, then the compared car if one is picked. [{ key, name, profile, sig }]
 function useColumns() {
-  const picked = useCompare((s) => s.picked);
-  const list = useProfiles((s) => s.list);
+  const other = useOverlayEntry();
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo), sim = useStore((s) => s.sim);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
-  const current = useMemo(() => (picked.includes(CURRENT) ? profileOf({ veh, geo, drive: { settings, curve } }) : null), [picked, veh, geo, settings, curve]);
-  return useMemo(() => picked.flatMap((key) => {
-    const p = key === CURRENT ? { name: 'Current setup', profile: current } : list.find((x) => x.id === key);
-    return p && p.profile ? [{ key, name: p.name, profile: p.profile, sig: signature(p.profile, sim) }] : [];
-  }), [picked, list, current, sim]);
+  const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve } }), [veh, geo, settings, curve]);
+  return useMemo(() => [{ key: CURRENT, name: 'Car on screen', profile: current }, ...(other ? [{ key: other.id, name: other.name, profile: other.profile }] : [])]
+    .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
 }
 
-function Picker({ columns }) {
-  const picked = useCompare((s) => s.picked);
+function Picker() {
+  const id = useOverlay((s) => s.id);
   const list = useProfiles((s) => s.list), offline = useProfiles((s) => s.offline), loading = useProfiles((s) => s.loading);
-  const toggle = (key, on) => useCompare.getState().setPicked(on ? [...picked, key] : picked.filter((k) => k !== key));
-  const full = picked.length >= MAX_COLUMNS;
-  const items = [{ key: CURRENT, name: 'Current setup', note: 'what the pages show now' }, ...list.map((p) => ({ key: p.id, name: p.name, note: `${p.author === 'agent' ? 'agent proposal' : 'saved'} ${when(p.at)}`, why: p.note }))];
-  const baseline = useCompare((s) => s.baseline);
+  const chosen = list.find((p) => p.id === id);
+  const options = [['', 'Nothing'], ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
   return (
     <div className="compare-picker">
-      <ul className="compare-picker__list" aria-label="Cars to compare">
-        {items.map((it) => {
-          const on = picked.includes(it.key);
-          return (
-            <li key={it.key}>
-              <label>
-                <Checkbox checked={on} disabled={!on && full} label={it.name} onChange={(v) => toggle(it.key, v)} />
-                <span><b>{it.name}</b><span className="note">{it.note}</span>{it.why && <span className="saved-menu__note" title={it.why}>{it.why}</span>}</span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-      {offline && <p className="saved-menu__offline" role="status">Can't reach the server, so saved profiles can't be listed. The current setup still compares.</p>}
+      <SelectField row label="Compare the car on screen with" value={chosen ? chosen.id : ''} options={options} onChange={(v) => useOverlay.getState().show(v || null)} />
+      {chosen && <p className="note">{chosen.author === 'agent' ? 'Agent proposal' : 'Saved'} {when(chosen.at)}. Drawn dashed and dotted on every chart and drawing too.</p>}
+      {chosen && chosen.note && <p className="saved-menu__note" title={chosen.note}>{chosen.note}</p>}
+      {offline && <p className="saved-menu__offline" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
       {!offline && !loading && !list.length && <p className="note">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
-      {full && <p className="note">Up to {MAX_COLUMNS} cars at a time.</p>}
       <ObjectivePicker />
-      {columns.length > 1 && (
-        <SelectField row label="Differences from" value={baseline && columns.some((c) => c.key === baseline) ? baseline : columns[0].key}
-          options={columns.map((c) => [c.key, c.name])} onChange={(v) => useCompare.getState().setBaseline(v)} />
-      )}
     </div>
   );
 }
@@ -129,10 +108,8 @@ function ObjectiveRows({ columns, ms }) {
 
 function Table({ columns }) {
   const results = useCompare((s) => s.results);
-  const baselineKey = useCompare((s) => s.baseline);
-  const shown = useOverlay((s) => s.id);
   const ms = columns.map((c) => results[c.sig]);
-  const bi = Math.max(0, columns.findIndex((c) => c.key === baselineKey));
+  const bi = 0; // differences are from the car on screen
   const n = columns.length;
   return (
     <div className="table-wrap">
@@ -143,14 +120,7 @@ function Table({ columns }) {
             {columns.map((c, i) => (
               <th scope="col" key={c.key}>
                 {ms[i] && !ms[i].error && <Status size="sm" state={overallState(ms[i])} />}
-                {c.name}{i === bi && n > 1 && <span className="compare__tag">baseline</span>}
-                {c.key !== CURRENT && (
-                  <Button size="sm" className="compare__show" aria-pressed={shown === c.key}
-                    title="Draw this car on the suspension and drivetrain pages, dashed and dotted beside the setup on screen"
-                    onClick={() => useOverlay.getState().show(shown === c.key ? null : c.key)}>
-                    {shown === c.key ? 'Shown on the pages' : 'Show on the pages'}
-                  </Button>
-                )}
+                {c.name}
               </th>
             ))}
           </tr>
@@ -188,11 +158,11 @@ export function Compare() {
   useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="page compare-page" id="compare-content" aria-label="Compare">
-      <Section title="Compare profiles" hint="Saved profiles and the setup on screen, side by side. Every car runs the same tests: the suspension sims' test inputs (Settings, Sims tab on the suspension page) and the drivetrain's event runs. Each number shows its difference from the baseline column; the best of a row is in gold where more or less is clearly better. Show on the pages draws a saved car on the suspension and drivetrain pages, dashed and dotted beside the setup on screen.">
+      <Section title="Compare profiles" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests (the simulations' test inputs in Settings, and the drivetrain's fixed 100 and 150 ft runs). Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.">
         <Bento>
-          <Tile span={12} title="Cars"><Picker columns={columns} /></Tile>
+          <Tile span={12} title="Cars"><Picker /></Tile>
           <Tile span={12} title="Results" flush>
-            {columns.length ? <Table columns={columns} /> : <p className="note compare__empty">Pick at least one car.</p>}
+            <Table columns={columns} />
             <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>
           </Tile>
         </Bento>

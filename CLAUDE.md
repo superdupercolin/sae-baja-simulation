@@ -17,8 +17,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 - **Travel curves** – camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid.
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
 - **Link loads** – forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
-- **Compare** – saved profiles and the setup on screen side by side for design trade-offs: one column per car (up to
-  six), each number's difference from a baseline column, the best of a row in gold, checks with pass / warn / fail.
+- **Compare** – the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference
+  from the car on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car
+  dashed and dotted on every chart and drawing.
 - A further tab, **Assumptions and sources**, documents every model assumption.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
@@ -118,16 +119,16 @@ src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (sav
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
                         tag `profile`) / put back what was there before / delete / file export and import
-src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), baseline, and results by signature, worked out
-                        one column per tick off the render; a column reruns only when its profile or the test inputs change
+src/state/compare.js    Compare page results by signature (the car on screen and the compared car, state/overlay), worked out
+                        one per tick off the render, rerun only when a profile or the test inputs change; the objective
 src/state/live.js       started by main.jsx: sends the car on screen (PUT /api/current, 0.5 s after a change), refreshes
                         the profiles on the server's events, applies a link's ?show= / ?compare= then drops them, and
                         applies agents' view changes (applyShow: page, section, the car shown, Compare picks, scenario)
 src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
                         the pages, Load (the profiles store's load, so it can be put back) or Dismiss
 src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
-src/state/overlay.js    the profile shown on the pages (`baja-overlay-v1`), picked with Show on the pages in the Profiles
-                        menu or a Compare page column:
+src/state/overlay.js    the car compared with the car on screen (`baja-overlay-v1`): picked on the Compare page or with
+                        Compare in the Profiles menu, the one choice behind the Compare table and every chart overlay:
                         useOverlayCar (its car, built once per profile version and test inputs). Suspension: each axle's
                         compared design (2D drawing, dashed in the 3D car view on its own wheelbase, travel curves) unless the Geometry Compare menu or an optimizer result picks another, and dotted
                         lines on the simulation charts. Drivetrain: DriveWorkspace `compared` (its performance and runs),
@@ -156,8 +157,8 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
-src/features/compare/   Compare page: Cars (pick, baseline) and Results (CompareTable-style table; on phones the row labels
-                        stay put while the cars scroll sideways; a saved car's header can show it on the pages). Its Settings drawer has Vehicle and Sims tabs
+src/features/compare/   Compare page: Cars (Compare the car on screen with: a dropdown of saved cars; Score against) and
+                        Results (two columns, differences from the car on screen; on phones the row labels stay put). Its Settings drawer has Vehicle and Sims tabs
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
@@ -199,7 +200,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
-                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
+                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the car on screen against a saved car from the dropdown, differences, the charts follow, kept across a reload), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.

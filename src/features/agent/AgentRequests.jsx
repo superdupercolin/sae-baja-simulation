@@ -1,5 +1,5 @@
 // An agent's request to load a car, over every page: what it is, why (the agent's note) and exactly what would change,
-// with Show on the pages (look first, dashed beside the car on screen), Load and Dismiss. Nothing changes without a
+// with Compare (look first: the Compare page and dashed on the charts, beside the car on screen), Load and Dismiss. Nothing changes without a
 // click here. Mounted once, from main.jsx; requests come from state/agent.
 import { Button } from '../../components/ui/Button.jsx';
 import { HARDPOINTS, NAME } from '../../lib/constants.js';
@@ -49,7 +49,7 @@ export function AgentRequests() {
       </ul>
       <div className="agent-request__actions">
         <Button size="sm" aria-pressed={shown === req.profileId} onClick={() => useOverlay.getState().show(shown === req.profileId ? null : req.profileId)}>
-          {shown === req.profileId ? 'Shown on the pages' : 'Show on the pages'}
+          {shown === req.profileId ? 'Comparing' : 'Compare first'}
         </Button>
         <Button size="sm" variant="primary" onClick={() => a.load(req)}>Load</Button>
         <Button size="sm" onClick={() => a.dismiss(req)}>Dismiss</Button>
