@@ -1,9 +1,12 @@
 // The page's live link with its server (server/live.js): it sends the car on screen (and its Optimize tab settings, so
 // agents can run the user's own targets) as it changes, and again when the
 // page gets focus or comes into view, so "current" (for agents) is the car on the page in use, refreshes the profile list when the server says the profiles changed (an agent's proposal shows
-// up at once), and applies a link's ?show= and ?compare= when the page opens. Started once, from main.jsx.
+// up at once), applies a link's ?show= and ?compare= when the page opens, applies the view changes agents push
+// (applyShow), and fetches agents' load requests for the banner (state/agent). Started once, from main.jsx.
 import { useCompare } from './compare.js';
 import { useDriveStore } from './drive.js';
+import { useAgent } from './agent.js';
+import { useDriveSims } from './driveSims.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
@@ -21,6 +24,27 @@ export function applyLink() {
   if (show) useOverlay.getState().show(show);
   if (compare) useCompare.getState().setPicked(compare.split(',').map((s) => s.trim()).filter(Boolean));
   history.replaceState(null, '', location.pathname + location.hash);
+}
+
+// A view change an agent pushed (server/screen.js show_on_screen): what the pages show, never the car. { page?, section?,
+// show? (a saved profile id, or null), compare?, baseline?, objective?, scenario?, play? }.
+const DRIVE_RUNS = ['accel', 'hill'];
+export function applyShow(v) {
+  if (v.show !== undefined) { useOverlay.getState().show(v.show); if (v.show) useProfiles.getState().refresh(); }
+  if (v.compare) useCompare.getState().setPicked(v.compare);
+  if (v.baseline) useCompare.getState().setBaseline(v.baseline);
+  if (v.objective !== undefined) useCompare.getState().setObjective(v.objective);
+  const at = v.section || v.page;
+  if (at) location.hash = `#${at}`;
+  if (v.scenario && DRIVE_RUNS.includes(v.scenario)) {
+    const d = useDriveSims.getState();
+    d.setScenario(v.scenario);
+    // the page sets the run's length once it has worked the run out
+    if (v.play) setTimeout(() => { if (!useDriveSims.getState().pb.playing) useDriveSims.getState().togglePlay(); }, 400);
+  } else if (v.scenario) {
+    if (v.play) useStore.getState().pbStart(v.scenario, true);
+    else useStore.getState().setMotion(v.scenario);
+  }
 }
 
 export function startLive() {
@@ -47,6 +71,9 @@ export function startLive() {
     const events = new EventSource('/api/events');
     events.addEventListener('profiles', () => useProfiles.getState().refresh());
     events.addEventListener('objectives', () => useObjectives.getState().refresh());
+    events.addEventListener('show', (e) => { try { applyShow(JSON.parse(e.data)); } catch { /* not a view */ } });
+    events.addEventListener('request', () => useAgent.getState().refresh());
+    useAgent.getState().refresh();
   }
   if (useOverlay.getState().id) useProfiles.getState().refresh();
 }

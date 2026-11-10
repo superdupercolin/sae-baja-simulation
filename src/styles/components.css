@@ -435,3 +435,15 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .saved-menu__offline { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-2); }
 .dock__settings { margin-left: 4px; position: relative; }
 .dock__settings::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; border-left: 1px solid var(--glass-border); }
+
+/* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
+.agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+.agent-request p { margin: 0; }
+.agent-request__title { font-size: 15px; }
+.agent-request__title b { font: 600 15px var(--display); }
+.agent-request__note { font-size: 13px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.agent-request__changes { margin: 0; padding-left: 18px; font-size: 13px; font-variant-numeric: tabular-nums; max-height: 9.5em; overflow-y: auto; }
+.agent-request__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.agent-request__actions .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
+.agent-request__msg { font-size: 13px; }

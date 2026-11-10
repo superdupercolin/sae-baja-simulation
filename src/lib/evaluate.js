@@ -301,6 +301,22 @@ export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF, saved = 
   };
 }
 
+// What loading `to` in place of `from` would change: { moved (movedPoints), settings: [{ path, from, to }] (every other
+// setting that differs: vehicle, tires, shock, alignment, tuning, drivetrain), curve (the engine curve differs) }.
+export function carDiff(from, to) {
+  const settings = [];
+  const walk = (a, b, path) => {
+    if (Array.isArray(a) || Array.isArray(b) || (a && typeof a === 'object') || (b && typeof b === 'object')) {
+      if (/^designs\.(front|rear)\.(pts|wc)$/.test(path) || path === 'drive.curve') return;
+      for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) walk(a?.[k], b?.[k], path ? `${path}.${k}` : k);
+      return;
+    }
+    if (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) > 1e-9 : a !== b) settings.push({ path, from: a ?? null, to: b ?? null });
+  };
+  walk(from, to, '');
+  return { moved: movedPoints(from, to), settings, curve: JSON.stringify(from.drive.curve) !== JSON.stringify(to.drive.curve) };
+}
+
 // ---- Results ----
 const rows = () => COMPARE_GROUPS.flatMap((g) => g.rows.map((r) => ({ ...r, group: g.title })));
 const ROWS = rows();

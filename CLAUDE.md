@@ -121,7 +121,10 @@ src/state/profiles.js   the team's profiles, from /api/profiles (fetched when th
 src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), baseline, and results by signature, worked out
                         one column per tick off the render; a column reruns only when its profile or the test inputs change
 src/state/live.js       started by main.jsx: sends the car on screen (PUT /api/current, 0.5 s after a change), refreshes
-                        the profiles on the server's events, applies a link's ?show= / ?compare= then drops them
+                        the profiles on the server's events, applies a link's ?show= / ?compare= then drops them, and
+                        applies agents' view changes (applyShow: page, section, the car shown, Compare picks, scenario)
+src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
+                        the pages, Load (the profiles store's load, so it can be put back) or Dismiss
 src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
 src/state/overlay.js    the profile shown on the pages (`baja-overlay-v1`), picked with Show on the pages in the Profiles
                         menu or a Compare page column:
@@ -198,7 +201,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
@@ -207,6 +210,8 @@ server/api.js           /api: GET /health, /profiles, /study, GET /events (serve
 server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
                         objectives table (db.js migration 3); a change sends the `objectives` event
 server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with the MCP tool size_gears
+server/screen.js        what agents may do to the user's screen: readView (a view change, checked), loadRequest (a load
+                        request with lib/evaluate carDiff's summary of what would change); for show_on_screen / load_car
 server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen (memory
                         only, the last browser to send wins), shared by /api and /mcp
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
@@ -217,7 +222,9 @@ server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) f
                         get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, size_gears, list_objectives,
                         save_objective (only with the user's weights) on studyHandlers, and
                         propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
-                        a car may be "current" (the screen's). INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
+                        a car may be "current" (the screen's). show_on_screen pushes a view change to every open page
+                        (never the car); load_car asks the user to load a saved car (banner; only their click loads it);
+                        check_request reads their answer. INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
 server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON
