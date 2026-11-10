@@ -1,13 +1,22 @@
-// The Compare page: which cars are columns (saved on this device) and each one's results. A column's results
-// (lib/compare profileMetrics, ~0.1 s) are worked out one column at a time, off the render, and kept by signature,
-// so a column only reruns when its profile or the test inputs change.
+// The Compare page's results: the car on screen and the car compared with it (state/overlay, the same choice that draws
+// it on every chart). A car's results (lib/compare profileMetrics, ~0.1 s) are worked out one at a time, off the
+// render, and kept by signature, so a column only reruns when its profile or the test inputs change. Also the team
+// objective the cars are scored against.
 import { create } from 'zustand';
 import { profileMetrics } from '../lib/compare.js';
 import { loadJSON, saveJSON } from '../lib/format.js';
+import { useOverlay } from './overlay.js';
 
-const KEY = 'baja-compare-v1', OBJ_KEY = 'baja-compare-objective';
-export const MAX_COLUMNS = 6;
-const readPicked = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, MAX_COLUMNS) : ['current']);
+const OBJ_KEY = 'baja-compare-objective';
+// The Compare page used to keep its own list of cars (`baja-compare-v1`); its first saved car becomes the compared car
+// if none is chosen yet, once.
+const OLD_KEY = 'baja-compare-v1';
+const old = loadJSON(OLD_KEY, null);
+if (Array.isArray(old)) {
+  const id = old.find((x) => typeof x === 'string' && x !== 'current');
+  if (id && !useOverlay.getState().id) useOverlay.getState().show(id);
+  try { globalThis.localStorage?.removeItem(OLD_KEY); } catch { /* storage unavailable */ }
+}
 
 export const useCompare = create((set, get) => {
   let queue = [], timer = 0;
@@ -22,13 +31,9 @@ export const useCompare = create((set, get) => {
     timer = setTimeout(pump, 0);
   };
   return {
-    picked: readPicked(loadJSON(KEY, null)), // column keys in order: 'current' (what's on screen) or a profile id
-    baseline: null, // the column key differences are shown from (null: the first column)
     results: {}, // signature -> metrics
     wanted: new Set(),
 
-    setPicked: (picked) => { const p = readPicked(picked); set({ picked: p }); saveJSON(KEY, p); },
-    setBaseline: (baseline) => set({ baseline }),
     // the team objective the cars are scored against (its name), or null
     objective: (() => { const v = loadJSON(OBJ_KEY, null); return typeof v === 'string' ? v : null; })(),
     setObjective: (name) => { set({ objective: name || null }); saveJSON(OBJ_KEY, name || null); },

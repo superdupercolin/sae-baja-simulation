@@ -454,7 +454,7 @@ export const GUIDANCE = [
   'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
   'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
-  'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They can also pick any saved profile with Show on the pages (Profiles menu or a Compare page column). Name the exact changes (path and value) too, so they can make them.',
+  'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it on the Compare page or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
 ];
 
 // The assumptions as plain text, a source as "label (url)".

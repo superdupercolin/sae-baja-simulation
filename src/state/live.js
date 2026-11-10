@@ -15,14 +15,15 @@ import { useStore } from './store.js';
 
 const SEND_AFTER = 500; // ms after the last change
 
-// ?show=<id> puts that saved profile on the pages; ?compare=<key>,<key> picks the Compare page's cars ("current" or
-// ids). Then the address loses them, so a reload or a shared link of the page doesn't repeat them.
+// ?show=<id> or ?compare=current,<id> compares that saved car with the car on screen, on the Compare page and every
+// chart. Then the address loses them, so a reload or a shared link of the page doesn't repeat them.
 export function applyLink() {
   const q = new URLSearchParams(location.search);
   const show = q.get('show'), compare = q.get('compare');
   if (!show && !compare) return;
-  if (show) useOverlay.getState().show(show);
-  if (compare) useCompare.getState().setPicked(compare.split(',').map((s) => s.trim()).filter(Boolean));
+  // the compared car: show=, or the first saved car in compare= (the car on screen is always the other side)
+  const other = show || (compare || '').split(',').map((s) => s.trim()).find((s) => s && s !== 'current');
+  if (other) useOverlay.getState().show(other);
   history.replaceState(null, '', location.pathname + location.hash);
 }
 
@@ -31,8 +32,7 @@ export function applyLink() {
 const DRIVE_RUNS = ['accel', 'hill'];
 export function applyShow(v) {
   if (v.show !== undefined) { useOverlay.getState().show(v.show); if (v.show) useProfiles.getState().refresh(); }
-  if (v.compare) useCompare.getState().setPicked(v.compare);
-  if (v.baseline) useCompare.getState().setBaseline(v.baseline);
+  if (v.compare && v.show === undefined) { const other = v.compare.find((k) => k !== 'current'); if (other) useOverlay.getState().show(other); }
   if (v.objective !== undefined) useCompare.getState().setObjective(v.objective);
   const at = v.section || v.page;
   if (at) location.hash = `#${at}`;

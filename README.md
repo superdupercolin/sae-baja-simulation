@@ -95,13 +95,13 @@ sees them. Load one (the previous setup can be put back), or download it as a fi
 Once the team has saved an objective (what a car should do, with weights; see "Working with an AI agent"), the
 Compare page's **Score against** gives every car a score and lists the limits it breaks.
 
-**Compare** puts up to six cars side by side for design trade-offs: saved profiles and the setup on screen, all run
-through the same models and tests (the suspension sims' test inputs and the drivetrain's event runs). Each number shows
-its difference from the baseline car you choose, the best of each row is marked, and the design checks pass, warn or
-fail per car. Rows cover the car, suspension geometry, the drop and cornering sims, drivetrain performance (top speed,
-launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
+**Compare** puts the car on screen beside one saved car (or an agent's proposal), picked from a dropdown, for design
+trade-offs. Both run through the same models and tests (the simulations' test inputs and the drivetrain's event runs).
+Each number shows its difference from the car on screen, the better of the two is marked, and the design checks pass,
+warn or fail per car. Rows cover the car, suspension geometry, rates, the simulations, drivetrain performance and gear
+margins, and the checks.
 
-To see a change against a saved car on the pages themselves, press **Show on the pages** beside it in the Profiles menu or in its Compare page column: it is
+Picking the car to compare (on the Compare page, or **Compare** beside it in the Profiles menu) also draws it on the pages themselves: it is
 drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 

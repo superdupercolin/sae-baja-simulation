@@ -19,19 +19,18 @@ test('an agent proposes a car: it appears at once, marked, and its link shows it
   const errors = watchErrors(page);
   const name = unique('rear arm up');
   await open(page, 'compare');
-  const picker = page.getByRole('list', { name: 'Cars to compare' });
-  await expect(picker).toBeVisible();
+  const pick = page.getByLabel('Compare the car on screen with');
+  await expect(pick).toBeVisible();
 
   const { data: p } = await tool(request, 'propose_car', {
     name, note: 'Rear clearance +0.85 in; bump steer held by fitTieRod.',
     changes: [{ path: 'designs.rear.pts.lcaF.z', by: 1 }, { path: 'designs.rear.pts.lcaR.z', by: 1 }, { path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }],
   });
   expect(p.name).toBe(`Proposal: ${name}`);
-  // no reload: the server's event refreshes the list
-  const row = picker.locator('li', { hasText: p.name });
-  await expect(row).toBeVisible();
-  await expect(row).toContainText('agent proposal');
-  await expect(row).toContainText('bump steer held by fitTieRod');
+  // no reload: the server's event refreshes the list, and the proposal is marked as one
+  await expect(pick.locator('option', { hasText: `${p.name} (agent proposal)` })).toHaveCount(1);
+  await pick.selectOption({ label: `${p.name} (agent proposal)` });
+  await expect(page.locator('.compare-picker')).toContainText('bump steer held by fitTieRod');
 
   // the link opens the app with it on the pages, then drops the query from the address
   const link = new URL(p.links.show);
@@ -41,7 +40,7 @@ test('an agent proposes a car: it appears at once, marked, and its link shows it
   await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   const menu = page.getByRole('dialog', { name: 'Profiles' });
   await expect(menu.locator('li', { hasText: p.name })).toContainText('Agent proposal');
-  await menu.getByRole('button', { name: 'Stop showing' }).click();
+  await menu.getByRole('button', { name: 'Stop comparing' }).click();
   await page.keyboard.press('Escape');
   errors.check();
 });
