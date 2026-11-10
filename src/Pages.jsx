@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import App, { SuspensionNav } from './App.jsx';
 import { Navbar } from './components/layout/Navbar.jsx';
 import { VehicleSetup } from './features/vehicle/VehicleSetup.jsx';
-import { useVehicleSetup } from './state/vehicleSetup.js';
+import { useSettingsDrawer } from './state/settingsDrawer.js';
 import Drivetrain, { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/Drivetrain.jsx';
 import { DriveWorkspace } from './features/drivetrain/DriveWorkspace.jsx';
 import { Notes } from './features/notes/Notes.jsx';
+import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
 const pageOf = (hash) => (hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' ? 'assumptions' : 'suspension');
 
 export default function Pages() {
-  const setupOpen=useVehicleSetup(s=>s.open);
+  const setupOpen=useSettingsDrawer(s=>s.open);
   const [hash, setHash] = useState(() => location.hash);
   const page = pageOf(hash);
   useEffect(() => { const update = () => setHash(location.hash); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
@@ -28,6 +29,6 @@ export default function Pages() {
     { href: '#drivetrain', label: 'Drivetrain', current: page === 'drivetrain' },
     { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
   ];
-  const content = <><div className={setupOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} settings={page !== 'suspension'}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : null}</Navbar>{page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/></>;
+  const content = <><div className={setupOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} settings={page === 'assumptions'} tools={<ProfilesMenu />}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : null}</Navbar>{page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/></>;
   return page === 'drivetrain' ? <DriveWorkspace>{content}</DriveWorkspace> : content;
 }

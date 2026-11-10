@@ -59,14 +59,29 @@ export const SHORT_LABEL = (ax) => ({
   shkL: 'Lower eye', shkU: 'Upper eye (frame)', wc: 'Wheel center',
 });
 
-export const VEH_DEF = { wb: 62, weight: 600, cgh: 20, fpct: 42 };
-export const VEH_LIMITS = { wb: [30, 120], weight: [200, 1200], cgh: [8, 40], fpct: [20, 70] };
+// The car, shared by every page: the one home of each vehicle value (store `veh`, saved as `baja-aarm-veh`).
+//   wb, weight (with driver), cgh, fpct: whole car. wuF / wuR: unsprung weight per corner. kt: tire vertical rate.
+//   mu: tire / surface friction (the drivetrain's traction limit). driveAxle: 'rear' | 'front' | 'all'.
+//   crr: rolling resistance coefficient. cdA: drag area (m²).
+//   tires: per axle, nominal sizes (in) and the rolling diameter factor. Each axle design carries a copy of the
+//   sizes (TIRE_KEYS) for the engines and drawings; the store writes it from here (lib/geometry `fitTires`).
+export const TIRE_KEYS = ['tireDia', 'tireW', 'rimDia'];
+export const VEH_DEF = {
+  wb: 62, weight: 600, cgh: 20, fpct: 42, wuF: 25, wuR: 30, kt: 200, mu: 0.8, driveAxle: 'rear', crr: 0.04, cdA: 1,
+  tires: Object.fromEntries(AXES.map((ax) => [ax, { tireDia: DEFAULTS[ax].tireDia, tireW: DEFAULTS[ax].tireW, rimDia: DEFAULTS[ax].rimDia, rollFactor: 1 }])),
+};
+export const VEH_LIMITS = {
+  wb: [30, 120], weight: [200, 1200], cgh: [8, 40], fpct: [20, 70], wuF: [2, 150], wuR: [2, 150], kt: [20, 3000],
+  mu: [0.1, 1.5], crr: [0, 0.3], cdA: [0.1, 3],
+};
+export const TIRE_LIMITS = { tireDia: [10, 40], tireW: [3, 16], rimDia: [5, 25], rollFactor: [0.7, 1.05] };
+export const DRIVE_AXLES = ['rear', 'front', 'all'];
 
-export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, mu: 0.8, brake: 0.8, roadHeight: 2, roadDuration: 0.5, roadSpeed: 20, brakeRise: 1, wuF: 25, wuR: 30, kt: 200 };
+// Scenario test inputs for the suspension sims (the car itself is in VEH_DEF).
+export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, brake: 0.8, roadHeight: 2, roadDuration: 0.5, roadSpeed: 20, brakeRise: 1 };
 export const SIM_LIMITS = {
   roadHeight: [0, 6], roadDuration: [0.2, 2], roadSpeed: [5, 50], brakeRise: [0.2, 2],
-  H: [0.1, 8], pitch0: [-30, 30], R: [5, 500], V: [1, 60], mu: [0.1, 1.5], brake: [0.05, 2],
-  wuF: [2, 150], wuR: [2, 150], kt: [20, 3000],
+  H: [0.1, 8], pitch0: [-30, 30], R: [5, 500], V: [1, 60], brake: [0.05, 2],
 };
 // Shock tuning, per axle on each design: air-spring progression and damping ratios (compression, rebound).
 export const TUNING_LIMITS = { prog: [1, 4], zetaC: [0.02, 2], zetaR: [0.02, 2] };
@@ -102,6 +117,8 @@ export const CURVES = [
 
 // localStorage keys (kept from the single-file version so saved designs carry over).
 export const STORE_KEYS = { geo: 'baja-aarm-kin-v1', veh: 'baja-aarm-veh', sim: 'baja-aarm-sim', opt: 'baja-aarm-opt-v1', designs: 'baja-aarm-designs-v1' };
+// Older homes of vehicle values, read once when `baja-aarm-veh` lacks them (lib/vehicle `readVehicle`).
+export const LEGACY_VEHICLE_KEYS = { setup: 'baja-vehicle-setup-v1', drive: 'baja-drivetrain-v1' };
 
 export const MPH = 1.46667; // ft/s per mph
 export const GFT = 32.174; // ft/s^2

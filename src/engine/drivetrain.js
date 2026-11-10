@@ -1,7 +1,12 @@
 // SI internally. Ratios always mean input speed / output speed.
 export const defaultCurve = [[1800,17],[2200,18.2],[2600,18.8],[3000,18.6],[3400,18.1],[3800,17.5]];
-export const defaults = { stages:2, p1:18, g1:54, p2:18, g2:54, module:3, face:30, allowable:180, service:2, mesh:.97, diameter:23, mass:300, mu:.7, driven:.6, rolling:.04, cdA:1, cvt:true, low:3, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800 };
-const MPH=.44704, INCH=.0254, GRAV=9.80665; // m/s per mph, m per in, m/s²
+// The drivetrain design. A model input `c` is this plus the vehicle (lib/vehicle vehicleDriveInputs): mass (kg),
+// diameter (driven tire rolling diameter, in), driven (share of weight on the driven tires), mu, rolling (rolling
+// resistance coefficient), cdA (m²), cgRatio (CG height / wheelbase) and transfer (how load moves onto the driven
+// tires under acceleration: 1 rear drive, −1 front drive, 0 all-wheel drive).
+// engineInertia: engine and primary clutch (kg·m²); wheelInertia: one wheel and tire (kg·m²). Both are estimates.
+export const defaults = { stages:2, p1:18, g1:54, p2:18, g2:54, module:3, face:30, allowable:180, service:2, mesh:.97, cvt:true, low:3, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800, engineInertia:.03, wheelInertia:.35 };
+const MPH=.44704, INCH=.0254, GRAV=9.80665, FT=.3048; // m/s per mph, m per in, m/s², m per ft
 // Wheel speed (rpm) at a road speed (mph) on a rolling diameter (in), and the road speed back from wheel rpm.
 export const wheelRpm=(mph,diameter)=>mph*MPH/(Math.PI*diameter*INCH)*60;
 export const mphAtWheelRpm=(rpm,diameter)=>rpm*Math.PI*diameter*INCH/60/MPH;
@@ -9,6 +14,10 @@ export const mphAtWheelRpm=(rpm,diameter)=>rpm*Math.PI*diameter*INCH/60/MPH;
 export const horsepower=(torque,rpm)=>torque*rpm*2*Math.PI/60/745.6999;
 // Most force (N) the driven tires can put down, from the static load on them.
 export const tractionLimit=c=>c.mu*c.mass*GRAV*c.driven;
+// Road load (N) at a speed (m/s) on a slope (rad): rolling resistance, the weight along the slope and aerodynamic drag.
+export const roadLoad=(c,speed,slope=0)=>c.mass*GRAV*(c.rolling*Math.cos(slope)+Math.sin(slope))+.5*1.225*c.cdA*speed*speed;
+// Lewis bending stress (MPa) of a tangential tooth load (N) on a tooth of z teeth: face width and module in mm.
+const lewis=(load,face,m,z)=>load/(face*m*(.484-2.87/z));
 export function torqueAt(curve,rpm) {
   if (rpm < curve[0][0] || rpm > curve.at(-1)[0]) return null;
   for(let i=1;i<curve.length;i++) if(rpm<=curve[i][0]) { const [a,b]=curve[i-1], [c,d]=curve[i]; return b+(d-b)*(rpm-a)/(c-a); }
@@ -20,12 +29,27 @@ export function gearbox(c,curve,stages=c.stages) {
   const gears=Array.from({length:stages},(_,i)=> {
     const p=c[`p${i+1}`], g=c[`g${i+1}`], m=c[`module${i+1}`] ?? c.module, face=c[`face${i+1}`] ?? c.face, dp=p*m, dg=g*m;
     const ft=2*torque*1000/dp, fr=ft*Math.tan(Math.PI/9);
-    const stress=z=>c.service*ft/(face*m*(.484-2.87/z));
+    const stress=z=>lewis(c.service*ft,face,m,z);
     const sigma=Math.max(stress(p),stress(g));
     const r={p,g,module:m,face,dp,dg,outerP:dp+2*m,outerG:dg+2*m,center:(dp+dg)/2,ft,fr,sigma,safety:c.allowable/sigma,undercut:Math.min(p,g)<18};
     ratio*=g/p; torque*=g/p*c.mesh; return r;
   });
   return {ratio,gears,torque,efficiency:c.mesh**stages*(c.cvt?c.efficiency:1)};
+}
+// Torque (N·m) on the output shaft when the driven tires slip under a vertical load (N): grip × load × rolling radius.
+export const gripTorque=(c,load)=>c.mu*load*c.diameter*INCH/2;
+// Each stage's tooth load and bending margin when a torque (N·m) on the output shaft drives the gearbox backwards.
+// It passes up through every mesh with no losses, so upstream stages see the most they could. The margin is the
+// allowable stress over the Lewis stress of that load itself: no load factor, because the shock is the load.
+export function backdriven(c,box,torque) {
+  const stages=[];
+  for(let i=box.gears.length-1;i>=0;i--) {
+    const g=box.gears[i], ft=2*torque*1000/g.dg;
+    const sigma=Math.max(lewis(ft,g.face,g.module,g.p),lewis(ft,g.face,g.module,g.g));
+    stages[i]={ft,sigma,safety:c.allowable/sigma};
+    torque/=g.g/g.p;
+  }
+  return stages;
 }
 export function operatingPoint(c,curve,box,mph,diameter=c.diameter) {
   const speed=mph*MPH, radius=diameter*INCH/2;
@@ -37,8 +61,10 @@ export function operatingPoint(c,curve,box,mph,diameter=c.diameter) {
   const torque=engineRpm>c.governor?null:torqueAt(curve,engineRpm);
   const raw=torque===null?0:torque*box.ratio*cvt*box.efficiency/radius;
   const force=Math.min(raw,tractionLimit(c));
-  const resistance=c.rolling*c.mass*GRAV+.5*1.225*c.cdA*speed*speed;
-  return {rpm:engineRpm,cvt,force,net:force-resistance,valid:torque!==null};
+  const resistance=roadLoad(c,speed);
+  // drive: tire force before the grip limit. tied: engine speed follows wheel speed at a fixed ratio (clutch locked in
+  // the lowest ratio, or shifted out to the highest), so the engine's inertia speeds up with the car.
+  return {rpm:engineRpm,cvt,force,drive:raw,tied:!c.cvt||rpm>=c.engagement&&(cvt===c.low||cvt===c.high),net:force-resistance,valid:torque!==null};
 }
 export function performance(c,curve,stages=c.stages,diameter=c.diameter) {
   const box=gearbox(c,curve,stages);
@@ -55,7 +81,7 @@ export const sizingDefaults = { speed:30, launch:900, grade:20, maxDiameter:250,
 export function sizeGears(c,curve,target) {
  const nominal=c.governor/(wheelRpm(target.speed,c.diameter)*(c.cvt?c.high:1));
  const slope=Math.atan(target.grade/100);
- const gradeForce=c.mass*GRAV*(Math.sin(slope)+c.rolling*Math.cos(slope));
+ const gradeForce=roadLoad(c,0,slope);
  const demand=Math.max(target.launch,gradeForce);
  const traction=tractionLimit(c);
  if(c.cvt && demand>traction) return {candidates:[],reason:'Launch/grade demand exceeds the current tire traction cap.',nominal,demand};
@@ -112,27 +138,91 @@ export function shaftPoints(c,curve,result,shaft){
  });
 }
 
-// Full-throttle, level-ground point-mass acceleration. Midpoint integration;
-// the existing CVT law supplies quasi-static ratio and clutch-slip torque.
-export function acceleration(c,curve,{duration=30,dt=.02}={}) {
- if(!c.cvt)return {error:'Launch simulation needs the CVT clutch model. Enable the CVT to simulate from rest.'};
- const upper=Math.min(c.governor,curve.at(-1)[0]);
- if(c.engagement<curve[0][0]||Math.max(c.engagement,c.shift)>upper)return {error:'Engine data and RPM limit must cover both engagement and target shift RPM.'};
- if(!(duration>0&&duration<=120&&dt>0&&dt<=1))return {error:'Invalid simulation duration or time step.'};
- const box=gearbox(c,curve),ceiling=mphAtWheelRpm(upper/(box.ratio*c.high),c.diameter)*MPH;
- const dataLimited=curve.at(-1)[0]<c.governor;
- const at=v=>operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/MPH);
- const rows=[{time:0,mph:0,distance:0}],times={10:null,20:null,30:null};
- let time=0,v=0,distance=0,reason='duration';
- while(time<duration-1e-9){
-  const h=Math.min(dt,duration-time),a=at(v).net/c.mass;
-  const mid=Math.max(0,Math.min(ceiling,v+a*h/2));
-  const next=Math.max(0,Math.min(ceiling,v+at(mid).net/c.mass*h));
-  const previousMph=v/MPH,mph=next/MPH;
-  for(const target of [10,20,30])if(times[target]===null&&previousMph<target&&mph>=target)times[target]=time+h*(target-previousMph)/(mph-previousMph);
-  distance+=(v+next)*h/2;time+=h;v=next;
-  rows.push({time,mph,distance});
-  if(dataLimited&&v>=ceiling){reason='engine-data-limit';break;}
+// ---- Full-throttle runs: acceleration event, hill climb ----
+// Top of the modeled speed range (m/s): the RPM limit (or the end of the engine data) in the highest ratio.
+const speedCeiling=(c,curve,box)=>mphAtWheelRpm(Math.min(c.governor,curve.at(-1)[0])/(box.ratio*(c.cvt?c.high:1)),c.diameter)*MPH;
+// The car at one speed (m/s) on a slope (rad), full throttle: acceleration a (m/s²), the driven tires' force, the
+// vertical load on them and what limits the car ('engine' or 'grip').
+// Rotating parts add mass: each wheel as inertia / radius² (all four on the driven tires' radius), and the engine
+// while its speed is tied to wheel speed. Accelerating (and the slope) moves load onto the rear tires by
+// force × CG height / wheelbase. When the tires are the limit the car takes what the grip gives, and that grip
+// depends on the acceleration through the load, so the two are solved together. Wheelspin itself isn't tracked.
+function launchState(c,curve,box,v,slope,ceiling) {
+ const op=operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/MPH);
+ const r=c.diameter*INCH/2, weight=c.mass*GRAV, resist=roadLoad(c,v,slope);
+ const hL=c.cgRatio??0, shift=(c.transfer??0)*c.mass*hL; // load onto the driven tires per m/s²
+ const wheel=(c.wheelInertia??0)/(r*r), free=(c.transfer?2:0)*wheel, driven=4*wheel-free;
+ const engine=op.tied?(c.engineInertia??0)*(box.ratio*op.cvt)**2*box.efficiency/(r*r):0;
+ const level=weight*(Math.cos(slope)*c.driven+(c.transfer??0)*Math.sin(slope)*hL), all=weight*Math.cos(slope);
+ const loadAt=a=>Math.max(0,Math.min(all,level+shift*a));
+ let a=(op.drive-resist)/(c.mass+free+driven+engine), load=loadAt(a), force=resist+(c.mass+free)*a, limit='engine';
+ if(force>c.mu*load) {
+  limit='grip';
+  const den=c.mass+free-c.mu*shift;
+  a=den>0?(c.mu*level-resist)/den:Infinity;
+  // every bit of weight on the driven tires (the other axle lifting), or none
+  if(level+shift*a>all) a=(c.mu*all-resist)/(c.mass+free);
+  else if(level+shift*a<0) a=-resist/(c.mass+free);
+  load=loadAt(a); force=c.mu*load;
  }
- return {rows,times,reason,final:rows.at(-1),ceiling:ceiling/MPH};
+ return {a,force,load,grip:c.mu*load,limit,lift:load>=all&&c.driven<1,rpm:op.rpm,cvt:op.cvt};
+}
+const runError=(c,curve)=>!c.cvt?'Launch simulation needs the CVT clutch model. Enable the CVT to simulate from rest.'
+ :c.engagement<curve[0][0]||Math.max(c.engagement,c.shift)>Math.min(c.governor,curve.at(-1)[0])?'Engine data and RPM limit must cover both engagement and target shift RPM.':'';
+// Full throttle on a constant grade (%), from an entry speed (mph). Midpoint integration; the CVT law supplies the
+// quasi-static ratio and clutch-slip torque, launchState the rotating inertia, load transfer and grip limit.
+// until (ft) ends the run at that distance; splits (ft) are timed on the way; ratio replaces the gearbox reduction.
+// rows: { time (s), mph, distance (m), feet, rpm, cvt, force and grip (N), accel (g), limit }.
+// reason: 'duration', 'distance', 'engine-data-limit' or 'stalled' (stopped, and can't pull away: see stall).
+export function acceleration(c,curve,{duration=30,dt=.02,grade=0,entry=0,until,splits=[100,150],ratio}={}) {
+ const error=runError(c,curve);
+ if(error)return {error};
+ if(!(duration>0&&duration<=120&&dt>0&&dt<=1&&grade>=0&&entry>=0))return {error:'Invalid simulation duration, time step, grade or entry speed.'};
+ const built=gearbox(c,curve),box=ratio?{...built,ratio}:built,ceiling=speedCeiling(c,curve,box),slope=Math.atan(grade/100);
+ const dataLimited=curve.at(-1)[0]<c.governor;
+ const at=v=>launchState(c,curve,box,v,slope,ceiling);
+ const times={10:null,20:null,30:null},marks=splits.map(feet=>({feet,time:null,mph:null}));
+ let time=0,v=Math.min(entry*MPH,ceiling),distance=0,reason='duration',state=at(v),stall=null;
+ const row=()=>({time,mph:v/MPH,distance,feet:distance/FT,rpm:state.rpm,cvt:state.cvt,force:state.force,grip:state.grip,accel:v===0&&state.a<0?0:state.a/GRAV,limit:state.limit,lift:state.lift});
+ const rows=[row()];
+ while(time<duration-1e-9){
+  if(v===0&&!(state.a>0)){reason='stalled';stall={time,feet:distance/FT,limit:state.limit};break;}
+  const h=Math.min(dt,duration-time);
+  const mid=Math.max(0,Math.min(ceiling,v+state.a*h/2));
+  const next=Math.max(0,Math.min(ceiling,v+at(mid).a*h));
+  const previousMph=v/MPH,mph=next/MPH,step=(v+next)*h/2;
+  for(const target of [10,20,30])if(times[target]===null&&previousMph<target&&mph>=target)times[target]=time+h*(target-previousMph)/(mph-previousMph);
+  for(const mark of marks)if(mark.time===null&&distance<mark.feet*FT&&distance+step>=mark.feet*FT){const part=(mark.feet*FT-distance)/step;mark.time=time+h*part;mark.mph=previousMph+(mph-previousMph)*part;}
+  distance+=step;time+=h;v=next;state=at(v);
+  rows.push(row());
+  if(dataLimited&&v>=ceiling){reason='engine-data-limit';break;}
+  if(until&&distance>=until*FT){reason='distance';break;}
+ }
+ return {rows,times,splits:marks,reason,stall,final:rows.at(-1),ceiling:ceiling/MPH};
+}
+// The steepest grade the car can pull away on from rest, and what sets it: { grade (%), degrees, limit, capped }.
+// capped: still pulling away at 60°, the steepest slope tried. null without a clutch model or engine data at engagement.
+export function steepestGrade(c,curve) {
+ if(runError(c,curve))return null;
+ const box=gearbox(c,curve),at=slope=>launchState(c,curve,box,0,slope,speedCeiling(c,curve,box));
+ const result=(slope,capped=false)=>({grade:Math.tan(slope)*100,degrees:slope*180/Math.PI,limit:at(slope).limit,capped});
+ let low=0,high=Math.PI/3;
+ if(!(at(low).a>0))return result(0);
+ if(at(high).a>0)return result(high,true);
+ for(let i=0;i<50;i++){const mid=(low+high)/2;if(at(mid).a>0)low=mid;else high=mid;}
+ return result(low);
+}
+// Acceleration event times against gearbox reduction, everything else as designed: { ratio (the design's), rows:
+// [{ ratio, t100, t150 }] (s, null when the distance isn't reached in 60 s), best (the row with the quickest 150 ft) }.
+// The default span and count put one row on the design's own reduction.
+export function reductionSweep(c,curve,{span=[.5,2],count=46}={}) {
+ if(runError(c,curve))return {error:runError(c,curve)};
+ const ratio=gearbox(c,curve).ratio;
+ const rows=Array.from({length:count},(_,i)=>{
+  const x=ratio*(span[0]+(span[1]-span[0])*i/(count-1));
+  const [t100,t150]=acceleration(c,curve,{duration:60,dt:.01,until:150,ratio:x}).splits.map(s=>s.time);
+  return {ratio:x,t100,t150};
+ });
+ const best=rows.reduce((b,r)=>r.t150!==null&&(!b||r.t150<b.t150)?r:b,null);
+ return {ratio,rows,best};
 }

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults, defaultCurve, sizeGears, sizingDefaults, operatingPoint } from '../src/engine/drivetrain.js';
+import { defaults as design, defaultCurve, sizeGears, sizingDefaults, operatingPoint } from '../src/engine/drivetrain.js';
+import { VEH_DEF } from '../src/lib/constants.js';
+import { vehicleDriveInputs } from '../src/lib/vehicle.js';
+// a model input: the drivetrain design on the default car
+const defaults = { ...design, ...vehicleDriveInputs(VEH_DEF) };
 test('candidate designs meet performance, dimensions and bending constraints',()=>{
  const target={...sizingDefaults,speed:20,launch:500,grade:10};
  const result=sizeGears(defaults,defaultCurve,target);

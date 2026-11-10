@@ -335,17 +335,20 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .chart--fill > .chart__svg { position: absolute; inset: 0 auto auto 0; }
 .chart__svg { display: block; width: 100%; font-family: var(--body); }
 .chart__svg--scrub { touch-action: pan-y; cursor: crosshair; }
-.chart__tip {
-  position: absolute; z-index: 2; pointer-events: none; white-space: nowrap;
-  padding: 6px 8px; font-size: 12px;
-  border-radius: 10px;
+.chart__svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+/* hover readout: a value chip in the strip above the plot and an x chip on the axis, so neither covers the data */
+.chart__chip {
+  position: absolute; top: 0; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; gap: 10px;
+  padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px;
+  background: var(--surface); color: var(--ink);
+  font: 600 12px/18px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.chart__tip b { font-weight: 600; }
-.chart__tip table { border-collapse: collapse; margin-top: 4px; }
-.chart__tip td { padding: 1px 6px 1px 0; border: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chart__tip td + td { padding-left: 10px; text-align: right; }
-.chart__tip thead td { color: var(--muted); }
-.chart__tip i { display: inline-block; width: 10px; height: 2px; margin-right: 4px; vertical-align: middle; }
+.chart__chip--x { font-weight: 500; color: var(--ink-2); }
+.chart__val { display: inline-flex; align-items: center; gap: 5px; }
+.chart__key { display: inline-block; flex: none; width: 14px; height: 2px; border-radius: 1px; background: currentColor; }
+.chart__key--dash { background: linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px, currentColor 9px); }
+.chart__unit { margin-left: -5px; font-weight: 500; color: var(--ink-2); }
 
 /* ---- floating dock: wheel motion / sim playback controls ---- */
 .dock {
@@ -373,7 +376,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; gap: 6px; }
   .dock__range { min-width: 50px; }
   .dock__playback output { min-width: 50px; }
-  .suspension-page:has(.dock__playback) { padding-bottom: 190px; }
+  .suspension-page:has(.dock__playback), .drive-page:has(.dock__playback) { padding-bottom: 190px; }
 }
 
 /* ---- 3D viewport with zoom buttons ---- */
@@ -401,27 +404,28 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .btn--quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
 .btn--quiet:hover { color: var(--crit); }
 
-/* ---- popover menu (Designs) ---- */
+/* ---- popover menus (Designs, Profiles): saved-menu is a list of saved items with save / load / files ---- */
 .menu {
   position: fixed; inset: auto; margin: 0; z-index: 100;
   width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 640px); overflow: auto;
   padding: 14px; border-radius: 14px; color: var(--ink); font: 400 13.5px/1.4 var(--body);
 }
-.designs-menu { display: none; }
-.designs-menu:popover-open { display: flex; flex-direction: column; gap: 12px; }
-.designs-menu__label { display: block; font-size: 12px; color: var(--muted); }
-.designs-menu__now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.designs-menu__now .designs-menu__label { flex-basis: 100%; }
-.designs-menu__now b { font: 600 16px var(--display); }
-.designs-menu__save { display: flex; gap: 8px; }
-.designs-menu__save .ctl { flex: 1; min-width: 0; height: var(--ctl-h-sm); padding: 0 10px; border: 1px solid var(--rule); background: var(--surface); }
-.designs-menu__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.designs-menu__list li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.designs-menu__list li.is-current .designs-menu__name b { color: var(--gold-d); }
-.designs-menu__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.designs-menu__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.designs-menu__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.designs-menu__files .designs-menu__label { flex-basis: 100%; }
-.designs-menu .msg { margin: 0; }
+.saved-menu { display: none; }
+.saved-menu:popover-open { display: flex; flex-direction: column; gap: 12px; }
+.saved-menu__label { display: block; font-size: 12px; color: var(--muted); }
+.saved-menu__now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.saved-menu__now .saved-menu__label { flex-basis: 100%; }
+.saved-menu__now b { font: 600 16px var(--display); }
+.saved-menu__save { display: flex; gap: 8px; }
+.saved-menu__save .ctl { flex: 1; min-width: 0; height: var(--ctl-h-sm); padding: 0 10px; border: 1px solid var(--rule); background: var(--surface); }
+.saved-menu__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.saved-menu__list li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.saved-menu__list li.is-current .saved-menu__name b { color: var(--gold-d); }
+.saved-menu__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.saved-menu__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.saved-menu__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.saved-menu__files .saved-menu__label { flex-basis: 100%; }
+.saved-menu .msg { margin: 0; }
+.saved-menu__offline { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-2); }
 .dock__settings { margin-left: 4px; position: relative; }
 .dock__settings::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; border-left: 1px solid var(--glass-border); }

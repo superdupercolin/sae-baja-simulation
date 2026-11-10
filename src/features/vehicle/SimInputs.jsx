@@ -7,7 +7,7 @@ import { SCENARIO_HINT, SCENARIO_INPUTS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
 import { SettingGroup } from './SettingGroup.jsx';
 
-function SimField({ k, label, unit, step }) {
+export function SimField({ k, label, unit, step }) {
   const v = useStore((s) => s.sim[k]);
   const [lo, hi] = SIM_LIMITS[k];
   return <NumberField row id={`sim-${k}`} label={label} unit={unit} step={step} min={lo} max={hi} value={v}

@@ -25,8 +25,8 @@ Everything is computed in the browser. There is no account and no database.
 Requires Node 20 or newer.
 
 ```sh
-git clone https://github.com/cobell206/suspension.git
-cd suspension
+git clone https://github.com/superdupercolin/sae-baja-simulation.git
+cd sae-baja-simulation
 npm install
 npm run dev        # http://localhost:3000 with hot reload
 ```
@@ -75,13 +75,27 @@ the checks before and after, until you apply it (one undo step) or discard it.
 
 Gear reduction, top speed and launch force from an engine torque curve, a CVT and one or two gear stages, with tooth
 bending margins, shaft speed and torque, and tire and gear tradeoff sweeps. Gear sizing proposes candidates and previews
-one in the page's diagrams and charts before Apply saves it. Vehicle mass, weight split and tire size are shared with
+one in the page's diagrams and charts before Apply saves it. **Simulations** run the car at full throttle with rotating
+inertia, load transfer and a grip limit: an acceleration run timed at 100 ft and 150 ft, and a hill climb on a set
+grade. Both are picked and played from the same bottom dock as the suspension page. The design summary adds the event
+times, the steepest grade the car pulls away on, and a landing check that puts the suspension drop sim's peak tire
+load back through the gears. Vehicle mass, weight split and tire size are shared with
 the suspension page.
 
-The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
-diameters for packaging. Tooth loads and center distances stay on their diagrams.
+### Vehicle and profiles
 
-![The drivetrain page: headline numbers, the shaft layout drawn to scale, tooth loads and the per-stage design summary](docs/images/drivetrain.png)
+The car (weight and CG, unsprung weights, tire sizes and rate, driven axles, friction and road load) is one set of
+values, edited in the Settings drawer's Vehicle tab on every page. Tire sizes belong to the car, so loading a saved
+axle design puts it on the car's tires. **Profiles** in the navbar save the whole car under one name: the vehicle, the
+front and rear designs, and the drivetrain with its engine curve. Profiles are saved on the server, so the whole team
+sees them. Load one (the previous setup can be put back), or download it as a file. Simulation test inputs and optimizer settings are not part of a profile.
+
+The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
+diameters for packaging and a comparison of one- and two-stage architectures. Tooth loads, center distances and
+gearbox reduction stay with the shaft and tooth diagrams. The force-versus-speed graph labels launch tire force,
+predicted top speed and the RPM speed ceiling directly.
+
+![The drivetrain page: shaft layout, tooth loads and a design summary with strength checks and architecture comparison](docs/images/drivetrain.png)
 
 ### Assumptions and sources
 
@@ -97,7 +111,8 @@ This is a design aid for comparing layouts, not a validated vehicle model. The l
 - **Rigid links, spherical joints, no compliance.** Bushing and frame flex are not modeled.
 - **Estimated inertias.** Pitch and roll inertia come from the sprung mass and the wheelbase or track, not from
   measurement.
-- **Simple tires.** A vertical spring that only pushes, with a grip coefficient you enter. No slip model.
+- **Simple tires.** A vertical spring that only pushes. No slip model; the grip coefficient you enter only sets the
+  drivetrain's traction limit.
 - **Cornering is steady state.** It is a quasi-static speed sweep at a fixed radius, not a transient maneuver. There
   are no anti-roll bars.
 - **Link loads are quasi-static.** Unsprung inertia is ignored and brakes are assumed outboard.
@@ -188,12 +203,22 @@ GitHub Actions (`.github/workflows/test.yml`) runs both suites on every pull req
 
 ## Deployment and data
 
-`npm run build` produces static files with hash routing, so `dist/` can be served by any static host. The Express
-server adds only the health route.
+Run it with Docker (the image builds the app and serves it with the API on port 3000):
 
-Designs, vehicle settings, simulation settings and saved designs are stored in the browser's `localStorage` (keys
-prefixed `baja-`) and never leave the device. Designs export and import as JSON files, and hardpoints and travel sweeps
-export as CSV. The page loads its fonts from Google Fonts; it makes no other outside request.
+```sh
+docker compose up -d --build                 # http://localhost:3000
+docker compose exec app node server/backup.js # copy of the profiles database to /data/backups/
+```
+
+Profiles are shared by everyone using the same server. They are kept in SQLite at `/data/baja.db` in the container, on
+the `baja-data` volume, so they survive rebuilds. Without Docker, `npm start` keeps them in `./data/` (set `DATA_DIR`
+to move it). The server only accepts connections from this machine (`HOST`, default `127.0.0.1`; compose publishes
+on `127.0.0.1` too). There is no login, so before opening it to a network, put it behind one.
+Two people saving the same profile can't overwrite each other; the second is told it changed and can load it first.
+
+Designs, vehicle settings, simulation settings and saved axle designs are stored in the browser's `localStorage` (keys
+prefixed `baja-`) and never leave the device. Designs and profiles export and import as JSON files, and hardpoints and
+travel sweeps export as CSV. The page loads its fonts from Google Fonts; it makes no other outside request.
 
 ## Further reading
 

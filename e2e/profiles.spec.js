@@ -1,0 +1,95 @@
+// Profiles: the whole car saved from the navbar on one page and loaded on another; saved profiles are on the server,
+// so they survive a reload and another browser sees them; a profile file opens into the list. Specs share one
+// database, so each uses its own profile names.
+import { expect, test } from '@playwright/test';
+import { drawer, open, openSettings, watchErrors } from './helpers.js';
+
+const menu = (page) => page.getByRole('dialog', { name: 'Profiles' });
+const openMenu = async (page) => {
+  await page.getByRole('button', { name: 'Profiles', exact: true }).click();
+  await expect(menu(page)).toBeVisible();
+};
+async function setWeight(page, value) {
+  await openSettings(page, 'Vehicle');
+  const weight = drawer(page).getByLabel('Weight with driver');
+  await weight.fill(value);
+  await weight.press('Enter');
+  await expect(weight).toHaveValue(value);
+  await page.keyboard.press('Escape');
+}
+
+const unique = (name) => `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const row = (page, name) => menu(page).getByRole('listitem').filter({ hasText: name });
+
+test('a profile saved on one page loads on another and survives a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  const name = unique('Endurance');
+  await open(page);
+  await openMenu(page);
+  await expect(menu(page).getByText('Unsaved setup')).toBeVisible();
+  await menu(page).getByLabel('Name for the profile').fill(name);
+  await menu(page).getByRole('button', { name: 'Save as new' }).click();
+  await expect(menu(page).getByText(`Saved "${name}".`)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await open(page, 'drivetrain');
+  await setWeight(page, '700');
+  await openMenu(page);
+  await expect(menu(page).getByText('changed since saved')).toBeVisible();
+  await row(page, name).getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(menu(page).getByText(`Loaded "${name}".`)).toBeVisible();
+  await expect(menu(page).getByText('changed since saved')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'Vehicle');
+  await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('600');
+  await page.keyboard.press('Escape');
+
+  // what was there before the load can be put back
+  await openMenu(page);
+  await menu(page).getByRole('button', { name: 'Put back the previous setup' }).click();
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'Vehicle');
+  await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('700');
+  await page.keyboard.press('Escape');
+
+  await page.reload();
+  await openMenu(page);
+  await expect(row(page, name)).toBeVisible();
+  errors.check();
+});
+
+test('a profile saved in one browser loads in another', async ({ page, browser }) => {
+  const errors = watchErrors(page);
+  const name = unique('Shared');
+  await open(page, 'drivetrain');
+  await setWeight(page, '640');
+  await openMenu(page);
+  await menu(page).getByLabel('Name for the profile').fill(name);
+  await menu(page).getByRole('button', { name: 'Save as new' }).click();
+  await expect(menu(page).getByText(`Saved "${name}".`)).toBeVisible();
+
+  const other = await browser.newContext();
+  const teammate = await other.newPage();
+  await open(teammate);
+  await openMenu(teammate);
+  await row(teammate, name).getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(menu(teammate).getByText(`Loaded "${name}".`)).toBeVisible();
+  await teammate.keyboard.press('Escape');
+  await openSettings(teammate, 'Vehicle');
+  await expect(drawer(teammate).getByLabel('Weight with driver')).toHaveValue('640');
+  await other.close();
+  errors.check();
+});
+
+test('a downloaded profile opens into the list', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await openMenu(page);
+  const [download] = await Promise.all([page.waitForEvent('download'), menu(page).getByRole('button', { name: 'Download current setup' }).click()]);
+  const path = await download.path();
+  await menu(page).locator('input[type=file]').setInputFiles(path);
+  await expect(menu(page).getByText(/^Added ".+"\. Load it to use it\.$/)).toBeVisible();
+  const added = (await menu(page).getByText(/^Added ".+"/).textContent()).match(/"(.+)"/)[1];
+  await expect(menu(page).getByRole('list', { name: 'Saved profiles' }).getByRole('listitem').filter({ hasText: added })).toBeVisible();
+  errors.check();
+});

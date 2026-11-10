@@ -1,0 +1,21 @@
+# only what the image needs: package files, index.html, vite.config.js, src/, server.js, server/
+node_modules
+dist
+data
+.e2e-data
+.git
+.github
+.githooks
+test
+e2e
+test-results
+playwright-report
+docs
+*.md
+.env
+.env.*
+.DS_Store
+npm-debug.log*
+Dockerfile
+docker-compose.yml
+.dockerignore

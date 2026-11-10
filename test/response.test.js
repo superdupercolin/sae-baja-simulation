@@ -7,7 +7,7 @@ import { playbackFrame, runSims } from '../src/lib/sims.js';
 const models = Object.fromEntries(['front', 'rear'].map(a => [a, buildModel(DEFAULTS[a], 0)]));
 const sims = runSims(DEFAULTS, models, VEH_DEF, SIM_DEF);
 const v = { W: VEH_DEF.weight, fpct: VEH_DEF.fpct, wb: VEH_DEF.wb, cgh: VEH_DEF.cgh };
-const p = { ...SIM_DEF, Wu: { front: SIM_DEF.wuF, rear: SIM_DEF.wuR }, track: { front: 2 * models.front.sw0.s0.cp[1], rear: 2 * models.rear.sw0.s0.cp[1] } };
+const p = { ...SIM_DEF, kt: VEH_DEF.kt, Wu: { front: VEH_DEF.wuF, rear: VEH_DEF.wuR }, track: { front: 2 * models.front.sw0.s0.cp[1], rear: 2 * models.rear.sw0.s0.cp[1] } };
 const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 
 test('static holds equilibrium, zero travel and one g for the full timeline', () => {

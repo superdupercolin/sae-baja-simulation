@@ -1,0 +1,16 @@
+# docker compose up -d --build   then open http://localhost:3000
+# Profiles live in the baja-data volume (/data/baja.db), so they survive rebuilds and restarts.
+# Back up: docker compose exec app node server/backup.js   (writes /data/backups/baja-<time>.db)
+services:
+  app:
+    build: .
+    image: baja-design-tools
+    ports:
+      # this machine only; drop "127.0.0.1:" to let others on the network reach it
+      - "127.0.0.1:${PORT:-3000}:3000"
+    volumes:
+      - baja-data:/data
+    restart: unless-stopped
+
+volumes:
+  baja-data:

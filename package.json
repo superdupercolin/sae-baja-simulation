@@ -1,12 +1,12 @@
 {
-  "name": "baja-suspension",
+  "name": "sae-baja-simulation",
   "version": "0.1.0",
   "description": "Baja SAE double A-arm suspension design tool: React front end served by Express",
   "private": true,
   "type": "module",
   "main": "server.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "vite build",

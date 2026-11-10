@@ -6,7 +6,7 @@ import { SettingGroup } from '../vehicle/SettingGroup.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
 
 export function DriveDesign() {
-  const { base: c, update, text, setText, error, applyCurve, duration, setDuration, notice } = useDrive();
+  const { base: c, update, text, setText, error, applyCurve, notice } = useDrive();
   const curveInput = useRef(null);
   const field = (key, label, unit, min, max, step = 1) => <NumberField row key={key} label={label} unit={unit}
     value={c[key] ?? (key.startsWith('module') ? c.module : key.startsWith('face') ? c.face : undefined)} min={min} max={max} step={step}
@@ -53,11 +53,9 @@ export function DriveDesign() {
       {field('service', 'Load factor', '', 1, 5, .1)}
       {field('allowable', 'Allowable bending stress', 'MPa', 20, 1000)}
     </SettingGroup>
-    <SettingGroup title="Acceleration run" hint="Full throttle on level ground, starting from rest. Uses ideal CVT shifting; excludes rotating inertia, weight transfer and engine spool-up.">
-      <NumberField row label="Run duration" unit="s" value={duration} min={5} max={120} step={5} onCommit={value => {
-        if (!Number.isFinite(value) || value < 5 || value > 120) return 'Enter 5–120 seconds.';
-        setDuration(value);
-      }} />
+    <SettingGroup title="Rotating inertia" hint="Used by the acceleration and hill climb simulations. The engine value covers the crankshaft, flywheel and primary clutch; it only costs acceleration while engine speed is rising with the car (clutch locked in the lowest ratio, or shifted out). The wheel value is one wheel with its tire; all four count. Both defaults are estimates: measure or calculate your own.">
+      {field('engineInertia', 'Engine and primary clutch', 'kg·m²', 0, .5, .005)}
+      {field('wheelInertia', 'Each wheel and tire', 'kg·m²', 0, 3, .05)}
     </SettingGroup>
     {notice && <Message>{notice}</Message>}
   </div>;
