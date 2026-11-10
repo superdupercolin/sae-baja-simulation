@@ -43,6 +43,8 @@ const HELP = {
 };
 // Page-specific design tools share the same Vehicle settings.
 const SECTIONS = [{value:'design',label:'Design'},{value:'optimize',label:'Optimize'},{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Sims'}];
+// Compare: the vehicle (the current setup's column) and the suspension test inputs every column runs.
+const COMPARE_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Sims'}];
 const DRIVE_SECTIONS = [{value:'drive-design',label:'Design'},{value:'drive-sizing',label:'Size gears'},{value:'vehicle',label:'Vehicle'},{value:'drive-sim',label:'Sims'}];
 const VEHICLE_FIELDS = [['weight','Weight with driver','lb',5],['fpct','Front weight','%',.5],['cgh','CG height','in',.5],['wb','Wheelbase','in',.5]];
 const AXLES = [['front','Front','var(--front)'],['rear','Rear','var(--rear)']];
@@ -76,7 +78,7 @@ export function VehicleSetup({ page }){
  const vehNum = (k, label, unit, step) => <Num key={k} label={label} value={veh[k]} unit={unit} limits={VEH_LIMITS[k]} step={step} commit={setVeh(k)} />;
  const suspension = page === 'suspension';
  const drivetrain = page === 'drivetrain';
- const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : [];
+ const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'compare' ? COMPARE_SECTIONS : [];
  const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : 'vehicle';
  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
  return <aside id="vehicle-setup-drawer" className={`vehicle-drawer glass${setup.open?' is-open':''}`} role="dialog" aria-label="Settings" hidden={!setup.open}>

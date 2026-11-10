@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { open, watchErrors } from './helpers.js';
 
-for (const hash of ['suspension', 'drivetrain', 'assumptions']) {
+for (const hash of ['suspension', 'drivetrain', 'compare', 'assumptions']) {
   test(`${hash} page loads without errors or sideways scrolling`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, hash);

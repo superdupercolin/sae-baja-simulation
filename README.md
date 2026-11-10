@@ -90,6 +90,12 @@ axle design puts it on the car's tires. **Profiles** in the navbar save the whol
 front and rear designs, and the drivetrain with its engine curve. Profiles are saved on the server, so the whole team
 sees them. Load one (the previous setup can be put back), or download it as a file. Simulation test inputs and optimizer settings are not part of a profile.
 
+**Compare** puts up to six cars side by side for design trade-offs: saved profiles and the setup on screen, all run
+through the same models and tests (the suspension sims' test inputs and the drivetrain's event runs). Each number shows
+its difference from the baseline car you choose, the best of each row is marked, and the design checks pass, warn or
+fail per car. Rows cover the car, suspension geometry, the drop and cornering sims, drivetrain performance (top speed,
+launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
+
 The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
 diameters for packaging and a comparison of one- and two-stage architectures. Tooth loads, center distances and
 gearbox reduction stay with the shaft and tooth diagrams. The force-versus-speed graph labels launch tire force,
