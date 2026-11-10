@@ -4,7 +4,6 @@ import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { CompareTable, Row } from '../../components/ui/CompareTable.jsx';
 import { Note } from '../../components/ui/display.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
-import { SCENARIOS } from '../../lib/scenarios.js';
 import { fmt } from '../../lib/format.js';
 import { useStore } from '../../state/store.js';
 import { CarView } from '../car/CarView.jsx';
@@ -23,14 +22,13 @@ export function SimulationPage() {
   const cur = useCurrents(), ra = useRollAxis(cur);
   const { base: c, curve } = useDrive();
   const powered = scenario === 'accel' || scenario === 'hill';
-  const name = SCENARIOS.find(s => s.value === scenario)?.label;
   const landing = sims.landing;
   // A deep link from the gearbox's landing check opens that test.
   useEffect(() => {
     if (location.hash === '#sim-landing') useStore.getState().setMotion('drop');
   }, []);
   return <main className="page simulation-page" aria-label="Simulation">
-    <header className="drive-heading"><h1>Simulation</h1><span>{name}</span><div className="actions"><a href="#suspension">Edit suspension</a><a href="#drivetrain">Edit drivetrain</a></div></header>
+    <header className="drive-heading"><h1>Simulation</h1></header>
     <Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />

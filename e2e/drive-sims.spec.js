@@ -14,10 +14,10 @@ test('design pages keep design tools; one Simulation page owns all scenarios and
     await open(page, name);
     await expect(dock(page)).toHaveCount(0);
     await expect(page.locator('#sec-sims, #drive-sims')).toHaveCount(0);
-    // the Drivetrain page links to Simulation; the Suspension page doesn't
-    await expect(page.getByRole('link', { name: 'Simulate this design' })).toHaveCount(name === 'drivetrain' ? 1 : 0);
+    // the design pages have no link of their own to Simulation: the navbar has it
+    await expect(page.getByRole('link', { name: 'Simulate this design' })).toHaveCount(0);
   }
-  await page.getByRole('link', { name: 'Simulate this design' }).click();
+  await page.getByRole('link', { name: 'Simulation', exact: true }).click();
   await expect(dock(page).getByRole('group', { name: 'Scenario' }).getByRole('button')).toHaveText(['Static', 'Bump', 'Roll', 'Drop', 'Corner', 'Brake', 'Acceleration', 'Hill climb']);
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
   await openSettings(page, 'Tests');

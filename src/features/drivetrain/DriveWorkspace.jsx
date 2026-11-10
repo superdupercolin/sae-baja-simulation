@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { defaultCurve, performance, sizeGears, sizingDefaults } from '../../engine/drivetrain.js';
+import { performance, sizeGears, sizingDefaults } from '../../engine/drivetrain.js';
 import { landingCheck } from '../../lib/driveSims.js';
 import { useStore } from '../../state/store.js';
 import { useDriveInputs } from '../../hooks/useDriveInputs.js';
@@ -71,7 +71,6 @@ export function DriveWorkspace({ children }) {
   return <DriveContext.Provider value={{ c, base, curve, result, comparisons, suspension, landing, compared, text, setText, error, applyCurve, update,
     target, setTarget, search, stale, preview, setSelected, runSearch, applyPreview, notice,
     discardPreview: () => { setSelected(null); setNotice('Preview discarded.'); },
-    customCurve: JSON.stringify(curve) !== JSON.stringify(defaultCurve),
   }}>{children}</DriveContext.Provider>;
 }
 
