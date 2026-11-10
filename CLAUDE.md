@@ -29,9 +29,13 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 The main pages are Suspension (design), Drivetrain (design), Simulation (tests), Compare and Assumptions.
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain for powered runs, both response chart
-sections, the drop landing check and dynamic link loads. Design pages have navbar Settings and static diagrams;
+sections, the drop landing check and link loads (the only place they are shown; Static is the ride-height case). Design pages have navbar Settings and static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
+With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
+car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, between navbar and dock) and the charts
+and link loads scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); below that the
+wrappers are `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
 landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
@@ -276,9 +280,8 @@ The drivetrain page has the same dock (features/drivetrain DriveDock on the shar
 the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
 Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
-compared design dashed; the bump steer band on toe) → geometry (whole car or 2D, Readouts beside) →
-simulations → link loads. Wide screens (layout.css, workspace container): 1400+ puts simulations beside geometry
-(1800+) or below it as a row of four; 1800+ also moves the travel curves down beside link loads as a 2x2. Each value has
+compared design dashed; the bump steer band on toe) → geometry (whole car or 2D, Readouts beside). Wide screens (layout.css, workspace container):
+1800+ puts the travel curves beside geometry as a 2x2. Each value has
 one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
 store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
 edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only

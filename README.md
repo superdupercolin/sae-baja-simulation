@@ -58,7 +58,6 @@ Front and rear are independent designs. Only the left corner is solved; the righ
 | Travel curves | Camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
 | Geometry | The whole car in 3D, or one axle as a 2D front or side drawing whose points can be dragged, nudged or typed. Undo and redo, saved designs, and a dashed ghost of a compared design. |
 | Design summary | Pass, warn or fail for overall width (64 in rule), sag and what limits travel, then wheel travel, ground clearance at full bump, half-track change and the roll axis. |
-| Link loads | Static forces in every link and joint of one corner, with a 3D force diagram. Dynamic loads are on Simulation. |
 
 **Optimizer.** You choose which hardpoints may move and by how much, which limits must hold and which targets to aim
 for. A run never changes the design: the result is drawn dashed over the current design with the points it moved and
@@ -70,7 +69,7 @@ the checks before and after, until you apply it (one undo step) or discard it.
 
 One page owns Static, Bump, Roll, Drop, Corner, Brake, Acceleration and Hill climb, with shared test inputs,
 scenario selection and playback. The 3D car, CVT animation, response charts and dynamic link loads use one clock.
-Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
+Link loads are here only (Static gives the ride-height loads). Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
 preserves its position; design travel sliders do not change the selected test.
 
 Acceleration and hill climb integrate speed and the seven suspension degrees of freedom together. Suspension tire

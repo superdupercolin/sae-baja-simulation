@@ -29,12 +29,14 @@ export function SimulationPage() {
   }, []);
   return <main className="page simulation-page" aria-label="Simulation">
     <header className="drive-heading"><h1>Simulation</h1></header>
-    <Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
+    {/* on a wide screen the animated car stays pinned in the left column while the charts scroll beside it */}
+    <div className="simulation-side"><Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />
         {powered && <PowertrainView c={c} curve={curve} />}
       </Bento>
-    </Section>
+    </Section></div>
+    <div className="simulation-main">
     {powered && <DriveSimulations />}
     {sims.scenarios?.[scenario] && <Simulations />}
     {scenario === 'drop' && <Section id="sim-landing" title="Gearbox landing load" hint="Upper-bound backdrive load for a speed mismatch at touchdown: tire friction times the driven tires' peak normal load times rolling radius. This is a strength screen, not a wheelspin or belt-slip impact model. No additional service factor is applied.">
@@ -48,6 +50,7 @@ export function SimulationPage() {
     </Section>}
     {sims.scenarios?.[scenario] && <LinkLoads />}
     {sims.error && <Note>{sims.error}</Note>}
+    </div>
     <MotionDock />
   </main>;
 }

@@ -224,7 +224,6 @@
 /* Available width excludes the open Settings drawer. */
 .vehicle-workspace { container: workspace / inline-size; }
 .suspension-page #sec-sims { order: 4; }
-.suspension-page #sec-loads { order: 5; }
 @container workspace (min-width: 1800px) {
   .suspension-page, .navbar-wrap { --page-max: 2800px; }
   .section > .bento { align-items: stretch; align-content: stretch; }
@@ -238,7 +237,7 @@
   #sec-loads .bento > .span-6 { grid-column: span 6; }
 }
 
-/* Design pages retain geometry, travel tradeoffs and static link loads. */
+/* The suspension page: geometry beside the travel curves (link loads are on Simulation). */
 @container workspace (min-width: 1800px) {
   .suspension-page .page__body {
     display: grid;
@@ -250,7 +249,6 @@
   .suspension-page .page__body > .section { min-width: 0; }
   .suspension-page #sec-geo { grid-column: 1; grid-row: 2; }
   .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }
-  .suspension-page #sec-loads { grid-column: 1 / -1; }
   .suspension-page #sec-travel > .bento > .curve-tile { grid-column: span 6; }
   .suspension-page .page__body > .section > .section__head { min-height: 32px; }
   .suspension-page .page__body > .section > .bento { flex: 1 1 auto; align-content: stretch; }

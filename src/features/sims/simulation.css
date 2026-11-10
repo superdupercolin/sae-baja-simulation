@@ -14,3 +14,35 @@
 @container simulation (min-width: 1400px) {
   .simulation-page .drive-sim-grid > * { grid-column: span 3; }
 }
+
+/* The two columns only exist on wide screens; below that the sections stack as one column. */
+.simulation-side, .simulation-main { display: contents; }
+
+/* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window. The
+   animated car, and the powertrain on powered runs, are pinned in the left column at the window's height, between
+   the navbar and the dock (it starts level with the heading, which sits over the right column); the charts and link
+   loads scroll in the right column. */
+@container workspace (min-width: 1800px) {
+  .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
+  .simulation-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 28px; }
+  .simulation-page > .drive-heading { grid-column: 2; grid-row: 1; }
+  .simulation-side {
+    grid-column: 1; grid-row: 1 / span 2;
+    display: flex; flex-direction: column; min-width: 0;
+    /* 94px: the navbar and the page's top padding; 96px: the dock and a gap above it */
+    position: sticky; top: 84px; height: calc(100svh - 94px - 96px); min-height: 520px;
+  }
+  .simulation-main { grid-column: 2; grid-row: 2; }
+  .simulation-side > .section { flex: 1 1 auto; min-height: 0; }
+  .simulation-page .simulation-side .simulation-views {
+    flex: 1 1 auto; min-height: 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto;
+  }
+  .simulation-side .simulation-views .car-view { height: auto; min-height: 320px; }
+  .simulation-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; container: simulation-main / inline-size; }
+  .simulation-page .simulation-main .drive-sim-grid > * { grid-column: span 6; }
+}
+/* A very wide right column (a 4K screen) has room for each set of four charts in one row. */
+@container simulation-main (min-width: 2000px) {
+  .simulation-page .simulation-main .drive-sim-grid > *, .simulation-page .simulation-main .simulation-grid > * { grid-column: span 3; }
+}
