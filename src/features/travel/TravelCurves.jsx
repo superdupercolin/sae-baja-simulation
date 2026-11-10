@@ -56,7 +56,8 @@ export function TravelCurves() {
   })), [series, models, cur, C]);
   const comparing = baseF || baseR;
   const bases = [baseF, baseR].filter(Boolean);
-  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design' : 'Compared design';
+  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design'
+    : new Set(bases.map((b) => b.label)).size === 1 ? `Compared: ${bases[0].label}` : 'Compared design';
 
   return (
     <Section

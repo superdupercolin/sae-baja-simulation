@@ -97,6 +97,10 @@ its difference from the baseline car you choose, the best of each row is marked,
 fail per car. Rows cover the car, suspension geometry, the drop and cornering sims, drivetrain performance (top speed,
 launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
 
+To see a change against a saved car on the pages themselves, press **Compare** beside it in the Profiles menu: it is
+drawn dashed in the geometry drawing and travel curves, and dotted on the simulation charts and the drivetrain's force,
+ratio, engine and reduction charts, until you stop comparing.
+
 The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
 diameters for packaging and a comparison of one- and two-stage architectures. Tooth loads, center distances and
 gearbox reduction stay with the shaft and tooth diagrams. The force-versus-speed graph labels launch tire force,

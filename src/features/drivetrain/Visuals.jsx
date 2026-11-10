@@ -2,14 +2,18 @@ import { useId, useMemo, useState } from 'react';
 import { ShaftChart } from './ShaftChart.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { Chart } from '../../components/charts/Chart.jsx';
-import { DRIVE_H, DriveLegend } from './DrivePlots.jsx';
+import { comparedSeries, DRIVE_H, DriveLegend } from './DrivePlots.jsx';
 import { gearbox, shaftPoints } from '../../engine/drivetrain.js';
 const f=(x,n=1)=>Number.isFinite(x)?x.toFixed(n):'—';
 const colors=['var(--front)','var(--rear)','var(--muted)'];
 const none=[];
 // One chart in a tile: a legend over a plot that fills the tile when its row is stretched.
-export function DriveChart({title,unit,xUnit='mph',series,reference,marks=none,xRefs=none}) {
- const plot=useMemo(()=>({minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,series:series.map((s,i)=>({...s,color:colors[i]})),refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:'Minimum margin'}]}),[series,marks,xRefs,unit,reference]);
+// compare: { name, series: [{ pts }] in the order of series }, the compared profile's lines (DrivePlots comparedSeries).
+export function DriveChart({title,unit,xUnit='mph',series,reference,marks=none,xRefs=none,compare}) {
+ const plot=useMemo(()=>{
+  const own=series.map((s,i)=>({...s,color:colors[i]}));
+  return {minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,series:[...(compare?comparedSeries(compare.name,own,compare.series):[]),...own],refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:'Minimum margin'}]};
+ },[series,marks,xRefs,unit,reference,compare]);
  return <><DriveLegend series={plot.series}/><Chart fill height={DRIVE_H} label={title} plot={plot} xUnit={xUnit} xFmt={x=>`${f(x)} ${xUnit}`}/></>;
 }
 export function TradeCurves({c,curve,Tile}) {

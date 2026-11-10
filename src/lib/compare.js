@@ -11,9 +11,10 @@ import { vehicleDriveInputs } from './vehicle.js';
 
 const STEEL = 7850; // kg/m³
 
-// Everything the table shows for one profile (lib/profiles format), or { error } if a design doesn't assemble.
-// sim: the suspension sims' test inputs (store `sim`). Numbers are null where a result doesn't exist.
-export function profileMetrics(profile, sim) {
+// One profile's car put together the way the pages put the current one together: each design on the profile's
+// tires and grounded, its model, and the sims under the test inputs. { veh, geo, models, sims } or { error } if a
+// design doesn't assemble (sims may itself be { error }). Shared by the comparison and the charts' compared car.
+export function buildCar(profile, sim) {
   const veh = profile.vehicle, geo = {}, models = {};
   for (const ax of AXES) {
     const g = fitTires(JSON.parse(JSON.stringify(profile.designs[ax])), veh.tires[ax]);
@@ -21,7 +22,18 @@ export function profileMetrics(profile, sim) {
     try { models[ax] = buildModel(g, 0); } catch (e) { return { error: `The ${ax} design does not assemble: ${e.message}` }; }
     geo[ax] = g;
   }
-  const sims = runSims(geo, models, veh, sim);
+  return { veh, geo, models, sims: runSims(geo, models, veh, sim) };
+}
+
+// The drivetrain of a profile as the drivetrain page takes it: settings with the vehicle's inputs, and the curve.
+export const driveOf = (profile) => ({ c: { ...readDriveSettings(profile.drive.settings), ...vehicleDriveInputs(profile.vehicle) }, curve: profile.drive.curve });
+
+// Everything the table shows for one profile (lib/profiles format), or { error } if a design doesn't assemble.
+// sim: the suspension sims' test inputs (store `sim`). Numbers are null where a result doesn't exist.
+export function profileMetrics(profile, sim) {
+  const car = buildCar(profile, sim);
+  if (car.error) return { error: car.error };
+  const { veh, geo, models, sims } = car;
   const ok = !sims.error;
   const axle = Object.fromEntries(AXES.map((ax) => {
     const g = geo[ax], M = models[ax], split = travelSplit(M);
@@ -41,9 +53,9 @@ export function profileMetrics(profile, sim) {
   const ra = rollAxis(rideState(models.front), rideState(models.rear), veh);
   const corner = ok && sims.corner.rows.length ? sims.corner.rows.at(-1) : null;
 
-  const c = { ...readDriveSettings(profile.drive.settings), ...vehicleDriveInputs(veh) };
-  const perf = performance(c, profile.drive.curve);
-  const events = driveEvents(c, profile.drive.curve);
+  const { c, curve } = driveOf(profile);
+  const perf = performance(c, curve);
+  const events = driveEvents(c, curve);
   const landing = ok ? landingCheck(c, perf.box, sims.drop, veh.driveAxle) : null;
   const gears = perf.box.gears, bending = Math.min(...gears.map((g) => g.safety));
   const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;
