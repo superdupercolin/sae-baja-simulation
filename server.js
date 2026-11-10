@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { apiRouter } from './server/api.js';
 import { openProfiles } from './server/db.js';
 import { mcpRouter } from './server/mcp.js';
+import { asLive } from './server/live.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -20,14 +21,16 @@ const isProd = process.env.NODE_ENV === 'production';
 const dataDir = path.resolve(root, process.env.DATA_DIR || 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 const store = openProfiles(path.join(dataDir, 'baja.db'));
+// profile change events and the car on screen, shared by /api and /mcp
+const live = asLive(store);
 
 const app = express();
 app.disable('x-powered-by');
 const server = http.createServer(app);
 
-app.use('/api', apiRouter(store));
+app.use('/api', apiRouter(live));
 // design study tools for agents (MCP, Streamable HTTP): see server/mcp.js and .mcp.json
-app.use('/mcp', mcpRouter(store));
+app.use('/mcp', mcpRouter(live));
 
 // Front end
 if (isProd) {
@@ -47,6 +50,7 @@ server.listen(PORT, HOST, () => {
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.once(sig, () => {
     const stop = () => { store.close(); process.exit(0); };
+    live.events.emit('shutdown'); // ends the event streams
     server.close(stop);
     server.closeIdleConnections();
     // sockets that never go idle (the dev server's HMR websocket isn't an HTTP connection) get 3 s

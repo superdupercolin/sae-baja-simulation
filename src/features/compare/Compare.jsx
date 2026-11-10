@@ -37,7 +37,7 @@ function Picker({ columns }) {
   const list = useProfiles((s) => s.list), offline = useProfiles((s) => s.offline), loading = useProfiles((s) => s.loading);
   const toggle = (key, on) => useCompare.getState().setPicked(on ? [...picked, key] : picked.filter((k) => k !== key));
   const full = picked.length >= MAX_COLUMNS;
-  const items = [{ key: CURRENT, name: 'Current setup', note: 'what the pages show now' }, ...list.map((p) => ({ key: p.id, name: p.name, note: `saved ${when(p.at)}` }))];
+  const items = [{ key: CURRENT, name: 'Current setup', note: 'what the pages show now' }, ...list.map((p) => ({ key: p.id, name: p.name, note: `${p.author === 'agent' ? 'agent proposal' : 'saved'} ${when(p.at)}`, why: p.note }))];
   const baseline = useCompare((s) => s.baseline);
   return (
     <div className="compare-picker">
@@ -48,7 +48,7 @@ function Picker({ columns }) {
             <li key={it.key}>
               <label>
                 <Checkbox checked={on} disabled={!on && full} label={it.name} onChange={(v) => toggle(it.key, v)} />
-                <span><b>{it.name}</b><span className="note">{it.note}</span></span>
+                <span><b>{it.name}</b><span className="note">{it.note}</span>{it.why && <span className="saved-menu__note" title={it.why}>{it.why}</span>}</span>
               </label>
             </li>
           );

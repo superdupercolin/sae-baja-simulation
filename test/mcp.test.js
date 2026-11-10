@@ -8,15 +8,16 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { openProfiles } from '../server/db.js';
 import { mcpRouter } from '../server/mcp.js';
-import { defaultProfile } from '../src/lib/evaluate.js';
+import { applyChanges, defaultProfile } from '../src/lib/evaluate.js';
+import { asLive } from '../server/live.js';
 
 const data = (r) => JSON.parse(r.content[0].text);
 
 test('mcp: tools, the numbers through them, tool errors, and local-only requests', async () => {
-  const store = openProfiles(':memory:');
+  const live = asLive(openProfiles(':memory:')), store = live.store;
   const saved = store.create('Endurance', defaultProfile());
   const app = express();
-  app.use('/mcp', mcpRouter(store));
+  app.use('/mcp', mcpRouter(live));
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const url = `http://127.0.0.1:${server.address().port}/mcp`;
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -25,13 +26,13 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(client.getInstructions(), /describe_model/);
     assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'sweep_setting']);
+    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'propose_car', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
     const { assumptions } = data(await client.callTool({ name: 'describe_model', arguments: { part: 'assumptions' } }));
     assert.ok(assumptions.find((g) => g.title === 'Simulations').items.length > 3);
-    assert.deepEqual(data(await client.callTool({ name: 'list_profiles', arguments: {} })).map((p) => p.name), ['Endurance']);
+    assert.deepEqual(data(await client.callTool({ name: 'list_profiles', arguments: {} })).map((x) => x.name), ['Endurance']);
 
     const e = data(await client.callTool({ name: 'evaluate_car', arguments: { car: saved.id, metrics: ['travel-front', 'dropg'] } }));
     assert.equal(e.metrics[0].value, 10.3338, 'six significant figures');
@@ -48,20 +49,46 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.equal(refused.isError, true);
     assert.match(refused.content[0].text, /from 200 to 1200/);
     assert.equal((await client.callTool({ name: 'get_profile', arguments: { id: 'nope' } })).isError, true);
+
+    // a proposal: saved with its note, marked as an agent's, with links that show it
+    const p = data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'Clearance +0.85 in, bump steer kept by fitTieRod.',
+      changes: [{ path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }] } }));
+    assert.equal(p.name, 'Proposal: rear arm up');
+    assert.match(p.links.show, new RegExp(`^http://127\\.0\\.0\\.1:\\d+/\\?show=${p.id}#suspension$`));
+    assert.deepEqual(p.moved.rear.map((m) => m.key), ['lbj', 'tri']);
+    const proposal = store.get(p.id);
+    assert.deepEqual([proposal.author, proposal.note], ['agent', 'Clearance +0.85 in, bump steer kept by fitTieRod.']);
+    const listed = data(await client.callTool({ name: 'list_profiles', arguments: {} })).find((x) => x.id === p.id);
+    assert.equal(listed.by, 'agent');
+    assert.equal(data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'again' } })).name, 'Proposal: rear arm up 2');
+    assert.equal((await client.callTool({ name: 'propose_car', arguments: { name: 'x', note: 'bad', changes: [{ path: 'vehicle.weight', value: 1 }] } })).isError, true, 'a refused change saves nothing');
+    assert.equal(store.list().length, 3);
+
+    // the car on screen
+    const none = await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } });
+    assert.match(none.content[0].text, /No browser has the app open/);
+    live.setCurrent(applyChanges(defaultProfile(), [{ path: 'vehicle.weight', value: 640 }]));
+    assert.equal(data(await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } })).metrics[0].value, 640);
+  } catch (e) {
+    server.closeAllConnections(); server.close(); store.close();
+    throw e;
   } finally { await client.close(); }
 
-  const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } } };
-  const post = (headers) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify(init) });
-  assert.equal((await post({ origin: 'https://evil.example' })).status, 403, 'another site\'s page');
-  assert.equal((await post({ origin: `http://localhost:${server.address().port}` })).status, 200, 'this app');
-  // fetch won't send another Host, so ask with node:http
-  const rebound = await new Promise((resolve, reject) => {
-    const q = http.request(url, { method: 'POST', headers: { host: 'evil.example', 'content-type': 'application/json', accept: 'application/json, text/event-stream' } }, (r) => { r.resume(); resolve(r.statusCode); });
-    q.on('error', reject); q.end(JSON.stringify(init));
-  });
-  assert.equal(rebound, 403, 'a rebound host name');
-  assert.equal((await fetch(url)).status, 405);
-  server.closeAllConnections();
-  await new Promise((r) => server.close(r));
-  store.close();
+  try {
+    const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } } };
+    const post = (headers) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify(init) });
+    assert.equal((await post({ origin: 'https://evil.example' })).status, 403, 'another site\'s page');
+    assert.equal((await post({ origin: `http://localhost:${server.address().port}` })).status, 200, 'this app');
+    // fetch won't send another Host, so ask with node:http
+    const rebound = await new Promise((resolve, reject) => {
+      const q = http.request(url, { method: 'POST', headers: { host: 'evil.example', 'content-type': 'application/json', accept: 'application/json, text/event-stream' } }, (r) => { r.resume(); resolve(r.statusCode); });
+      q.on('error', reject); q.end(JSON.stringify(init));
+    });
+    assert.equal(rebound, 403, 'a rebound host name');
+    assert.equal((await fetch(url)).status, 405);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    store.close();
+  }
 });

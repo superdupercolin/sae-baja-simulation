@@ -47,7 +47,9 @@ export const profileFile = (name, profile) => JSON.stringify({ app: APP, kind: '
 // One saved profile from the server, read the way the browser reads any profile; null if it doesn't read.
 export function readProfileEntry(p) {
   if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') return null;
-  try { return { id: p.id, name: p.name, at: p.at || 0, version: p.version || 1, profile: readProfile(p.profile) }; } catch { return null; }
+  try {
+    return { id: p.id, name: p.name, at: p.at || 0, version: p.version || 1, note: typeof p.note === 'string' ? p.note : '', author: p.author === 'agent' ? 'agent' : '', profile: readProfile(p.profile) };
+  } catch { return null; }
 }
 // Saved profiles from the server: entries that read as profiles, others dropped.
 export const readProfileList = (v) => (Array.isArray(v) ? v.map(readProfileEntry).filter(Boolean) : []);

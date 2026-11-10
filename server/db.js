@@ -14,9 +14,12 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL,
      updated_at INTEGER NOT NULL
    ) STRICT`,
+  // who saved it ('' a person, 'agent' a proposal from the design study tools) and why
+  `ALTER TABLE profiles ADD COLUMN note TEXT NOT NULL DEFAULT '';
+   ALTER TABLE profiles ADD COLUMN author TEXT NOT NULL DEFAULT ''`,
 ];
 
-const entry = (row) => row && { id: row.id, name: row.name, at: row.updated_at, version: row.version, profile: JSON.parse(row.profile) };
+const entry = (row) => row && { id: row.id, name: row.name, at: row.updated_at, version: row.version, note: row.note, author: row.author, profile: JSON.parse(row.profile) };
 
 // Opens (or creates) the database at `file` (':memory:' for tests). Returns the profile operations.
 export function openProfiles(file) {
@@ -31,7 +34,7 @@ export function openProfiles(file) {
     list: db.prepare('SELECT * FROM profiles ORDER BY updated_at DESC'),
     get: db.prepare('SELECT * FROM profiles WHERE id = ?'),
     names: db.prepare('SELECT name FROM profiles WHERE id != ?'),
-    insert: db.prepare('INSERT INTO profiles (id, name, profile, version, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)'),
+    insert: db.prepare('INSERT INTO profiles (id, name, profile, version, created_at, updated_at, note, author) VALUES (?, ?, ?, 1, ?, ?, ?, ?)'),
     update: db.prepare('UPDATE profiles SET name = ?, profile = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?'),
     remove: db.prepare('DELETE FROM profiles WHERE id = ?'),
   };
@@ -40,9 +43,10 @@ export function openProfiles(file) {
     get: (id) => entry(q.get.get(id)),
     // Names already taken by other profiles (case-insensitive, as the table enforces).
     namesExcept: (id = '') => q.names.all(id).map((r) => r.name),
-    create: (name, profile) => {
+    // meta: { note, author } (both optional)
+    create: (name, profile, { note = '', author = '' } = {}) => {
       const id = randomUUID(), now = Date.now();
-      q.insert.run(id, name, JSON.stringify(profile), now, now);
+      q.insert.run(id, name, JSON.stringify(profile), now, now, note, author);
       return entry(q.get.get(id));
     },
     // Returns the updated entry, null if there is no such profile, or { conflict: entry } if it changed since `version`.

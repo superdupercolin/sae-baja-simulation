@@ -23,7 +23,9 @@ async function serve(store) {
     const res = await fetch(base + p, { method, headers: { 'content-type': 'application/json' }, body: raw ?? (body && JSON.stringify(body)) });
     return { status: res.status, body: res.status === 204 ? null : await res.json() };
   };
-  return { call, close: () => new Promise((r) => server.close(r)) };
+  const close = () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); };
+  close.url = base; close.port = server.address().port;
+  return { call, close };
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'baja-db-'));
@@ -91,4 +93,44 @@ test('profiles: the database file keeps them across a restart', async () => {
   assert.deepEqual(store.get(e.id), e);
   assert.equal(store.list().length, 1);
   store.close();
+});
+
+test('profiles: a database from before notes gains them, and its profiles keep working', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const file = path.join(dir, 'v1.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    profile TEXT NOT NULL CHECK (json_valid(profile)), version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL) STRICT; PRAGMA user_version = 1`);
+  old.prepare('INSERT INTO profiles VALUES (?, ?, ?, 1, 1, 1)').run('a', 'Old', JSON.stringify(profile));
+  old.close();
+  const store = openProfiles(file);
+  assert.deepEqual([store.get('a').note, store.get('a').author], ['', '']);
+  assert.equal(store.create('New', profile, { note: 'why', author: 'agent' }).author, 'agent');
+  store.close();
+});
+
+test('live: an event after each profile change, and the car on screen for "current"', async () => {
+  const store = openProfiles(':memory:'), { call, close } = await serve(store);
+  try {
+    // the event stream sends `profiles` when one is saved
+    const ac = new AbortController();
+    const res = await fetch(`${close.url}/events`, { signal: ac.signal });
+    assert.match(res.headers.get('content-type'), /^text\/event-stream/);
+    const reader = res.body.getReader();
+    const next = async (want) => { let text = ''; while (!text.includes(want)) text += new TextDecoder().decode((await reader.read()).value); return text; };
+    await next('retry');
+    const created = await call('POST', '/profiles', { name: 'Live', profile, note: 'a note' });
+    assert.equal(created.body.note, 'a note');
+    assert.match(await next('event: profiles'), /event: profiles/);
+    ac.abort();
+
+    assert.equal((await call('GET', '/current')).status, 404);
+    assert.equal((await call('PUT', '/current', { profile: { vehicle: {} } })).status, 400);
+    const heavy = { ...profile, vehicle: { ...VEH_DEF, weight: 650 } };
+    assert.equal((await call('PUT', '/current', { profile: heavy })).status, 200);
+    assert.equal((await call('GET', '/current')).body.profile.vehicle.weight, 650);
+    const e = await call('POST', '/study/evaluate', { car: 'current', metrics: ['weight'] });
+    assert.equal(e.body.metrics[0].value, 650);
+  } finally { await close(); store.close(); }
 });

@@ -1,8 +1,8 @@
 // Profiles: the whole car (vehicle settings, front and rear designs, drivetrain) saved under one name on the team's
 // server, from the navbar on every page. Save, update, load (with a way back), delete, profile files, and the profile
-// shown on the charts for comparison (state/overlay). The list is fetched each time the menu opens, and at the start
-// when a profile is shown on the charts.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// shown on the charts for comparison (state/overlay). The list is fetched each time the menu opens, and whenever the
+// server says it changed (state/live). An agent's proposal is marked, with its note.
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button.jsx';
 import { Message } from '../../components/ui/display.jsx';
 import { MenuButton } from '../../components/ui/Menu.jsx';
@@ -28,7 +28,6 @@ export function ProfilesMenu() {
   const shownId = useOverlay((s) => s.id);
   const shown = list.find((p) => p.id === shownId);
   const show = useOverlay.getState().show;
-  useEffect(() => { if (useOverlay.getState().id) useProfiles.getState().refresh(); }, []);
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState(null);
@@ -81,7 +80,11 @@ export function ProfilesMenu() {
         <ul className="saved-menu__list" aria-label="Saved profiles">
           {saved.map((p) => (
             <li key={p.id} className={p.id === currentId ? 'is-current' : undefined}>
-              <span className="saved-menu__name"><b>{p.name}</b><span className="note">{when(p.at)}</span></span>
+              <span className="saved-menu__name">
+                <b>{p.name}</b>
+                <span className="note">{p.author === 'agent' ? <><span className="saved-menu__tag">Agent proposal</span> {when(p.at)}</> : when(p.at)}</span>
+                {p.note && <span className="saved-menu__note" title={p.note}>{p.note}</span>}
+              </span>
               {confirm === p.id ? (
                 <>
                   <Button size="sm" disabled={busy} onClick={() => { setConfirm(null); if (shownId === p.id) show(null); act(() => st().deleteProfile(p.id)); }}>Delete</Button>
