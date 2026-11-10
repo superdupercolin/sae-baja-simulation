@@ -2,12 +2,11 @@
 
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm suspensions on Fox Float 3
 air shocks and answers the questions that come before CAD: where the hardpoints go, what the wheel does through its
-travel, whether the car survives a drop or a hard corner, and what load each link carries. A second page sizes the
-drivetrain (engine, CVT, gear reduction).
+travel, whether the car survives a drop or a hard corner, and what load each link carries. Separate design pages cover suspension and drivetrain (engine, CVT, gear reduction), and a shared Simulation page tests the whole car.
 
 Everything is computed in the browser. There is no account and no database.
 
-![The suspension page at the end of a cornering sweep: travel curves, the whole car in 3D and the design summary](docs/images/suspension.png)
+![The suspension design page: travel curves, the whole car in 3D and the design summary](docs/images/suspension.png)
 
 ## Contents
 
@@ -59,8 +58,7 @@ Front and rear are independent designs. Only the left corner is solved; the righ
 | Travel curves | Camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
 | Geometry | The whole car in 3D, or one axle as a 2D front or side drawing whose points can be dragged, nudged or typed. Undo and redo, saved designs, and a dashed ghost of a compared design. |
 | Design summary | Pass, warn or fail for overall width (64 in rule), sag and what limits travel, then wheel travel, ground clearance at full bump, half-track change and the roll axis. |
-| Simulations | Six scenarios (static, bump, roll, drop, corner, brake), each plotted as camber, tire load, wheel travel and chassis load, and played back on the 3D car. |
-| Link loads | The force in every link and joint of one corner at any moment of a scenario, with a 3D force diagram. |
+| Link loads | Static forces in every link and joint of one corner, with a 3D force diagram. Dynamic loads are on Simulation. |
 
 **Optimizer.** You choose which hardpoints may move and by how much, which limits must hold and which targets to aim
 for. A run never changes the design: the result is drawn dashed over the current design with the points it moved and
@@ -68,21 +66,32 @@ the checks before and after, until you apply it (one undo step) or discard it.
 
 ![A previewed optimizer result: the 2D drawing with the result dashed, beside the points it moves and the checks before and after](docs/images/optimizer.png)
 
-**Simulations and link loads** follow the scenario and time selected in the dock at the bottom of the page.
+### Simulation
 
-![A 2 ft drop, 0.11 s after touchdown: the four simulation charts and the front corner's link loads at that moment](docs/images/sims.png)
+One page owns Static, Bump, Roll, Drop, Corner, Brake, Acceleration and Hill climb, with shared test inputs,
+scenario selection and playback. The 3D car, CVT animation, response charts and dynamic link loads use one clock.
+Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
+preserves its position; design travel sliders do not change the selected test.
+
+Acceleration and hill climb integrate speed and the seven suspension degrees of freedom together. Suspension tire
+loads set available grip; acceleration feeds back into pitch and tire loading. The RK4 time step is 1 ms, with
+results recorded every 10 ms. Both axles' springs, dampers, tires and rotating inertia participate. Drop includes the
+existing upper-bound gearbox backdrive strength check. Bump, roll, corner and braking retain prescribed test inputs;
+this does not add tire slip curves, wheelspin dynamics or a fully coupled lateral handling model.
+
+Test conditions are in Simulation Settings under **Tests**. Suspension and Drivetrain keep their design tools and
+shared Vehicle settings.
+
+![The shared Simulation page: suspension response charts and the gearbox landing check for a 2 ft drop](docs/images/sims.png)
 
 ### Drivetrain
 
 Gear reduction, top speed and launch force from an engine torque curve, a CVT and one or two gear stages, with tooth
 bending margins, shaft speed and torque, and tire and gear tradeoff sweeps. Gear sizing proposes candidates and previews
-one in the page's diagrams and charts before Apply saves it. **Simulations** run the car at full throttle with rotating
-inertia, load transfer and a grip limit: an acceleration run timed at 100 ft and 150 ft, and a hill climb on a set
-grade. Both are picked and played from the same bottom dock as the suspension page, and the CVT belt in the shaft
-layout moves on its pulleys as the ratio changes. The design summary adds the event
-times, the steepest grade the car pulls away on, and a landing check that puts the suspension drop sim's peak tire
-load back through the gears. Vehicle mass, weight split and tire size are shared with
-the suspension page.
+one in the page's diagrams and charts before Apply saves it. The design summary includes coupled 100/150 ft event
+times, the equilibrium steepest launch grade and the drop test's landing bending margin, with a link to that test.
+Force-versus-speed, engine/CVT curves and acceleration-versus-reduction remain here to support design decisions.
+Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
 ### Vehicle and profiles
 

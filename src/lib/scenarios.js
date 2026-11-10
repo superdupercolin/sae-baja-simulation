@@ -1,3 +1,5 @@
+import { DRIVE_SCENARIOS, DRIVE_SCENARIO_HINT } from './driveSims.js';
+
 // One global selection for every response plot and playback.
 export const SCENARIOS = [
   { value: 'static', label: 'Static', title: 'Ride height and static equilibrium' },
@@ -6,10 +8,12 @@ export const SCENARIOS = [
   { value: 'drop', label: 'Drop', title: 'Free fall, touchdown and recovery' },
   { value: 'corner', label: 'Corner', title: 'Steady cornering speed sweep' },
   { value: 'brake', label: 'Brake', title: 'Braking load transfer and pitch response' },
+  ...DRIVE_SCENARIOS,
 ];
 
 // What each scenario does, for its info tips.
 export const SCENARIO_HINT = {
+  ...DRIVE_SCENARIO_HINT,
   static: 'Steady equilibrium at ride height, played on the same timeline as the other scenarios.',
   heave: 'Both sides cross a smooth road bump; the rear axle follows after the wheelbase delay.',
   roll: 'Left wheels cross a smooth rise while right wheels cross an equal dip, exciting body roll.',

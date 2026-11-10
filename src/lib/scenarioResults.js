@@ -4,7 +4,7 @@ import Sim from '../engine/simcore.js';
 export const WHEELS = ['fl', 'fr', 'rl', 'rr'];
 const rad = Math.PI / 180;
 
-function pack(samples, ax) {
+export function pack(samples, ax) {
   const result = { t: [], camber: {}, tireLoad: {}, wheelTravel: {}, chassisLoad: [], z: [], pitch: [], roll: [], pivot: [] };
   WHEELS.forEach(k => { result.camber[k] = []; result.tireLoad[k] = []; result.wheelTravel[k] = []; });
   for (const s of samples) {

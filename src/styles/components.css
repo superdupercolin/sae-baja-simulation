@@ -303,6 +303,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .table--loads tbody tr:hover > *, .table--loads tbody tr.is-active > * { background: var(--field); }
 .table--loads .is-tire > * { border-bottom: 1px solid var(--axis); }
 .table--loads .is-max { font-weight: 700; }
+.table--loads .load-range { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 400; white-space: nowrap; }
 .badge {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
   background: var(--field); border: 1px solid var(--axis);
@@ -315,6 +316,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   .table--readout { font-size: 13px; }
   .table--readout th, .table--readout td { padding: 5px 4px; }
   .table--loads td { min-width: 0; font-size: 12px; padding: 5px 2px; }
+  .table--loads .load-range { white-space: normal; }
   .table--loads th[scope=row] { font-size: 12px; white-space: normal; }
   .table--compact th, .table--compact td { padding: 4px 3px; }
   .table--compact .ctl-wrap--sm { width: 80px; }
@@ -363,7 +365,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .dock:has(.dock__playback) { width: min(1040px, calc(100vw - 24px)); }
 .dock { flex-wrap: wrap; }
 .dock__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.dock__scenarios { flex-shrink: 0; flex-wrap: nowrap; }
+.dock__scenarios { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .dock__playback { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--glass-border); }
 .dock__playback .seg { flex-wrap: nowrap; flex-shrink: 0; }
 .dock__playback .seg button { padding-inline: 7px; }
@@ -378,7 +380,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; gap: 6px; }
   .dock__range { min-width: 50px; }
   .dock__playback output { min-width: 50px; }
-  .suspension-page:has(.dock__playback), .drive-page:has(.dock__playback) { padding-bottom: 190px; }
+  .simulation-page:has(.dock__playback) { padding-bottom: 190px; }
 }
 
 /* ---- 3D viewport with zoom buttons ---- */

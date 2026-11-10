@@ -31,17 +31,17 @@ export const HILL_TIME = 60;
 const EVENT_FEET = [100, 150];
 
 // Both runs for the charts and playback (each a run of engine/drivetrain `acceleration`, or { error }).
-export function runDriveSims(c, curve, inputs) {
+export function runDriveSims(c, curve, inputs, suspension) {
   return {
-    accel: acceleration(c, curve, { duration: inputs.duration, splits: EVENT_FEET }),
-    hill: acceleration(c, curve, { duration: HILL_TIME, grade: inputs.grade, entry: inputs.entry, until: inputs.length, splits: [inputs.length] }),
+    accel: acceleration(c, curve, { suspension, duration: inputs.duration, splits: EVENT_FEET }),
+    hill: acceleration(c, curve, { suspension, duration: HILL_TIME, grade: inputs.grade, entry: inputs.entry, until: inputs.length, splits: [inputs.length] }),
   };
 }
 
 // The numbers an event scores for one design: seconds to 100 ft and 150 ft from rest (null when not reached in
 // 60 s) and the steepest grade it pulls away on (engine/drivetrain steepestGrade, or null).
-export function driveEvents(c, curve) {
-  const run = acceleration(c, curve, { duration: 60, until: EVENT_FEET[1], splits: EVENT_FEET });
+export function driveEvents(c, curve, suspension) {
+  const run = acceleration(c, curve, { suspension, duration: 60, until: EVENT_FEET[1], splits: EVENT_FEET });
   const [t100, t150] = run.error ? [null, null] : run.splits.map((s) => s.time);
   return { t100, t150, steepest: steepestGrade(c, curve) };
 }

@@ -5,14 +5,15 @@ import { currentState, rideState, rollAxis } from '../lib/geometry.js';
 import { playbackFrame } from '../lib/sims.js';
 
 export function usePlaybackFrame() {
+  const enabled = useStore(s => s.simulationView);
   const pb = useStore((s) => s.pb);
   const sims = useStore((s) => s.sims);
   const geo = useStore((s) => s.geo);
   const models = useStore((s) => s.models);
   const veh = useStore((s) => s.veh);
   const sim = useStore((s) => s.sim);
-  return useMemo(() => pb.on ? playbackFrame(pb.kind, pb.t, sims, geo, models, veh, sim) : null,
-    [pb.on, pb.kind, pb.t, sims, geo, models, veh, sim]);
+  return useMemo(() => enabled && pb.on ? playbackFrame(pb.kind, pb.t, sims, geo, models, veh, sim) : null,
+    [enabled, pb.on, pb.kind, pb.t, sims, geo, models, veh, sim]);
 }
 
 // Left/right corner states of both axles at the current slider positions.

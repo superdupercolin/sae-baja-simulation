@@ -27,20 +27,20 @@ test('every global scenario has playback and the same four finite response chann
   }
 });
 
-test('motion, manual travel and reset cannot leave a different scenario active', () => {
+test('design travel inspection preserves the simulation scenario and clock', () => {
   S().setMotion('roll');
   S().playMotion();
   assert.equal(S().mode, 'roll');
   assert.equal(S().pb.playing, true);
   S().setMotion('drop');
   S().setTravel('front', 0.7);
-  assert.equal(S().scenario, 'heave');
-  assert.equal(S().pb.on, false);
+  assert.equal(S().scenario, 'drop');
+  assert.equal(S().pb.on, true);
   assert.equal(S().f.front, 0.7);
   S().setMotion('corner');
   S().scrubTravel(1);
-  assert.equal(S().scenario, 'heave');
-  assert.equal(S().pb.on, false);
+  assert.equal(S().scenario, 'corner');
+  assert.equal(S().pb.on, true);
   S().setMotion('roll');
   S().toRideHeight();
   assert.equal(S().scenario, 'static');
@@ -48,11 +48,11 @@ test('motion, manual travel and reset cannot leave a different scenario active',
   assert.equal(S().playing, false);
 });
 
-test('editing exits playback and missing simulations still allow scenario selection', () => {
+test('editing pauses playback and missing simulations still allow scenario selection', () => {
   S().setMotion('corner');
   S().beginEdit('front');
-  assert.equal(S().scenario, 'heave');
-  assert.equal(S().pb.on, false);
+  assert.equal(S().scenario, 'corner');
+  assert.equal(S().pb.playing, false);
   const sims = S().sims;
   try {
     useStore.setState({ sims: { error: 'Unavailable' } });

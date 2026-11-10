@@ -24,6 +24,35 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
+## Shared simulation workspace
+
+The main pages are Suspension (design), Drivetrain (design), Simulation (tests), Compare and Assumptions.
+Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
+`src/features/sims/SimulationPage.jsx` renders the animated car, powertrain for powered runs, both response chart
+sections, the drop landing check and dynamic link loads. Design pages have navbar Settings and static diagrams;
+suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
+selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
+
+`lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
+landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
+changes in the saved drivetrain and drivetrain test inputs. `state/driveSims` now holds test inputs only;
+`state/store` owns all scenario selection and playback. There is no separate DriveDock.
+
+Acceleration accepts an optional suspension context. With it, the longitudinal speed and 14 suspension state
+variables are integrated together at 1 ms with RK4. `engine/response.responseSystem` supplies the same force
+and motion equations as the road tests. Each stage reads normal loads for grip and feeds longitudinal acceleration
+into pitch; hill runs settle on the slope before release. `launchState` retains an equilibrium fallback for static
+tradeoff calculations. Event comparisons and reduction sweeps use the coupled context. `buildCar` uses the same
+runner for overlays, profile metrics and study histories; powered histories include powertrain channels.
+
+Drivetrain architecture event times and reduction sweeps run in `workers/driveAnalysis.js`, using the same
+coupled engine with axle models reconstructed from their original inputs. `useDriveAnalysis` caches completed
+results across page visits and terminates outdated work; no full sweep runs during React rendering.
+Simulation's link load table shows current values and signed (min, max) over every recorded sample of the selected
+test, using `lib/sims.scenarioLoadRanges`; ranges recalculate for design/test/axle changes, never for playback time.
+
+The older module descriptions below describe the original design and may mention the former per-page docks.
+
 ## Layout
 
 ```

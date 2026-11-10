@@ -35,7 +35,7 @@ test('an agent proposes a car: it appears at once, marked, and its link shows it
   // the link opens the app with it on the pages, then drops the query from the address
   const link = new URL(p.links.show);
   await page.goto(link.pathname + link.search + link.hash);
-  await expect(page.locator('#sec-sims').getByText(`Compared: ${p.name}`)).toBeVisible();
+  await expect(page.locator('#sec-travel').getByText(`Compared: ${p.name}`)).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
   await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   const menu = page.getByRole('dialog', { name: 'Profiles' });

@@ -5,7 +5,9 @@ import Sim from '../engine/simcore.js';
 import LoadsEngine from '../engine/loads.js';
 import { AXES, GFT, MPH, SIM_DEF } from './constants.js';
 import { brakeLevel } from '../engine/response.js';
-import { scenarioResults } from './scenarioResults.js';
+import { runDriveSims, DRIVE_SIM_DEF, landingCheck } from './driveSims.js';
+import { gearbox } from '../engine/drivetrain.js';
+import { pack, scenarioResults } from './scenarioResults.js';
 import { fmt } from './format.js';
 import { lerpArr, mirrorState, rollCenter, stateAtTravel, thetaAt } from './geometry.js';
 
@@ -32,7 +34,7 @@ function axleModels(geo, models, veh) {
 
 // Runs every sim once for the designs, the vehicle (store `veh`) and the scenario test inputs (store `sim`).
 // Returns { ax, drop, corner, scenarios, Wu } or { error }; Wu is the unsprung weight per corner the sims used.
-export function runSims(geo, models, veh, sp) {
+export function runSims(geo, models, veh, sp, drive) {
   const ax = axleModels(geo, models, veh);
   if (!ax) return { error: 'Unsprung weight is more than the corner load. Check the weights.' };
   const vv = { W: veh.weight, fpct: veh.fpct, wb: veh.wb, cgh: veh.cgh };
@@ -53,6 +55,14 @@ export function runSims(geo, models, veh, sp) {
 
   const res = { ax, drop, corner, Wu };
   res.scenarios = scenarioResults(vv, ax, { ...SIM_DEF, ...sp, kt: veh.kt, Wu, track }, drop, corner);
+  res.suspension = { v: vv, ax, p: { ...SIM_DEF, ...sp, kt: veh.kt, Wu, track }, driveAxle: veh.driveAxle };
+  if (drive) {
+    res.runs = runDriveSims(drive.c, drive.curve, drive.inputs || DRIVE_SIM_DEF, res.suspension);
+    for (const [kind, run] of Object.entries(res.runs)) {
+      if (run.suspension) res.scenarios[kind] = pack(run.suspension, ax);
+    }
+    res.landing = landingCheck(drive.c, gearbox(drive.c, drive.curve), drop, veh.driveAxle);
+  }
   return res;
 }
 
@@ -95,16 +105,58 @@ export function playbackFrame(kind, t, sims, geo, models, veh, sp) {
 
 // Instantaneous left-corner force diagram, using the same response as the plots.
 export function scenarioLoad(kind, t, sims, geo, models, sp, axle) {
+  return loadSampler(kind, sims, geo, models, sp, axle)(t);
+}
+
+// Prepare time channels once when sampling a complete run, rather than rebuilding them at every time step.
+function loadSampler(kind, sims, geo, models, sp, axle) {
   const r = sims?.scenarios?.[kind];
-  if (!r) return null;
+  if (!r) return () => null;
   const k = axle === 'front' ? 'fl' : 'rl';
-  const at = values => lerpArr(r.t, values, t);
-  const fz = at(r.tireLoad[k]);
-  const brake = kind === 'brake' ? brakeLevel(sp, t) : 0;
   const rows = sims.corner?.rows;
-  const ay = kind === 'corner' && rows?.length ? lerpArr(r.t, rows.map(w => w.ay), t) : 0;
-  const F = [-fz * brake, -fz * ay, fz];
-  const s = K.solve(models[axle].S, thetaAt(models[axle].sw0, at(r.wheelTravel[k])), 0);
-  const Wu = sims.Wu[axle];
-  return { F, s, Wu, L: s ? LOADS.linkLoads(s, geo[axle], F, Wu) : null };
+  const lateral = kind === 'corner' && rows?.length ? rows.map(w => w.ay) : null;
+  const run = sims.runs?.[kind];
+  const driven = sims.suspension?.driveAxle;
+  const takesDrive = driven === 'all' || driven === axle;
+  const times = run && takesDrive ? run.rows.map(r => r.time) : null;
+  const forces = times ? run.rows.map(r => r.force) : null;
+  const drivenLoad = driven === 'all' ? ['fl','fr','rl','rr'] : axle === 'front' ? ['fl','fr'] : ['rl','rr'];
+  return t => {
+    const at = values => lerpArr(r.t, values, t);
+    const fz = at(r.tireLoad[k]);
+    const brake = kind === 'brake' ? brakeLevel(sp, t) : 0;
+    const ay = lateral ? lerpArr(r.t, lateral, t) : 0;
+    const total = times ? lerpArr(times, forces, t) / 4.4482216152605 : 0;
+    const normal = drivenLoad.reduce((sum, k) => sum + at(r.tireLoad[k]), 0);
+    const F = [normal > 0 && total ? total * fz / normal : -fz * brake, -fz * ay, fz];
+    const s = K.solve(models[axle].S, thetaAt(models[axle].sw0, at(r.wheelTravel[k])), 0);
+    const Wu = sims.Wu[axle];
+    return { F, s, Wu, L: s ? LOADS.linkLoads(s, geo[axle], F, Wu) : null };
+  };
+}
+
+// Signed extrema at every recorded sample of the selected test, independent of the playback clock.
+// Joint/tire F is a magnitude; axial member F retains tension/compression, just like scenarioLoad.
+export function scenarioLoadRanges(kind, sims, geo, models, sp, axle) {
+  const times = sims?.scenarios?.[kind]?.t;
+  if (!times?.length) return null;
+  const sample = loadSampler(kind, sims, geo, models, sp, axle);
+  const ranges = {};
+  let solved = 0;
+  const add = (key, values) => {
+    if (!values.every(Number.isFinite)) return;
+    if (!ranges[key]) ranges[key] = values.map(value => [value, value]);
+    else values.forEach((value, i) => {
+      ranges[key][i][0] = Math.min(ranges[key][i][0], value);
+      ranges[key][i][1] = Math.max(ranges[key][i][1], value);
+    });
+  };
+  for (const t of times) {
+    const c = sample(t);
+    add('tire', [Math.hypot(...c.F), ...c.F]);
+    if (!c.L) continue;
+    solved++;
+    for (const m of c.L.members) add(m.key, [m.F, ...m.vec]);
+  }
+  return { ranges, samples: times.length, solved };
 }

@@ -21,7 +21,7 @@ const VIEWS = [
   { value: 'top', label: 'Top' }, { value: 'axis', label: 'Roll axis' },
 ];
 
-export function CarView({ cur, ra, viewControls }) {
+export function CarView({ cur, ra, viewControls, simulation = false }) {
   const geo = useStore((s) => s.geo);
   const models = useStore((s) => s.models);
   const veh = useStore((s) => s.veh);
@@ -32,7 +32,7 @@ export function CarView({ cur, ra, viewControls }) {
   const carZoom = useStore((s) => s.carZoom);
   const { setCarView, orbitCar, setTravel, setCarZoom, setRack } = useStore.getState();
   const C = usePalette();
-  const axisView = carView === 'axis';
+  const axisView = !simulation && carView === 'axis';
 
   const frame = usePlaybackFrame();
   // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
@@ -81,7 +81,7 @@ export function CarView({ cur, ra, viewControls }) {
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis.'}
     >
       <div className="geometry-toolbar">
-        <Segmented label="View" options={VIEWS} value={carView} onChange={setCarView} />
+        <Segmented label="View" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />
         {bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: new Set(bases.map((b) => b.label)).size === 1 ? `Compared: ${bases[0].label}` : 'Compared designs' }]} />}
       </div>
       <div className="viewport viewport--fill" hidden={axisView}>
@@ -95,7 +95,7 @@ export function CarView({ cur, ra, viewControls }) {
       <div className="viewport viewport--fill" hidden={!axisView}>
         <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" />
       </div>
-      <div className="travel-sliders">
+      {!simulation && <div className="travel-sliders">
         {travel('front')}
         {travel('rear')}
         <RangeField
@@ -106,7 +106,7 @@ export function CarView({ cur, ra, viewControls }) {
           onChange={(v) => setRack(v / 100)}
           output={`${fmt(rack, 2, true)} in rack`}
         />
-      </div>
+      </div>}
     </Tile>
   );
 }

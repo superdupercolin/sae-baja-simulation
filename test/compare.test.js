@@ -34,7 +34,7 @@ test('one value, one answer: the comparison agrees with the pages\' own calculat
   assert.equal(m.axle.rear.travel, wheelTravel(models.rear));
   assert.equal(m.dropG, sims.drop.nz.max);
   const c = { ...drive, ...vehicleDriveInputs(VEH_DEF) };
-  const ev = driveEvents(c, defaultCurve), perf = performance(c, defaultCurve);
+  const ev = driveEvents(c, defaultCurve, sims.suspension), perf = performance(c, defaultCurve);
   assert.equal(m.t150, ev.t150);
   assert.equal(m.top, perf.top);
   assert.equal(m.reduction, perf.box.ratio);

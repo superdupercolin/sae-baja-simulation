@@ -1,4 +1,4 @@
-// Simulations on the drivetrain page: the same four plots against time for the scenario picked in the dock
+// Powertrain response on Simulation: four plots against the shared scenario clock
 // (acceleration run or hill climb), with one crosshair and the dock's playback cursor across them.
 import { useMemo, useState } from 'react';
 import { Chart } from '../../components/charts/Chart.jsx';
@@ -6,6 +6,7 @@ import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Message, Note } from '../../components/ui/display.jsx';
 import { fmt } from '../../lib/format.js';
 import { DRIVE_SCENARIO_HINT, DRIVE_SCENARIOS, HILL_TIME } from '../../lib/driveSims.js';
+import { useStore } from '../../state/store.js';
 import { useDriveSims } from '../../state/driveSims.js';
 import { comparedSeries, DRIVE_H } from './DrivePlots.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
@@ -31,17 +32,18 @@ function distanceMarks(scenario, run) {
 }
 
 export function DriveSimulations() {
-  const scenario = useDriveSims((s) => s.scenario);
+  const scenario = useStore((s) => s.scenario);
   const inputs = useDriveSims((s) => s.inputs);
-  const { sims, c, compared } = useDrive();
-  const run = sims[scenario];
+  const { base: c, compared } = useDrive();
+  const sims = useStore(s => s.sims.runs);
+  const run = sims?.[scenario] || { error: 'Vehicle response unavailable. Check the suspension and vehicle settings.' };
   const name = DRIVE_SCENARIOS.find((s) => s.value === scenario)?.label;
   const [hoverX, setHoverX] = useState(null); // one crosshair across the four charts
   const fixedX = useMemo(() => (run.error ? undefined : [0, run.final.time]), [run]);
   const still = !run.error && run.final.time === 0; // never pulled away
   const why = run.stall && LIMIT[run.stall.limit];
-  return <Section id="drive-sims" title="Simulations" actions={compared && <Legend small items={[{ kind: 'dots', label: `Compared: ${compared.name}` }]} />}
-    hint={`The same four plots for every scenario; pick and play one in the bottom dock, which moves the cursor on all four and the CVT belt in the shaft layout. Point at a chart to read all four at that time; drag to scrub. ${name}: ${DRIVE_SCENARIO_HINT[scenario]} The model is a full-throttle run with the ideal CVT: it counts the rotating inertia of the engine and wheels, the load that accelerating and climbing move onto the driven tires, and the grip limit that load gives. It leaves out wheelspin itself, engine spool-up and belt slip. Test inputs (run duration, grade, hill length, entry speed) are in Settings (the gear in the bottom bar) under Sims; rotating inertia is under Design.`}
+  return <Section id="drive-sims" title="Speed and powertrain" actions={compared && <Legend small items={[{ kind: 'dots', label: `Compared: ${compared.name}` }]} />}
+    hint={`${name}: ${DRIVE_SCENARIO_HINT[scenario]} The drivetrain and seven-degree-of-freedom suspension advance together: suspension tire loads limit grip, and acceleration drives body pitch. Rotating inertia, road resistance and grade are included. The ideal CVT omits belt slip, engine spool-up and wheelspin dynamics. All response plots and the CVT share the playback clock. Test conditions are in Settings under Tests.`}
 >
     {run.error || still ? <Tile><Note>{run.error || `The car can't pull away${scenario === 'hill' ? ` on a ${fmt(inputs.grade, 0)}% grade` : ''}: ${why}.`}</Note></Tile> : <>
       <Bento className="drive-sim-grid">
@@ -63,9 +65,9 @@ const runSeries = (metric, run) => {
     : [{ name: metric.title, color: 'var(--front)', pts: pts(metric.key) }];
 };
 function RunChart({ metric, unit, run, scenario, c, fixedX, hoverX, onHoverX }) {
-  const t = useDriveSims((s) => s.pb.t);
+  const t = useStore((s) => s.pb.t);
   const compared = useDrive().compared;
-  const other = compared?.sims[scenario];
+  const other = compared?.sims?.[scenario];
   const plot = useMemo(() => {
     const own = runSeries(metric, run);
     const series = [...(other && !other.error ? comparedSeries(compared.name, own, runSeries(metric, other)) : []), ...own];
@@ -77,6 +79,6 @@ function RunChart({ metric, unit, run, scenario, c, fixedX, hoverX, onHoverX }) 
   }, [metric, run, scenario, c.shift, c.engagement, other, compared]);
   return <Tile span={6} className="drive-chart-tile drive-sim-chart" title={metric.title} unit={unit} hint={metric.hint}>
     <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xUnit="s" fixedX={fixedX} xFmt={xFmt}
-      cursorX={t} onScrub={useDriveSims.getState().seek} hoverX={hoverX} onHoverX={onHoverX} />
+      cursorX={t} onScrub={useStore.getState().pbSeek} hoverX={hoverX} onHoverX={onHoverX} />
   </Tile>;
 }

@@ -13,7 +13,7 @@ async function hoverFirst(page, section) {
 for (const [section, series] of [['#sec-travel', 2], ['#sec-sims', 4]]) {
   test(`${section} hover shows value chips on all four charts, clear of the plots`, async ({ page }) => {
     const errors = watchErrors(page);
-    await open(page);
+    await open(page, section === '#sec-sims' ? 'simulation' : 'suspension');
     const charts = page.locator(`${section} .chart`);
     await expect(charts).toHaveCount(4);
     await expect(page.locator('.chart__chip')).toHaveCount(0);
@@ -63,8 +63,8 @@ test('drivetrain: every chart is the shared chart, and stacked pairs share one c
   await open(page, 'drivetrain');
   // force, engine, CVT ratio, reduction sweep, four simulation plots, shaft speed + torque, diameter speed + launch
   // force, gear sizing
-  await expect(page.locator('.drive-page svg[role="img"][aria-keyshortcuts]')).toHaveCount(13);
-  await expect(page.locator('.drive-page .chart')).toHaveCount(13);
+  await expect(page.locator('.drive-page svg[role="img"][aria-keyshortcuts]')).toHaveCount(9);
+  await expect(page.locator('.drive-page .chart')).toHaveCount(9);
   for (const name of ['Shaft speed versus vehicle speed', 'Speed versus loaded rolling diameter']) {
     const svg = page.getByRole('img', { name, exact: true });
     const pair = page.locator('.drive-plots').filter({ has: svg });

@@ -5,8 +5,8 @@ import { SCENARIOS } from '../src/lib/scenarios.js';
 import { DRIVE_SCENARIOS } from '../src/lib/driveSims.js';
 import { carDiff } from '../src/lib/evaluate.js';
 
-export const PAGES = ['suspension', 'drivetrain', 'compare', 'assumptions'];
-export const SUSPENSION_SCENARIOS = SCENARIOS.map((s) => s.value);
+export const PAGES = ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions'];
+export const SUSPENSION_SCENARIOS = SCENARIOS.filter(s => !['accel', 'hill'].includes(s.value)).map((s) => s.value);
 export const DRIVE_SCENARIO_IDS = DRIVE_SCENARIOS.map((s) => s.value);
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
 
@@ -17,7 +17,7 @@ export function readView(v, store) {
   const known = (id) => id === 'current' || !!store.get(id);
   if (v.page !== undefined) { if (!PAGES.includes(v.page)) throw bad(`page must be one of ${PAGES.join(', ')}.`); out.page = v.page; }
   if (v.section !== undefined) {
-    if (typeof v.section !== 'string' || !/^(sec|drive)-[a-z-]+$/.test(v.section)) throw bad('section is a section anchor such as sec-travel, sec-geo, sec-sims, sec-loads or drive-sims.');
+    if (typeof v.section !== 'string' || !/^(sec|drive|sim)-[a-z-]+$/.test(v.section)) throw bad('section is a section anchor such as sec-travel, sec-geo, sec-sims, sec-loads or drive-sims.');
     out.section = v.section;
   }
   if (v.show !== undefined) { if (v.show !== null && !store.get(v.show)) throw bad(`show: no saved profile has the id "${v.show}".`, 404); out.show = v.show; }

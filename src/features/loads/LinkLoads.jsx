@@ -8,7 +8,7 @@ import { usePalette } from '../../hooks/useTheme.js';
 import { NAME } from '../../lib/constants.js';
 import { drawLoadsDiagram } from '../../lib/draw/loadsDiagram.js';
 import { fmt } from '../../lib/format.js';
-import { memberName, scenarioLoad } from '../../lib/sims.js';
+import { memberName, scenarioLoad, scenarioLoadRanges } from '../../lib/sims.js';
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
 
@@ -32,7 +32,7 @@ export function LinkLoads() {
 function useLoadCase() {
   const sims = useStore((s) => s.sims);
   const { axle } = useStore((s) => s.loads);
-  const scenario = useStore((s) => s.scenario);
+  const scenario = useStore((s) => s.simulationView ? s.scenario : 'static');
   const pb = useStore((s) => s.pb);
   const geo = useStore((s) => s.geo);
   const models = useStore((s) => s.models);
@@ -88,12 +88,20 @@ function LoadsDiagram() {
 function LoadsTable() {
   const c = useLoadCase();
   const { axle, hi, pin } = useStore((s) => s.loads);
-  const scenario = useStore((s) => s.scenario);
+  const scenario = useStore((s) => s.simulationView ? s.scenario : 'static');
+  const simulation = useStore(s => s.simulationView);
+  const sims = useStore(s => s.sims), geo = useStore(s => s.geo), models = useStore(s => s.models), sim = useStore(s => s.sim);
+  const extrema = useMemo(() => simulation ? scenarioLoadRanges(scenario, sims, geo, models, sim, axle) : null, [simulation, scenario, sims, geo, models, sim, axle]);
   const setLoads = useStore((s) => s.setLoads);
   const active = hi || pin;
   const L = c && c.L;
   const sg = (x) => (Math.abs(x) < 0.5 ? '0' : fmt(x, 0, true));
   const big = L ? Math.max(...L.members.map((m) => Math.abs(m.F))) : 0;
+  const value = (key, column, current, signed = true) => {
+    const range = extrema?.ranges[key]?.[column];
+    const format = signed ? sg : x => fmt(x, 0);
+    return <>{format(current)}{range && <small className="load-range" aria-label={`Minimum ${format(range[0])}, maximum ${format(range[1])} pounds`}>({format(range[0])}, {format(range[1])})</small>}</>;
+  };
   const rowProps = (key) => ({
     className: active === key ? 'is-active' : undefined,
     onPointerOver: () => setLoads({ hi: key }),
@@ -113,14 +121,14 @@ function LoadsTable() {
                 <tr {...rowProps('tire')} data-k="tire" className={['is-tire', active === 'tire' && 'is-active'].filter(Boolean).join(' ')}>
                   <td className="n"><span className="badge">T</span></td>
                   <th scope="row">Tire, from the ground</th>
-                  <td>{fmt(Math.hypot(...c.F), 0)}</td><td>{sg(c.F[0])}</td><td>{sg(c.F[1])}</td><td>{sg(c.F[2])}</td>
+                  <td>{value('tire', 0, Math.hypot(...c.F), false)}</td>{c.F.map((f, i) => <td key={i}>{value('tire', i + 1, f)}</td>)}
                 </tr>
                 {L.members.map((m, i) => (
                   <tr key={m.key} data-k={m.key} {...rowProps(m.key)}>
                     <td className="n"><span className="badge">{i + 1}</span></td>
                     <th scope="row">{memberName(axle, m.key, L)}</th>
-                    <td className={Math.abs(m.F) === big ? 'is-max' : undefined}>{m.kind === 'axial' ? sg(m.F) : fmt(m.F, 0)}</td>
-                    <td>{sg(m.vec[0])}</td><td>{sg(m.vec[1])}</td><td>{sg(m.vec[2])}</td>
+                    <td className={Math.abs(m.F) === big ? 'is-max' : undefined}>{value(m.key, 0, m.F, m.kind === 'axial')}</td>
+                    {m.vec.map((f, i) => <td key={i}>{value(m.key, i + 1, f)}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -128,6 +136,7 @@ function LoadsTable() {
           )}
         </table>
       </div>
+      {extrema && <Note className="tile__foot">Current load with (min, max) over the full selected simulation, in lb.{extrema.solved < extrema.samples ? ' Member ranges exclude positions where the linkage does not solve.' : ''}</Note>}
       <Note className="tile__foot">Fx forward, Fy outboard, Fz up. Components are the force on the frame at chassis mounts and on the upright at ball joints. For ball joints and pivots, F is the size of the load.</Note>
     </Tile>
   );

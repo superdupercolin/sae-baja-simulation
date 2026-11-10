@@ -89,7 +89,7 @@ test('sweep: one setting through its values, the rest held; a value the car can\
   assert.ok(landing[0] > landing[1] && landing[1] > landing[2], 'the higher the drop, the less landing margin');
   assert.equal(drop.points[1].values.dropg, evaluateCar(base, SIM_DEF, { metrics: ['dropg'] }).metrics[0].value, 'the 2 ft point is the default test');
   assert.match(drop.points[3].error, /H must be a number from 0.1 to 8/);
-  assert.throws(() => sweepCar(base, SIM_DEF, { path: 'tests.brake', values: [1] }), /unknown test input "brake"/);
+  assert.throws(() => sweepCar(base, SIM_DEF, { path: 'tests.nope', values: [1] }), /unknown test input "nope"/);
 });
 
 test('gears: their checks count in a car\'s status, and bigger gears show their size and mass', () => {
@@ -253,7 +253,7 @@ test('the model description: every metric says what it is and where it is calcul
   assert.equal(readTests({ H: 3 }).H, 3);
   assert.throws(() => readTests({ H: 30 }), /from 0.1 to 8/);
   assert.throws(() => readTests({ nope: 1 }), /unknown test input/);
-  assert.throws(() => readTests({ brake: 1 }), /unknown test input/, 'only inputs a result depends on');
+  assert.equal(readTests({ brake: 1, grade: 45 }).grade, 45, 'all vehicle scenarios accept their test inputs');
 });
 
 test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for an unknown id', async () => {

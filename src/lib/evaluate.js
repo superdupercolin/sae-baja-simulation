@@ -9,7 +9,8 @@
 // them with units and limits.
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, buildCar, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
-import { SCENARIOS } from './scenarios.js';
+import { DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS } from './driveSims.js';
+import { SCENARIO_INPUTS, SCENARIOS } from './scenarios.js';
 import { ASSUMPTIONS, DRIVETRAIN_ASSUMPTIONS, textParts } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
@@ -64,19 +65,20 @@ export const PARAMETERS = [
   ...DRIVE.map(([k, label, unit, limits]) => ({ path: `drive.settings.${k}`, label, unit, ...(limits ? { limits } : {}) })),
 ];
 
-// The test conditions every car runs (the suspension sims' inputs); the drivetrain's event runs are fixed.
+// Every scenario's test conditions; event comparisons still use fixed 100/150 ft runs.
 export const TESTS = [
-  ['H', 'Drop height', 'ft'], ['pitch0', 'Pitch at the drop', '°'], ['R', 'Turn radius', 'ft'], ['V', 'Speed at the end of the turn', 'mph'],
-].map(([key, label, unit]) => ({ key, label, unit, default: SIM_DEF[key], limits: SIM_LIMITS[key] }));
+  ...SCENARIO_INPUTS.flatMap(g => g.inputs.map(([key, label, unit]) => ({ key, label, unit, default: SIM_DEF[key], limits: SIM_LIMITS[key] }))),
+  ...DRIVE_SIM_INPUTS.flatMap(g => g.inputs.map(([key, label, unit]) => ({ key, label, unit, default: DRIVE_SIM_DEF[key], limits: DRIVE_SIM_LIMITS[key] }))),
+];
 
 // Test inputs from a request: the defaults, then each given value inside its limits. Throws on a bad one. Only the
 // inputs a result depends on (TESTS) may be given.
 const TEST_KEYS = TESTS.map((t) => t.key);
 export function readTests(t = {}) {
   if (t === null || typeof t !== 'object') throw new Error('tests must be an object.');
-  const out = { ...SIM_DEF };
+  const out = { ...SIM_DEF, ...DRIVE_SIM_DEF };
   for (const [k, v] of Object.entries(t)) {
-    const lim = SIM_LIMITS[k];
+    const lim = SIM_LIMITS[k] || DRIVE_SIM_LIMITS[k];
     if (!TEST_KEYS.includes(k)) throw new Error(`unknown test input "${k}" (known: ${TEST_KEYS.join(', ')}).`);
     if (!Number.isFinite(v) || v < lim[0] || v > lim[1]) throw new Error(`test input ${k} must be a number from ${lim[0]} to ${lim[1]}.`);
     out[k] = v;
@@ -216,15 +218,20 @@ export function scenarioHistory(profile, tests, kind, samples = 60) {
   const car = buildCar(profile, tests);
   if (car.error) return { error: car.error };
   if (car.sims.error) return { error: car.sims.error };
-  const r = car.sims.scenarios[kind], n = r.t.length, step = Math.max(1, Math.ceil(n / samples));
+  const r = car.sims.scenarios[kind];
+  if (!r) return { error: car.sims.runs?.[kind]?.error || 'Scenario response unavailable.' };
+  const n = r.t.length, step = Math.max(1, Math.ceil(n / samples));
+  const run = car.sims.runs?.[kind];
+  const powertrain = run && Object.fromEntries(['mph', 'feet', 'rpm', 'cvt', 'force', 'grip', 'accel'].map(k => [k, run.rows.map(row => row[k])]));
   // evenly spaced samples, plus every series' highest and lowest sample, so thinning never hides a peak
-  const series = [r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k]))];
+  const series = [...Object.values(powertrain || {}), r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k]))];
   const ext = (arr, sign) => arr.reduce((b, v, i) => (sign * v > sign * arr[b] ? i : b), 0);
   const idx = [...new Set([...Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step), n - 1, ...series.flatMap((s) => [ext(s, 1), ext(s, -1)])])].sort((a, b) => a - b);
   const pick = (arr) => idx.map((i) => +arr[i].toFixed(4));
   const wheels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, pick(v)]));
   const peak = (arr) => { const i = ext(arr, 1); return { t: +r.t[i].toFixed(4), value: +arr[i].toFixed(4) }; };
   return {
+    ...(powertrain ? { powertrain: wheels(powertrain) } : {}),
     scenario: kind, t: pick(r.t), chassisLoad: pick(r.chassisLoad), wheelTravel: wheels(r.wheelTravel), tireLoad: wheels(r.tireLoad), camber: wheels(r.camber),
     peaks: { chassisLoad: peak(r.chassisLoad), wheelTravel: Object.fromEntries(Object.entries(r.wheelTravel).map(([k, v]) => [k, peak(v)])), tireLoad: Object.fromEntries(Object.entries(r.tireLoad).map(([k, v]) => [k, peak(v)])) },
   };

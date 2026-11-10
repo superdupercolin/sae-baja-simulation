@@ -7,7 +7,7 @@ export const START = 0.3; // s of rest before the road input or the brakes begin
 // Braking deceleration (g) at time t: ramps from 0 at START to p.brake over p.brakeRise seconds, then holds.
 export const brakeLevel = (p, t) => p.brake * Math.min(1, Math.max(0, (t - START) / p.brakeRise));
 
-export function response(kind, v, ax, p, dt = 0.0005) {
+export function responseSystem(kind, v, ax, p) {
   const G = Sim.G, axes = ['front', 'front', 'rear', 'rear'];
   const yy = [p.track.front / 2, -p.track.front / 2, p.track.rear / 2, -p.track.rear / 2];
   const sm = Sim.sprung(v, p.Wu);
@@ -25,8 +25,7 @@ export function response(kind, v, ax, p, dt = 0.0005) {
     const h = p.roadHeight * (kind === 'roll' && i % 2 ? -1 : 1);
     return [h * Math.sin(Math.PI * u) ** 2, h * Math.PI / p.roadDuration * Math.sin(2 * Math.PI * u)];
   };
-  const deriv = (q, t) => {
-    const braking = kind === 'brake' ? brakeLevel(p, t) : 0;
+  const deriv = (q, t, longitudinal = kind === 'brake' ? -brakeLevel(p, t) : 0, normal = 1) => {
     const travel = [], tire = [], force = [];
     for (let i = 0; i < 4; i++) {
       const z = q[0] + x[i] * q[1] + yy[i] * q[2];
@@ -34,24 +33,35 @@ export function response(kind, v, ax, p, dt = 0.0005) {
       travel[i] = q[3 + i] - z;
       force[i] = ax[axes[i]].wheelForce(travel[i], q[10 + i] - zd).Fw;
       const [r, rd] = road(t, i);
-      tire[i] = Math.max(0, weight[i] + p.kt * (r - q[3 + i]) + ct[i] * (rd - q[10 + i]));
+      tire[i] = Math.max(0, weight[i] * normal + p.kt * (r - q[3 + i]) + ct[i] * (rd - q[10 + i]));
     }
     const sum = force.reduce((a, b) => a + b, 0);
-    const d = q.slice(7);
-    d.push(sum / mass - G,
-      (force.reduce((a, f, i) => a + x[i] * f, 0) - v.W * v.cgh * braking) / ip,
+    const d = q.slice(7, 14);
+    d.push(sum / mass - G * normal,
+      (force.reduce((a, f, i) => a + x[i] * f, 0) + v.W * v.cgh * longitudinal) / ip,
       force.reduce((a, f, i) => a + yy[i] * f, 0) / ir);
-    for (let i = 0; i < 4; i++) d.push((tire[i] - force[i]) / (wu[i] / G) - G);
-    return { d, travel, tire, nz: Math.hypot(sum / ws, braking) };
+    for (let i = 0; i < 4; i++) d.push((tire[i] - force[i]) / (wu[i] / G) - G * normal);
+    return { d, travel, tire, nz: Math.hypot(sum / ws, longitudinal) };
   };
+  return { deriv, duration };
+}
+
+// Used by both prescribed road tests and the coupled longitudinal run.
+export function rk4(q, dt, deriv, t = 0) {
+  const add = (d, h) => q.map((v, i) => v + d[i] * h);
+  const a = deriv(q, t), b = deriv(add(a, dt / 2), t + dt / 2);
+  const c = deriv(add(b, dt / 2), t + dt / 2), d = deriv(add(c, dt), t + dt);
+  return q.map((v, i) => v + dt / 6 * (a[i] + 2 * b[i] + 2 * c[i] + d[i]));
+}
+
+export function response(kind, v, ax, p, dt = 0.0005) {
+  const { deriv, duration } = responseSystem(kind, v, ax, p);
   let q = Array(14).fill(0);
   const samples = [], stride = Math.max(1, Math.round(0.01 / dt)), steps = Math.ceil(duration / dt);
-  const add = (d, h) => q.map((v, i) => v + d[i] * h);
   for (let i = 0; i <= steps; i++) {
     const t = i * dt, a = deriv(q, t);
     if (i % stride === 0 || i === steps) samples.push({ t, travel: a.travel, tire: a.tire, nz: a.nz, z: q[0], pitch: q[1], roll: q[2] });
-    const b = deriv(add(a.d, dt / 2), t + dt / 2), c = deriv(add(b.d, dt / 2), t + dt / 2), d = deriv(add(c.d, dt), t + dt);
-    q = q.map((v, j) => v + dt / 6 * (a.d[j] + 2 * b.d[j] + 2 * c.d[j] + d.d[j]));
+    q = rk4(q, dt, (q, t) => deriv(q, t).d, t);
   }
   return samples;
 }

@@ -12,7 +12,6 @@ test('each Settings tab shows its settings', async ({ page }) => {
     Design: () => d.getByLabel('Lower arm, Front pivot X'),
     Optimize: () => d.getByRole('button', { name: 'Run optimizer' }),
     Vehicle: () => d.getByLabel('Weight with driver'),
-    Sims: () => d.locator('.setting-group').first(),
   };
   for (const [tab, content] of Object.entries(tabs)) {
     await d.getByRole('group', { name: 'Setup section' }).getByRole('button', { name: tab, exact: true }).click();

@@ -6,7 +6,6 @@
 import { useCompare } from './compare.js';
 import { useDriveStore } from './drive.js';
 import { useAgent } from './agent.js';
-import { useDriveSims } from './driveSims.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
@@ -29,21 +28,18 @@ export function applyLink() {
 
 // A view change an agent pushed (server/screen.js show_on_screen): what the pages show, never the car. { page?, section?,
 // show? (a saved profile id, or null), compare?, baseline?, objective?, scenario?, play? }.
-const DRIVE_RUNS = ['accel', 'hill'];
 export function applyShow(v) {
   if (v.show !== undefined) { useOverlay.getState().show(v.show); if (v.show) useProfiles.getState().refresh(); }
   if (v.compare && v.show === undefined) { const other = v.compare.find((k) => k !== 'current'); if (other) useOverlay.getState().show(other); }
   if (v.objective !== undefined) useCompare.getState().setObjective(v.objective);
-  const at = v.section || v.page;
+  const at = v.scenario ? 'simulation' : v.section || v.page;
   if (at) location.hash = `#${at}`;
-  if (v.scenario && DRIVE_RUNS.includes(v.scenario)) {
-    const d = useDriveSims.getState();
-    d.setScenario(v.scenario);
-    // the page sets the run's length once it has worked the run out
-    if (v.play) setTimeout(() => { if (!useDriveSims.getState().pb.playing) useDriveSims.getState().togglePlay(); }, 400);
-  } else if (v.scenario) {
-    if (v.play) useStore.getState().pbStart(v.scenario, true);
-    else useStore.getState().setMotion(v.scenario);
+  if (v.scenario) {
+    useStore.getState().setMotion(v.scenario);
+    // Allow page navigation to finish before starting the shared clock.
+    if (v.play) setTimeout(() => {
+      if (useStore.getState().scenario === v.scenario) useStore.getState().pbStart(v.scenario, true);
+    }, 100);
   }
 }
 

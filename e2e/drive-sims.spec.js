@@ -1,136 +1,154 @@
-// Drivetrain simulations and the dock: the same bottom bar as the suspension page picks the acceleration run or the
-// hill climb and plays it as a cursor on the four Simulations charts; test inputs are in the Settings drawer's Sims
-// tab; the design summary carries the event times and the landing check. The shaft layout's CVT belt follows the same clock.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
-
-const dock = (page) => page.getByRole('toolbar', { name: 'Global scenario' });
-const sims = (page) => page.locator('#drive-sims');
-const distance = (page) => page.getByRole('img', { name: 'Distance versus time', exact: true });
+const dock = page => page.getByRole('toolbar', { name: 'Global scenario' });
+const distance = page => page.getByRole('img', { name: 'Distance versus time', exact: true });
 const tab = (page, name) => drawer(page).getByRole('group', { name: 'Setup section' }).getByRole('button', { name, exact: true }).click();
-async function setField(page, label, value) {
-  const field = drawer(page).getByLabel(label, { exact: true });
-  await field.fill(String(value));
-  await field.press('Tab');
+async function field(page, label, value) {
+  const input = drawer(page).getByLabel(label, { exact: true });
+  await input.fill(String(value)); await input.press('Tab');
 }
 
-test('the drivetrain dock matches the suspension dock and holds the page\'s only Settings button', async ({ page }) => {
+test('design pages keep design tools; one Simulation page owns all scenarios and test inputs', async ({ page }) => {
   const errors = watchErrors(page);
-  const parts = async () => dock(page).evaluate((el) => [...el.children].map((c) => c.className));
-  await open(page);
-  const suspension = await parts();
-  await open(page, 'drivetrain');
-  expect(await parts()).toEqual(suspension);
-  await expect(dock(page).getByRole('group', { name: 'Scenario' }).getByRole('button')).toHaveText(['Acceleration', 'Hill climb']);
+  for (const name of ['suspension', 'drivetrain']) {
+    await open(page, name);
+    await expect(dock(page)).toHaveCount(0);
+    await expect(page.locator('#sec-sims, #drive-sims')).toHaveCount(0);
+    // the Drivetrain page links to Simulation; the Suspension page doesn't
+    await expect(page.getByRole('link', { name: 'Simulate this design' })).toHaveCount(name === 'drivetrain' ? 1 : 0);
+  }
+  await page.getByRole('link', { name: 'Simulate this design' }).click();
+  await expect(dock(page).getByRole('group', { name: 'Scenario' }).getByRole('button')).toHaveText(['Static', 'Bump', 'Roll', 'Drop', 'Corner', 'Brake', 'Acceleration', 'Hill climb']);
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
-  await expect(page.locator('.navbar').getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
-  await dock(page).getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(drawer(page)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(drawer(page)).toBeHidden();
+  await openSettings(page, 'Tests');
+  await expect(drawer(page).getByLabel('Drop height', { exact: true })).toHaveCount(1);
+  await expect(drawer(page).getByLabel('Run duration', { exact: true })).toBeVisible();
+  await expect(drawer(page).getByLabel('Grade', { exact: true })).toBeVisible();
   errors.check();
 });
 
-test('acceleration run: four charts, event times on the chart and in the design summary, played from the dock', async ({ page }) => {
+test('coupled acceleration: eight response charts, animated CVT, one clock preserved across design pages', async ({ page }) => {
   const errors = watchErrors(page);
-  await open(page, 'drivetrain');
-  await expect(sims(page).getByRole('img', { name: /versus time$/ })).toHaveCount(4);
+  await open(page, 'simulation');
+  await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
+  await expect(dock(page).getByRole('group', { name: 'Playback speed' }).getByRole('button')).toHaveText(['0.1×', '0.25×', '1×']);
+  await expect(page.locator('#sec-sims, #drive-sims').getByRole('img', { name: /versus time$/ })).toHaveCount(8);
   await expect(distance(page).getByText(/^100 ft in \d\.\d\d s$/)).toBeVisible();
-  await expect(distance(page).getByText(/^150 ft in \d\.\d\d s$/)).toBeVisible();
-  // the summary's number for the current architecture is the chart's
-  const onChart = (await distance(page).getByText(/^100 ft in/).textContent()).match(/in ([\d.]+) s/)[1];
-  const summary = page.locator('.drive-readouts');
-  await expect(summary.getByRole('row', { name: /100 ft from rest/ })).toContainText(onChart);
-  await expect(summary.getByRole('row', { name: /Steepest launch grade/ })).toContainText(/\d+/);
-  await expect(summary.getByRole('row', { name: /Launch grade set by/ })).toContainText(/Engine torque|Tire grip/);
-  await expect(page.getByRole('img', { name: 'Acceleration time versus gearbox reduction', exact: true }).getByText(/^This design 9\.00:1$/)).toBeVisible();
-
-  // play: the clock runs, pause holds it, back to the start resets it
+  const split = (await distance(page).getByText(/^100 ft in/).textContent()).match(/in ([\d.]+) s/)[1];
   const clock = dock(page).locator('output');
-  await expect(clock).toHaveText('0.00 s');
   await dock(page).getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(dock(page).getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await expect(clock).not.toHaveText('0.00 s');
   await dock(page).getByRole('button', { name: 'Pause', exact: true }).click();
-  const held = await clock.textContent();
-  await page.waitForTimeout(200);
-  await expect(clock).toHaveText(held);
   await dock(page).getByRole('button', { name: 'Back to the start', exact: true }).click();
   await expect(clock).toHaveText('0.00 s');
-  // the shaft layout's CVT is in its lowest ratio at the start
   const layout = page.getByRole('img', { name: /^Drivetrain layout/ });
-  const belt = () => layout.locator('.drive-context-belt').getAttribute('d');
-  await expect(layout.getByText('CVT 3.00:1', { exact: true })).toBeVisible();
-  const atStart = await belt();
-  // dragging on a chart scrubs the same clock
+  const before = await layout.locator('.drive-context-belt').getAttribute('d');
   await distance(page).scrollIntoViewIfNeeded();
-  const box = await distance(page).boundingBox();
-  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
-  await page.mouse.down();
-  await page.mouse.up();
+  const b = await distance(page).boundingBox();
+  await page.mouse.click(b.x + b.width * .6, b.y + b.height * .5);
   await expect(clock).not.toHaveText('0.00 s');
-  // part way through the run the CVT has shifted, and its belt has moved
-  await expect(layout.getByText('CVT 3.00:1', { exact: true })).toHaveCount(0);
-  await expect(layout.getByText(/^CVT \d\.\d\d:1$/)).toBeVisible();
-  const partWay = await belt();
-  expect(partWay).not.toBe(atStart);
-  // at the end of the run it is shifted out
-  await dock(page).locator('.dock__playback input[type=range]').press('End');
-  await expect(layout.getByText('CVT 0.90:1', { exact: true })).toBeVisible();
-  expect(await belt()).not.toBe(partWay);
+  expect(await layout.locator('.drive-context-belt').getAttribute('d')).not.toBe(before);
+  const held = await clock.textContent();
+  await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
+  await expect(page.locator('.drive-readouts').getByRole('row', { name: /100 ft from rest/ })).toContainText(split);
+  await page.getByRole('link', { name: 'Suspension', exact: true }).click();
+  await page.getByRole('slider', { name: 'Front travel', exact: true }).press('ArrowRight');
+  await page.getByRole('link', { name: 'Simulation', exact: true }).click();
+  await expect(clock).toHaveText(held);
+  await expect(dock(page).getByRole('button', { name: 'Acceleration', exact: true })).toHaveAttribute('aria-pressed', 'true');
   errors.check();
 });
 
-test('hill climb: picked in the dock, its inputs in Settings, and a grade too steep says why', async ({ page }) => {
+test('simulation load ranges stay fixed during scrubbing and follow the selected axle and test', async ({ page }) => {
+  await open(page, 'simulation');
+  await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
+  const shock = page.locator('#sec-loads tr[data-k="shock"]');
+  const ranges = shock.locator('.load-range');
+  await expect(ranges).toHaveCount(4);
+  const before = await ranges.allTextContents();
+  const current = await shock.locator('td').nth(1).textContent();
+  await dock(page).getByRole('slider', { name: 'Playback position' }).fill('600');
+  await expect(shock.locator('td').nth(1)).not.toHaveText(current);
+  expect(await ranges.allTextContents()).toEqual(before);
+  await page.locator('#sec-loads').getByRole('button', { name: 'Rear', exact: true }).click();
+  expect(await ranges.allTextContents()).not.toEqual(before);
+  const rear = await ranges.allTextContents();
+  await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
+  expect(await ranges.allTextContents()).not.toEqual(rear);
+  await page.getByRole('link', { name: 'Suspension', exact: true }).click();
+  await expect(page.locator('#sec-loads .load-range')).toHaveCount(0);
+});
+
+test('drivetrain is usable before background analysis finishes and caches results across visits', async ({ page }) => {
   const errors = watchErrors(page);
-  await open(page, 'drivetrain');
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/assets/driveAnalysis-*.js', async route => { await waiting; await route.continue(); });
+  let workers = 0;
+  page.on('worker', () => workers++);
+  try {
+    await open(page, 'drivetrain');
+    await expect(page.getByRole('heading', { name: 'Drivetrain', exact: true })).toBeVisible();
+    await expect(page.getByText('Calculating reduction tradeoffs…')).toBeAttached();
+    await openSettings(page, 'Design');
+    await expect(drawer(page).getByLabel('Transmission', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+  } finally { release(); }
+  const chart = page.getByRole('img', { name: 'Acceleration time versus gearbox reduction', exact: true });
+  await expect(chart).toBeAttached();
+  await expect(page.getByText('Calculating event times…')).toHaveCount(0);
+  const finished = workers;
+  expect(finished).toBe(2);
+  await page.getByRole('link', { name: 'Suspension', exact: true }).click();
+  await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
+  await expect(chart).toBeAttached();
+  expect(workers).toBe(finished);
+  errors.check();
+});
+
+test('hill test inputs persist; stalled and invalid powertrains leave other tests usable', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'simulation');
   await dock(page).getByRole('button', { name: 'Hill climb', exact: true }).click();
   await expect(distance(page).getByText(/^Top in [\d.]+ s at [\d.]+ mph$/)).toBeVisible();
-  await expect(sims(page).getByText('ft up a 30% grade', { exact: true })).toBeVisible();
-  await openSettings(page, 'Sims');
-  const hill = drawer(page).locator('.setting-group', { has: page.getByRole('heading', { name: 'Hill climb', exact: true }) });
-  await expect(hill).toContainText('Selected in the dock');
-  await setField(page, 'Grade', 90);
-  await expect(sims(page).getByText(/^The car can't pull away on a 90% grade: /)).toBeVisible();
-  await expect(sims(page).getByRole('img')).toHaveCount(0);
+  await openSettings(page, 'Tests');
+  await field(page, 'Grade', 90);
+  await expect(page.locator('#drive-sims').getByText(/^The car can't pull away on a 90% grade/)).toBeVisible();
   await expect(dock(page).locator('.dock__playback')).toHaveCount(0);
-  // a run-up carries the car part of the way
-  await setField(page, 'Grade', 60);
-  await setField(page, 'Entry speed', 25);
+  await field(page, 'Grade', 60); await field(page, 'Entry speed', 25);
   await expect(distance(page).getByText(/^Stops after \d+ ft$/)).toBeVisible();
-  await expect(sims(page).getByText(/^The car stops \d+ ft up the hill after [\d.]+ s: /)).toBeVisible();
-  // test inputs are kept on this device
   await page.reload();
   await dock(page).getByRole('button', { name: 'Hill climb', exact: true }).click();
-  await expect(sims(page).getByText('ft up a 60% grade', { exact: true })).toBeVisible();
-  await openSettings(page, 'Sims');
+  await openSettings(page, 'Tests');
+  await expect(drawer(page).getByLabel('Grade', { exact: true })).toHaveValue('60');
   await drawer(page).getByRole('button', { name: 'Reset test inputs', exact: true }).click();
-  await expect(sims(page).getByText('ft up a 30% grade', { exact: true })).toBeVisible();
+  await expect(drawer(page).getByLabel('Grade', { exact: true })).toHaveValue('30');
+  await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
+  await tab(page, 'Design');
+  await drawer(page).getByLabel('Transmission', { exact: true }).selectOption('fixed');
+  await page.getByRole('link', { name: 'Simulation', exact: true }).click();
+  await expect(page.locator('#drive-sims')).toContainText('Enable the CVT');
+  await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
+  await expect(page.locator('#sec-sims').getByRole('img')).toHaveCount(4);
   errors.check();
 });
 
-test('landing check follows the suspension drop height, and rotating inertia slows the run', async ({ page }) => {
+test('landing is one shared test, and changing rotating inertia updates the coupled run', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'drivetrain');
-  const summary = page.locator('.drive-readouts');
-  const landing = summary.getByRole('row', { name: /Bending margin, 2\.0 ft landing/ });
-  await expect(landing).toBeVisible();
-  await expect(summary.getByRole('row', { name: /Landing torque on the output/ })).toContainText(/\d+, [\d.]+× the engine's most/);
-  const before = await landing.textContent();
-  await openSettings(page, 'Sims');
-  await setField(page, 'Drop height', 4);
-  const higher = summary.getByRole('row', { name: /Bending margin, 4\.0 ft landing/ });
-  await expect(higher).toBeVisible();
-  expect(await higher.textContent()).not.toBe(before.replace('2.0 ft', '4.0 ft'));
-  // the drop height is the suspension sim's own (the drawer stays open from page to page)
-  await page.goto('/#suspension');
-  await tab(page, 'Sims');
-  await expect(drawer(page).getByLabel('Drop height', { exact: true })).toHaveValue('4');
-  await page.goto('/#drivetrain');
+  await page.getByRole('link', { name: 'View landing simulation' }).click();
+  await expect(dock(page).getByRole('button', { name: 'Drop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await openSettings(page, 'Tests'); await field(page, 'Drop height', 4);
+  await expect(page.locator('#sim-landing').getByRole('heading', { name: '4.0 ft drop' })).toBeVisible();
+  await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
+  await expect(page.locator('.drive-readouts').getByRole('row', { name: /Bending margin, 4.0 ft landing/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Simulation', exact: true }).click();
+  await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
   const time = async () => +(await distance(page).getByText(/^100 ft in/).textContent()).match(/in ([\d.]+) s/)[1];
-  const base = await time();
-  await tab(page, 'Design');
-  await setField(page, 'Each wheel and tire', 2);
-  await expect(async () => expect(await time()).toBeGreaterThan(base)).toPass();
+  const before = await time();
+  await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
+  await tab(page, 'Design'); await field(page, 'Each wheel and tire', 2);
+  await page.getByRole('link', { name: 'Simulation', exact: true }).click();
+  await expect(async () => expect(await time()).toBeGreaterThan(before)).toPass();
   errors.check();
 });

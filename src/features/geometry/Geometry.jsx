@@ -4,11 +4,9 @@
 // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo design edits.
 import { useEffect } from 'react';
 import { Bento, Section } from '../../components/layout/Bento.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { useCurrents } from '../../hooks/useSuspension.js';
 import { useStore } from '../../state/store.js';
-import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { Readouts } from '../car/Readouts.jsx';
 import { WholeCar } from '../car/WholeCar.jsx';
 import { DesignView } from './DesignView.jsx';
@@ -16,7 +14,6 @@ import { AXLES } from './DesignPanel.jsx';
 
 const VIEWS = [{ value: 'car', label: 'Whole car' }, { value: '2d', label: '2D' }];
 
-const openOptimizer = () => { const s = useSettingsDrawer.getState(); s.setSection('optimize'); s.setOpen(true); };
 
 const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
@@ -54,10 +51,9 @@ export function Geometry() {
     <Section
       id="sec-geo"
       title="Geometry"
-      actions={<Button size="sm" aria-controls="vehicle-setup-drawer" onClick={openOptimizer}>Optimize</Button>}
       hint={view === 'car'
-        ? 'Both suspensions on one chassis, with the roll axis and CG. Move each axle with its slider, or use the bar at the bottom of the page to play bump, roll, the drop or the turn. Vehicle weight and CG are in Settings (the gear in the bottom bar). Switch to 2D to edit the front or rear suspension.'
-        : 'Front and rear are separate designs; pick one to edit. Drag points in the drawing, or open Settings (the gear in the bottom bar) to type hardpoints and set the shock and wheel; the drawer opens beside the drawing. Undo and redo cover every design change (Cmd or Ctrl+Z, Shift for redo). Saved designs and files are in the Designs menu in Settings. Optimize searches for hardpoints that meet your targets.'}
+        ? 'Both suspensions on one chassis, with the roll axis and CG. Move each axle with its slider to inspect travel. Run vehicle tests on Simulation. Vehicle weight and CG are in Settings (the gear in the navigation bar). Switch to 2D to edit the front or rear suspension.'
+        : 'Front and rear are separate designs; pick one to edit. Drag points in the drawing, or open Settings (the gear in the navigation bar) to type hardpoints and set the shock and wheel; the drawer opens beside the drawing. Undo and redo cover every design change (Cmd or Ctrl+Z, Shift for redo). Saved designs and files are in the Designs menu in Settings. The Optimize tab in Settings searches for hardpoints that meet your targets.'}
     >
       {view === 'car' ? <WholeCar viewControls={viewControls} /> : <SuspensionEditor
         ax={ax}
