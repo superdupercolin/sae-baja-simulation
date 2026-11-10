@@ -1,7 +1,9 @@
 // Everything under /api: health, the team's profiles, design studies (evaluate, compare, sweep, size gears), the live event
 // stream and the car on screen, and a JSON 404 for the rest. Takes the profiles store (server/db.js openProfiles) or
 // a live one (server/live.js asLive), shared with /mcp.
-//   GET /events   server-sent events: `profiles` / `objectives` after any change to them (open pages refresh)
+//   GET /events   server-sent events: `profiles` / `objectives` after any change to them (open pages refresh), `show`
+//                 (a view change an agent pushed: state/live applyShow), `request` (a load request was made or decided)
+//   GET /requests, POST /requests/:id { decision: loaded | dismissed }   agents' load requests and the user's answer
 //   /objectives   the team's objectives (server/objectives.js)
 //   GET /current  the car on screen in the browser that last sent it ({ profile, at }) | 404
 //   PUT /current  { profile, opt? }: what the browser shows now and its Optimize tab settings (state/live), so agents
@@ -27,12 +29,24 @@ export function apiRouter(store) {
     res.write('retry: 3000\n\n');
     const send = () => res.write('event: profiles\ndata: {}\n\n');
     const sendObj = () => res.write('event: objectives\ndata: {}\n\n');
+    const sendShow = (view) => res.write(`event: show\ndata: ${JSON.stringify(view)}\n\n`);
+    const sendReq = () => res.write('event: request\ndata: {}\n\n');
     const end = () => res.end();
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     live.events.on('profiles', send);
     live.events.on('objectives', sendObj);
+    live.events.on('show', sendShow);
+    live.events.on('request', sendReq);
     live.events.once('shutdown', end);
-    req.on('close', () => { clearInterval(ping); live.events.off('profiles', send); live.events.off('objectives', sendObj); live.events.off('shutdown', end); });
+    req.on('close', () => { clearInterval(ping); live.events.off('profiles', send); live.events.off('objectives', sendObj); live.events.off('show', sendShow); live.events.off('request', sendReq); live.events.off('shutdown', end); });
+  });
+  api.get('/requests', (req, res) => res.json(live.requests()));
+  api.post('/requests/:id', express.json(), (req, res) => {
+    const d = req.body && req.body.decision;
+    if (d !== 'loaded' && d !== 'dismissed') return res.status(400).json({ error: 'decision must be loaded or dismissed.' });
+    const r = live.decide(req.params.id, d);
+    if (!r) return res.status(404).json({ error: 'No such request.' });
+    return r.error ? res.status(409).json(r) : res.json(r);
   });
   api.get('/current', (req, res) => { const c = live.current(); return c ? res.json(c) : res.status(404).json({ error: 'No browser has sent the car on screen yet.' }); });
   api.put('/current', express.json({ limit: '512kb' }), (req, res) => {

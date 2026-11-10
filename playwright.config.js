@@ -19,9 +19,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', testIgnore: /screen\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'wide', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1900, height: 1100 } } },
     { name: 'phone', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // an agent's view changes and load requests reach every open page, so this spec runs alone, after the others
+    { name: 'screen', testMatch: /screen\.spec\.js/, dependencies: ['desktop', 'wide', 'phone'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
     // a fresh profiles database each run (specs run in parallel against it, so they use their own names)

@@ -1,8 +1,9 @@
 // /mcp: the design study tools for agents (Claude Code, Codex, any MCP client) over MCP's Streamable HTTP transport.
 // The tools are thin wrappers on server/study.js studyHandlers and the profiles store, so an agent gets the pages' own
 // numbers. Stateless: each POST is one JSON-RPC exchange with a fresh server, so nothing is kept between calls.
-// Every tool reads, except propose_car, which saves a new profile marked as an agent's proposal (never changes or
-// deletes one); the open pages list it at once (server/live events).
+// Every tool reads, except propose_car (saves a new profile marked as an agent's proposal, never changes or deletes one),
+// save_objective, show_on_screen (changes what the open pages show, never the car) and load_car (asks the user to load a
+// car; only their click does). The open pages hear about all of it at once (server/live events).
 // Local only: the Host must be this machine and a browser's Origin must be too, so a web page can't drive it
 // (DNS rebinding).
 import express from 'express';
@@ -15,6 +16,7 @@ import { SIZING_LIMITS } from '../src/lib/gearSizing.js';
 import { uniqueProfileName } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 import { sizingHandler } from './sizing.js';
+import { loadRequest, PAGES, readView } from './screen.js';
 import { studyHandlers } from './study.js';
 
 // How to work with the tools; MCP clients show this to the model when it connects.
@@ -26,6 +28,7 @@ How to work:
 - Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
+- show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); load_car asks them to load a design, which only their click does; check_request says what they chose.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
@@ -72,7 +75,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // One MCP server with the tools, on the profiles store (or a live one, server/live). origin: the app's address, for
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
-  const store = asLive(x).store, size = sizingHandler(x, h);
+  const live = asLive(x), store = live.store, size = sizingHandler(x, h);
   const server = new McpServer({ name: 'baja-design', version: '1.2.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
@@ -197,6 +200,44 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     },
     annotations: READ,
   }, (args) => run(() => size(args)));
+  server.registerTool('show_on_screen', {
+    title: 'Show something on the user\'s screen',
+    description: 'Changes what the user\'s open pages show, at once: open a page or section, show a saved car dashed and dotted beside theirs (show; null stops), set the Compare page\'s cars, baseline and objective, or pick and play a simulation scenario. It never changes their car or any saved data. Returns how many open pages got it; 0 means the app isn\'t open. Use it to point the user at what you\'re talking about.',
+    inputSchema: {
+      page: z.enum(PAGES).optional(),
+      section: z.string().optional().describe('A section anchor: sec-travel, sec-geo, sec-sims, sec-loads (suspension) or drive-sims and the other drive-* sections'),
+      show: z.string().nullable().optional().describe('A saved profile id to draw beside the user\'s car on the pages, or null to stop'),
+      compare: z.array(z.string()).optional().describe('The Compare page\'s cars: "current" and saved profile ids (1 to 6)'),
+      baseline: z.string().optional().describe('The Compare column differences are taken from'),
+      objective: z.string().nullable().optional().describe('The team objective the Compare page scores against, or null'),
+      scenario: z.string().optional().describe('A suspension scenario (static, heave, roll, drop, corner, brake) or drivetrain run (accel, hill)'),
+      play: z.boolean().optional().describe('Play the scenario'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, (v) => run(() => {
+    const view = readView(v, store);
+    const pages = live.show(view);
+    return { pages, view, ...(pages ? {} : { note: 'No page is open, so nothing changed. Ask the user to open the app.' }) };
+  }));
+  server.registerTool('load_car', {
+    title: 'Ask the user to load a car',
+    description: 'Asks the user to load a saved car (usually your proposal) in place of the one on their screen. Their open pages show a banner with the name, your note and exactly what would change; nothing changes unless they click Load, and they can put the previous setup back. Returns the request id and the change summary; check_request tells you what they decided. Save the design first with propose_car.',
+    inputSchema: { id: z.string().describe('The saved profile to load'), note: z.string().max(2000).optional().describe('Why, for the banner (defaults to the profile\'s note)') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ id, note }) => run(() => {
+    const r = loadRequest(live, id, note);
+    return { requestId: r.id, status: r.status, pages: live.pages(), summary: r.summary, next: 'Tell the user to look at their screen; call check_request to see whether they loaded it.' };
+  }));
+  server.registerTool('check_request', {
+    title: 'Check a load request',
+    description: 'Whether the user loaded or dismissed a load_car request (pending until they answer).',
+    inputSchema: { id: z.string() },
+    annotations: READ,
+  }, ({ id }) => run(() => {
+    const r = live.request(id);
+    if (!r) throw Object.assign(new Error('No such request (requests last until the server restarts).'), { expose: true, status: 404 });
+    return { id: r.id, name: r.name, status: r.status, at: new Date(r.at).toISOString(), ...(r.decidedAt ? { decided: new Date(r.decidedAt).toISOString() } : {}) };
+  }));
   server.registerTool('propose_car', {
     title: 'Propose a car',
     description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare page at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
