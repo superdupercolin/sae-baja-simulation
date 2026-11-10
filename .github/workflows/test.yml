@@ -1,5 +1,6 @@
-# Runs every test on pull requests and on pushes to main. To block merging until it passes, add a branch rule in
-# GitHub (Settings > Rules or Branches) that requires the "test" check (enforced on private repos on paid plans only).
+# Runs every test on pull requests and on pushes to main, and again on Windows for pull requests. To block merging until
+# they pass, add a branch rule in GitHub (Settings > Rules or Branches) that requires the "test" and "windows" checks
+# (enforced on private repos on paid plans only).
 name: test
 on:
   pull_request:
@@ -27,6 +28,32 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-results
+          path: test-results/
+          retention-days: 7
+  windows:
+    # the same tests on Windows (cmd.exe and PowerShell, CRLF-minded Git), on pull requests only: Windows minutes count
+    # double on private repos, and main only changes through pull requests
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Unit and integration tests
+        run: npm test
+      - name: Install Chromium for Playwright
+        run: npx playwright install chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results-windows
           path: test-results/
           retention-days: 7
   docker:
