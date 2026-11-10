@@ -1,13 +1,15 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, NAME, SHOCKS } from './constants.js';
-import { checkDrop, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
+import { BENDING_MIN, checkBending, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck } from './driveSims.js';
 import { buildModel, bumpClearance, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
 import { runSims, scenarioLoad } from './sims.js';
 import { vehicleDriveInputs } from './vehicle.js';
+
+const STEEL = 7850; // kg/m³
 
 // Everything the table shows for one profile (lib/profiles format), or { error } if a design doesn't assemble.
 // sim: the suspension sims' test inputs (store `sim`). Numbers are null where a result doesn't exist.
@@ -43,6 +45,8 @@ export function profileMetrics(profile, sim) {
   const perf = performance(c, profile.drive.curve);
   const events = driveEvents(c, profile.drive.curve);
   const landing = ok ? landingCheck(c, perf.box, sims.drop, veh.driveAxle) : null;
+  const gears = perf.box.gears, bending = Math.min(...gears.map((g) => g.safety));
+  const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;
 
   return {
     veh, axle,
@@ -56,8 +60,13 @@ export function profileMetrics(profile, sim) {
     top: perf.top,
     launch: c.cvt && perf.launch.valid ? perf.launch.force : null,
     t100: events.t100, t150: events.t150, steepest: events.steepest,
-    landingMargin: landing ? Math.min(...landing.stages.map((s) => s.safety)) : null,
-    bending: Math.min(...perf.box.gears.map((g) => g.safety)),
+    landingMargin, bending,
+    bendingCheck: checkBending(bending), landingCheck: checkLanding(landingMargin),
+    // packaging and weight: the largest gear, the shafts' span (collinear shafts, as Size gears assumes) and the
+    // gears as solid steel discs of their outside diameter (an upper bound, for comparing designs)
+    gearDia: Math.max(...gears.flatMap((g) => [g.outerP, g.outerG])),
+    gearSpan: gears.reduce((s, g) => s + g.center, 0),
+    gearMass: gears.reduce((s, g) => s + STEEL * Math.PI / 4 * (g.outerP ** 2 + g.outerG ** 2) * g.face * 1e-9, 0),
   };
 }
 
@@ -102,6 +111,9 @@ export const COMPARE_GROUPS = [
     { id: 't150', label: 'Time to 150 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t150, about: 'As the 100 ft time, to 150 ft.', source: 'engine/drivetrain acceleration' },
     { id: 'steepest', label: 'Steepest grade from rest', unit: '%', dec: 0, better: 'higher', get: (m) => m.steepest?.grade ?? null, about: 'Steepest grade the car pulls away on from rest (engine or grip limited).', source: 'engine/drivetrain steepestGrade' },
     { id: 'bending', label: 'Gear bending margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.bending, about: 'Smallest Lewis bending margin of any gear (allowable / factored stress) at peak engine torque in the lowest ratio.', source: 'engine/drivetrain gearbox' },
+    { id: 'gearsize', label: 'Largest gear, outside diameter', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearDia, about: 'The biggest outside diameter of any gear: packaging (Size gears defaults to a 250 mm limit).', source: 'engine/drivetrain gearbox' },
+    { id: 'gearspan', label: 'Shaft span', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearSpan, about: 'Input to output shaft, the sum of the stages\' center distances with the shafts in line (Size gears defaults to a 350 mm limit).', source: 'engine/drivetrain gearbox' },
+    { id: 'gearmass', label: 'Gear mass, solid discs', unit: 'kg', dec: 1, better: 'lower', get: (m) => m.gearMass, about: 'Every gear as a solid steel disc of its outside diameter and face width: an upper bound for comparing designs, not a part weight.', source: 'lib/compare profileMetrics' },
     { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin, about: 'Smallest gear margin when the drop\'s peak tire load back-drives the gears at the grip limit.', source: 'lib/driveSims landingCheck' },
   ] },
   { title: 'Checks', rows: [
@@ -111,11 +123,13 @@ export const COMPARE_GROUPS = [
     ...checkRow('steer', 'Bump steer', 'steer', '°', (v, f) => `${f(v, 2)}°`, `Toe swing from droop to bump; passes under ${STEER_OK}°, fails from ${STEER_FAIL}°.`),
     ...checkRow('droplimit', 'Drop bottom-out', 'drop', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), 'Peak stroke used in the drop; warns over 90%, fails if the shock bottoms out.'),
     ...checkRow('liftcheck', 'Cornering', 'lift', '', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift'), 'Fails if this axle\'s inside wheel lifts in the test turn.'),
+    { id: 'gearcheck', label: 'Gear bending', unit: '×', check: (m) => m.bendingCheck, show: (v, f) => `${f(v, 2)}×`, about: `Smallest gear bending margin at the engine's peak torque; fails under ${BENDING_MIN}×.`, source: 'lib/checks checkBending' },
+    { id: 'landingcheck', label: 'Gear landing shock', unit: '×', check: (m) => m.landingCheck, show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `Smallest gear margin under the drop's landing shock; warns under ${BENDING_MIN}×.`, source: 'lib/checks checkLanding' },
   ] },
 ];
 
-// The worst check state of one profile, for its column header.
-export const overallState = (m) => worst(...AXES.flatMap((ax) => ['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1])));
+// The worst check state of one profile (suspension and gear checks), for its column header.
+export const overallState = (m) => worst(...AXES.flatMap((ax) => ['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1]);
 
 // The best columns of a row, compared as shown (rounded to `dec` places), so ties are all marked and a difference
 // too small to show marks nothing. Empty when the row has no better direction, fewer than two numbers, or every

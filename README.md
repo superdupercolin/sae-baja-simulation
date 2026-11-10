@@ -18,6 +18,7 @@ Everything is computed in the browser. There is no account and no database.
 - [Testing](#testing)
 - [Contributing](#contributing)
 - [Deployment and data](#deployment-and-data)
+- [Working with an AI agent](#working-with-an-ai-agent)
 - [Further reading](#further-reading)
 
 ## Quick start
@@ -225,6 +226,33 @@ Two people saving the same profile can't overwrite each other; the second is tol
 Designs, vehicle settings, simulation settings and saved axle designs are stored in the browser's `localStorage` (keys
 prefixed `baja-`) and never leave the device. Designs and profiles export and import as JSON files, and hardpoints and
 travel sweeps export as CSV. The page loads its fonts from Google Fonts; it makes no other outside request.
+
+## Working with an AI agent
+
+The server offers design study tools over [MCP](https://modelcontextprotocol.io) at `/mcp`, so an agent such as
+Claude Code or Codex can reason about trade-offs with the same models the pages use, instead of its own equations.
+
+| Tool | What it does |
+| --- | --- |
+| `describe_model` | Every setting a change can name (path, unit, limits), the test inputs, and every metric: what it means, which way is better, where it is calculated |
+| `list_profiles`, `get_profile` | The team's saved profiles |
+| `evaluate_car` | One car, optionally changed (`{ path, value }` or `{ path, by }`), through the geometry, sims, drivetrain runs and checks |
+| `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
+| `sweep_setting` | One setting through up to 25 values, everything else held, with the metrics you ask for |
+
+The tools only read: they never change a saved profile or what's on screen. The same studies are plain HTTP too:
+`GET /api/study/model`, `POST /api/study/evaluate`, `/compare`, `/sweep` (see `server/study.js`).
+
+With the server running (`npm run dev`), Claude Code in this folder picks up `.mcp.json` and asks once to connect.
+Elsewhere, `claude mcp add --transport http baja http://127.0.0.1:3000/mcp`. For Codex, add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.baja]
+url = "http://127.0.0.1:3000/mcp"
+```
+
+Use the port the server runs on (Docker compose: `PORT`, default 3000). `/mcp` answers requests from this machine
+only, and refuses browser requests from other sites.
 
 ## Further reading
 

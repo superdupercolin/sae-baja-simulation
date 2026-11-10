@@ -54,13 +54,15 @@ export const TESTS = [
   ['H', 'Drop height', 'ft'], ['pitch0', 'Pitch at the drop', '°'], ['R', 'Turn radius', 'ft'], ['V', 'Speed at the end of the turn', 'mph'],
 ].map(([key, label, unit]) => ({ key, label, unit, default: SIM_DEF[key], limits: SIM_LIMITS[key] }));
 
-// Test inputs from a request: the defaults, then each given value inside its limits. Throws on a bad one.
+// Test inputs from a request: the defaults, then each given value inside its limits. Throws on a bad one. Only the
+// inputs a result depends on (TESTS) may be given.
+const TEST_KEYS = TESTS.map((t) => t.key);
 export function readTests(t = {}) {
   if (t === null || typeof t !== 'object') throw new Error('tests must be an object.');
   const out = { ...SIM_DEF };
   for (const [k, v] of Object.entries(t)) {
     const lim = SIM_LIMITS[k];
-    if (!lim) throw new Error(`unknown test input "${k}" (known: ${Object.keys(SIM_LIMITS).join(', ')}).`);
+    if (!TEST_KEYS.includes(k)) throw new Error(`unknown test input "${k}" (known: ${TEST_KEYS.join(', ')}).`);
     if (!Number.isFinite(v) || v < lim[0] || v > lim[1]) throw new Error(`test input ${k} must be a number from ${lim[0]} to ${lim[1]}.`);
     out[k] = v;
   }
@@ -87,7 +89,8 @@ function locate(obj, path) {
 }
 export const valueAt = (obj, path) => { const at = locate(obj, path); return at ? at.o[at.key] : undefined; };
 const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i])) : typeof a === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
-const noSetting = (path) => `there is no setting "${path}". GET /api/study/model lists them.`;
+const LISTS = 'describe_model (GET /api/study/model) lists them';
+const noSetting = (path) => `there is no setting "${path}"; ${LISTS}.`;
 const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
 
 // A copy of a profile with the changes made, read back the way a saved profile is. Throws, naming the change, when a
@@ -141,7 +144,7 @@ const pick = (ids) => {
   if (!Array.isArray(ids)) throw new Error('metrics must be a list of metric ids.');
   return ids.map((id) => {
     const r = ROWS.find((x) => x.id === id);
-    if (!r) throw new Error(`unknown metric "${id}". GET /api/study/model lists them.`);
+    if (!r) throw new Error(`unknown metric "${id}"; ${LISTS}.`);
     return r;
   });
 };
@@ -203,16 +206,26 @@ export function sweepValues({ values, from, to, steps }) {
   return v;
 }
 
-// One setting moved through values, everything else held: { path, mode ('value' | 'by'), points: [{ x, status,
-// error?, values: { metricId: value } }], metrics: [{ id, label, unit, better }] }. by: the values are added to the
-// car's own setting instead of replacing it. A value the car can't take gives that point an error, not the sweep.
+// One setting or test input moved through values, everything else held: { path, mode ('value' | 'by'), points:
+// [{ x, status, error?, values: { metricId: value } }], metrics: [{ id, label, unit, better }] }. path is a setting
+// of the car, or tests.<key> for a test input (tests.H: the drop height). by: the values are added to the car's own
+// setting (or the test's) instead of replacing it. A value that can't be taken gives that point an error, not the sweep.
 export function sweepCar(profile, tests, { path, by = false, metrics, run = direct, ...range }) {
   const rs = pick(metrics), xs = sweepValues(range);
-  if (valueAt(profile, path) === undefined) throw new Error(noSetting(path));
+  const test = typeof path === 'string' && path.startsWith('tests.') ? path.slice(6) : null;
+  if (test !== null ? !TEST_KEYS.includes(test) : valueAt(profile, path) === undefined) {
+    throw new Error(test !== null ? `unknown test input "${test}" (known: ${TEST_KEYS.join(', ')}).` : noSetting(path));
+  }
   const points = xs.map((x) => {
-    let p;
-    try { p = applyChanges(profile, [by ? { path, by: x } : { path, value: x }]); } catch (e) { return { x, status: 'crit', error: e.message, values: {} }; }
-    const m = run(p, tests);
+    let p = profile, t = tests;
+    try {
+      if (test !== null) {
+        const v = by ? tests[test] + x : x, [lo, hi] = SIM_LIMITS[test];
+        if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`test input ${test} must be a number from ${lo} to ${hi} (asked for ${+Number(v).toFixed(4)}).`);
+        t = { ...tests, [test]: v };
+      } else p = applyChanges(profile, [by ? { path, by: x } : { path, value: x }]);
+    } catch (e) { return { x, status: 'crit', error: e.message, values: {} }; }
+    const m = run(p, t);
     if (m.error) return { x, status: 'crit', error: m.error, values: {} };
     return { x, status: overallState(m), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
   });
@@ -225,7 +238,7 @@ export function describeModel() {
     units: 'Inches, pounds, degrees unless a unit says otherwise. Drivetrain forces in N, gear sizes in mm.',
     axes: 'X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.',
     signs: 'Camber negative = top in; toe positive = toe-in; wheel travel positive = bump; shock force positive = compression.',
-    changes: 'A change is { path, value } or { path, by } (added to a number). A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is.',
+    changes: 'A change is { path, value } or { path, by } (added to a number). A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. A sweep can also move a test input: path tests.H, tests.R and so on.',
     cars: 'A car is "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
     parameters: PARAMETERS,
     tests: TESTS,

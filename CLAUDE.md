@@ -68,13 +68,15 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         it is calculated (`source`), which /api/study/model hands to agents
   evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
                         path, { path, value } or { path, by }, checked against limits and read back), evaluateCar,
-                        compareCars, sweepCar (one setting through up to 25 values), PARAMETERS / TESTS / describeModel
+                        compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
+                        PARAMETERS / TESTS / describeModel
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
-  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift), shared by
+  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; gear bending and
+                        landing shock, checkBending / checkLanding, which Compare and studies count in a car's status), shared by
                         Readouts (width, sag, travel limit) and the optimizer's before / after table
   sims.js               runSims -> { ax, drop, corner, scenarios } or { error }; scenarioLoad (the one link-load path:
                         the loads at a moment of a scenario); playback range and frames for the 3D view
@@ -147,6 +149,7 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
                         study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
+                        mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
@@ -164,6 +167,9 @@ server.js               Express 5 (ESM). Dev: Vite as middleware on the same por
 server/api.js           /api: GET /health, /profiles, /study, JSON 404 and error handler
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
                         saved profile's id or a profile; `changes` edit it first. studyHandlers is shared with MCP
+server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
+                        get_profile, evaluate_car, compare_cars, sweep_setting on studyHandlers; INSTRUCTIONS tell the
+                        model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
 server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON

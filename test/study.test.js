@@ -70,6 +70,28 @@ test('sweep: one setting through its values, the rest held; a value the car can\
   assert.equal(by.points[1].values.weight, 600);
   assert.throws(() => sweepCar(base, SIM_DEF, { path: 'vehicle.weight', from: 1, to: 2, steps: 99 }), /at most 25/);
   assert.throws(() => sweepCar(base, SIM_DEF, { path: 'vehicle.nope', values: [1] }), /no setting/);
+  // a test input: a higher drop lands harder on the gears
+  const drop = sweepCar(base, SIM_DEF, { path: 'tests.H', values: [1, 2, 3, 9], metrics: ['landing', 'dropg'] });
+  const landing = drop.points.slice(0, 3).map((p) => p.values.landing);
+  assert.ok(landing[0] > landing[1] && landing[1] > landing[2], 'the higher the drop, the less landing margin');
+  assert.equal(drop.points[1].values.dropg, evaluateCar(base, SIM_DEF, { metrics: ['dropg'] }).metrics[0].value, 'the 2 ft point is the default test');
+  assert.match(drop.points[3].error, /H must be a number from 0.1 to 8/);
+  assert.throws(() => sweepCar(base, SIM_DEF, { path: 'tests.brake', values: [1] }), /unknown test input "brake"/);
+});
+
+test('gears: their checks count in a car\'s status, and bigger gears show their size and mass', () => {
+  const e = evaluateCar(base, SIM_DEF, { metrics: ['gearcheck', 'landingcheck', 'gearsize', 'gearspan', 'gearmass'] });
+  const v = Object.fromEntries(e.metrics.map((m) => [m.id, m]));
+  assert.equal(v.gearcheck.state, 'crit', 'the default gears are under their bending allowable (0.51×)');
+  assert.equal(v.landingcheck.state, 'warn');
+  assert.equal(e.status, 'crit', 'a failed gear check fails the car');
+  assert.equal(v.gearsize.value, (54 + 2) * 3, 'the 54-tooth gear on module 3');
+  assert.equal(v.gearspan.value, 2 * (18 + 54) * 3 / 2);
+  const big = evaluateCar(applyChanges(base, [{ path: 'drive.settings.module', value: 5 }, { path: 'drive.settings.face', value: 60 }]), SIM_DEF, { metrics: ['gearcheck', 'landingcheck', 'gearsize', 'gearmass'] });
+  const b = Object.fromEntries(big.metrics.map((m) => [m.id, m]));
+  assert.deepEqual([b.gearcheck.state, b.landingcheck.state], ['good', 'good']);
+  assert.equal(b.gearsize.value, 280);
+  near(b.gearmass.value / v.gearmass.value, (5 / 3) ** 2 * 2, 1e-9, 'mass grows with diameter squared and face width');
 });
 
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
@@ -79,6 +101,7 @@ test('the model description: every metric says what it is and where it is calcul
   assert.equal(readTests({ H: 3 }).H, 3);
   assert.throws(() => readTests({ H: 30 }), /from 0.1 to 8/);
   assert.throws(() => readTests({ nope: 1 }), /unknown test input/);
+  assert.throws(() => readTests({ brake: 1 }), /unknown test input/, 'only inputs a result depends on');
 });
 
 test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for an unknown id', async () => {
