@@ -184,10 +184,14 @@ export function halfTrackSpan(M) {
 
 // Ground clearance at full bump (in): the lowest arm point above the ground under the tire, which has risen by the
 // bump travel. The frame pivots stay put; the ball joints are taken from the full-bump corner state sb.
-export const bumpClearance = (g, sb) => {
+// The points that can be lowest: the frame pivots where they are, the ball joints at full bump. [[key, z]].
+const clearancePoints = (g, sb) => {
   const P = g.pts;
-  return Math.min(P.lcaF[2], P.lcaR[2], P.ucaF[2], P.ucaR[2], sb.lbj[2], sb.ubj[2]) - sb.cp[2];
+  return [['lcaF', P.lcaF[2]], ['lcaR', P.lcaR[2]], ['ucaF', P.ucaF[2]], ['ucaR', P.ucaR[2]], ['lbj', sb.lbj[2]], ['ubj', sb.ubj[2]]];
 };
+export const bumpClearance = (g, sb) => Math.min(...clearancePoints(g, sb).map((p) => p[1])) - sb.cp[2];
+// Which point sets bumpClearance (its key: a pivot, or a ball joint at full bump).
+export const bumpClearancePoint = (g, sb) => clearancePoints(g, sb).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 
 export function axleWidth(g, M) {
   const s = K.solve(M.S, 0, 0);

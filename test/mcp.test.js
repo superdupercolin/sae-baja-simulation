@@ -60,6 +60,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     const proposal = store.get(p.id);
     assert.deepEqual([proposal.author, proposal.note], ['agent', 'Clearance +0.85 in, bump steer kept by fitTieRod.']);
     assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'default' } })).profile.vehicle.weight, 600, 'get_profile reads the default car');
+    assert.equal(data(await client.callTool({ name: 'evaluate_car', arguments: { metrics: [], history: 'corner' } })).history.scenario, 'corner');
     const listed = data(await client.callTool({ name: 'list_profiles', arguments: {} })).find((x) => x.id === p.id);
     assert.equal(listed.by, 'agent');
     assert.equal(data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'again' } })).name, 'Proposal: rear arm up 2');

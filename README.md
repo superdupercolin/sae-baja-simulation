@@ -243,7 +243,7 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | --- | --- |
 | `describe_model` | Every setting a change can name (path, unit, limits), the test inputs, and every metric: what it means, which way is better, where it is calculated |
 | `list_profiles`, `get_profile` | The team's saved profiles |
-| `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, `{ op: "variable", axle, id, by }` to move one of the optimizer's variables such as both lower pivots or the track, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved |
+| `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, `{ op: "variable", axle, id, by }` to move one of the optimizer's variables such as both lower pivots or the track, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved; `history` adds one scenario over time (drop, corner…) with its peaks |
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
 | `optimize_axle` | Runs the app's own hardpoint optimizer on one axle with the targets and variables the agent picks (from the Optimize tab's defaults); returns each target before and after, any hard limit still broken, and the points moved; can save the result as a proposal |

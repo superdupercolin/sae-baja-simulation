@@ -1,16 +1,22 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
-import { AXES, NAME, SHOCKS } from './constants.js';
+import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
 import { BENDING_MIN, checkBending, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck } from './driveSims.js';
-import { buildModel, bumpClearance, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
+import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
 import { runSims, scenarioLoad } from './sims.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
 
 const STEEL = 7850; // kg/m³
+// The point that sets the clearance, by name; an arm's two pivots at one height are named together.
+const clearanceLabel = (ax, g, key) => {
+  const pair = { lcaF: 'lcaR', lcaR: 'lcaF', ucaF: 'ucaR', ucaR: 'ucaF' }[key];
+  if (pair && Math.abs(g.pts[key][2] - g.pts[pair][2]) < 1e-6) return key[0] === 'l' ? 'Lower arm, both pivots' : 'Upper arm, both pivots';
+  return HARDPOINTS(ax).find(([k]) => k === key)[1] + (key === 'lbj' || key === 'ubj' ? ' (at full bump)' : '');
+};
 const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when the test inputs don't give one
 
 // One profile's car put together the way the pages put the current one together: each design on the profile's
@@ -48,6 +54,7 @@ export function profileMetrics(profile, sim) {
       rate: ok ? sims.ax[ax].kw : null, freq: ok ? sims.ax[ax].freq : null,
       rc: rcOf(rideState(M))[1],
       clearance: bumpClearance(g, M.sw0.pts.at(-1)),
+      clearancePoint: clearanceLabel(ax, g, bumpClearancePoint(g, M.sw0.pts.at(-1))),
       halfTrack: halfTrackSpan(M),
       shockForce: shock ? -shock.F : null, // lb, compression positive
       width: checkWidth(g, M), sag: checkSag(g, M), limit: checkLimit(g, M), steer: checkSteer(g, M),
@@ -95,7 +102,8 @@ export function profileMetrics(profile, sim) {
 // check?(m) -> [value, state], about, source }. better: 'higher' | 'lower' | null (no best: a choice, not a score).
 // about: what the number is, in a sentence (for people and for agents reading /api/model); source: where it is
 // calculated. Per-axle rows come in front / rear pairs.
-const perAxle = (id, label, unit, dec, better, get, about, source) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m), about, source }));
+// about: text, or (axle) => text when it differs by axle
+const perAxle = (id, label, unit, dec, better, get, about, source) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m), about: typeof about === 'function' ? about(ax) : about, source }));
 const checkRow = (id, label, rule, unit, show, about) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, check: (m) => m.axle[ax][rule], show, about, source: `lib/checks check${rule[0].toUpperCase()}${rule.slice(1)}` }));
 const INPUT = 'an input (the profile)';
 
@@ -139,7 +147,8 @@ export const COMPARE_GROUPS = [
     ...perAxle('travel', 'Wheel travel', 'in', 1, 'higher', (a) => a.travel, 'Wheel travel from full droop to full bump, wheels straight; the shock or the linkage ends it.', 'lib/geometry wheelTravel'),
     ...perAxle('bump', 'Bump travel', 'in', 1, 'higher', (a) => a.bump, 'Wheel travel from ride height up to full bump.', 'lib/geometry travelSplit'),
     ...perAxle('rc', 'Roll center at ride height', 'in', 1, null, (a) => a.rc, 'Roll center height above the ground at ride height, from each arm\'s front-view line cut at the contact patch\'s station.', 'lib/geometry rollCenter'),
-    ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance, 'Lowest arm point above the ground under the tire at full bump (the ground risen by the bump travel).', 'lib/geometry bumpClearance'),
+    ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance, (ax) => `Lowest arm point (the four frame pivots, or a ball joint at full bump) above the ground under the tire at full bump (the ground risen by the bump travel); clearancept-${ax} says which point.${defText(GEO_DEF[ax].clearance)}`, 'lib/geometry bumpClearance'),
+    ...perAxle('clearancept', 'Ground clearance set by', '', undefined, null, (a) => a.clearancePoint, 'The point that sets the ground clearance at full bump: move it (or what carries it) up to gain clearance.', 'lib/geometry bumpClearancePoint'),
     ...perAxle('halftrack', 'Half-track change', 'in', 2, 'lower', (a) => a.halfTrack, 'How far the contact patch moves sideways over the whole travel (tire scrub).', 'lib/geometry halfTrackSpan'),
     ...perAxle('rate', 'Wheel rate at ride height', 'lb/in', 0, null, (a) => a.rate, 'Spring force change per inch of wheel travel at ride height, per corner: the air spring set for the design sag, through the motion ratio.', 'engine/simcore axleModel'),
     ...perAxle('freq', 'Ride frequency', 'Hz', 2, null, (a) => a.freq, 'Natural frequency of the sprung corner on its wheel rate (tire left out).', 'engine/simcore axleModel'),

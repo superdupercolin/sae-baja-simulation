@@ -10,7 +10,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { z } from 'zod';
-import { GUIDANCE, readObjective } from '../src/lib/evaluate.js';
+import { GUIDANCE, HISTORY_KINDS, readObjective } from '../src/lib/evaluate.js';
 import { SIZING_LIMITS } from '../src/lib/gearSizing.js';
 import { uniqueProfileName } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
@@ -103,7 +103,9 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   server.registerTool('evaluate_car', {
     title: 'Evaluate a car',
     description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
-    inputSchema: { car, changes, tests, metrics, objective, withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
+    inputSchema: { car, changes, tests, metrics, objective,
+      history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, and wheel travel, tire load and camber per wheel'),
+      withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
   }, (args) => run(() => h.evaluate(args)));
   server.registerTool('compare_cars', {
