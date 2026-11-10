@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useElementWidth } from '../../hooks/useElementWidth.js';
-import { torqueAt } from '../../engine/drivetrain.js';
+import { horsepower, torqueAt } from '../../engine/drivetrain.js';
 
 export function EngineChart({curve}) {
   const ref=useRef(null),width=useElementWidth(ref),[hover,setHover]=useState(null);
   const start=curve[0][0],end=curve.at(-1)[0];
   const points=useMemo(()=>Array.from({length:201},(_,i)=>{
     const rpm=start+(end-start)*i/200,torque=torqueAt(curve,rpm);
-    return {rpm,torque,hp:torque*rpm/7120.91};
+    return {rpm,torque,hp:horsepower(torque,rpm)};
   }),[curve,start,end]);
   const w=Math.max(width,300),h=300,left=48,right=w-48,top=35,bottom=250;
   const torqueMax=Math.max(1,Math.ceil(Math.max(...points.map(p=>p.torque))*1.1/4)*4);
@@ -20,7 +20,7 @@ export function EngineChart({curve}) {
     const pw=Math.max(72,label.length*7+20), px=Math.max(4,Math.min(w-pw-4,cx-pw/2));
     return <g className="engine-chart__pill" transform={`translate(${px},${cy})`}><rect width={pw} height="24" rx="12" fill="var(--surface)" stroke={color}/><text x={pw/2} y="12" textAnchor="middle" dominantBaseline="middle" fill="var(--ink)">{label}</text></g>;
   };
-  const torqueY=rpm===null?0:y(torque,torqueMax), powerY=rpm===null?0:y(torque*rpm/7120.91,hpMax);
+  const torqueY=rpm===null?0:y(torque,torqueMax), powerY=rpm===null?0:y(horsepower(torque,rpm),hpMax);
   let torqueLabelY=Math.max(top,torqueY-32),powerLabelY=Math.max(top,powerY-32);
   if(Math.abs(torqueLabelY-powerLabelY)<28){
     if(torqueY<=powerY)powerLabelY=Math.min(bottom-24,Math.max(powerY+8,torqueLabelY+28));
@@ -35,7 +35,7 @@ export function EngineChart({curve}) {
       <text x={(left+right)/2} y="292" textAnchor="middle" fill="var(--ink-2)">Engine speed (rpm)</text>
       <path d={path('torque',torqueMax)} fill="none" stroke="var(--front)" strokeWidth="2.5"/>
       <path d={path('hp',hpMax)} fill="none" stroke="var(--rear)" strokeWidth="2.5" strokeDasharray="7 3"/>
-      {rpm!==null&&<g><line x1={x(rpm)} x2={x(rpm)} y1={top} y2={bottom} stroke="var(--ink-2)" strokeDasharray="3 3"/><circle cx={x(rpm)} cy={y(torque,torqueMax)} r="4" fill="var(--front)"/><circle cx={x(rpm)} cy={y(torque*rpm/7120.91,hpMax)} r="4" fill="var(--rear)"/>{pill(`${torque.toFixed(2)} N·m`,x(rpm),torqueLabelY,'var(--front)')}{pill(`${(torque*rpm/7120.91).toFixed(2)} hp`,x(rpm),powerLabelY,'var(--rear)')}{pill(`${Math.round(rpm)} rpm`,x(rpm),bottom+4,'var(--rule)')}</g>}
+      {rpm!==null&&<g><line x1={x(rpm)} x2={x(rpm)} y1={top} y2={bottom} stroke="var(--ink-2)" strokeDasharray="3 3"/><circle cx={x(rpm)} cy={y(torque,torqueMax)} r="4" fill="var(--front)"/><circle cx={x(rpm)} cy={y(horsepower(torque,rpm),hpMax)} r="4" fill="var(--rear)"/>{pill(`${torque.toFixed(2)} N·m`,x(rpm),torqueLabelY,'var(--front)')}{pill(`${(torque*rpm/7120.91).toFixed(2)} hp`,x(rpm),powerLabelY,'var(--rear)')}{pill(`${Math.round(rpm)} rpm`,x(rpm),bottom+4,'var(--rule)')}</g>}
     </svg>
   </div>;
 }

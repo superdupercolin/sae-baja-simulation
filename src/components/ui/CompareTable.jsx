@@ -1,4 +1,4 @@
-// Front-vs-rear readout table: grouped rows with one value per axle, or one value across both.
+// Grouped comparison table; defaults to front and rear axle columns.
 import { Swatch } from './display.jsx';
 
 // Fixed column widths, so stacked tables (e.g. a "More results" table under the main one) line up.
@@ -7,7 +7,7 @@ export function CompareTable({ children, columns = [['Front', 'var(--front)'], [
   return (
     <div className="table-wrap">
       <table className="table table--readout" aria-live={live ? 'polite' : undefined}>
-        <colgroup><col /><col className="table__value-col" /><col className="table__value-col" /></colgroup>
+        <colgroup><col />{columns.map(([name]) => <col key={name} className="table__value-col" />)}</colgroup>
         {head && (
           <thead>
             <tr>
@@ -22,18 +22,23 @@ export function CompareTable({ children, columns = [['Front', 'var(--front)'], [
   );
 }
 
-export function Group({ children }) {
-  return <tr className="table__group"><th colSpan={3} scope="colgroup">{children}</th></tr>;
+export function Group({ children, colSpan = 3 }) {
+  return <tr className="table__group"><th colSpan={colSpan} scope="colgroup">{children}</th></tr>;
 }
 
-// Two values (front, rear) or, with `wide`, one value spanning both columns.
-export function Row({ label, front, rear, wide }) {
+// Supply values for custom columns; defaults to front/rear. wide spans both default columns.
+export function Row({ label, front, rear, wide, values }) {
   return (
     <tr>
       <th scope="row">{label}</th>
-      {wide !== undefined ? <td colSpan={2}>{wide}</td> : <><td>{front}</td><td>{rear}</td></>}
+      {wide !== undefined ? <td colSpan={2}>{wide}</td> : (values ?? [front, rear]).map((value, index) => <td key={index}>{value}</td>)}
     </tr>
   );
+}
+
+// A sentence across the whole table, under the row it explains.
+export function Remark({ children }) {
+  return <tr className="table__remark"><td colSpan={3}>{children}</td></tr>;
 }
 
 // Secondary text inside a value cell.

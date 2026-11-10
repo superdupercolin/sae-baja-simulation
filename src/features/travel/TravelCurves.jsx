@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { PanelChart } from '../../components/charts/PanelChart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Swatch } from '../../components/ui/display.jsx';
+import { STEER_FAIL, STEER_OK } from '../../lib/checks.js';
 import { CURVES, NAME } from '../../lib/constants.js';
 import { fmt } from '../../lib/format.js';
 import { interp, rcOf, seriesOf } from '../../lib/geometry.js';
@@ -14,6 +15,16 @@ import { useStore } from '../../state/store.js';
 const one = () => 1;
 const height = () => 132;
 const tipX = (x) => `${fmt(x, 2, true)} in wheel travel`;
+
+// Bump steer allowance: a STEER_OK-tall band centered on the axle's toe curve. The curve stays inside it exactly when
+// its swing from droop to bump is within the limit.
+function steerBand(M, color) {
+  const ys = seriesOf(M, 'toe').map((p) => p[1]).filter(Number.isFinite);
+  if (!ys.length) return null;
+  const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return { y0: mid - STEER_OK / 2, y1: mid + STEER_OK / 2, color };
+}
+const TOE_HINT = `The shaded bands are the bump steer allowance: ${STEER_OK}° of toe swing from droop to bump, centered on each axle's curve. A curve that runs out of its band swings more than that; over ${STEER_FAIL}° fails.`;
 
 function currentValue(key, M, cur, side = 'L') {
   const s = side === 'L' ? cur.L : cur.Rraw;
@@ -33,7 +44,7 @@ function nowText(c, ax, M, cur, mode, rack) {
 export function TravelCurves() {
   const models = useStore((s) => s.models);
   const scrubTravel = useStore((s) => s.scrubTravel);
-  const mode = useStore((s) => s.mode);
+  const mode = useStore((s) => s.scenario === 'corner' ? 'roll' : s.mode);
   const rack = useStore((s) => s.rack);
   const cur = useCurrents();
   const C = usePalette();
@@ -48,6 +59,8 @@ export function TravelCurves() {
     ]]));
   }, [models, C, baseF, baseR]);
   const comparing = baseF || baseR;
+  const bases = [baseF, baseR].filter(Boolean);
+  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design' : 'Compared design';
 
   return (
     <Section
@@ -55,23 +68,25 @@ export function TravelCurves() {
       label="Front and rear kinematics through travel"
       title="Travel curves"
       hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The numbers by each title are the current values (left / right wheel in roll or when steered). Drag across a chart to move both suspensions."
-      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: 'Compared design' }] : [])]} />}
+      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: dashLabel }] : [])]} />}
     >
       <Bento>
         {CURVES.map((c) => {
           const marks = ['rear', 'front'].map((ax) => ({ x: cur[ax].L.travel, y: currentValue(c.key, models[ax], cur[ax]), color: C[ax] })).filter((m) => m.y !== null);
           const now = ['front', 'rear'].map((ax) => nowText(c, ax, models[ax], cur[ax], mode, rack));
+          const bands = c.key === 'toe' ? ['front', 'rear'].map((ax) => steerBand(models[ax], C[ax])).filter(Boolean) : undefined;
           return (
-            <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} actions={<span className="tile__value" aria-label="Current front and rear values"><span><Swatch color="var(--front)" />{now[0]}</span><span><Swatch color="var(--rear)" />{now[1]}</span></span>}>
+            <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} hint={c.key === 'toe' ? TOE_HINT : undefined} actions={<span className="tile__value" aria-label="Current front and rear values"><span><Swatch color="var(--front)" />{now[0]}</span><span><Swatch color="var(--rear)" />{now[1]}</span></span>}>
               <PanelChart
                 label={`${c.title} versus wheel travel, front and rear`}
-                panels={[{ ...c, title: c.title, series: series[c.key], marks }]}
+                panels={[{ ...c, title: c.title, series: series[c.key], marks, bands }]}
                 colColors={[C.front, C.rear]}
                 xUnit="in"
                 xZero
                 colsFor={one}
                 ph={height}
                 noTitle
+                fill
                 tipX={tipX}
                 onScrub={scrubTravel}
               />

@@ -81,6 +81,11 @@
 .field-grid--narrow { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .field-grid--wide { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .field-grid .ctl-wrap--s { width: auto; }
+/* settings list row: label left, a fixed-width control right */
+.field--row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ctl-h); }
+.field--row .field__label { font-size: 13.5px; color: var(--ink); }
+.field--row .ctl-wrap { flex: none; width: 136px; }
+.field--row .ctl-wrap--select { width: 176px; }
 .readout { display: flex; align-items: center; height: var(--ctl-h); font: 600 15px var(--body); font-variant-numeric: tabular-nums; }
 .readout--action { gap: 10px; }
 .readout--action .btn { height: var(--ctl-h-sm); padding: 0 10px; font-size: 12.5px; }
@@ -115,6 +120,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .stepper button + button::before { transform: translateY(-1px) rotate(-135deg); }
 
 /* select */
+.ctl-wrap--compact { height: var(--ctl-h-sm); }
+.ctl-wrap--compact select.ctl { font-size: 13px; padding-left: 8px; padding-right: 26px; }
+.ctl-wrap--compact::after { right: 10px; }
 .ctl-wrap--select select.ctl { -webkit-appearance: none; appearance: none; cursor: pointer; font: 500 13.5px var(--body); padding-right: 30px; }
 .ctl-wrap--select::after {
   content: ""; position: absolute; right: 13px; top: 50%;
@@ -155,6 +163,8 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   vertical-align: middle; cursor: pointer;
 }
 .check:hover { border-color: var(--ink-2); }
+.check:disabled { opacity: .4; cursor: not-allowed; }
+.check:disabled:hover { border-color: var(--axis); }
 .check:checked { background: var(--ink); border-color: var(--ink); }
 .check:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--surface); border-width: 0 2px 2px 0; transform: translate(0, -1px) rotate(45deg); }
 
@@ -265,6 +275,7 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .table--readout td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table__group th { padding-top: 16px; font: 600 13px var(--body); color: var(--ink); text-align: left; border-bottom: 1px solid var(--rule); }
 .table tbody tr:first-child.table__group th { padding-top: 8px; }
+.table--readout .table__remark td { padding-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-2); text-align: left; white-space: normal; }
 
 /* compact: optimizer tables with inline inputs */
 .table--compact { font-size: 13.5px; }
@@ -282,8 +293,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .table--numeric td { font: 500 12.5px var(--body); font-variant-numeric: tabular-nums; }
 
 /* link loads: numbered, clickable rows */
-.table--loads th.n, .table--loads td.n { width: 28px; text-align: center; }
-.tile--flush .table--loads th.n, .tile--flush .table--loads td.n { padding-right: 0; }
+/* number column: the 20px badge plus a 10px gap before the label (border-box, so the width includes the padding) */
+.table--loads th.n, .table--loads td.n { width: 38px; padding-right: 10px; text-align: center; }
+.tile--flush .table--loads th.n, .tile--flush .table--loads td.n { width: calc(var(--tile-pad) + 30px); }
 .table--loads thead th:nth-child(2) { text-align: left; }
 .table--loads td { min-width: 56px; }
 .table--loads tbody tr { cursor: pointer; }
@@ -318,6 +330,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .drawing--orbit:active { cursor: grabbing; }
 
 .chart { position: relative; }
+/* fills the rest of a stretched tile; the svg is out of flow so the box sets the size, not the drawing */
+.chart--fill { flex: 1 1 auto; }
+.chart--fill > .chart__svg { position: absolute; inset: 0 auto auto 0; }
 .chart__svg { display: block; width: 100%; font-family: var(--body); }
 .chart__svg--scrub { touch-action: pan-y; cursor: crosshair; }
 .chart__tip {
@@ -340,14 +355,25 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   padding: 8px;
   border-radius: var(--tile-r);
 }
-.dock:has(.dock__playback) { width: min(860px, calc(100vw - 24px)); }
-.dock__playback { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--glass-border); }
+.dock:has(.dock__playback) { width: min(1040px, calc(100vw - 24px)); }
+.dock { flex-wrap: wrap; }
+.dock__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.dock__scenarios { flex-shrink: 0; flex-wrap: nowrap; }
+.dock__playback { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--glass-border); }
+.dock__playback .seg { flex-wrap: nowrap; flex-shrink: 0; }
+.dock__playback .seg button { padding-inline: 7px; }
 .dock__range { flex: 1 1 120px; min-width: 100px; }
 .dock__playback output { min-width: 62px; font: 500 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) {
   .dock { left: 12px; right: 12px; bottom: 12px; transform: none; max-width: none; flex-wrap: wrap; justify-content: space-between; }
   .dock:has(.dock__playback) { width: auto; }
-  .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; }
+  .dock__scenarios { flex: 1 1 100%; min-width: 0; }
+  .dock__scenarios button { flex: 1; padding-inline: 7px; }
+  .dock__actions { margin-left: auto; }
+  .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; gap: 6px; }
+  .dock__range { min-width: 50px; }
+  .dock__playback output { min-width: 50px; }
+  .suspension-page:has(.dock__playback) { padding-bottom: 190px; }
 }
 
 /* ---- 3D viewport with zoom buttons ---- */
@@ -397,3 +423,5 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .designs-menu__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .designs-menu__files .designs-menu__label { flex-basis: 100%; }
 .designs-menu .msg { margin: 0; }
+.dock__settings { margin-left: 4px; position: relative; }
+.dock__settings::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; border-left: 1px solid var(--glass-border); }

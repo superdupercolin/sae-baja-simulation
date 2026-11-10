@@ -1,15 +1,202 @@
 # Baja SAE suspension design tool
 
-A browser tool for designing front and rear double A-arm suspensions on Fox Float 3 air shocks. React front end (Vite), served by Express.
+A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm suspensions on Fox Float 3
+air shocks and answers the questions that come before CAD: where the hardpoints go, what the wheel does through its
+travel, whether the car survives a drop or a hard corner, and what load each link carries. A second page sizes the
+drivetrain (engine, CVT, gear reduction).
 
-## Run
+Everything is computed in the browser. There is no account and no database.
+
+![The suspension page at the end of a cornering sweep: travel curves, the whole car in 3D and the design summary](docs/images/suspension.png)
+
+## Contents
+
+- [Quick start](#quick-start)
+- [What it does](#what-it-does)
+- [How far to trust it](#how-far-to-trust-it)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Contributing](#contributing)
+- [Deployment and data](#deployment-and-data)
+- [Further reading](#further-reading)
+
+## Quick start
+
+Requires Node 20 or newer.
 
 ```sh
+git clone https://github.com/cobell206/suspension.git
+cd suspension
 npm install
-npm run dev        # http://localhost:3000, React hot reload; nodemon restarts the server when server code changes
-npm test           # default-design results (node:test)
-npm run build      # Vite build -> dist/
-npm start          # production: serves dist/ (build first). Set PORT to change the port.
+npm run dev        # http://localhost:3000 with hot reload
 ```
 
-See CLAUDE.md for the architecture, conventions and the numbers to check after changes.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Express with Vite as middleware on one port. nodemon restarts the server when server code changes. |
+| `npm test` | Unit and integration tests (`node --test`, a few seconds). |
+| `npm run test:e2e` | End-to-end tests in Chromium against a production build on port 4173. |
+| `npm run build` | Vite build into `dist/`. |
+| `npm start` | Serves `dist/` in production mode. Set `PORT` to change the port (default 3000). |
+
+Once per clone, install the test browser and turn on the git hooks (unit tests before each commit, end-to-end tests
+before each push):
+
+```sh
+npx playwright install chromium
+git config core.hooksPath .githooks
+```
+
+## What it does
+
+### Suspension
+
+Front and rear are independent designs. Only the left corner is solved; the right is mirrored.
+
+| Section | What it shows |
+| --- | --- |
+| Travel curves | Camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
+| Geometry | The whole car in 3D, or one axle as a 2D front or side drawing whose points can be dragged, nudged or typed. Undo and redo, saved designs, and a dashed ghost of a compared design. |
+| Design summary | Pass, warn or fail for overall width (64 in rule), sag and what limits travel, then wheel travel, ground clearance at full bump, half-track change and the roll axis. |
+| Simulations | Six scenarios (static, bump, roll, drop, corner, brake), each plotted as camber, tire load, wheel travel and chassis load, and played back on the 3D car. |
+| Link loads | The force in every link and joint of one corner at any moment of a scenario, with a 3D force diagram. |
+
+**Optimizer.** You choose which hardpoints may move and by how much, which limits must hold and which targets to aim
+for. A run never changes the design: the result is drawn dashed over the current design with the points it moved and
+the checks before and after, until you apply it (one undo step) or discard it.
+
+![A previewed optimizer result: the 2D drawing with the result dashed, beside the points it moves and the checks before and after](docs/images/optimizer.png)
+
+**Simulations and link loads** follow the scenario and time selected in the dock at the bottom of the page.
+
+![A 2 ft drop, 0.11 s after touchdown: the four simulation charts and the front corner's link loads at that moment](docs/images/sims.png)
+
+### Drivetrain
+
+Gear reduction, top speed and launch force from an engine torque curve, a CVT and one or two gear stages, with tooth
+bending margins, shaft speed and torque, and tire and gear tradeoff sweeps. Gear sizing proposes candidates and previews
+one in the page's diagrams and charts before Apply saves it. Vehicle mass, weight split and tire size are shared with
+the suspension page.
+
+The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
+diameters for packaging. Tooth loads and center distances stay on their diagrams.
+
+![The drivetrain page: headline numbers, the shaft layout drawn to scale, tooth loads and the per-stage design summary](docs/images/drivetrain.png)
+
+### Assumptions and sources
+
+A third page states every model assumption and links the source of every default number (shock dimensions, CG heights
+from published Baja reports, tire rate, the width rule). Read it before relying on a result.
+
+## How far to trust it
+
+This is a design aid for comparing layouts, not a validated vehicle model. The limits that matter most:
+
+- **Not measured against a car.** The default hardpoints are a representative Baja layout, not a specific team's car,
+  and no result has been correlated with test data.
+- **Rigid links, spherical joints, no compliance.** Bushing and frame flex are not modeled.
+- **Estimated inertias.** Pitch and roll inertia come from the sprung mass and the wheelbase or track, not from
+  measurement.
+- **Simple tires.** A vertical spring that only pushes, with a grip coefficient you enter. No slip model.
+- **Cornering is steady state.** It is a quasi-static speed sweep at a fixed radius, not a transient maneuver. There
+  are no anti-roll bars.
+- **Link loads are quasi-static.** Unsprung inertia is ignored and brakes are assumed outboard.
+- **The optimizer finds a starting point for CAD.** It does not check part strength or packaging beyond the clearances
+  it lists.
+- **Drivetrain defaults are illustrative.** The starter engine curve is not a measured curve, the CVT is ideal, and gear
+  sizing is a preliminary bending and packaging screen.
+
+Units are inches, pounds and degrees for suspension (the drivetrain engine works in SI). Axes: X forward, Y left, Z up,
+origin on the ground at the axle centerline. Signs: camber negative is top in, toe positive is toe-in, wheel travel
+positive is bump, link load positive is tension.
+
+## Architecture
+
+The physics has no dependency on React or the DOM, so it runs unchanged in Node, which is how it is tested.
+
+```mermaid
+flowchart LR
+  E["src/engine<br/>kinematics, optimizer,<br/>simulations, link loads, drivetrain"]
+  L["src/lib<br/>models, checks, scenarios,<br/>canvas renderers"]
+  S["src/state<br/>one store: designs, models,<br/>sim results, undo history"]
+  F["src/features<br/>one folder per page section"]
+  C["src/components<br/>reusable UI, no app state"]
+  E --> L --> S --> F
+  C --> F
+```
+
+| Layer | Role |
+| --- | --- |
+| `src/engine` | Plain ES modules. `kin.js` solves the linkage, `simcore.js` and `response.js` integrate the drop and the seven-degree-of-freedom response with RK4, `loads.js` solves a 6×6 system on the upright, `optcore.js` runs Nelder-Mead with restarts and hard-limit penalties, `drivetrain.js` does gearing and performance. |
+| `src/lib` | Pure functions on top of the engines: building a model from a design, roll center and axis, design-check rules, scenario playback, canvas drawing. |
+| `src/state` | A zustand store. It builds the models and simulation results once per change; everything else reads them. It also owns undo history and persistence. |
+| `src/features` | The page sections. They format numbers and never derive them. |
+| `src/components` | Layout, fields, tables and the chart component. |
+| `server.js` | Express 5. Vite middleware in development, static `dist/` in production, `GET /api/health`. |
+
+Design decisions that hold the codebase together:
+
+- **One home per calculation.** Each formula exists once, in `src/engine` or `src/lib`. A number shown in two places
+  comes from the same function, and a test asserts that the optimizer, the checks and the simulations agree.
+- **Derived state is computed once.** Components read the store through narrow selectors, and heavy work never runs in
+  render. Simulations rerun on the next frame after a design, vehicle or setting change.
+- **Every design edit is one path.** All edits go through a single store action that records an undo step, so undo,
+  saved designs and the optimizer's apply behave the same way.
+- **Preview before commit.** Optimizer and gear-sizing results are previewed and never written until applied. Editing
+  the design invalidates a pending result.
+
+`CLAUDE.md` is the detailed map: every module, the conventions, and the invariants. It is written for AI coding
+assistants and is accurate for people too.
+
+## Testing
+
+| Suite | Command | Covers |
+| --- | --- | --- |
+| Unit and integration | `npm test` | The engines and `src/lib` directly, and the store's actions without rendering. |
+| End to end | `npm run test:e2e` | The built app in Chromium at desktop, wide and phone widths: every page loads without errors or sideways scroll, settings, design editing and undo, an optimizer run. |
+
+The physics tests check each calculation against an independent method rather than against a stored number:
+
+- every rigid link keeps its length through the whole travel
+- the roll center construction matches the contact patch's actual motion
+- static shock force equals the virtual-work value (228.7 lb against 228.6 lb on the default front design)
+- the upright and both arms are each in force and moment equilibrium
+- braking settles on the load transfer W · h · a ÷ wheelbase
+- results do not move when the time step is made four times smaller
+
+`test/defaults.test.js` pins the default design's headline numbers as a regression check after refactors:
+
+| Default design | Front | Rear |
+| --- | --- | --- |
+| Wheel travel | 10.3 in | 11.8 in |
+| Roll center height | 6.6 in | 5.2 in |
+| Overall width | 62.4 in | 62.4 in |
+
+A 2 ft drop peaks near 5.0 g, and a 30 ft radius at 20 mph gives 0.89 g and 3.0° of roll.
+
+GitHub Actions (`.github/workflows/test.yml`) runs both suites on every pull request and on pushes to `main`.
+
+## Contributing
+
+- Put a new equation in `src/engine` or `src/lib`, once, and add a check for it to `test/physics.test.js`.
+- Add an end-to-end spec when adding a page-level interaction.
+- Keep components to formatting. Read the store with narrow selectors.
+- Styling goes in the global stylesheets under `src/styles`, as a component class or a token. No inline styles.
+- Labels are sentence case.
+- After a refactor, confirm the default-design numbers above still hold (`npm test` does this).
+- After a visible change, regenerate this page's screenshots: with `npm run dev` running, `node docs/screenshots.mjs`.
+
+## Deployment and data
+
+`npm run build` produces static files with hash routing, so `dist/` can be served by any static host. The Express
+server adds only the health route.
+
+Designs, vehicle settings, simulation settings and saved designs are stored in the browser's `localStorage` (keys
+prefixed `baja-`) and never leave the device. Designs export and import as JSON files, and hardpoints and travel sweeps
+export as CSV. The page loads its fonts from Google Fonts; it makes no other outside request.
+
+## Further reading
+
+- [`CLAUDE.md`](CLAUDE.md): module map, conventions and invariants
+- [`docs/optimizer-plan.md`](docs/optimizer-plan.md): the optimizer's design and what remains
+- The Assumptions and sources page in the app: model assumptions and references

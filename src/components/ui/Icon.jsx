@@ -25,6 +25,12 @@ const PATHS = {
   minus: <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
   undo: <path d="M5.5 3.5L2.5 6.5l3 3M2.8 6.5h6.7a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
   redo: <path d="M10.5 3.5l3 3-3 3M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
+  settings: (
+    <>
+      <path d="M13.27 6.82L14.92 6.95L14.92 9.05L13.27 9.18L12.56 10.89L13.63 12.15L12.15 13.63L10.89 12.56L9.18 13.27L9.05 14.92L6.95 14.92L6.82 13.27L5.11 12.56L3.85 13.63L2.37 12.15L3.44 10.89L2.73 9.18L1.08 9.05L1.08 6.95L2.73 6.82L3.44 5.11L2.37 3.85L3.85 2.37L5.11 3.44L6.82 2.73L6.95 1.08L9.05 1.08L9.18 2.73L10.89 3.44L12.15 2.37L13.63 3.85L12.56 5.11Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </>
+  ),
   fit: <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
 };
 

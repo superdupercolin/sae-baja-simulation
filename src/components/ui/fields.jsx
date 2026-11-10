@@ -4,10 +4,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 const cx = (...c) => c.filter(Boolean).join(' ');
 const show = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : '');
 
-// Label above a control.
-export function Field({ label, htmlFor, children, className }) {
+// Label above a control, or beside it with `row` (label left, control right: settings lists).
+export function Field({ label, htmlFor, children, className, row }) {
   return (
-    <div className={cx('field', className)}>
+    <div className={cx('field', row && 'field--row', className)}>
       {htmlFor ? <label className="field__label" htmlFor={htmlFor}>{label}</label> : <span className="field__label">{label}</span>}
       {children}
     </div>
@@ -32,10 +32,20 @@ export function NumberInput({ id, value, onCommit, unit, step, min, max, size, w
     el.setCustomValidity(err);
     if (err) el.reportValidity();
   };
+  // Steps to the next multiple of `step` (counted from zero, not from min, unlike the browser's stepUp) within
+  // min..max. The input itself has step="any" so any typed value is valid; range errors come from onCommit.
   const stepBy = (dir) => {
-    const el = ref.current;
-    try { dir > 0 ? el.stepUp() : el.stepDown(); } catch { return; }
-    commit(el.value);
+    const s = Number(step) || 1, cur = parseFloat(ref.current.value);
+    const dec = (String(s).split('.')[1] || '').length;
+    let v = Math.round(((Number.isFinite(cur) ? cur : value) + dir * s) / s) * s;
+    if (Number.isFinite(min)) v = Math.max(min, v);
+    if (Number.isFinite(max)) v = Math.min(max, v);
+    commit(String(+v.toFixed(dec)));
+  };
+  const onKeyDown = (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    stepBy(e.key === 'ArrowUp' ? 1 : -1);
   };
   const input = (
     <input
@@ -45,11 +55,12 @@ export function NumberInput({ id, value, onCommit, unit, step, min, max, size, w
       type="number"
       inputMode="decimal"
       value={text}
-      step={step}
+      step="any"
       min={min}
       max={max}
       aria-label={label}
       onChange={(e) => commit(e.target.value)}
+      onKeyDown={onKeyDown}
       onFocus={() => { focused.current = true; }}
       onBlur={() => { focused.current = false; setText(show(value)); }}
     />
@@ -69,20 +80,20 @@ export function NumberInput({ id, value, onCommit, unit, step, min, max, size, w
   );
 }
 
-export function NumberField({ label, id, ...rest }) {
+export function NumberField({ label, id, row, ...rest }) {
   const auto = useId();
   const fid = id || auto;
   return (
-    <Field label={label} htmlFor={fid}>
+    <Field label={label} htmlFor={fid} row={row}>
       <NumberInput id={fid} {...rest} />
     </Field>
   );
 }
 
-// options: [[value, label]]
-export function Select({ id, value, onChange, options, label }) {
+// options: [[value, label]]. size 'sm': table-row height.
+export function Select({ id, value, onChange, options, label, size }) {
   return (
-    <span className="ctl-wrap ctl-wrap--select">
+    <span className={`ctl-wrap ctl-wrap--select${size === 'sm' ? ' ctl-wrap--compact' : ''}`}>
       <select className="ctl" id={id} value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -90,11 +101,11 @@ export function Select({ id, value, onChange, options, label }) {
   );
 }
 
-export function SelectField({ label, id, ...rest }) {
+export function SelectField({ label, id, row, ...rest }) {
   const auto = useId();
   const fid = id || auto;
   return (
-    <Field label={label} htmlFor={fid}>
+    <Field label={label} htmlFor={fid} row={row}>
       <Select id={fid} {...rest} />
     </Field>
   );
@@ -109,8 +120,8 @@ export function Switch({ checked, onChange, children }) {
   );
 }
 
-export function Checkbox({ id, checked, onChange, label }) {
-  return <input className="check" type="checkbox" id={id} checked={checked} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
+export function Checkbox({ id, checked, onChange, label, disabled, title }) {
+  return <input className="check" type="checkbox" id={id} checked={checked} disabled={disabled} title={title} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
 }
 
 // Bare slider with its filled track painted from --p. color sets the track and thumb color.

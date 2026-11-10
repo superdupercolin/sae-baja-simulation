@@ -28,7 +28,7 @@
   --page-max: 1440px;
   --page-pad: 28px;
   --gap: 14px;          /* between tiles */
-  --tile-pad: 16px;
+  --tile-pad: 16px; --geo-view-h: 600px; /* the whole-car view and the 2D drawing, wide screens */
   --tile-r: 16px;
   --card-r: 12px;
   --section-gap: 44px;

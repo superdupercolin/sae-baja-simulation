@@ -1,6 +1,6 @@
 // App navbar: brand, links between the engineering pages, theme switch, and an optional second row for the
 // current page's own navigation. Sticky glass bar at the top of the window.
-import { VehicleSetupButton } from '../../features/vehicle/VehicleSetup.jsx';
+import { SettingsButton } from '../../features/vehicle/VehicleSetup.jsx';
 import { useThemePreference } from '../../hooks/useTheme.js';
 import { Icon } from '../ui/Icon.jsx';
 import { Segmented } from '../ui/Segmented.jsx';
@@ -22,7 +22,7 @@ function BrandMark() {
 }
 
 // pages: [{ href, label, short?, current }] (short is shown on phones); children: the current page's second row (optional).
-export function Navbar({ pages, children }) {
+export function Navbar({ pages, settings, children }) {
   const [theme, setTheme] = useThemePreference();
   return (
     <div className="navbar-wrap">
@@ -41,7 +41,7 @@ export function Navbar({ pages, children }) {
             ))}
           </nav>
           <div className="navbar__end">
-            <VehicleSetupButton />
+            {settings && <SettingsButton />}
             <Segmented className="navbar__theme" label="Color theme" options={THEMES} value={theme} onChange={setTheme} />
           </div>
         </div>

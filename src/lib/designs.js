@@ -1,6 +1,6 @@
 // Saved designs and design files. Pure helpers; the store keeps the list and writes it to localStorage.
 // A saved design: { id, name, ax: 'front' | 'rear', g, at } where g is a full design (as in DEFAULTS).
-import { SHOCKS } from './constants.js';
+import { SHOCKS, TUNING_LIMITS } from './constants.js';
 
 const POINT_KEYS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tri', 'tro', 'shkL', 'shkU'];
 const xyz = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
@@ -18,11 +18,17 @@ export function readDesign(o, base) {
     if (!xyz(src.pts[k])) throw new Error(`point "${k}" needs three numbers.`);
     g.pts[k] = [...src.pts[k]];
   }
-  ['tireDia', 'tireW', 'rimDia', 'staticCamber', 'staticToe', 'sagTarget'].forEach((k) => { if (Number.isFinite(src[k])) g[k] = src[k]; });
+  ['tireDia', 'tireW', 'rimDia', 'staticCamber', 'staticToe', 'sagTarget', ...Object.keys(TUNING_LIMITS)].forEach((k) => { if (Number.isFinite(src[k])) g[k] = src[k]; });
   if (xyz(src.wc)) g.wc = [...src.wc];
   if (src.shock && Number.isFinite(src.shock.ext) && Number.isFinite(src.shock.stroke)) g.shock = { ext: src.shock.ext, stroke: src.shock.stroke };
   if (src.shockId) g.shockId = src.shockId in SHOCKS ? src.shockId : 'custom';
   if (src.shockOn === 'upper' || src.shockOn === 'lower') g.shockOn = src.shockOn;
+  return g;
+}
+
+// Shock tuning (progression, damping) that a design saved before it was per axle lacks, taken from `from`. In place.
+export function fillTuning(g, from) {
+  Object.keys(TUNING_LIMITS).forEach((k) => { if (!Number.isFinite(g[k])) g[k] = from[k]; });
   return g;
 }
 
@@ -42,10 +48,17 @@ export function uniqueName(list, ax, name) {
   return `${name} ${i}`;
 }
 
-// Largest hardpoint move between two designs, in inches.
-export function maxMove(a, b) {
-  let m = 0;
-  for (const k of POINT_KEYS) for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.pts[k][i] - b.pts[k][i]));
-  for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.wc[i] - b.wc[i]));
-  return m;
+// Points that differ between two designs: [{ key, d: [dx, dy, dz] }] with d = to − from, in table order
+// (wheel center last). Moves under `min` in every axis are left out.
+export function pointMoves(from, to, min = 0.005) {
+  const out = [];
+  for (const k of [...POINT_KEYS, 'wc']) {
+    const a = k === 'wc' ? from.wc : from.pts[k], b = k === 'wc' ? to.wc : to.pts[k];
+    const d = b.map((v, i) => v - a[i]);
+    if (d.some((v) => Math.abs(v) >= min)) out.push({ key: k, d });
+  }
+  return out;
 }
+
+// Largest hardpoint move between two designs, in inches.
+export const maxMove = (a, b) => pointMoves(a, b, 0).reduce((m, p) => Math.max(m, ...p.d.map(Math.abs)), 0);

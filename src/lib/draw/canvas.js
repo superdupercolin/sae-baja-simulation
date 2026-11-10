@@ -4,14 +4,17 @@ export const FONT = '12px "IBM Plex Sans", system-ui, sans-serif';
 export const FONT_BOLD = (px) => `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`;
 export const FONT_PX = (px) => `${px}px "IBM Plex Sans", system-ui, sans-serif`;
 
-// Sizes the canvas to its CSS width and a height of width × ratio (taller on narrow screens).
+// Sizes the canvas to its CSS width and a height of width × ratio (taller on narrow screens). A canvas the stylesheet
+// positions absolutely (in a .viewport--fill box, wide screens) takes the box's height instead, so the tile sets it.
 export function fitCanvas(cv, ratio, mobileRatio) {
   const w = cv.clientWidth || cv.parentElement.clientWidth;
   const r = w < 520 ? Math.max(ratio, mobileRatio || ratio) : ratio;
-  const h = Math.max(180, Math.min(460, Math.round(w * r)));
+  const fill = getComputedStyle(cv).position === 'absolute' && cv.clientHeight > 0;
+  const h = fill ? cv.clientHeight : Math.max(180, Math.min(460, Math.round(w * r)));
   const dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.height = fill ? '' : h + 'px';
   }
   const ctx = cv.getContext('2d');
   // the context keeps its state between frames; start every frame from the same defaults

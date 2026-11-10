@@ -1,11 +1,14 @@
-// The design each axle is being compared with (Compare menu): a saved design, the built-in default or the layout
-// before the last optimizer run. Returns { g, M, label } or null.
+// The design each axle is drawn against as a dashed ghost. A previewed optimizer result comes first; otherwise the
+// Compare menu's choice: a saved design, the built-in default or the layout before the last optimizer run.
+// Returns { g, M, label, candidate } or null; `candidate` is true for an optimizer result.
 import { useMemo } from 'react';
 import { DEFAULTS } from '../lib/constants.js';
 import { buildModel, groundDesign } from '../lib/geometry.js';
 import { useStore } from '../state/store.js';
 
 export function baselineSource(s, ax) {
+  const cand = s.candidate && s.candidate[ax];
+  if (cand) return { g: cand.g, M: cand.M, label: 'Optimizer result', candidate: true };
   const c = s.compare[ax];
   if (!c) return null;
   if (c === 'default') return { g: DEFAULTS[ax], label: 'Default design' };
@@ -16,10 +19,11 @@ export function baselineSource(s, ax) {
 
 const build = (src) => {
   if (!src) return null;
+  if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate };
   try {
     const g = JSON.parse(JSON.stringify(src.g));
     groundDesign(g);
-    return { g, M: buildModel(g, 0), label: src.label };
+    return { g, M: buildModel(g, 0), label: src.label, candidate: false };
   } catch { return null; }
 };
 
@@ -27,5 +31,9 @@ export function useBaseline(ax) {
   const compare = useStore((s) => s.compare[ax]);
   const library = useStore((s) => s.library);
   const optBase = useStore((s) => s.optBase[ax]);
-  return useMemo(() => build(baselineSource({ compare: { [ax]: compare }, library, optBase: { [ax]: optBase } }, ax)), [ax, compare, library, optBase]);
+  const candidate = useStore((s) => s.opt[ax].candidate);
+  return useMemo(
+    () => build(baselineSource({ compare: { [ax]: compare }, library, optBase: { [ax]: optBase }, candidate: { [ax]: candidate } }, ax)),
+    [ax, compare, library, optBase, candidate],
+  );
 }

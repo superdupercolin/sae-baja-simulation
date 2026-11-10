@@ -20,7 +20,7 @@ export const DEFAULTS = {
       shkL: [-1.5, 16, 9.8], shkU: [-1.5, 10, 23.65],
     },
     wc: [0, 27.5, 11.5], tireDia: 23, tireW: 7, rimDia: 10, staticCamber: -1, staticToe: 0,
-    shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30,
+    shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30, prog: 1.6, zetaC: 0.3, zetaR: 0.6,
   },
   rear: {
     pts: {
@@ -29,7 +29,7 @@ export const DEFAULTS = {
       shkL: [3.5, 15, 9.6], shkU: [3.5, 10.5, 25.62],
     },
     wc: [0, 27, 11.5], tireDia: 23, tireW: 8, rimDia: 10, staticCamber: -1, staticToe: 0.5,
-    shockId: 'f3-1824', shock: { ext: 18.24, stroke: 5.35 }, shockOn: 'lower', sagTarget: 30,
+    shockId: 'f3-1824', shock: { ext: 18.24, stroke: 5.35 }, shockOn: 'lower', sagTarget: 30, prog: 1.6, zetaC: 0.3, zetaR: 0.6,
   },
 };
 
@@ -62,15 +62,31 @@ export const SHORT_LABEL = (ax) => ({
 export const VEH_DEF = { wb: 62, weight: 600, cgh: 20, fpct: 42 };
 export const VEH_LIMITS = { wb: [30, 120], weight: [200, 1200], cgh: [8, 40], fpct: [20, 70] };
 
-export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, mu: 0.8, brake: 0.8, wuF: 25, wuR: 30, kt: 200, prog: 1.6, zc: 0.3, zr: 0.6 };
+export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, mu: 0.8, brake: 0.8, roadHeight: 2, roadDuration: 0.5, roadSpeed: 20, brakeRise: 1, wuF: 25, wuR: 30, kt: 200 };
 export const SIM_LIMITS = {
+  roadHeight: [0, 6], roadDuration: [0.2, 2], roadSpeed: [5, 50], brakeRise: [0.2, 2],
   H: [0.1, 8], pitch0: [-30, 30], R: [5, 500], V: [1, 60], mu: [0.1, 1.5], brake: [0.05, 2],
-  wuF: [2, 150], wuR: [2, 150], kt: [20, 3000], prog: [1, 4], zc: [0.02, 2], zr: [0.02, 2],
+  wuF: [2, 150], wuR: [2, 150], kt: [20, 3000],
 };
+// Shock tuning, per axle on each design: air-spring progression and damping ratios (compression, rebound).
+export const TUNING_LIMITS = { prog: [1, 4], zetaC: [0.02, 2], zetaR: [0.02, 2] };
 
+// Optimizer goals (or limits) per axle. Kinds, tolerances, priorities and hard flags default in engine/optcore.js.
 export const OPT_DEF = {
-  front: { goals: { camB: -6, camD: 1, rch: 6, travel: 11, toe: 0 } },
-  rear: { goals: { camB: -6, camD: 0, rch: 5, travel: 12, toe: 0 } },
+  front: {
+    goals: {
+      camB: -6, camD: 1, camGain: -0.5, rch: 6, rcMove: 0, rcLat: 0, travel: 11, mr: 0.45, mrProg: 1, shockForce: 250,
+      unused: 0, toe: 0, halfTrack: 0, scrub: 1.5, kpi: 10, caster: 6, trail: 0.75, anti: 0, casterChange: 0,
+      clearance: 3.5, shockEye: 25, shockClear: 1.25, armGap: 0.5, bjRim: 1, width: 64,
+    },
+  },
+  rear: {
+    goals: {
+      camB: -6, camD: 0, camGain: -0.4, rch: 5, rcMove: 0, rcLat: 0, travel: 12, mr: 0.45, mrProg: 1, shockForce: 350,
+      unused: 0, toe: 0, halfTrack: 0, scrub: 2.5, kpi: 6, caster: 0, trail: 0, anti: 0, casterChange: 0,
+      clearance: 1.75, shockEye: 27, shockClear: 1.25, armGap: 0.5, bjRim: 1, width: 64,
+    },
+  },
 };
 
 // Camera presets for the whole-car 3D view, in degrees.
@@ -83,8 +99,6 @@ export const CURVES = [
   { key: 'mr', title: 'Motion ratio', unit: 'shock ÷ wheel', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
   { key: 'rch', title: 'Roll center', unit: 'in above ground', short: 'in', minSpan: 4, dec: 1, sign: false, sfx: ' in' },
 ];
-
-export const LOAD_CASES = ['Static', 'Drop', 'Corner', 'Brake'];
 
 // localStorage keys (kept from the single-file version so saved designs carry over).
 export const STORE_KEYS = { geo: 'baja-aarm-kin-v1', veh: 'baja-aarm-veh', sim: 'baja-aarm-sim', opt: 'baja-aarm-opt-v1', designs: 'baja-aarm-designs-v1' };
