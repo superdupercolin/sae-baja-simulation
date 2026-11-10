@@ -60,7 +60,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   driveSims.js          the drivetrain page's simulations: DRIVE_SCENARIOS and their test inputs (defaults, limits,
                         `baja-drivetrain-sims-v1`), runDriveSims (both runs), driveEvents (100 / 150 ft times and
                         steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
-                        peak tire load back through the gears), playback clock (advance, rowAt)
+                        peak tire load back through the gears), playback clock (advance, rowAt), the shaft layout's
+                        CVT belt (beltRadii: one belt length at every ratio, schematic proportions; sheaveRadii)
   assumptions.js        the model's assumptions and sources as plain text ([label](url) for a source): the Assumptions
                         page (features/notes Notes) renders it and describe_model hands it to agents. The drivetrain's
                         are still in features/notes/DrivetrainNotes.jsx
@@ -168,7 +169,9 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         tooth loads below); smaller workspaces stack sections. Simulations (DriveSims) is the same
                         four plots against time (speed, distance, tire force against grip, engine speed) for the
                         scenario picked in DriveDock (acceleration run or hill climb), with one crosshair and the
-                        dock's playback cursor; it spans both columns as a row of four on wide screens. Event times
+                        dock's playback cursor; it spans both columns as a row of four on wide screens. The shaft
+                        layout's CVT follows the same clock: its belt is drawn at the selected run's ratio at the
+                        playback time (GearDiagram `ratio`), and its label reads that ratio. Event times
                         and the steepest launch grade are rows of the architecture comparison, the landing check a
                         warn / pass row of the strength checks, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
@@ -193,8 +196,9 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
-                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped), profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
+                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
+                        profiles (save on one
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
@@ -232,7 +236,7 @@ derived values as a KeyValues list under them. Drop and corner add a scrubber an
 The scroll wheel zooms the 3D car view when the pointer is over it.
 The drivetrain page has the same dock (features/drivetrain DriveDock on the shared components/layout Dock): acceleration
 / hill climb, play / pause, back to the start, the Settings gear, and always a scrubber. Playing moves a cursor across
-the four Simulations charts; any change to the run (design, vehicle, test inputs, scenario) stops playback.
+the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
 Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
 compared design dashed; the bump steer band on toe) → geometry (whole car or 2D, Readouts beside) →

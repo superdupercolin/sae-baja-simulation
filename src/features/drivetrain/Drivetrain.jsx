@@ -13,6 +13,8 @@ import { ReductionSweep } from './ReductionSweep.jsx';
 import { EngineChart } from './EngineChart.jsx';
 import { DriveChart, TradeCurves, PowerFlow, ToothLoads } from './Visuals.jsx';
 import { GearDiagram } from './GearDiagram.jsx';
+import { rowAt } from '../../lib/driveSims.js';
+import { useDriveSims } from '../../state/driveSims.js';
 import { DiameterSweep } from './DiameterSweep.jsx';
 import { openDriveSettings, useDrive } from './DriveWorkspace.jsx';
 import './drivetrain.css';
@@ -71,8 +73,8 @@ export default function Drivetrain() {
     <div className="drive-layout">
       <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings or size gears from performance and packaging targets." actions={<>{edit}<Button size="sm" aria-controls="vehicle-setup-drawer" onClick={() => openDriveSettings('drive-sizing')}>Size gears</Button></>}>
         <Bento className="drive-gear-grid">
-          <Tile title="Shaft layout" unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view" hint="Gear pitch circles to scale in mm. Seen from the side, shafts into the page. Engine, CVT, connections and the wheel are schematic; component locations do not define packaging. Collinear shaft layout. Numbers under the drawing are stage center distances. Two-stage gears share an intermediate shaft in separate axial planes. Reduction is for the gearbox alone, excluding the CVT." actions={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>}>
-            <GearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
+          <Tile title="Shaft layout" unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view" hint="Gear pitch circles to scale in mm. Seen from the side, shafts into the page. Engine, CVT, connections and the wheel are schematic; component locations do not define packaging. The CVT's belt sits at the ratio the selected simulation has at the dock's time, so playing or scrubbing a run moves it in on one pulley and out on the other; the pulley sizes are those of a belt of constant length, not your CVT's dimensions. Collinear shaft layout. Numbers under the drawing are stage center distances. Two-stage gears share an intermediate shaft in separate axial planes. Reduction is for the gearbox alone, excluding the CVT." actions={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>}>
+            <LiveGearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
           </Tile>
           <div className="drive-tooth-loads">
             {result.box.gears.map((gear, index) => <Tile key={index} title={`Stage ${index + 1} tooth loads`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
@@ -101,6 +103,13 @@ export default function Drivetrain() {
     </div>
     <DriveDock />
   </main>;
+}
+
+// The shaft layout with its CVT at the ratio of the selected run at the dock's playback time.
+function LiveGearDiagram(props) {
+  const t = useDriveSims(s => s.pb.t);
+  const run = useDrive().sims[useDriveSims(s => s.scenario)];
+  return <GearDiagram {...props} ratio={rowAt(run, t)?.cvt} />;
 }
 
 // The compared profile's force and road resistance (DriveWorkspace `compared`) are dotted under the design's.

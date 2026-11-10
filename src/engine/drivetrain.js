@@ -62,9 +62,12 @@ export function operatingPoint(c,curve,box,mph,diameter=c.diameter) {
   const raw=torque===null?0:torque*box.ratio*cvt*box.efficiency/radius;
   const force=Math.min(raw,tractionLimit(c));
   const resistance=roadLoad(c,speed);
-  // drive: tire force before the grip limit. tied: engine speed follows wheel speed at a fixed ratio (clutch locked in
-  // the lowest ratio, or shifted out to the highest), so the engine's inertia speeds up with the car.
-  return {rpm:engineRpm,cvt,force,drive:raw,tied:!c.cvt||rpm>=c.engagement&&(cvt===c.low||cvt===c.high),net:force-resistance,valid:torque!==null};
+  // drive: tire force before the grip limit. phase: what the CVT is doing ('slip': clutch slipping at the engagement
+  // RPM; 'low': locked in the lowest ratio; 'shift': holding the target RPM while the ratio changes; 'high': shifted
+  // out; 'fixed' without a CVT). tied: engine speed follows wheel speed at a fixed ratio (every phase but slip and
+  // shift), so the engine's inertia speeds up with the car.
+  const phase=!c.cvt?'fixed':rpm<c.engagement?'slip':cvt===c.low?'low':cvt===c.high?'high':'shift';
+  return {rpm:engineRpm,cvt,phase,force,drive:raw,tied:phase!=='slip'&&phase!=='shift',net:force-resistance,valid:torque!==null};
 }
 export function performance(c,curve,stages=c.stages,diameter=c.diameter) {
   const box=gearbox(c,curve,stages);
@@ -165,14 +168,14 @@ function launchState(c,curve,box,v,slope,ceiling) {
   else if(level+shift*a<0) a=-resist/(c.mass+free);
   load=loadAt(a); force=c.mu*load;
  }
- return {a,force,load,grip:c.mu*load,limit,lift:load>=all&&c.driven<1,rpm:op.rpm,cvt:op.cvt};
+ return {a,force,load,grip:c.mu*load,limit,lift:load>=all&&c.driven<1,rpm:op.rpm,cvt:op.cvt,phase:op.phase};
 }
 const runError=(c,curve)=>!c.cvt?'Launch simulation needs the CVT clutch model. Enable the CVT to simulate from rest.'
  :c.engagement<curve[0][0]||Math.max(c.engagement,c.shift)>Math.min(c.governor,curve.at(-1)[0])?'Engine data and RPM limit must cover both engagement and target shift RPM.':'';
 // Full throttle on a constant grade (%), from an entry speed (mph). Midpoint integration; the CVT law supplies the
 // quasi-static ratio and clutch-slip torque, launchState the rotating inertia, load transfer and grip limit.
 // until (ft) ends the run at that distance; splits (ft) are timed on the way; ratio replaces the gearbox reduction.
-// rows: { time (s), mph, distance (m), feet, rpm, cvt, force and grip (N), accel (g), limit }.
+// rows: { time (s), mph, distance (m), feet, rpm, cvt (ratio), phase (operatingPoint's), force and grip (N), accel (g), limit }.
 // reason: 'duration', 'distance', 'engine-data-limit' or 'stalled' (stopped, and can't pull away: see stall).
 export function acceleration(c,curve,{duration=30,dt=.02,grade=0,entry=0,until,splits=[100,150],ratio}={}) {
  const error=runError(c,curve);
@@ -183,7 +186,7 @@ export function acceleration(c,curve,{duration=30,dt=.02,grade=0,entry=0,until,s
  const at=v=>launchState(c,curve,box,v,slope,ceiling);
  const times={10:null,20:null,30:null},marks=splits.map(feet=>({feet,time:null,mph:null}));
  let time=0,v=Math.min(entry*MPH,ceiling),distance=0,reason='duration',state=at(v),stall=null;
- const row=()=>({time,mph:v/MPH,distance,feet:distance/FT,rpm:state.rpm,cvt:state.cvt,force:state.force,grip:state.grip,accel:v===0&&state.a<0?0:state.a/GRAV,limit:state.limit,lift:state.lift});
+ const row=()=>({time,mph:v/MPH,distance,feet:distance/FT,rpm:state.rpm,cvt:state.cvt,phase:state.phase,force:state.force,grip:state.grip,accel:v===0&&state.a<0?0:state.a/GRAV,limit:state.limit,lift:state.lift});
  const rows=[row()];
  while(time<duration-1e-9){
   if(v===0&&!(state.a>0)){reason='stalled';stall={time,feet:distance/FT,limit:state.limit};break;}

@@ -78,7 +78,8 @@ Gear reduction, top speed and launch force from an engine torque curve, a CVT an
 bending margins, shaft speed and torque, and tire and gear tradeoff sweeps. Gear sizing proposes candidates and previews
 one in the page's diagrams and charts before Apply saves it. **Simulations** run the car at full throttle with rotating
 inertia, load transfer and a grip limit: an acceleration run timed at 100 ft and 150 ft, and a hill climb on a set
-grade. Both are picked and played from the same bottom dock as the suspension page. The design summary adds the event
+grade. Both are picked and played from the same bottom dock as the suspension page, and the CVT belt in the shaft
+layout moves on its pulleys as the ratio changes. The design summary adds the event
 times, the steepest grade the car pulls away on, and a landing check that puts the suspension drop sim's peak tire
 load back through the gears. Vehicle mass, weight split and tire size are shared with
 the suspension page.

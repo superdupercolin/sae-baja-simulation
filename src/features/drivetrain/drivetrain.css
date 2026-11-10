@@ -23,7 +23,7 @@
 .drive-context { color: var(--ink-2); }
 .drive-connection { fill: none; stroke: currentColor; stroke-width: calc(1.5px * var(--k)); stroke-dasharray: calc(5px * var(--k)) calc(4px * var(--k)); }
 .drive-context-pulley, .drive-context-engine { fill: var(--field); stroke: currentColor; stroke-width: calc(2px * var(--k)); }
-.drive-context-belt { fill: none; stroke: var(--gold); stroke-width: calc(3px * var(--k)); }
+.drive-context-belt { fill: none; stroke: var(--gold); stroke-width: calc(3px * var(--k)); stroke-linejoin: round; }
 .drive-tire { fill: none; stroke: var(--ink-2); }
 .drive-rim { fill: var(--field); stroke: currentColor; stroke-width: calc(1.5px * var(--k)); }
 .drive-check { display: inline-flex; align-items: center; gap: 6px; }
