@@ -1,0 +1,77 @@
+// /api/study: design studies on the server, for agents (the MCP tools in server/mcp.js call the same handlers) and
+// scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", a saved profile's id, or a
+// profile object; `changes` edit it first (lib/evaluate applyChanges).
+//   GET  /model                                         -> settings, test inputs and metrics, with what each means
+//   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, metrics, profile? }
+//   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars, baseline, rows }
+//   POST /sweep    { car, changes?, path, values | from, to, steps, by?, tests?, metrics? } -> { path, points, metrics }
+// A bad request is a 400 saying what is wrong; an unknown profile id a 404.
+import express from 'express';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, readTests, sweepCar } from '../src/lib/evaluate.js';
+import { readProfile } from '../src/lib/profiles.js';
+
+const MAX_CARS = 8;
+const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
+
+// The same handlers for HTTP and MCP: each takes the request body and returns the result, or throws `bad`.
+export function studyHandlers(store) {
+  const run = metricsCache();
+  // { name, profile } of a car reference, with its changes made
+  const car = (ref, changes) => {
+    let name, profile;
+    if (ref === undefined || ref === 'default') { name = 'Default car'; profile = defaultProfile(); }
+    else if (typeof ref === 'string') {
+      const e = store.get(ref);
+      if (!e) throw bad(`No saved profile has the id "${ref}". list_profiles (GET /api/profiles) gives the ids.`, 404);
+      name = e.name; profile = readProfile(e.profile);
+    } else {
+      try { profile = readProfile(ref); } catch (e) { throw bad(`The car is not a valid profile: ${e.message}`); }
+      name = 'Car';
+    }
+    if (changes !== undefined) {
+      try { profile = applyChanges(profile, changes); } catch (e) { throw bad(`Change refused: ${e.message}`); }
+      if (changes.length) name += ' (changed)';
+    }
+    return { name, profile };
+  };
+  const tests = (t) => { try { return readTests(t); } catch (e) { throw bad(e.message); } };
+  const study = (f) => { try { return f(); } catch (e) { throw e.status ? e : bad(e.message); } };
+  const body = (b) => (b && typeof b === 'object' ? b : {});
+
+  return {
+    model: () => describeModel(),
+    evaluate: (b) => {
+      b = body(b);
+      const c = car(b.car, b.changes), t = tests(b.tests);
+      const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, run }));
+      return { name: c.name, ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
+    },
+    compare: (b) => {
+      b = body(b);
+      if (!Array.isArray(b.cars) || !b.cars.length) throw bad('Give cars: [{ car, changes?, name? }].');
+      if (b.cars.length > MAX_CARS) throw bad(`Compare at most ${MAX_CARS} cars at a time.`);
+      const cars = b.cars.map((x, i) => {
+        const c = car(x && typeof x === 'object' && !x.vehicle ? x.car : x, x && x.changes);
+        return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile };
+      });
+      const t = tests(b.tests);
+      return study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, run }));
+    },
+    sweep: (b) => {
+      b = body(b);
+      const c = car(b.car, b.changes), t = tests(b.tests);
+      const { path, values, from, to, steps, by, metrics } = b;
+      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), metrics, run })) };
+    },
+  };
+}
+
+export function studyRouter(store) {
+  const h = studyHandlers(store);
+  const r = express.Router();
+  r.use(express.json({ limit: '1mb' }));
+  r.get('/model', (req, res) => res.json(h.model()));
+  for (const k of ['evaluate', 'compare', 'sweep']) r.post(`/${k}`, (req, res) => res.json(h[k](req.body)));
+  r.use((err, req, res, next) => (err.type === 'entity.parse.failed' ? res.status(400).json({ error: 'The request is not valid JSON.' }) : next(err)));
+  return r;
+}

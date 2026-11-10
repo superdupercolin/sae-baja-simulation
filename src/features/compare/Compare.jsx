@@ -115,7 +115,7 @@ function Table({ columns }) {
               const best = bestColumns(values, row.better, row.dec);
               return (
                 <tr key={row.id}>
-                  <th scope="row">{row.label}{row.unit ? ` (${row.unit})` : ''}</th>
+                  <th scope="row">{row.label}{row.unit && !row.check ? ` (${row.unit})` : ''}</th>
                   {columns.map((c, i) => <Cell key={c.key} row={row} m={ms[i]} base={ms[bi]} isBase={i === bi} best={best.has(i)} />)}
                 </tr>
               );

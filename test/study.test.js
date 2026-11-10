@@ -1,0 +1,117 @@
+// Design studies (lib/evaluate, /api/study): changes by setting path, evaluate / compare / sweep give the Compare
+// page's own numbers, and the routes say what is wrong with a bad request.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import express from 'express';
+import { apiRouter } from '../server/api.js';
+import { openProfiles } from '../server/db.js';
+import { SIM_DEF } from '../src/lib/constants.js';
+import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+
+const base = defaultProfile();
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
+
+test('changes: set, add, one coordinate of a point, shock presets; refused changes say why', () => {
+  const p = applyChanges(base, [
+    { path: 'vehicle.weight', by: 40 }, { path: 'vehicle.tires.rear.tireDia', value: 24 },
+    { path: 'designs.front.pts.lbj.z', by: 0.5 }, { path: 'designs.rear.shockId', value: 'f3rc2' },
+    { path: 'drive.settings.g2', value: 60 },
+  ]);
+  assert.equal(p.vehicle.weight, 640);
+  assert.equal(p.vehicle.tires.rear.tireDia, 24);
+  assert.deepEqual(p.designs.front.pts.lbj, [0, 24.6, 8.5]);
+  assert.deepEqual(p.designs.rear.shock, { ext: 20.06, stroke: 5.65 }, 'a preset sets its size');
+  assert.equal(p.drive.settings.g2, 60);
+  assert.equal(applyChanges(base, [{ path: 'designs.front.shock.ext', value: 17 }]).designs.front.shockId, 'custom', 'a new size is custom');
+  assert.equal(base.vehicle.weight, 600, 'the car changed is a copy');
+  for (const [changes, why] of [
+    [[{ path: 'vehicle.weight', value: 5000 }], /from 200 to 1200/],
+    [[{ path: 'vehicle.nope', value: 1 }], /no setting "vehicle.nope"/],
+    [[{ path: 'designs.front.tireDia', value: 24 }], /no setting/],
+    [[{ path: 'vehicle.driveAxle', value: 'middle' }], /not a value this setting takes/],
+    [[{ path: 'designs.front.pts.lbj', value: [1, 2] }], /\[number, number, number\]/],
+    [[{ path: 'vehicle.weight', value: '600' }], /must be a number/],
+    [[{ path: 'vehicle.driveAxle', by: 1 }], /"by" needs a number/],
+    [[{ path: '__proto__.x', value: 1 }], /not a setting path/],
+  ]) assert.throws(() => applyChanges(base, changes), why);
+  // every listed setting exists on a profile
+  for (const p of PARAMETERS) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+});
+
+test('evaluate and compare give the Compare page\'s numbers; deltas and best follow the baseline', () => {
+  const e = evaluateCar(base, SIM_DEF);
+  const v = (id) => e.metrics.find((m) => m.id === id).value;
+  near(v('travel-front'), 10.3, 0.05, 'front travel');
+  near(v('dropg'), 5.0, 0.05, 'drop g');
+  assert.equal(v('t150'), profileMetrics(base, SIM_DEF).t150);
+  assert.equal(e.metrics.length, COMPARE_GROUPS.reduce((n, g) => n + g.rows.length, 0));
+  assert.equal(e.metrics.find((m) => m.id === 'sag-front').state, 'good');
+
+  const heavy = applyChanges(base, [{ path: 'vehicle.weight', value: 680 }]);
+  const c = compareCars([{ name: 'Default', profile: base }, { name: 'Heavy', profile: heavy }], SIM_DEF, { metrics: ['weight', 'shockforce-front', 'sag-front'] });
+  const [w, f, sag] = c.rows;
+  assert.deepEqual(w.deltas, [null, 80]);
+  assert.deepEqual(w.best, [0], 'lighter is better');
+  assert.ok(f.deltas[1] > 0 && f.best.length === 0, 'more weight, more shock force; no better way');
+  assert.equal(sag.states.length, 2);
+  assert.deepEqual(compareCars([{ name: 'a', profile: base }, { name: 'b', profile: heavy }], SIM_DEF, { baseline: 1, metrics: ['weight'] }).rows[0].deltas, [-80, null]);
+  assert.throws(() => compareCars([{ profile: base }], SIM_DEF, { metrics: ['nope'] }), /unknown metric "nope"/);
+});
+
+test('sweep: one setting through its values, the rest held; a value the car can\'t take is that point\'s error', () => {
+  const s = sweepCar(base, SIM_DEF, { path: 'vehicle.weight', from: 500, to: 700, steps: 3, metrics: ['shockforce-front', 'weight'] });
+  assert.deepEqual(s.points.map((p) => p.x), [500, 600, 700]);
+  const f = s.points.map((p) => p.values['shockforce-front']);
+  assert.ok(f[0] < f[1] && f[1] < f[2], 'shock force rises with weight');
+  near(f[1], 228.7, 0.05, 'the default point is the default car');
+  const by = sweepCar(base, SIM_DEF, { path: 'vehicle.weight', values: [-500, 0], by: true, metrics: ['weight'] });
+  assert.match(by.points[0].error, /from 200 to 1200/);
+  assert.equal(by.points[1].values.weight, 600);
+  assert.throws(() => sweepCar(base, SIM_DEF, { path: 'vehicle.weight', from: 1, to: 2, steps: 99 }), /at most 25/);
+  assert.throws(() => sweepCar(base, SIM_DEF, { path: 'vehicle.nope', values: [1] }), /no setting/);
+});
+
+test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
+  const d = describeModel();
+  for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
+  assert.ok(d.parameters.some((p) => p.path === 'designs.rear.pts.shkU'));
+  assert.equal(readTests({ H: 3 }).H, 3);
+  assert.throws(() => readTests({ H: 30 }), /from 0.1 to 8/);
+  assert.throws(() => readTests({ nope: 1 }), /unknown test input/);
+});
+
+test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for an unknown id', async () => {
+  const store = openProfiles(':memory:');
+  const saved = store.create('Endurance', applyChanges(base, [{ path: 'vehicle.weight', value: 650 }]));
+  const app = express();
+  app.use('/api', apiRouter(store));
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const url = `http://127.0.0.1:${server.address().port}/api/study`;
+  const post = async (p, body) => { const r = await fetch(url + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+  try {
+    const model = await (await fetch(`${url}/model`)).json();
+    assert.ok(model.metrics.length > 40 && model.parameters.length > 50);
+
+    const e = await post('/evaluate', { car: saved.id, changes: [{ path: 'vehicle.weight', by: 10 }], metrics: ['weight'], withProfile: true });
+    assert.equal(e.status, 200);
+    assert.equal(e.body.name, 'Endurance (changed)');
+    assert.equal(e.body.metrics[0].value, 660);
+    assert.equal(e.body.profile.vehicle.weight, 660);
+
+    const c = await post('/compare', { cars: ['default', { car: saved.id, name: 'Saved' }], metrics: ['weight'], tests: { H: 3 } });
+    assert.deepEqual(c.body.cars.map((x) => x.name), ['Default car', 'Saved']);
+    assert.deepEqual(c.body.rows[0].deltas, [null, 50]);
+
+    const s = await post('/sweep', { car: 'default', path: 'vehicle.cgh', values: [16, 24], metrics: ['rollarm'] });
+    assert.ok(s.body.points[1].values.rollarm > s.body.points[0].values.rollarm, 'a higher CG, a longer roll moment arm');
+
+    assert.equal((await post('/evaluate', { car: 'nope' })).status, 404);
+    const refused = await post('/evaluate', { changes: [{ path: 'vehicle.weight', value: 5000 }] });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /Change refused: vehicle.weight must be from 200 to 1200/);
+    assert.match((await post('/evaluate', { tests: { V: 0 } })).body.error, /V must be/);
+    assert.match((await post('/compare', { cars: [] })).body.error, /Give cars/);
+    assert.match((await post('/evaluate', { car: { vehicle: {} } })).body.error, /not a valid profile/);
+  } finally { await new Promise((r) => server.close(r)); store.close(); }
+});

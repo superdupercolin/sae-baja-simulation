@@ -1,7 +1,7 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, NAME, SHOCKS } from './constants.js';
-import { checkDrop, checkLift, checkLimit, checkSag, checkSteer, checkWidth, worst } from './checks.js';
+import { checkDrop, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck } from './driveSims.js';
@@ -62,53 +62,55 @@ export function profileMetrics(profile, sim) {
 }
 
 // The comparison table's rows, in groups. A row: { id, label, unit, dec, better, get(m) -> number | text | null,
-// check?(m) -> [value, state] }. better: 'higher' | 'lower' | null (no best: a choice, not a score). Per-axle rows
-// come in front / rear pairs.
-const perAxle = (id, label, unit, dec, better, get) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m) }));
-const checkRow = (id, label, rule, show) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, check: (m) => m.axle[ax][rule], show }));
+// check?(m) -> [value, state], about, source }. better: 'higher' | 'lower' | null (no best: a choice, not a score).
+// about: what the number is, in a sentence (for people and for agents reading /api/model); source: where it is
+// calculated. Per-axle rows come in front / rear pairs.
+const perAxle = (id, label, unit, dec, better, get, about, source) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m), about, source }));
+const checkRow = (id, label, rule, unit, show, about) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, check: (m) => m.axle[ax][rule], show, about, source: `lib/checks check${rule[0].toUpperCase()}${rule.slice(1)}` }));
+const INPUT = 'an input (the profile)';
 
 export const COMPARE_GROUPS = [
   { title: 'Car', rows: [
-    { id: 'weight', label: 'Weight with driver', unit: 'lb', dec: 0, better: 'lower', get: (m) => m.veh.weight },
-    { id: 'fpct', label: 'Front weight', unit: '%', dec: 1, better: null, get: (m) => m.veh.fpct },
-    { id: 'cgh', label: 'CG height', unit: 'in', dec: 1, better: 'lower', get: (m) => m.veh.cgh },
-    { id: 'wb', label: 'Wheelbase', unit: 'in', dec: 1, better: null, get: (m) => m.veh.wb },
-    ...AXES.map((ax) => ({ id: `tire-${ax}`, label: `Tire, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.veh.tires[ax].tireDia} × ${m.veh.tires[ax].tireW} in` })),
-    ...AXES.map((ax) => ({ id: `shock-${ax}`, label: `Shock, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.axle[ax].shockSize} in` })),
-    { id: 'drive', label: 'Driven axles', get: (m) => ({ rear: 'Rear', front: 'Front', all: 'All-wheel' })[m.veh.driveAxle] },
+    { id: 'weight', label: 'Weight with driver', unit: 'lb', dec: 0, better: 'lower', get: (m) => m.veh.weight, about: 'The whole car with the driver.', source: INPUT },
+    { id: 'fpct', label: 'Front weight', unit: '%', dec: 1, better: null, get: (m) => m.veh.fpct, about: 'Share of the weight on the front axle.', source: INPUT },
+    { id: 'cgh', label: 'CG height', unit: 'in', dec: 1, better: 'lower', get: (m) => m.veh.cgh, about: 'Center of gravity height above the ground.', source: INPUT },
+    { id: 'wb', label: 'Wheelbase', unit: 'in', dec: 1, better: null, get: (m) => m.veh.wb, about: 'Front axle to rear axle.', source: INPUT },
+    ...AXES.map((ax) => ({ id: `tire-${ax}`, label: `Tire, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.veh.tires[ax].tireDia} × ${m.veh.tires[ax].tireW} in`, about: 'Tire diameter × width.', source: INPUT })),
+    ...AXES.map((ax) => ({ id: `shock-${ax}`, label: `Shock, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.axle[ax].shockSize} in`, about: 'Shock extended length × stroke.', source: INPUT })),
+    { id: 'drive', label: 'Driven axles', get: (m) => ({ rear: 'Rear', front: 'Front', all: 'All-wheel' })[m.veh.driveAxle], about: 'Which tires the drivetrain drives.', source: INPUT },
   ] },
   { title: 'Suspension', rows: [
-    ...perAxle('travel', 'Wheel travel', 'in', 1, 'higher', (a) => a.travel),
-    ...perAxle('bump', 'Bump travel', 'in', 1, 'higher', (a) => a.bump),
-    ...perAxle('rc', 'Roll center at ride height', 'in', 1, null, (a) => a.rc),
-    ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance),
-    ...perAxle('halftrack', 'Half-track change', 'in', 2, 'lower', (a) => a.halfTrack),
-    ...perAxle('shockforce', 'Static shock force', 'lb', 0, null, (a) => a.shockForce),
-    { id: 'rollarm', label: 'Roll moment arm', unit: 'in', dec: 1, better: 'lower', get: (m) => m.rollArm },
+    ...perAxle('travel', 'Wheel travel', 'in', 1, 'higher', (a) => a.travel, 'Wheel travel from full droop to full bump, wheels straight; the shock or the linkage ends it.', 'lib/geometry wheelTravel'),
+    ...perAxle('bump', 'Bump travel', 'in', 1, 'higher', (a) => a.bump, 'Wheel travel from ride height up to full bump.', 'lib/geometry travelSplit'),
+    ...perAxle('rc', 'Roll center at ride height', 'in', 1, null, (a) => a.rc, 'Roll center height above the ground at ride height, from each arm\'s front-view line cut at the contact patch\'s station.', 'lib/geometry rollCenter'),
+    ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance, 'Lowest arm point above the ground under the tire at full bump (the ground risen by the bump travel).', 'lib/geometry bumpClearance'),
+    ...perAxle('halftrack', 'Half-track change', 'in', 2, 'lower', (a) => a.halfTrack, 'How far the contact patch moves sideways over the whole travel (tire scrub).', 'lib/geometry halfTrackSpan'),
+    ...perAxle('shockforce', 'Static shock force', 'lb', 0, null, (a) => a.shockForce, 'Shock force with the car standing at ride height, compression positive.', 'engine/loads via lib/sims scenarioLoad'),
+    { id: 'rollarm', label: 'Roll moment arm', unit: 'in', dec: 1, better: 'lower', get: (m) => m.rollArm, about: 'CG height above the roll axis at the CG\'s station: the lever that rolls the body in a turn.', source: 'lib/geometry rollAxis' },
   ] },
   { title: 'Simulations', rows: [
-    { id: 'dropg', label: 'Drop, peak chassis load', unit: 'g', dec: 2, better: 'lower', get: (m) => m.dropG },
-    ...perAxle('dropstroke', 'Drop, stroke used', '%', 0, 'lower', (a) => a.drop[0]),
-    { id: 'roll', label: 'Corner, body roll at end speed', unit: '°', dec: 1, better: 'lower', get: (m) => m.cornerRoll },
-    { id: 'lift', label: 'Corner, inside wheel lifts at', unit: 'g', dec: 2, better: 'higher', get: (m) => m.liftG, none: 'No lift' },
+    { id: 'dropg', label: 'Drop, peak chassis load', unit: 'g', dec: 2, better: 'lower', get: (m) => m.dropG, about: 'Peak vertical chassis acceleration landing flat from the test drop height (pitch-plane half car, RK4).', source: 'engine/simcore drop' },
+    ...perAxle('dropstroke', 'Drop, stroke used', '%', 0, 'lower', (a) => a.drop[0], 'Most shock stroke used in the drop; over 100% means the shock bottoms out.', 'lib/checks checkDrop'),
+    { id: 'roll', label: 'Corner, body roll at end speed', unit: '°', dec: 1, better: 'lower', get: (m) => m.cornerRoll, about: 'Body roll in the steady turn at the test speed and radius (quasi-static).', source: 'engine/simcore corner' },
+    { id: 'lift', label: 'Corner, inside wheel lifts at', unit: 'g', dec: 2, better: 'higher', get: (m) => m.liftG, none: 'No lift', about: 'Lateral g at which the first inside wheel unloads to 0 lb, up to the test speed; none if neither lifts.', source: 'engine/simcore corner' },
   ] },
   { title: 'Drivetrain', rows: [
-    { id: 'reduction', label: 'Gear reduction', unit: ':1', dec: 2, better: null, get: (m) => m.reduction },
-    { id: 'top', label: 'Top speed', unit: 'mph', dec: 1, better: 'higher', get: (m) => m.top },
-    { id: 'launch', label: 'Launch tire force', unit: 'N', dec: 0, better: 'higher', get: (m) => m.launch },
-    { id: 't100', label: 'Time to 100 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t100 },
-    { id: 't150', label: 'Time to 150 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t150 },
-    { id: 'steepest', label: 'Steepest grade from rest', unit: '%', dec: 0, better: 'higher', get: (m) => m.steepest?.grade ?? null },
-    { id: 'bending', label: 'Gear bending margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.bending },
-    { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin },
+    { id: 'reduction', label: 'Gear reduction', unit: ':1', dec: 2, better: null, get: (m) => m.reduction, about: 'Gearbox reduction, all stages, CVT not included.', source: 'engine/drivetrain gearbox' },
+    { id: 'top', label: 'Top speed', unit: 'mph', dec: 1, better: 'higher', get: (m) => m.top, about: 'Highest speed on level ground where the drive force still meets the road load.', source: 'engine/drivetrain performance' },
+    { id: 'launch', label: 'Launch tire force', unit: 'N', dec: 0, better: 'higher', get: (m) => m.launch, about: 'Tire force pulling away from rest (CVT in its lowest ratio), up to the grip limit.', source: 'engine/drivetrain operatingPoint' },
+    { id: 't100', label: 'Time to 100 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t100, about: 'Full throttle from rest on level ground, with rotating inertia, load transfer and the grip limit.', source: 'engine/drivetrain acceleration' },
+    { id: 't150', label: 'Time to 150 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t150, about: 'As the 100 ft time, to 150 ft.', source: 'engine/drivetrain acceleration' },
+    { id: 'steepest', label: 'Steepest grade from rest', unit: '%', dec: 0, better: 'higher', get: (m) => m.steepest?.grade ?? null, about: 'Steepest grade the car pulls away on from rest (engine or grip limited).', source: 'engine/drivetrain steepestGrade' },
+    { id: 'bending', label: 'Gear bending margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.bending, about: 'Smallest Lewis bending margin of any gear (allowable / factored stress) at peak engine torque in the lowest ratio.', source: 'engine/drivetrain gearbox' },
+    { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin, about: 'Smallest gear margin when the drop\'s peak tire load back-drives the gears at the grip limit.', source: 'lib/driveSims landingCheck' },
   ] },
   { title: 'Checks', rows: [
-    ...checkRow('width', 'Width', 'width', (v, f) => `${f(v, 1)} in`),
-    ...checkRow('sag', 'Sag', 'sag', (v, f) => `${f(v, 0)}%`),
-    ...checkRow('limit', 'Travel limited by', 'limit', (v) => v),
-    ...checkRow('steer', 'Bump steer', 'steer', (v, f) => `${f(v, 2)}°`),
-    ...checkRow('droplimit', 'Drop bottom-out', 'drop', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`)),
-    ...checkRow('liftcheck', 'Cornering', 'lift', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift')),
+    ...checkRow('width', 'Width', 'width', 'in', (v, f) => `${f(v, 1)} in`, `Overall width at ride height; fails over ${WIDTH_MAX} in (Baja SAE rule).`),
+    ...checkRow('sag', 'Sag', 'sag', '%', (v, f) => `${f(v, 0)}%`, 'Shock stroke used at ride height; passes from 18% to 45%, fails outside the stroke.'),
+    ...checkRow('limit', 'Travel limited by', 'limit', '', (v) => v, 'What ends the travel: the shock (pass) or the linkage before the shock (warn).'),
+    ...checkRow('steer', 'Bump steer', 'steer', '°', (v, f) => `${f(v, 2)}°`, `Toe swing from droop to bump; passes under ${STEER_OK}°, fails from ${STEER_FAIL}°.`),
+    ...checkRow('droplimit', 'Drop bottom-out', 'drop', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), 'Peak stroke used in the drop; warns over 90%, fails if the shock bottoms out.'),
+    ...checkRow('liftcheck', 'Cornering', 'lift', '', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift'), 'Fails if this axle\'s inside wheel lifts in the test turn.'),
   ] },
 ];
 

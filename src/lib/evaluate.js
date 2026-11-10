@@ -1,0 +1,235 @@
+// Design studies for people and agents: change a car by named settings, evaluate it, compare cars, sweep one setting.
+// Every number comes from lib/compare profileMetrics (the pages' own models, sims, checks and drivetrain runs), and
+// rows are lib/compare COMPARE_GROUPS, so a study and the Compare page can't disagree. Pure; the server's /api/study
+// routes (server/study.js) and the MCP tools call these.
+//
+// A change: { path, value } sets a setting, { path, by } adds to a number. Paths name a setting of the profile
+// (lib/profiles format): vehicle.weight, vehicle.tires.rear.tireDia, designs.front.pts.lbj (a point [x, y, z]) or
+// designs.front.pts.lbj.z (one coordinate: x, y or z), designs.rear.shock.stroke, drive.settings.g2. PARAMETERS lists
+// them with units and limits.
+import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
+import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from './compare.js';
+import { readProfile } from './profiles.js';
+
+const AXIS = { x: 0, y: 1, z: 2 };
+export const MAX_SWEEP = 25;
+
+// ---- Settings an agent may change ----
+const VEH = [
+  ['weight', 'Weight with driver', 'lb'], ['fpct', 'Front weight', '%'], ['cgh', 'CG height', 'in'], ['wb', 'Wheelbase', 'in'],
+  ['wuF', 'Unsprung weight per front corner', 'lb'], ['wuR', 'Unsprung weight per rear corner', 'lb'], ['kt', 'Tire vertical rate', 'lb/in'],
+  ['mu', 'Tire friction', ''], ['crr', 'Rolling resistance coefficient', ''], ['cdA', 'Drag area', 'm²'],
+];
+const TIRE = { tireDia: ['Tire diameter', 'in'], tireW: ['Tire width', 'in'], rimDia: ['Rim diameter', 'in'], rollFactor: ['Rolling diameter factor', ''] };
+const DESIGN = [
+  ['staticCamber', 'Static camber (negative = top in)', '°'], ['staticToe', 'Static toe (positive = toe-in)', '°'],
+  ['sagTarget', 'Sag the air pressure is set for', '%'], ['shock.ext', 'Shock extended length', 'in'], ['shock.stroke', 'Shock stroke', 'in'],
+  ['prog', 'Air spring progression', ''], ['zetaC', 'Compression damping ratio', ''], ['zetaR', 'Rebound damping ratio', ''],
+];
+const DRIVE = [
+  ['stages', 'Gearbox stages (1 or 2)', ''], ['p1', 'Stage 1 pinion teeth', ''], ['g1', 'Stage 1 gear teeth', ''], ['p2', 'Stage 2 pinion teeth', ''],
+  ['g2', 'Stage 2 gear teeth', ''], ['module', 'Gear module', 'mm'], ['face', 'Face width', 'mm'], ['allowable', 'Allowable bending stress', 'MPa'],
+  ['service', 'Service factor', ''], ['cvt', 'CVT fitted', ''], ['low', 'CVT lowest ratio', ':1'], ['high', 'CVT highest ratio', ':1'],
+  ['engagement', 'Clutch engagement', 'rpm'], ['shift', 'CVT target shift speed', 'rpm'], ['governor', 'Governed engine speed', 'rpm'],
+];
+
+// [{ path, label, unit, limits? }]: what a change may name. Hardpoints are inches in the car's axes (X forward, Y left /
+// outboard, Z up, origin on the ground at the axle centerline), left corner only (the right is mirrored).
+export const PARAMETERS = [
+  ...VEH.map(([k, label, unit]) => ({ path: `vehicle.${k}`, label, unit, limits: VEH_LIMITS[k] })),
+  { path: 'vehicle.driveAxle', label: 'Driven axles: rear, front or all', unit: '' },
+  ...AXES.flatMap((ax) => Object.entries(TIRE).map(([k, [label, unit]]) => ({ path: `vehicle.tires.${ax}.${k}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, limits: TIRE_LIMITS[k] }))),
+  ...AXES.flatMap((ax) => [
+    ...HARDPOINTS(ax).filter(([k]) => k !== 'wc').map(([k, label]) => ({ path: `designs.${ax}.pts.${k}`, label: `${NAME[ax]} ${label.toLowerCase()} [x, y, z]; or .x, .y, .z`, unit: 'in' })),
+    { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z] (z is set by the tire)`, unit: 'in' },
+    { path: `designs.${ax}.shockId`, label: `${NAME[ax]} shock: ${Object.entries(SHOCKS).filter(([k]) => k !== 'custom').map(([k, s]) => `${k} (${s.label})`).join(', ')}, or custom`, unit: '' },
+    { path: `designs.${ax}.shockOn`, label: `${NAME[ax]} arm the shock's lower eye is on: lower or upper`, unit: '' },
+    ...DESIGN.map(([k, label, unit]) => ({ path: `designs.${ax}.${k}`, label: `${NAME[ax]} ${label.toLowerCase()}`, unit, limits: TUNING_LIMITS[k] })),
+  ]),
+  ...DRIVE.map(([k, label, unit]) => ({ path: `drive.settings.${k}`, label, unit })),
+];
+
+// The test conditions every car runs (the suspension sims' inputs); the drivetrain's event runs are fixed.
+export const TESTS = [
+  ['H', 'Drop height', 'ft'], ['pitch0', 'Pitch at the drop', '°'], ['R', 'Turn radius', 'ft'], ['V', 'Speed at the end of the turn', 'mph'],
+].map(([key, label, unit]) => ({ key, label, unit, default: SIM_DEF[key], limits: SIM_LIMITS[key] }));
+
+// Test inputs from a request: the defaults, then each given value inside its limits. Throws on a bad one.
+export function readTests(t = {}) {
+  if (t === null || typeof t !== 'object') throw new Error('tests must be an object.');
+  const out = { ...SIM_DEF };
+  for (const [k, v] of Object.entries(t)) {
+    const lim = SIM_LIMITS[k];
+    if (!lim) throw new Error(`unknown test input "${k}" (known: ${Object.keys(SIM_LIMITS).join(', ')}).`);
+    if (!Number.isFinite(v) || v < lim[0] || v > lim[1]) throw new Error(`test input ${k} must be a number from ${lim[0]} to ${lim[1]}.`);
+    out[k] = v;
+  }
+  return out;
+}
+
+// The car the pages start with.
+export const defaultProfile = () => readProfile({ vehicle: VEH_DEF, designs: DEFAULTS });
+
+// ---- Changes ----
+const segs = (path) => {
+  const s = typeof path === 'string' && /^[A-Za-z0-9_.]+$/.test(path) ? path.split('.') : null;
+  if (!s || s.some((k) => k === '__proto__' || k === 'prototype' || k === 'constructor')) throw new Error(`"${path}" is not a setting path.`);
+  return s;
+};
+// The container and key a path names, following x / y / z into a point. undefined when it doesn't exist.
+function locate(obj, path) {
+  const s = segs(path);
+  let o = obj;
+  for (let i = 0; i < s.length - 1; i++) { o = o?.[s[i]]; if (o === null || typeof o !== 'object') return undefined; }
+  const last = s.at(-1);
+  const key = Array.isArray(o) && last in AXIS ? AXIS[last] : last;
+  return Object.prototype.hasOwnProperty.call(o, key) ? { o, key } : undefined;
+}
+export const valueAt = (obj, path) => { const at = locate(obj, path); return at ? at.o[at.key] : undefined; };
+const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i])) : typeof a === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
+const noSetting = (path) => `there is no setting "${path}". GET /api/study/model lists them.`;
+const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
+
+// A copy of a profile with the changes made, read back the way a saved profile is. Throws, naming the change, when a
+// path doesn't exist, a value has the wrong type, or the profile reader wouldn't keep it (out of range).
+export function applyChanges(profile, changes = []) {
+  if (!Array.isArray(changes)) throw new Error('changes must be a list of { path, value } or { path, by }.');
+  const p = structuredClone(profile);
+  for (const c of changes) {
+    const at = c && locate(p, c.path);
+    if (!at) throw new Error(noSetting(c && c.path));
+    const now = at.o[at.key];
+    let v;
+    if (c.by !== undefined) {
+      if (typeof now !== 'number' || !Number.isFinite(c.by)) throw new Error(`${c.path}: "by" needs a number setting and a number.`);
+      v = now + c.by;
+    } else v = c.value;
+    if (Array.isArray(now) ? !Array.isArray(v) || v.length !== now.length || !v.every(Number.isFinite) : typeof v !== typeof now || (typeof v === 'number' && !Number.isFinite(v))) {
+      throw new Error(`${c.path} must be ${Array.isArray(now) ? `[${now.map(() => 'number').join(', ')}]` : `a ${typeof now}`}.`);
+    }
+    const lim = limitsOf(c.path);
+    if (lim && (v < lim[0] || v > lim[1])) throw new Error(`${c.path} must be from ${lim[0]} to ${lim[1]} (asked for ${+v.toFixed(4)}).`);
+    at.o[at.key] = Array.isArray(v) ? [...v] : v;
+    // a shock is a preset or custom: picking a preset sets its size; changing the size makes it custom
+    const shock = /^designs\.(front|rear)\.shock(Id|\.ext|\.stroke)$/.exec(c.path);
+    if (shock) {
+      const g = p.designs[shock[1]];
+      if (shock[2] === 'Id') {
+        if (!(v in SHOCKS)) throw new Error(`${c.path} must be one of ${Object.keys(SHOCKS).join(', ')}.`);
+        if (v !== 'custom') g.shock = { ext: SHOCKS[v].ext, stroke: SHOCKS[v].stroke };
+      } else g.shockId = Object.keys(SHOCKS).find((k) => SHOCKS[k].ext === g.shock.ext && SHOCKS[k].stroke === g.shock.stroke) || 'custom';
+    }
+  }
+  const out = readProfile(p);
+  for (const c of changes) {
+    if (!same(valueAt(out, c.path), valueAt(p, c.path))) throw new Error(`${c.path} = ${JSON.stringify(valueAt(p, c.path))} is not a value this setting takes.`);
+  }
+  return out;
+}
+
+// ---- Results ----
+const rows = () => COMPARE_GROUPS.flatMap((g) => g.rows.map((r) => ({ ...r, group: g.title })));
+const ROWS = rows();
+// One row's result for a car: { value, state? } (value a number, text or null; checks carry 'good' | 'warn' | 'crit').
+function cell(r, m) {
+  if (r.check) { const [v, state] = r.check(m); return { value: v, state }; }
+  const v = r.get(m);
+  return { value: v === undefined ? null : v };
+}
+const pick = (ids) => {
+  if (ids === undefined) return ROWS;
+  if (!Array.isArray(ids)) throw new Error('metrics must be a list of metric ids.');
+  return ids.map((id) => {
+    const r = ROWS.find((x) => x.id === id);
+    if (!r) throw new Error(`unknown metric "${id}". GET /api/study/model lists them.`);
+    return r;
+  });
+};
+
+// profileMetrics, remembered by signature (the server keeps one cache for every request).
+export function metricsCache(size = 300) {
+  const seen = new Map();
+  return (profile, tests) => {
+    const sig = signature(profile, tests);
+    if (seen.has(sig)) { const m = seen.get(sig); seen.delete(sig); seen.set(sig, m); return m; }
+    const m = profileMetrics(profile, tests);
+    seen.set(sig, m);
+    if (seen.size > size) seen.delete(seen.keys().next().value);
+    return m;
+  };
+}
+const direct = (profile, tests) => profileMetrics(profile, tests);
+
+// One car: { status, error?, metrics: [{ id, group, label, unit, value, state? }] }. status is the worst check.
+export function evaluateCar(profile, tests, { metrics, run = direct } = {}) {
+  const m = run(profile, tests);
+  if (m.error) return { status: 'crit', error: m.error, metrics: [] };
+  return {
+    status: overallState(m),
+    ...(m.simError ? { simError: m.simError } : {}),
+    metrics: pick(metrics).map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', ...cell(r, m) })),
+  };
+}
+
+// Cars side by side: [{ name, profile }] -> { cars: [{ name, status, error? }], baseline, rows: [{ id, group, label,
+// unit, better, values, deltas (from the baseline; null where either isn't a number), best (car indexes), states? }] }.
+export function compareCars(cars, tests, { baseline = 0, metrics, run = direct } = {}) {
+  if (!Array.isArray(cars) || !cars.length) throw new Error('give at least one car.');
+  if (!Number.isInteger(baseline) || baseline < 0 || baseline >= cars.length) throw new Error('baseline must be the index of one of the cars.');
+  const ms = cars.map((c) => run(c.profile, tests));
+  const out = pick(metrics).map((r) => {
+    const cells = ms.map((m) => (m.error ? { value: null } : cell(r, m)));
+    const values = cells.map((c) => c.value);
+    const b = values[baseline];
+    return {
+      id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null,
+      values,
+      deltas: values.map((v, i) => (i !== baseline && typeof v === 'number' && typeof b === 'number' ? v - b : null)),
+      best: r.check ? [] : [...bestColumns(values.map((v) => (typeof v === 'number' ? v : null)), r.better, r.dec)],
+      ...(r.check ? { states: cells.map((c) => c.state ?? null) } : {}),
+    };
+  });
+  return { cars: cars.map((c, i) => ({ name: c.name, status: ms[i].error ? 'crit' : overallState(ms[i]), ...(ms[i].error ? { error: ms[i].error } : {}) })), baseline, rows: out };
+}
+
+// The values a sweep visits: `values`, or `steps` evenly from `from` to `to`.
+export function sweepValues({ values, from, to, steps }) {
+  const v = values ?? (Number.isFinite(from) && Number.isFinite(to) && Number.isInteger(steps) && steps >= 2
+    ? Array.from({ length: steps }, (_, i) => from + (to - from) * i / (steps - 1)) : null);
+  if (!Array.isArray(v) || !v.length || !v.every((x) => Number.isFinite(x) || (Array.isArray(x) && x.every(Number.isFinite)))) {
+    throw new Error('give values: [...] or from, to and steps (2 or more).');
+  }
+  if (v.length > MAX_SWEEP) throw new Error(`a sweep visits at most ${MAX_SWEEP} values.`);
+  return v;
+}
+
+// One setting moved through values, everything else held: { path, mode ('value' | 'by'), points: [{ x, status,
+// error?, values: { metricId: value } }], metrics: [{ id, label, unit, better }] }. by: the values are added to the
+// car's own setting instead of replacing it. A value the car can't take gives that point an error, not the sweep.
+export function sweepCar(profile, tests, { path, by = false, metrics, run = direct, ...range }) {
+  const rs = pick(metrics), xs = sweepValues(range);
+  if (valueAt(profile, path) === undefined) throw new Error(noSetting(path));
+  const points = xs.map((x) => {
+    let p;
+    try { p = applyChanges(profile, [by ? { path, by: x } : { path, value: x }]); } catch (e) { return { x, status: 'crit', error: e.message, values: {} }; }
+    const m = run(p, tests);
+    if (m.error) return { x, status: 'crit', error: m.error, values: {} };
+    return { x, status: overallState(m), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
+  });
+  return { path, mode: by ? 'by' : 'value', points, metrics: rs.map((r) => ({ id: r.id, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null })) };
+}
+
+// What a study can name and what each number means, for GET /api/study/model.
+export function describeModel() {
+  return {
+    units: 'Inches, pounds, degrees unless a unit says otherwise. Drivetrain forces in N, gear sizes in mm.',
+    axes: 'X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.',
+    signs: 'Camber negative = top in; toe positive = toe-in; wheel travel positive = bump; shock force positive = compression.',
+    changes: 'A change is { path, value } or { path, by } (added to a number). A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is.',
+    cars: 'A car is "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
+    parameters: PARAMETERS,
+    tests: TESTS,
+    metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check), about: r.about, source: r.source })),
+    checkStates: { good: 'pass', warn: 'warning', crit: 'fail' },
+  };
+}

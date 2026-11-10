@@ -64,7 +64,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
   compare.js            profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
                         runs, ~0.1 s), COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
-                        (judged at shown precision), signature
+                        (judged at shown precision), signature. Each row also says what it is (`about`) and where
+                        it is calculated (`source`), which /api/study/model hands to agents
+  evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
+                        path, { path, value } or { path, by }, checked against limits and read back), evaluateCar,
+                        compareCars, sweepCar (one setting through up to 25 values), PARAMETERS / TESTS / describeModel
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
@@ -142,6 +146,7 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         compare.test.js: compared numbers equal the pages' own, move the right way, best as shown;
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
+                        study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
@@ -156,7 +161,9 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
-server/api.js           /api: GET /health, /profiles, JSON 404 and error handler
+server/api.js           /api: GET /health, /profiles, /study, JSON 404 and error handler
+server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
+                        saved profile's id or a profile; `changes` edit it first. studyHandlers is shared with MCP
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
 server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON
