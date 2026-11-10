@@ -1,22 +1,36 @@
-// Design-check rules (pass / warn / fail), shared by the checks row at the top of the page and the optimizer's
+// Design-check rules (pass / warn / fail), shared by Readouts and the optimizer's
 // before / after comparison. Each per-axle rule returns [value, state]; state is 'good' | 'warn' | 'crit'.
-import { axleWidth } from './geometry.js';
+import { axleWidth, strokeUsedPct } from './geometry.js';
 
 export const RANK = { good: 0, warn: 1, crit: 2 };
 export const worst = (...states) => states.filter(Boolean).reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'good');
 
 export const WIDTH_MAX = 64; // in, Baja SAE overall width rule
+export const STEER_OK = 0.5;   // deg of toe swing, droop to bump, that passes the bump steer check
+export const STEER_FAIL = 1.5; // deg of toe swing that fails it
 
 export const checkWidth = (g, M) => { const W = axleWidth(g, M); return [W, W <= WIDTH_MAX ? 'good' : 'crit']; };
 export const checkSag = (g, M) => {
-  const s = (g.shock.ext - M.S.shockStatic) / g.shock.stroke * 100;
+  const s = strokeUsedPct(g, M.S.shockStatic);
   return [s, s < 0 || s > 100 ? 'crit' : s < 18 || s > 45 ? 'warn' : 'good'];
 };
+// The ends of travel where the linkage stops before the shock does: [{ end: 'droop' | 'bump', why }]. why is
+// 'geometry' (the links can't reach any further) or 'angle' (the arm swings right round without the shock getting there).
+export const limitFaults = (M) => ['droop', 'bump']
+  .filter((end) => M.sw.lim[end].limited !== 'shock')
+  .map((end) => ({ end, why: M.sw.lim[end].limited }));
 export const checkLimit = (g, M) => {
-  const linkage = M.sw.lim.bump.limited !== 'shock' || M.sw.lim.droop.limited !== 'shock';
+  const linkage = limitFaults(M).length > 0;
   return [linkage ? 'linkage' : 'shock', linkage ? 'warn' : 'good'];
 };
-export const checkSteer = (g, M) => [M.toeRange, M.toeRange < 0.5 ? 'good' : M.toeRange < 1.5 ? 'warn' : 'crit'];
+// One fault in words, e.g. "in droop the links run out of reach before the shock is fully extended"
+export const limitText = ({ end, why }) => {
+  const full = end === 'bump' ? 'fully compressed' : 'fully extended';
+  return why === 'geometry'
+    ? `in ${end} the links run out of reach before the shock is ${full}`
+    : `in ${end} the shock is never ${full}, however far the arm swings`;
+};
+export const checkSteer = (g, M) => [M.toeRange, M.toeRange < STEER_OK ? 'good' : M.toeRange < STEER_FAIL ? 'warn' : 'crit'];
 // Peak stroke used in the drop sim, % (null without a drop result)
 export const checkDrop = (sims, ax) => {
   const d = sims && sims.drop && sims.drop[ax];

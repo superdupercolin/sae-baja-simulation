@@ -20,7 +20,7 @@ const VIEWS = [{ value: 'front', label: 'Front view' }, { value: 'side', label: 
 const SNAP = 0.05; // drag moves in 0.05 in steps
 const step = (e) => (e.shiftKey ? 0.25 : e.altKey ? 0.01 : 0.05);
 
-export function DesignView({ ax, cur }) {
+export function DesignView({ ax, cur, viewControls, axleControls }) {
   const g = useStore((s) => s.geo[ax]);
   const models = useStore((s) => s.models);
   const showRC = useStore((s) => s.showRC[ax]);
@@ -116,27 +116,27 @@ export function DesignView({ ax, cur }) {
 
   return (
     <Tile
-      span={7}
-      spanMd={12}
+      span={8}
       className="tile--accent design-view"
       as="figure"
       title={<h3 className="tile__title-lg">{NAME[ax]} suspension</h3>}
       infoLabel={`${NAME[ax]} suspension drawing`}
       hint={`Double A-arm with ${ax === 'front' ? 'rack steering' : 'a fixed toe link'}. Drag a point to move it (0.05 in steps, hold Alt for 0.01). Click a point, then use the arrow keys to nudge it 0.05 in (Shift 0.25, Alt 0.01). The front view moves Y and Z and grabs both pivots of an arm together; the side view moves X and Z and each pivot on its own. Editing puts this axle at ride height with the wheels straight.`}
-      actions={(
-        <>
+      actions={viewControls}
+    >
+      <div className="geometry-toolbar">
+          {axleControls}
           <Segmented label="Drawing" options={VIEWS} value={view} onChange={(v) => setEdit({ view: v })} />
           {!side && <Switch checked={showRC} onChange={(on) => setShowRC(ax, on)}>Roll center</Switch>}
-        </>
-      )}
-    >
+      </div>
+      <div className="viewport viewport--fill">
       <canvas
         ref={ref}
         className={['drawing', 'drawing--edit', hover && !drag.current ? 'is-grab' : ''].join(' ')}
         tabIndex={0}
         role="application"
         aria-roledescription="design drawing"
-        aria-label={`${NAME[ax]} suspension, ${side ? 'side view of the left corner' : 'front view of both corners'}. ${sel ? 'Arrow keys move the selected point.' : 'Select a point in the drawing or the hardpoint table.'}`}
+        aria-label={`${NAME[ax]} suspension, ${side ? 'side view of the left corner' : 'front view of both corners'}. ${sel ? 'Arrow keys move the selected point.' : 'Select a point to nudge it with the arrow keys; type exact values in Settings.'}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -144,6 +144,7 @@ export function DesignView({ ax, cur }) {
         onPointerLeave={() => { if (!drag.current) setHover(null); }}
         onKeyDown={onKeyDown}
       />
+      </div>
       <figcaption className="design-view__foot">
         <label className="design-view__compare">
           <span>Compare with</span>

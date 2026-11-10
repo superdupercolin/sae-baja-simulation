@@ -101,3 +101,22 @@ test('store: saved designs load, compare and survive deletion of the loaded one'
   // a model still builds for what is left
   assert.ok(buildModel(S().geo.front));
 });
+
+test('store: shock tuning is per axle, has undo, and fills in for designs saved without it', async () => {
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  await settle();
+  const rear0 = S().sims.ax.rear.cComp, front0 = S().sims.ax.front.cComp;
+  assert.match(S().setTuning('front', 'zetaC', 9), /Enter/, 'out of range is refused');
+  assert.equal(S().setTuning('front', 'zetaC', 0.6), null);
+  assert.equal(S().geo.front.zetaC, 0.6);
+  assert.equal(S().geo.rear.zetaC, DEFAULTS.rear.zetaC, 'the rear is untouched');
+  await settle();
+  near(S().sims.ax.front.cComp, 2 * front0, 1e-6, 'front compression coefficient doubles with ζ');
+  near(S().sims.ax.rear.cComp, rear0, 1e-9, 'rear compression coefficient');
+  S().undo('front');
+  assert.equal(S().geo.front.zetaC, DEFAULTS.front.zetaC);
+  // an old design file without tuning keeps the current tuning
+  const old = structuredClone(DEFAULTS.front); delete old.prog; delete old.zetaC; delete old.zetaR;
+  assert.equal(readDesign(old, { ...DEFAULTS.front, prog: 2 }).prog, 2);
+  assert.equal(readDesign({ ...DEFAULTS.front, prog: 1.3 }, DEFAULTS.front).prog, 1.3);
+});

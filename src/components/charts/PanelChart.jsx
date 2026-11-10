@@ -1,6 +1,7 @@
-// Small-multiple line chart (SVG) with hover readout, optional drag-to-scrub and a playback cursor.
+// Small-multiple line chart (SVG) with hover readout, optional drag-to-scrub and a playback cursor. fill: grow the
+// plots to the height the chart is given (e.g. a stretched tile), never below their natural height.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useElementWidth } from '../../hooks/useElementWidth.js';
+import { useElementSize } from '../../hooks/useElementWidth.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { layoutPanels, xAtPointer } from '../../lib/chartLayout.js';
 import { fmt, tickFmt } from '../../lib/format.js';
@@ -8,16 +9,17 @@ import { interp } from '../../lib/geometry.js';
 
 const num = { fontVariantNumeric: 'tabular-nums' };
 
-export function PanelChart({ panels, cols = ['Front', 'Rear'], colColors, xUnit, xZero, fixedX, colsFor, ph, gapX, tipX, onScrub, onHoverX, cursorX, label, noTitle }) {
+export function PanelChart({ panels, cols = ['Front', 'Rear'], colColors, xUnit, xZero, fixedX, colsFor, ph, gapX, tipX, onScrub, onHoverX, cursorX, label, noTitle, fill }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const tipRef = useRef(null);
-  const W = useElementWidth(wrapRef);
+  const { width: W, height: Hbox } = useElementSize(wrapRef);
+  const fillH = fill ? Hbox : 0;
   const C = usePalette();
   const [hov, setHov] = useState(null);
   const drag = useRef(false);
 
-  const layout = useMemo(() => (W > 0 ? layoutPanels({ panels, colsFor, ph, gapX, fixedX, noTitle }, W) : null), [panels, W, colsFor, ph, gapX, fixedX, noTitle]);
+  const layout = useMemo(() => (W > 0 ? layoutPanels({ panels, colsFor, ph, gapX, fixedX, noTitle, fillH }, W) : null), [panels, W, colsFor, ph, gapX, fixedX, noTitle, fillH]);
 
   // pointer handling
   const at = (e) => { const r = svgRef.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -51,7 +53,7 @@ export function PanelChart({ panels, cols = ['Front', 'Rear'], colColors, xUnit,
 
   const hovOn = hov && hov.x !== null && hov.x !== undefined;
   return (
-    <div className="chart" ref={wrapRef}>
+    <div className={fill ? 'chart chart--fill' : 'chart'} ref={wrapRef} style={fill && layout ? { minHeight: layout.minH } : undefined}>
       {layout && (
         <svg
           ref={svgRef}
@@ -122,11 +124,14 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
           </g>
         );
       })}
+      {(pn.bands || []).filter((b) => isFinite(b.y0) && isFinite(b.y1)).map((b, i) => (
+        <rect key={`b${i}`} x={L} width={pw} y={Y(Math.max(b.y0, b.y1))} height={Math.abs(Y(b.y0) - Y(b.y1))} fill={b.color} fillOpacity="0.12" />
+      ))}
       <line x1={L} x2={L + pw} y1={B} y2={B} stroke={C.axis} strokeWidth="1" />
       {(pn.refs || []).filter((rf) => isFinite(rf.y)).map((rf, i) => (
         <g key={`r${i}`}>
-          <line x1={L} x2={L + pw} y1={Y(rf.y)} y2={Y(rf.y)} stroke={rf.color} strokeOpacity="0.55" strokeWidth="1" />
-          {rf.label && <text x={L + 4} y={Y(rf.y) - 4} fontSize="10.5" fill="var(--ink-2)">{rf.label}</text>}
+          <line x1={L} x2={L + pw} y1={Y(rf.y)} y2={Y(rf.y)} stroke={rf.color} strokeOpacity="0.7" strokeWidth="1.25" strokeDasharray="6 3" />
+          {rf.label && <text x={rf.end ? L + pw - 4 : L + 4} y={Y(rf.y) - 4} textAnchor={rf.end ? 'end' : 'start'} fontSize="10.5" fill="var(--ink-2)">{rf.label}</text>}
         </g>
       ))}
       {pn.series.map((se) => {

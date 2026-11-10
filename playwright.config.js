@@ -1,0 +1,32 @@
+// End-to-end tests (Playwright): the built app in a real browser. Run with `npm run test:e2e`.
+// Unit and integration tests stay on node --test (`npm test`, test/); these specs live in e2e/ as *.spec.js so
+// node --test doesn't pick them up. The web server is a production build on its own port, so it never touches the
+// dev server on 3000; each test gets a fresh browser context (empty localStorage, default designs).
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 4173;
+
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? 'github' : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'wide', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1900, height: 1100 } } },
+    { name: 'phone', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+  ],
+  webServer: {
+    command: `npm run build && NODE_ENV=production PORT=${PORT} node server.js`,
+    url: `http://localhost:${PORT}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
+});

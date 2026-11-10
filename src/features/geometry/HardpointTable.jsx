@@ -1,16 +1,16 @@
-// Hardpoints of one design grouped by part, with each part's ride-height facts, the change from the baseline
-// (Compare), undo / redo and the Designs menu. Selecting a row highlights the point in the drawing.
+// Hardpoints of one design grouped by part, with each part's ride-height facts and the change from the baseline
+// (Compare), for the Design tab of Settings. Selecting a row highlights the point in the drawing; a point selected in
+// the drawing scrolls into view here.
 import { Fragment, useEffect, useMemo, useRef } from 'react';
-import { Tile } from '../../components/layout/Bento.jsx';
-import { IconButton } from '../../components/ui/Button.jsx';
 import { NumberInput } from '../../components/ui/fields.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
-import { NAME, PARTS, SHORT_LABEL } from '../../lib/constants.js';
+import { PARTS, SHORT_LABEL } from '../../lib/constants.js';
 import { overlaps } from '../../lib/editPoints.js';
 import { fmt } from '../../lib/format.js';
 import { rideFacts } from '../../lib/geometry.js';
 import { useStore } from '../../state/store.js';
-import { DesignsMenu } from './DesignsMenu.jsx';
+
+export const HARDPOINT_HINT = "Left corner; the right corner mirrors it. X forward, Y outboard from the centerline, Z up from the ground at ride height, all in inches. The wheel center's height is set by the tire radius. With Compare on, the change from that design shows under each moved point; while an optimizer result is shown, the move it would make.";
 
 const deg = (v) => `${fmt(Math.abs(v), 1)}° ${v >= 0 ? 'up' : 'down'}`;
 
@@ -25,13 +25,12 @@ function partFacts(id, F, fr) {
   }
 }
 
-export function HardpointEditor({ ax }) {
+export function HardpointTable({ ax }) {
   const fr = ax === 'front';
   const g = useStore((s) => s.geo[ax]);
   const M = useStore((s) => s.models[ax]);
   const sel = useStore((s) => s.edit.sel);
-  const hist = useStore((s) => s.hist[ax]);
-  const { setHardpoint, setEdit, undo, redo } = useStore.getState();
+  const { setHardpoint, setEdit } = useStore.getState();
   const base = useBaseline(ax);
   const F = useMemo(() => rideFacts(g, M), [g, M]);
   const labels = SHORT_LABEL(ax);
@@ -53,23 +52,7 @@ export function HardpointEditor({ ax }) {
   const deltaLabel = base && base.candidate ? 'Result Δ' : 'Δ';
 
   return (
-    <Tile
-      span={5}
-      spanMd={12}
-      flush
-      className="hp-editor"
-      title="Hardpoints"
-      infoLabel={`${NAME[ax]} hardpoints`}
-      hint="Left corner; the right corner mirrors it. X forward, Y outboard from the centerline, Z up from the ground at ride height, all in inches. The wheel center's height is set by the tire radius. With Compare on, the change from that design shows under each moved point; while an optimizer result is shown, the move it would make."
-      actions={(
-        <>
-          <IconButton size="sm" icon="undo" label={`Undo (${hist.past.length})`} disabled={!hist.past.length} onClick={() => undo(ax)} />
-          <IconButton size="sm" icon="redo" label={`Redo (${hist.future.length})`} disabled={!hist.future.length} onClick={() => redo(ax)} />
-          <DesignsMenu ax={ax} />
-        </>
-      )}
-    >
-      <div className="hp-editor__body" ref={body}>
+      <div className="hp-panel" ref={body}>
         <table className="table table--inputs hp-table">
           <thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
           <tbody>
@@ -103,13 +86,12 @@ export function HardpointEditor({ ax }) {
             ))}
           </tbody>
         </table>
-        <dl className="kv hp-editor__facts">
+        <dl className="kv hp-panel__facts">
           {[
             ['Track', `${fmt(F.track, 2)} in`], ['Kingpin inclination', `${fmt(F.kpi, 1)}°`], ['Caster', `${fmt(F.caster, 1)}°`],
             ['Scrub radius', `${fmt(F.scrub, 2)} in`], ['Mechanical trail', `${fmt(F.trail, 2)} in`], [fr ? 'Steering arm' : 'Toe arm', `${fmt(F.steerArm, 2)} in`],
           ].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </div>
-    </Tile>
   );
 }

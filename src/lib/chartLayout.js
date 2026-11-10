@@ -1,14 +1,18 @@
 // Layout for small-multiple line charts: panel cells, scales, ticks and mark label placement.
-// A panel: { title, unit, short, dec, sign, sfx, minSpan, zero, series:[{name, color, pts, dash?}] (dash: a dashed baseline line), marks:[{x,y,color,label}], refs:[{y,color,label}] }
+// A panel: { title, unit, short, dec, sign, sfx, minSpan, zero, series:[{name, color, pts, dash?}] (dash: a dashed baseline line), marks:[{x,y,color,label}],
+//   refs:[{y,color,label,end?}] (horizontal lines; end: label at the right), bands:[{y0,y1,color}] (shaded y ranges) }
 import { niceTicks } from './format.js';
 
 export function layoutPanels(cfg, W) {
   const P = cfg.panels;
   const cols = cfg.colsFor ? cfg.colsFor(W) : (W >= 760 && P.length > 1 ? 2 : 1);
   const rows = Math.ceil(P.length / cols);
-  const ph = cfg.ph ? cfg.ph(cols, W) : (cols === 2 ? 170 : 140);
   const head = cfg.noTitle ? 6 : 20, foot = 24, gapX = cfg.gapX || 30, gapY = 12, l = 44, r = 12;
-  const cellW = (W - gapX * (cols - 1)) / cols, cellH = head + ph + foot, H = rows * cellH + (rows - 1) * gapY;
+  const minPh = cfg.ph ? cfg.ph(cols, W) : (cols === 2 ? 170 : 140);
+  const heightOf = (p) => rows * (head + p + foot) + (rows - 1) * gapY;
+  // fillH: stretch the plots to fill that height, never below the natural plot height
+  const ph = cfg.fillH ? Math.max(minPh, Math.floor((cfg.fillH - (rows - 1) * gapY) / rows) - head - foot) : minPh;
+  const cellW = (W - gapX * (cols - 1)) / cols, cellH = head + ph + foot, H = heightOf(ph), minH = heightOf(minPh);
 
   let x0 = Infinity, x1 = -Infinity;
   if (cfg.fixedX) [x0, x1] = cfg.fixedX;
@@ -27,6 +31,7 @@ export function layoutPanels(cfg, W) {
     pn.series.forEach((se) => se.pts.forEach((p) => { if (p[0] >= x0 - 1e-9 && p[0] <= x1 + 1e-9 && isFinite(p[1])) ys.push(p[1]); }));
     (pn.marks || []).forEach((m) => isFinite(m.y) && ys.push(m.y));
     (pn.refs || []).forEach((m) => isFinite(m.y) && ys.push(m.y));
+    (pn.bands || []).forEach((b) => [b.y0, b.y1].forEach((y) => isFinite(y) && ys.push(y)));
     if (pn.zero) ys.push(0);
     let y0 = ys.length ? Math.min(...ys) : 0, y1 = ys.length ? Math.max(...ys) : 1;
     if (y1 - y0 < pn.minSpan) { const m = (y0 + y1) / 2; y0 = m - pn.minSpan / 2; y1 = m + pn.minSpan / 2; }
@@ -52,7 +57,7 @@ export function layoutPanels(cfg, W) {
 
     return { pn, cx, cy, L, R: L + pw, T, B, pw, X, Y, y0, y1, yt, showUnit, labels };
   });
-  return { W, H, x0, x1, xt, cells, r };
+  return { W, H, minH, x0, x1, xt, cells, r };
 }
 
 // Chart x value under a pointer position, clamped to the x range.

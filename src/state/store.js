@@ -4,14 +4,15 @@
 import { create } from 'zustand';
 import K from '../engine/kin.js';
 import Opt from '../engine/optcore.js';
-import { AXES, CAMS, D2R, DEFAULTS, OPT_DEF, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, VEH_DEF, VEH_LIMITS } from '../lib/constants.js';
-import { designFile, newId, pointMoves, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
+import { AXES, CAMS, D2R, DEFAULTS, OPT_DEF, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from '../lib/constants.js';
+import { designFile, fillTuning, newId, pointMoves, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
 import { clamp, clone, fmt, loadJSON, saveJSON } from '../lib/format.js';
-import { bestInnerTieRod, buildModel, fitShock, fracForTravel, groundDesign, kingpinFacts, mirrorState, moveLowerEye, rollCenter, shiftZ, staticFrac, tieRodSearch, tireRect } from '../lib/geometry.js';
+import { bestInnerTieRod, buildModel, bumpClearance, fitShock, fracForTravel, groundDesign, kingpinFacts, mirrorState, moveLowerEye, rollCenter, shiftZ, staticFrac, tieRodSearch, tireRect } from '../lib/geometry.js';
 import { emptyHistory, pushHistory, redoHistory, undoHistory } from '../lib/history.js';
 import { cornerWeight, playbackRange, runSims } from '../lib/sims.js';
+import { SCENARIOS } from '../lib/scenarios.js';
 
-export const OPT = Opt.create(K, { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, clone });
+export const OPT = Opt.create(K, { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, bumpClearance, clone });
 
 // Vehicle numbers the optimizer's metrics need (anti-dive / anti-squat, shock force).
 export const optContext = (ax, veh, sim) => ({
@@ -27,10 +28,21 @@ export const canChange = (t, vars) => !t.needs || vars.some((v) => v.on && (v.pr
 function initialDesigns() {
   const saved = loadJSON(STORE_KEYS.geo, null);
   const valid = saved && saved.front && saved.rear && saved.front.pts && saved.rear.pts;
+  // shock tuning used to be one setting for both axles, kept with the sim settings
+  const old = loadJSON(STORE_KEYS.sim, null) || {};
+  const carry = valid && AXES.some((ax) => !Number.isFinite(saved[ax].prog));
   for (const geo of valid ? [saved, clone(DEFAULTS)] : [clone(DEFAULTS)]) {
     // designs saved before tire changes moved the car could have the tire off the ground
-    AXES.forEach((ax) => groundDesign(geo[ax]));
-    try { return { geo, models: { front: buildModel(geo.front, 0), rear: buildModel(geo.rear, 0) } }; } catch { /* try defaults */ }
+    AXES.forEach((ax) => {
+      groundDesign(geo[ax]);
+      fillTuning(geo[ax], fillTuning({ prog: old.prog, zetaC: old.zc, zetaR: old.zr }, DEFAULTS[ax]));
+    });
+    try {
+      const models = { front: buildModel(geo.front, 0), rear: buildModel(geo.rear, 0) };
+      // keep the carried-over tuning: the sim settings no longer save it
+      if (geo === saved && carry) saveJSON(STORE_KEYS.geo, geo);
+      return { geo, models };
+    } catch { /* try defaults */ }
   }
   throw new Error('default designs do not assemble');
 }
@@ -96,7 +108,7 @@ const sameDesign = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const candidateSims = (s, ax, c) => runSims({ ...s.geo, [ax]: c.g }, { ...s.models, [ax]: c.M }, s.veh, s.sim);
 
 // ---------- animation loop handles (not state: they never render) ----------
-let simsRaf = 0, playRaf = 0, playT0 = 0, pbRaf = 0, pbLast = 0;
+let simsRaf = 0, pbRaf = 0, pbLast = 0;
 
 export const useStore = create((set, get) => {
   const scheduleSims = () => {
@@ -105,6 +117,10 @@ export const useStore = create((set, get) => {
       simsRaf = 0;
       const s = get();
       const patch = { sims: runSims(s.geo, s.models, s.veh, s.sim) };
+      if (s.pb.on) {
+        const range = playbackRange(s.scenario, patch.sims);
+        patch.pb = { ...s.pb, on: !!range, t: range ? clamp(s.pb.t, range[0], range[1]) : 0, playing: false };
+      }
       // previewed optimizer results follow vehicle and sim changes (and the other axle's design) too
       if (AXES.some((ax) => s.opt[ax].candidate)) {
         patch.opt = Object.fromEntries(AXES.map((ax) => {
@@ -159,21 +175,11 @@ export const useStore = create((set, get) => {
     if (!rg) { get().pbExit(); return; }
     const dt = pbLast ? Math.min(0.05, (ts - pbLast) / 1000) : 0;
     pbLast = ts;
-    // drop plays in sim time; the corner sweep takes about 3 s at 1×
-    let t = pb.t + (pb.kind === 'drop' ? dt * pb.speed : dt * pb.speed * (rg[1] / 3));
+    let t = pb.t + dt * pb.speed;
     let playing = true;
     if (t > rg[1]) { t = rg[1]; playing = false; }
     set({ pb: { ...pb, t, playing } });
     if (playing) pbRaf = requestAnimationFrame(pbTick);
-  };
-
-  const playTick = (ts) => {
-    playRaf = 0;
-    if (!get().playing) return;
-    if (!playT0) playT0 = ts;
-    const f = 0.5 - 0.5 * Math.cos((((ts - playT0) / 4200) % 1) * 2 * Math.PI);
-    set({ f: { front: f, rear: f } });
-    playRaf = requestAnimationFrame(playTick);
   };
 
   return {
@@ -184,6 +190,7 @@ export const useStore = create((set, get) => {
     f: { front: staticFrac(models0.front), rear: staticFrac(models0.rear) }, // travel slider position, 0 = full droop, 1 = full bump
     showRC: { front: true, rear: true },
     mode: 'heave', // heave = wheels together, roll = opposite
+    scenario: 'static', // global dock selection for geometry, simulations and loads
     playing: false,
 
     // ---- whole car ----
@@ -194,19 +201,18 @@ export const useStore = create((set, get) => {
 
     // ---- sims ----
     sim: loadNumbers(STORE_KEYS.sim, SIM_DEF),
-    simTab: 'drop',
     sims: runSims(geo0, models0, loadNumbers(STORE_KEYS.veh, VEH_DEF), loadNumbers(STORE_KEYS.sim, SIM_DEF)),
-    pb: { on: false, kind: 'drop', t: 0, playing: false, speed: 0.25 },
+    pb: { on: true, kind: 'static', t: 0, playing: false, speed: 1 },
 
     // ---- link loads ----
-    loads: { ci: 1, axle: 'front', hi: null, pin: null, cam: { yaw: -24 * D2R, pitch: 12 * D2R } },
+    loads: { axle: 'front', hi: null, pin: null, cam: { yaw: -24 * D2R, pitch: 12 * D2R } },
 
     // ---- optimizer ----
     opt: { front: initOpt('front', savedOpt), rear: initOpt('rear', savedOpt) },
 
     // ---- design editing ----
     hist: { front: emptyHistory(), rear: emptyHistory() }, // undo / redo per design
-    edit: { ax: 'front', sel: null, view: 'front' }, // axle shown in Geometry, selected point key, front or side view
+    edit: { ax: 'front', sel: null, view: 'front', show: 'car' }, // axle in Geometry, selected point, front / side drawing, whole car or 2D
     library: library0, // saved designs [{ id, name, ax, g, at }]
     loaded: { front: null, rear: null }, // id of the saved design last loaded or saved, per axle
     compare: { front: null, rear: null }, // baseline: null, 'default', 'optimizer' or a saved design id
@@ -216,27 +222,23 @@ export const useStore = create((set, get) => {
     // ================= actions =================
 
     // motion
-    setTravel: (ax, f) => { stopPlay(); set((s) => ({ f: { ...s.f, [ax]: f } })); },
+    setTravel: (ax, f) => {
+      const s = get();
+      const scenario = s.scenario === 'roll' ? 'roll' : 'heave';
+      set({ scenario, mode: scenario, pb: { ...s.pb, on: false, playing: false } });
+      stopPlay(); set((s) => ({ f: { ...s.f, [ax]: f } }));
+    },
     scrubTravel: (t) => {
+      const s = get(), scenario = s.scenario === 'roll' ? 'roll' : 'heave';
+      set({ scenario, mode: scenario, pb: { ...s.pb, on: false, playing: false } });
       stopPlay();
       const { models } = get();
       set({ f: { front: fracForTravel(models.front, t), rear: fracForTravel(models.rear, t) } });
     },
-    setMode: (mode) => set({ mode }),
+    setMode: (mode) => get().setMotion(mode),
     setShowRC: (ax, on) => set((s) => ({ showRC: { ...s.showRC, [ax]: on } })),
-    togglePlay: () => {
-      const s = get();
-      if (s.pb.on) s.pbExit();
-      if (s.playing) { set({ playing: false }); return; }
-      playT0 = 0;
-      set({ playing: true });
-      if (!playRaf) playRaf = requestAnimationFrame(playTick);
-    },
-    toRideHeight: () => {
-      const s = get();
-      if (s.pb.on) s.pbExit();
-      set({ playing: false, f: { front: staticFrac(s.models.front), rear: staticFrac(s.models.rear) } });
-    },
+    togglePlay: () => get().playMotion(),
+    toRideHeight: () => get().setMotion('static'),
     setRack: (v) => {
       const s = get(), rack = clamp(v, -2, 2);
       try { set({ rack, models: { ...s.models, front: buildModel(s.geo.front, rack) } }); } catch { /* keep the last rack that assembles */ }
@@ -275,8 +277,7 @@ export const useStore = create((set, get) => {
     // so the drawing shows the design positions being edited.
     beginEdit: (ax) => {
       const s = get();
-      if (s.pb.on) s.pbExit();
-      const patch = { playing: false, f: { ...s.f, [ax]: staticFrac(s.models[ax]) } };
+      const patch = { scenario: 'heave', mode: 'heave', pb: { ...s.pb, on: false, playing: false }, playing: false, f: { ...s.f, [ax]: staticFrac(s.models[ax]) } };
       if (ax === 'front' && s.rack) {
         try { const M = buildModel(s.geo.front, 0); patch.rack = 0; patch.models = { ...s.models, front: M }; patch.f.front = staticFrac(M); } catch { /* keep steering */ }
       }
@@ -299,7 +300,7 @@ export const useStore = create((set, get) => {
     loadDesign: (id) => {
       const s = get(), d = s.library.find((x) => x.id === id);
       if (!d) return 'That design is gone.';
-      const g = clone(d.g);
+      const g = fillTuning(clone(d.g), s.geo[d.ax]);
       groundDesign(g);
       const r = editGeo(d.ax, (gg) => { Object.keys(gg).forEach((k) => delete gg[k]); Object.assign(gg, g); }, { resetF: true, tag: 'load' });
       if (!r.ok) return `"${d.name}" no longer assembles: ${r.error}`;
@@ -365,7 +366,7 @@ export const useStore = create((set, get) => {
       setOpt(ax, { msg });
       return msg;
     },
-    // Back to the built-in design. Keeps this car's tire sizes, which belong to Vehicle setup.
+    // Back to the built-in design. Keeps this car's tire sizes, which belong to Settings.
     resetDesign: (ax) => {
       if (ax === 'front') set({ rack: 0 });
       editGeo(ax, (g) => {
@@ -390,8 +391,19 @@ export const useStore = create((set, get) => {
       const sim = { ...get().sim, [k]: v };
       set({ sim }); saveJSON(STORE_KEYS.sim, sim); scheduleSims();
     },
-    resetSim: () => { set({ sim: { ...SIM_DEF } }); saveJSON(STORE_KEYS.sim, SIM_DEF); scheduleSims(); },
-    setSimTab: (simTab) => set({ simTab }),
+    // Back to defaults for the given sim settings (all of them by default).
+    resetSim: (keys = Object.keys(SIM_DEF)) => {
+      const sim = { ...get().sim };
+      keys.forEach((k) => { sim[k] = SIM_DEF[k]; });
+      set({ sim }); saveJSON(STORE_KEYS.sim, sim); scheduleSims();
+    },
+    // Shock tuning of one axle (progression, damping ratios): a design change, so it has undo.
+    setTuning: (ax, k, v) => {
+      const [lo, hi] = TUNING_LIMITS[k];
+      if (!Number.isFinite(v) || v < lo || v > hi) return `Enter ${lo} to ${hi}.`;
+      editGeo(ax, (g) => { g[k] = v; }, { tag: `tune-${k}` });
+      return null;
+    },
 
     // whole-car camera
     setCarView: (view) => set(view === 'axis' ? { carView: view } : { carView: view, carCam: { yaw: CAMS[view].yaw * D2R, pitch: CAMS[view].pitch * D2R }, carZoom: { z: 1, px: 0, py: 0 } }),
@@ -403,19 +415,23 @@ export const useStore = create((set, get) => {
     pbStart: (kind, autoplay = true) => {
       const s = get(), rg = playbackRange(kind, s.sims);
       if (!rg) return;
-      set({ playing: false, simTab: kind, pb: { on: true, kind, t: rg[0], playing: autoplay, speed: kind === 'drop' ? 0.25 : 1 } });
+      set({ scenario: kind, mode: kind === 'roll' ? 'roll' : 'heave', playing: false, pb: { on: true, kind, t: rg[0], playing: autoplay, speed: kind === 'drop' ? 0.25 : 1 } });
       pbLast = 0;
       if (autoplay && !pbRaf) pbRaf = requestAnimationFrame(pbTick);
     },
-    // One selector for what the car does: 'heave' | 'roll' move the wheels; 'drop' | 'corner' play a sim.
+    // One time-domain response drives every panel and playback.
     setMotion: (m) => {
+      if (!SCENARIOS.some((s) => s.value === m)) return;
       const s = get();
-      if (m === 'drop' || m === 'corner') { if (!(s.pb.on && s.pb.kind === m)) s.pbStart(m, false); return; }
-      if (s.pb.on) s.pbExit();
-      set({ mode: m });
+      set({ scenario: m, playing: false, mode: m === 'roll' ? 'roll' : 'heave', pb: { ...s.pb, on: false, playing: false },
+        f: { front: staticFrac(s.models.front), rear: staticFrac(s.models.rear) } });
+      get().pbStart(m, false);
     },
     // Play/pause whichever motion is selected.
-    playMotion: () => { const s = get(); if (s.pb.on) s.pbToggle(); else s.togglePlay(); },
+    playMotion: () => {
+      const s = get();
+      if (s.pb.on) s.pbToggle(); else s.pbStart(s.scenario);
+    },
     pbToggle: () => {
       const { pb, sims } = get();
       if (pb.playing) { set({ pb: { ...pb, playing: false } }); return; }
@@ -427,7 +443,7 @@ export const useStore = create((set, get) => {
     },
     pbSeek: (t) => set((s) => ({ pb: { ...s.pb, t, playing: false } })),
     pbSetSpeed: (speed) => set((s) => ({ pb: { ...s.pb, speed } })),
-    pbExit: () => set((s) => ({ pb: { ...s.pb, on: false, playing: false } })),
+    pbExit: () => get().setMotion('static'),
 
     // link loads
     setLoads: (patch) => set((s) => ({ loads: { ...s.loads, ...patch } })),
@@ -505,7 +521,7 @@ export const useStore = create((set, get) => {
         const lcFirst = (x) => x.charAt(0).toLowerCase() + x.slice(1);
         const limNames = atLim.map((v) => (['upper', 'lower', 'shock'].includes(v.part) ? `${OPT.VAR_PARTS[v.part].toLowerCase()} ${lcFirst(v.label)}` : lcFirst(v.label)));
         const limMsg = limNames.length > 3
-          ? ` ${limNames.length} hardpoint moves hit their range limits (flagged below); widen them if you can.`
+          ? ` ${limNames.length} hardpoint moves hit their range limits (flagged in the result); widen them if you can.`
           : limNames.length
             ? ` ${list(limNames).replace(/^./, (c) => c.toUpperCase())} hit ${limNames.length > 1 ? 'their range limits' : 'its range limit'}; widen ${limNames.length > 1 ? 'them' : 'it'} if you can.`
             : '';

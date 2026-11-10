@@ -61,15 +61,30 @@ export default (function () {
     };
   }
 
+  // ---- sprung mass: weight and where its CG sits between the axles ----
+  // v: {W, fpct, wb}, Wu: {front, rear} unsprung weight per corner. The sprung CG is not the whole car's CG: taking
+  // the unsprung weights off the axles moves it. a, b: sprung CG to the front / rear axle (in). The one place this
+  // is worked out; the drop, the seven-degree-of-freedom response and the playback all use it.
+  function sprung(v, Wu) {
+    const Wf = v.W * v.fpct / 100;
+    const Ws = v.W - 2 * Wu.front - 2 * Wu.rear, WsF = Wf - 2 * Wu.front;
+    const frontShare = WsF / Ws;
+    return { Ws, WsF, WsR: Ws - WsF, frontShare, a: v.wb * (1 - frontShare), b: v.wb * frontShare };
+  }
+
+  // Tire damping coefficient (lb·s/in) for one tire: 5% of critical on its unsprung mass.
+  const tireDamping = (kt, wu) => 2 * 0.05 * Math.sqrt(kt * wu / G);
+
   // ---- drop test: pitch-plane half car, RK4 ----
   // v: {W, fpct, wb, cgh}, ax: {front, rear} axle models, p: {H (in), pitch0 (deg, nose up +), kt, Wu:{front,rear}, T}
   function drop(v, ax, p) {
     const Wf = v.W * v.fpct / 100, Wr = v.W - Wf;
     const Wuf = 2 * p.Wu.front, Wur = 2 * p.Wu.rear;
-    const ms = (v.W - Wuf - Wur) / G, muf = Wuf / G, mur = Wur / G;
-    const a = v.wb * (1 - v.fpct / 100), b = v.wb * v.fpct / 100; // CG to front / rear axle
+    const sm = sprung(v, p.Wu);
+    const ms = sm.Ws / G, muf = Wuf / G, mur = Wur / G;
+    const a = sm.a, b = sm.b; // sprung CG to front / rear axle, so the car sits level at rest
     const I = ms * a * b; // dynamic index 1
-    const kt = p.kt, ct = 2 * 0.05 * Math.sqrt(kt * (p.Wu.front / G));
+    const kt = p.kt, ctf = tireDamping(kt, p.Wu.front), ctr = tireDamping(kt, p.Wu.rear);
     const d0f = (Wf / 2) / kt, d0r = (Wr / 2) / kt;
     const F = ax.front, R = ax.rear;
     // state: zc, vz, th, w, zuf, vuf, zur, vur  (displacements from static ride height on flat ground)
@@ -86,7 +101,7 @@ export default (function () {
       const sf = zf - bf, sr = zr - br, sdf = vf - vbf, sdr = vr - vbr;
       const ff = F.wheelForce(sf, sdf), fr = R.wheelForce(sr, sdr);
       const Ff = 2 * ff.Fw, Fr = 2 * fr.Fw;
-      const Tf = 2 * Math.max(0, kt * (d0f - zf) - ct * vf), Tr = 2 * Math.max(0, kt * (d0r - zr) - ct * vr);
+      const Tf = 2 * Math.max(0, kt * (d0f - zf) - ctf * vf), Tr = 2 * Math.max(0, kt * (d0r - zr) - ctr * vr);
       out.d = [vz, (Ff + Fr) / ms - G, w, (a * Ff - b * Fr) / I, vf, (Tf - Ff) / muf - G, vr, (Tr - Fr) / mur - G];
       out.m = { sf, sr, Ff, Fr, Tf, Tr, xf: ff.x, xr: fr.x, Fshf: ff.Fsh, Fshr: fr.Fsh, nz: (Ff + Fr) / (ms * G), th };
       return out;
@@ -197,6 +212,6 @@ export default (function () {
     return { rows, lift, ssf, rollGrad: r05.ay > 0 ? r05.phi / r05.ay : 0 };
   }
 
-  const api = { axleModel, drop, corner, G };
+  const api = { axleModel, drop, corner, sprung, tireDamping, G };
   return api;
 })();

@@ -5,7 +5,7 @@
 //     limit is broken. Stage 2: grid search of the inner tie rod / toe link end for bump steer.
 export default (function () {
   function create(K, H) {
-    const { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, clone } = H;
+    const { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, bumpClearance, clone } = H;
     const D2R = Math.PI / 180, R2D = 180 / Math.PI;
     const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -150,10 +150,6 @@ export default (function () {
         }
       }
 
-      // ground clearance at full bump: lowest arm point above the ground, which has risen by the bump travel
-      const P = g.pts;
-      const lowest = Math.min(P.lcaF[2], P.lcaR[2], P.ucaF[2], P.ucaR[2], sb.lbj[2], sb.ubj[2]);
-
       // overall width over the tires at ride height, wheels straight (as the width check)
       const width = 2 * Math.max(...tireRect(s0.wc, s0.axis, g.tireDia, g.tireW).map((c) => c[0]));
       // ball joints within the rim's width (taken as the tire width, centered on the wheel): room between each joint
@@ -179,8 +175,8 @@ export default (function () {
         toe: tMax - tMin, halfTrack: yMax - yMin,
         ...kingpinFacts(s0.lbj, s0.ubj, s0.cp),
         anti, casterChange: casterOf(sb) - casterOf(sd),
-        clearance: lowest - sb.cp[2],
-        shockEye: P.shkU[2],
+        clearance: bumpClearance(g, sb), // lowest arm point above the ground at full bump
+        shockEye: g.pts.shkU[2],
         shockClear: lowerShock ? clear : null, // null: does not apply
         armGap: gap,
         width, bjRim,

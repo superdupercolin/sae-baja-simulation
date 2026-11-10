@@ -11,7 +11,7 @@ if(!saved || !Number.isFinite(saved.rolling) || !Number.isFinite(saved.cdA))save
 // Keep existing suspension vehicle/tire settings authoritative. Preserve old drive
 // settings in their original storage key until a drivetrain edit saves new settings.
 export const useVehicleSetup=create((set,get)=>({
- ...initial,...saved,open:false,section:'vehicle',
+ ...initial,...saved,open:false,section:'design',
  setSection:section=>set({section}),
  setOpen:open=>set({open}),
  update:(name,value)=>{set({[name]:value});const s=get();saveJSON(key,Object.fromEntries(Object.keys(initial).map(k=>[k,s[k]])));},

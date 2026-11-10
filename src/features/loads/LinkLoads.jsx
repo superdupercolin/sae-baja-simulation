@@ -1,36 +1,25 @@
 // Forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Note, Swatch } from '../../components/ui/display.jsx';
-import { NumberField } from '../../components/ui/fields.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
-import { LOAD_CASES, NAME, SIM_LIMITS } from '../../lib/constants.js';
+import { NAME } from '../../lib/constants.js';
 import { drawLoadsDiagram } from '../../lib/draw/loadsDiagram.js';
 import { fmt } from '../../lib/format.js';
-import { memberName } from '../../lib/sims.js';
+import { memberName, scenarioLoad } from '../../lib/sims.js';
+import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
 
-const CASES = LOAD_CASES.map((label, i) => ({ value: i, label }));
 const AXLES = [{ value: 'front', label: 'Front' }, { value: 'rear', label: 'Rear' }];
 
 export function LinkLoads() {
-  const loads = useStore((s) => s.loads);
-  const brake = useStore((s) => s.sim.brake);
-  const { setLoads, setSim } = useStore.getState();
   return (
     <Section
       id="sec-loads"
       title="Link loads"
-      hint="Forces at every joint of the left corner, in lb, from static equilibrium. Plus is tension, minus is compression."
-      actions={
-        <>
-          <Segmented label="Load case" options={CASES} value={loads.ci} onChange={(ci) => setLoads({ ci })} />
-          <Segmented label="Corner" options={AXLES} value={loads.axle} onChange={(axle) => setLoads({ axle })} />
-          <NumberField id="ldBrake" label="Braking" unit="g" step={0.05} min={SIM_LIMITS.brake[0]} max={SIM_LIMITS.brake[1]} width="s" value={brake} onCommit={(v) => setSim('brake', v)} />
-        </>
-      }
+      hint="Forces at every joint of the left corner, in lb, from static equilibrium. Plus is tension, minus is compression. Loads follow the playback time: member forces use instantaneous equilibrium at the simulated wheel position and tire load; member inertia is omitted."
     >
       <Bento>
         <LoadsDiagram />
@@ -41,9 +30,15 @@ export function LinkLoads() {
 }
 
 function useLoadCase() {
-  const data = useStore((s) => s.sims.loads);
-  const { ci, axle } = useStore((s) => s.loads);
-  return data ? data[axle][ci] : null;
+  const sims = useStore((s) => s.sims);
+  const { axle } = useStore((s) => s.loads);
+  const scenario = useStore((s) => s.scenario);
+  const pb = useStore((s) => s.pb);
+  const geo = useStore((s) => s.geo);
+  const models = useStore((s) => s.models);
+  const sim = useStore((s) => s.sim);
+  const t = pb.on ? pb.t : sims.scenarios?.[scenario]?.t[0] ?? 0;
+  return useMemo(() => scenarioLoad(scenario, t, sims, geo, models, sim, axle), [scenario, t, sims, geo, models, sim, axle]);
 }
 
 function LoadsDiagram() {
@@ -73,7 +68,8 @@ function LoadsDiagram() {
   });
 
   return (
-    <Tile span={6} as="figure" title="Force diagram" hint="Hover or tap a number, or a table row, to see where that load acts. Drag to orbit.">
+    <Tile span={6} as="figure" title="Force diagram" hint="Hover or tap a number, or a table row, to see where that load acts. Drag to orbit."
+      actions={<Segmented label="Corner" options={AXLES} value={axle} onChange={(next) => setLoads({ axle: next })} />}>
       <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="Left corner with numbered links, force arrows and tire force" />
       <Legend
         small
@@ -91,7 +87,8 @@ function LoadsDiagram() {
 
 function LoadsTable() {
   const c = useLoadCase();
-  const { ci, axle, hi, pin } = useStore((s) => s.loads);
+  const { axle, hi, pin } = useStore((s) => s.loads);
+  const scenario = useStore((s) => s.scenario);
   const setLoads = useStore((s) => s.setLoads);
   const active = hi || pin;
   const L = c && c.L;
@@ -104,7 +101,7 @@ function LoadsTable() {
   });
 
   return (
-    <Tile span={6} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {LOAD_CASES[ci]}</h3>} flush>
+    <Tile span={6} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {SCENARIOS.find(s => s.value === scenario)?.label}</h3>} flush>
       <div className="table-wrap">
         <table className="table table--readout table--loads" aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
           {!L ? (

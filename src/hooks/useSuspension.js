@@ -1,7 +1,19 @@
 // Selectors for state derived from the store on every render (cheap: a few linkage solves).
 import { useMemo } from 'react';
 import { useStore } from '../state/store.js';
-import { currentState, rollAxis } from '../lib/geometry.js';
+import { currentState, rideState, rollAxis } from '../lib/geometry.js';
+import { playbackFrame } from '../lib/sims.js';
+
+export function usePlaybackFrame() {
+  const pb = useStore((s) => s.pb);
+  const sims = useStore((s) => s.sims);
+  const geo = useStore((s) => s.geo);
+  const models = useStore((s) => s.models);
+  const veh = useStore((s) => s.veh);
+  const sim = useStore((s) => s.sim);
+  return useMemo(() => pb.on ? playbackFrame(pb.kind, pb.t, sims, geo, models, veh, sim) : null,
+    [pb.on, pb.kind, pb.t, sims, geo, models, veh, sim]);
+}
 
 // Left/right corner states of both axles at the current slider positions.
 export function useCurrents() {
@@ -9,13 +21,21 @@ export function useCurrents() {
   const f = useStore((s) => s.f);
   const rack = useStore((s) => s.rack);
   const mode = useStore((s) => s.mode);
-  return useMemo(() => ({
+  const frame = usePlaybackFrame();
+  return useMemo(() => frame ? frame.cur : ({
     front: currentState(models.front, f.front, rack, mode),
     rear: currentState(models.rear, f.rear, 0, mode),
-  }), [models, f, rack, mode]);
+  }), [frame, models, f, rack, mode]);
 }
 
 export function useRollAxis(cur) {
   const veh = useStore((s) => s.veh);
   return useMemo(() => rollAxis(cur.front, cur.rear, veh), [cur, veh]);
+}
+
+// The roll axis of the design as drawn: both axles at ride height, wheels straight.
+export function useRideRollAxis() {
+  const models = useStore((s) => s.models);
+  const veh = useStore((s) => s.veh);
+  return useMemo(() => rollAxis(rideState(models.front), rideState(models.rear), veh), [models, veh]);
 }

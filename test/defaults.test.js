@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { axleWidth, buildModel, mirrorState, rcOf, wheelTravel } from '../src/lib/geometry.js';
-import { runSims } from '../src/lib/sims.js';
+import { runSims, scenarioLoad } from '../src/lib/sims.js';
 
 const geo = structuredClone(DEFAULTS);
 const models = { front: buildModel(geo.front), rear: buildModel(geo.rear) };
@@ -27,7 +27,8 @@ test('overall width is 62.4 in, under the 64 in rule', () => {
 });
 
 test('static front shock force is 228.7 lb compression', () => {
-  const shock = sims.loads.front[0].L.members.find((m) => m.key === 'shock');
+  // the link loads the page shows for the static scenario
+  const shock = scenarioLoad('static', 0, sims, geo, models, SIM_DEF, 'front').L.members.find((m) => m.key === 'shock');
   near(shock.F, -228.7, 0.05, 'static front shock force (lb)');
 });
 

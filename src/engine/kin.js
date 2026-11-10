@@ -149,30 +149,6 @@ export default (function () {
     };
   }
 
-  // Front-view instant center and roll center (2D in Y-Z), left side, using arm planes projected
-  function rollCenter(s) {
-    // Line through inboard-axis projection and ball joint for each arm (front view)
-    const lIn = [(s.lcaF[1] + s.lcaR[1]) / 2, (s.lcaF[2] + s.lcaR[2]) / 2];
-    const uIn = [(s.ucaF[1] + s.ucaR[1]) / 2, (s.ucaF[2] + s.ucaR[2]) / 2];
-    const lOut = [s.lbj[1], s.lbj[2]], uOut = [s.ubj[1], s.ubj[2]];
-    const ic = intersect2(lIn, lOut, uIn, uOut);
-    if (!ic) return { ic: null, rc: null };
-    const cp = [s.cp[1], s.cp[2]];
-    // line cp -> ic, find y = 0
-    const dy = ic[0] - cp[0];
-    if (Math.abs(dy) < 1e-9) return { ic, rc: null };
-    const t = (0 - cp[0]) / dy;
-    const rc = [0, cp[1] + t * (ic[1] - cp[1])];
-    return { ic, rc };
-  }
-  function intersect2(p1, p2, p3, p4) {
-    const d1 = [p2[0] - p1[0], p2[1] - p1[1]], d2 = [p4[0] - p3[0], p4[1] - p3[1]];
-    const den = d1[0] * d2[1] - d1[1] * d2[0];
-    if (Math.abs(den) < 1e-9) return null;
-    const t = ((p3[0] - p1[0]) * d2[1] - (p3[1] - p1[1]) * d2[0]) / den;
-    return [p1[0] + t * d1[0], p1[1] + t * d1[1]];
-  }
-
   // Where a point fixed to the upright (given at ride height) is in solved state s
   function carry(S, s, p) {
     return add(s.lbj, applyFrames(s.F, S.F0, sub(p, S.g.pts.lbj)));
@@ -227,6 +203,6 @@ export default (function () {
     return { pts: out, lim, s0 };
   }
 
-  const api = { add, sub, mul, dot, cross, len, norm, rot, rotDir, prepare, solve, carry, sweep, travelLimits, rollCenter, spinAxis, measure, D2R, R2D };
+  const api = { add, sub, mul, dot, cross, len, norm, rot, rotDir, prepare, solve, carry, sweep, travelLimits, spinAxis, measure, D2R, R2D };
   return api;
 })();

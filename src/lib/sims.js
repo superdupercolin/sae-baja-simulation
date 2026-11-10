@@ -1,8 +1,11 @@
-// Drop and cornering sims, link-load cases and 3D playback frames, built on the Sim, Loads and Kin engines.
+// Drop, cornering and response sims, the link loads at a moment of a scenario, and 3D playback frames, built on the
+// Sim, response, Loads and Kin engines.
 import K from '../engine/kin.js';
 import Sim from '../engine/simcore.js';
 import LoadsEngine from '../engine/loads.js';
-import { AXES, D2R, GFT, MPH } from './constants.js';
+import { AXES, GFT, MPH, SIM_DEF } from './constants.js';
+import { brakeLevel } from '../engine/response.js';
+import { scenarioResults } from './scenarioResults.js';
 import { fmt } from './format.js';
 import { lerpArr, mirrorState, rollCenter, stateAtTravel, thetaAt } from './geometry.js';
 
@@ -22,12 +25,12 @@ function axleModels(geo, models, veh, sp) {
     const wu = ax === 'front' ? sp.wuF : sp.wuR;
     const Wc = cornerWeight(ax, veh);
     if (Wc - wu <= 1) return null;
-    out[ax] = Sim.axleModel({ tab, ext: g.shock.ext, stroke: g.shock.stroke, sprungCorner: Wc - wu, prog: sp.prog, zetaC: sp.zc, zetaR: sp.zr });
+    out[ax] = Sim.axleModel({ tab, ext: g.shock.ext, stroke: g.shock.stroke, sprungCorner: Wc - wu, prog: g.prog, zetaC: g.zetaC, zetaR: g.zetaR });
   }
   return out;
 }
 
-// Runs both sims and the link-load cases. Returns { ax, drop, corner, loads } or { error }.
+// Runs every sim once for a design and vehicle. Returns { ax, drop, corner, scenarios } or { error }.
 export function runSims(geo, models, veh, sp) {
   const ax = axleModels(geo, models, veh, sp);
   if (!ax) return { error: 'Unsprung weight is more than the corner load. Check the weights.' };
@@ -48,28 +51,8 @@ export function runSims(geo, models, veh, sp) {
   corner.rows.forEach((row, i) => { row.v = speeds[i]; });
 
   const res = { ax, drop, corner };
-  res.loads = computeLoads(geo, models, veh, sp, res);
+  res.scenarios = scenarioResults(vv, ax, { ...SIM_DEF, ...sp, Wu, track }, drop, corner);
   return res;
-}
-
-function computeLoads(geo, models, veh, sp, sims) {
-  if (!sims.drop || !sims.corner || !sims.corner.rows.length) return null;
-  const last = sims.corner.rows[sims.corner.rows.length - 1];
-  const shift = veh.weight * veh.cgh * sp.brake / veh.wb;
-  const out = {};
-  for (const ax of AXES) {
-    const g = geo[ax], M = models[ax], Wu = ax === 'front' ? sp.wuF : sp.wuR;
-    const Wc = cornerWeight(ax, veh);
-    const Wb = Math.max(0, Wc + (ax === 'front' ? 1 : -1) * shift / 2);
-    const at = (travel) => K.solve(M.S, thetaAt(M.sw0, travel), 0);
-    out[ax] = [
-      { F: [0, 0, Wc], s: at(0) },
-      { F: [0, 0, sims.drop[ax].tireMax], s: at(sims.drop[ax].sMax) },
-      { F: [0, -last[ax].out * last.ay, last[ax].out], s: at(last[ax].so) },
-      { F: [-Wb * sp.brake, 0, Wb], s: at(0) },
-    ].map((c) => ({ F: c.F, s: c.s, Wu, L: c.s ? LOADS.linkLoads(c.s, g, c.F, Wu) : null }));
-  }
-  return out;
 }
 
 export function memberName(ax, key, L) {
@@ -81,47 +64,46 @@ export function memberName(ax, key, L) {
 
 // ---------- playback in the whole-car view ----------
 
-// Time (drop, s) or speed (corner, mph) range of a playback.
+// Every scenario uses seconds and the same recorded response channels.
 export function playbackRange(kind, sims) {
-  if (!sims) return null;
-  if (kind === 'drop' && sims.drop) { const r = sims.drop; return [-(r.v0 / Sim.G) - 0.2, r.rec.t[r.rec.t.length - 1]]; }
-  if (kind === 'corner' && sims.corner && sims.corner.rows.length) return [0, sims.corner.rows[sims.corner.rows.length - 1].v];
-  return null;
+  const r = sims?.scenarios?.[kind];
+  return r?.t.length ? [r.t[0], r.t.at(-1)] : null;
 }
 
-// Scene for the 3D view at playback position t: corner states, body transform and the overlay text.
 export function playbackFrame(kind, t, sims, geo, models, veh, sp) {
-  const xcg = veh.wb * veh.fpct / 100;
-  if (kind === 'drop' && sims && sims.drop) {
-    const r = sims.drop, rec = r.rec;
-    let zc, th, sf, sr, nz = 0, xf = 0, xr = 0;
-    if (t <= 0) {
-      const tt = Math.max(t, -r.v0 / Sim.G);
-      zc = rec.zc[0] - r.v0 * tt - 0.5 * Sim.G * tt * tt; th = rec.th[0]; sf = rec.sf[0]; sr = rec.sr[0];
-    } else {
-      const L = (k) => lerpArr(rec.t, rec[k], t);
-      zc = L('zc'); th = L('th'); sf = L('sf'); sr = L('sr'); nz = L('nz'); xf = L('xf'); xr = L('xr');
-    }
-    const a = th * D2R, ca = Math.cos(a), sa = Math.sin(a);
-    const xform = (p) => { const dx = p[0] - xcg, dz = p[2] - veh.cgh; return [xcg + dx * ca - dz * sa, p[1], veh.cgh + dx * sa + dz * ca + zc]; };
-    const pf = xf / geo.front.shock.stroke * 100, pr = xr / geo.rear.shock.stroke * 100;
-    const hud = t <= 0
-      ? [`Falling from ${fmt(sp.H, 2)} ft`, `${fmt(-t, 2)} s to touchdown`]
-      : [`t = ${fmt(t, 3)} s after touchdown`, `chassis ${fmt(nz, 1)} g, shock stroke F ${fmt(pf, 0)}% / R ${fmt(pr, 0)}%${pf > 100 || pr > 100 ? ', bottomed' : ''}`];
-    return { cur: { front: stateAtTravel(models.front, sf, sf), rear: stateAtTravel(models.rear, sr, sr) }, xform, zExtra: sp.H * 12 + 2, hud };
-  }
-  if (kind === 'corner' && sims && sims.corner && sims.corner.rows.length) {
-    const rows = sims.corner.rows, xs = rows.map((w) => w.v);
-    const L = (fn) => lerpArr(xs, rows.map(fn), t);
-    const ayNow = L((w) => w.ay), phi = L((w) => w.phi), hra = L((w) => w.hra);
-    const ph = -phi * D2R, cp = Math.cos(ph), sn = Math.sin(ph);
-    const xform = (p) => { const dz = p[2] - hra; return [p[0], p[1] * cp - dz * sn, hra + p[1] * sn + dz * cp]; };
-    const fo = L((w) => w.front.so), fi = L((w) => w.front.si), ro = L((w) => w.rear.so), ri = L((w) => w.rear.si);
-    const hud = [
-      `${fmt(t, 1)} mph on a ${fmt(sp.R, 0)} ft radius, ${fmt(ayNow, 2)} g, roll ${fmt(phi, 1)}°`,
-      `inside tire load F ${fmt(Math.max(0, L((w) => w.front.inn)), 0)} lb / R ${fmt(Math.max(0, L((w) => w.rear.inn)), 0)} lb`,
-    ];
-    return { cur: { front: stateAtTravel(models.front, fo, fi), rear: stateAtTravel(models.rear, ro, ri) }, xform, zExtra: 0, hud };
-  }
-  return null;
+  const r = sims?.scenarios?.[kind];
+  if (!r?.t.length) return null;
+  const at = values => lerpArr(r.t, values, t);
+  const travel = k => at(r.wheelTravel[k]);
+  const pitch = at(r.pitch), roll = at(r.roll), z = at(r.z);
+  const pivot = kind === 'corner' ? at(r.pivot) : veh.cgh;
+  // the body pitches about the sprung CG (measured ahead of the rear axle), as in the engines
+  const xcg = Sim.sprung({ W: veh.weight, fpct: veh.fpct, wb: veh.wb }, { front: sp.wuF, rear: sp.wuR }).b;
+  const cp = Math.cos(pitch), snp = Math.sin(pitch), cr = Math.cos(roll), snr = Math.sin(roll);
+  const xform = p => {
+    const dx = p[0] - xcg, dz = p[2] - pivot;
+    const zz = dx * snp + dz * cp;
+    return [xcg + dx * cp - dz * snp, p[1] * cr - zz * snr, pivot + p[1] * snr + zz * cr + z];
+  };
+  return {
+    cur: { front: stateAtTravel(models.front, travel('fl'), travel('fr')), rear: stateAtTravel(models.rear, travel('rl'), travel('rr')) },
+    xform, zExtra: kind === 'drop' ? sp.H * 12 + 2 : 0,
+    hud: [`t = ${fmt(t, 2)} s`, `chassis ${fmt(at(r.chassisLoad), 2)} g`],
+  };
+}
+
+// Instantaneous left-corner force diagram, using the same response as the plots.
+export function scenarioLoad(kind, t, sims, geo, models, sp, axle) {
+  const r = sims?.scenarios?.[kind];
+  if (!r) return null;
+  const k = axle === 'front' ? 'fl' : 'rl';
+  const at = values => lerpArr(r.t, values, t);
+  const fz = at(r.tireLoad[k]);
+  const brake = kind === 'brake' ? brakeLevel(sp, t) : 0;
+  const rows = sims.corner?.rows;
+  const ay = kind === 'corner' && rows?.length ? lerpArr(r.t, rows.map(w => w.ay), t) : 0;
+  const F = [-fz * brake, -fz * ay, fz];
+  const s = K.solve(models[axle].S, thetaAt(models[axle].sw0, at(r.wheelTravel[k])), 0);
+  const Wu = axle === 'front' ? sp.wuF : sp.wuR;
+  return { F, s, Wu, L: s ? LOADS.linkLoads(s, geo[axle], F, Wu) : null };
 }

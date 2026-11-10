@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { D2R } from '../lib/constants.js';
-import { useElementWidth } from './useElementWidth.js';
+import { useElementSize } from './useElementWidth.js';
 
-// Calls draw(canvas) after layout whenever deps or the canvas width change. Returns the canvas ref.
+// Calls draw(canvas) after layout whenever deps or the canvas size change. Returns the canvas ref.
 export function useCanvas(draw, deps) {
   const ref = useRef(null);
-  const width = useElementWidth(ref);
+  const { width, height } = useElementSize(ref);
   useLayoutEffect(() => {
     if (ref.current && width > 0) draw(ref.current);
-  }, [width, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [width, height, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
   return ref;
 }
 

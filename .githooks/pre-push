@@ -1,0 +1,5 @@
+#!/bin/sh
+# Before every push: the end-to-end tests in Chromium (build plus about 10 s). Skip once with `git push --no-verify`.
+# Turn on once per clone: git config core.hooksPath .githooks (and npx playwright install chromium)
+echo "pre-push: npm run test:e2e"
+npm run test:e2e --silent || { echo "pre-push: end-to-end tests failed, push stopped (git push --no-verify to skip)."; exit 1; }

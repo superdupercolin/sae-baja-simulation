@@ -32,10 +32,22 @@ function intersect2(p1, p2, p3, p4) {
   return [p1[0] + t * d1[0], p1[1] + t * d1[1]];
 }
 
+// One arm in front view, at the contact patch's station x0: where the arm's plane (its two pivots and its ball joint)
+// cuts the transverse plane x = x0, as two points [y, z]. With the pivot axis parallel to the centerline this is the
+// usual pivot -> ball joint line; with a tilted axis (anti-dive, anti-squat) the line through the pivots' midpoint is
+// not the arm's front-view line any more.
+function armLine(pf, pr, bj, x0) {
+  const n = K.cross(K.sub(pr, pf), K.sub(bj, pf));         // normal of the arm plane
+  const dx = pr[0] - pf[0];
+  const t = Math.abs(dx) > 1e-9 ? (x0 - pf[0]) / dx : 0.5;   // point of the pivot axis at x0
+  const a = [pf[1] + t * (pr[1] - pf[1]), pf[2] + t * (pr[2] - pf[2])];
+  return [a, [a[0] + n[2], a[1] - n[1]]];                    // the cut runs along n × x
+}
+
+// Front-view instant center of one corner: where the two arms' front-view lines meet.
 function frontIC(s) {
-  const lIn = [(s.lcaF[1] + s.lcaR[1]) / 2, (s.lcaF[2] + s.lcaR[2]) / 2];
-  const uIn = [(s.ucaF[1] + s.ucaR[1]) / 2, (s.ucaF[2] + s.ucaR[2]) / 2];
-  return intersect2(lIn, [s.lbj[1], s.lbj[2]], uIn, [s.ubj[1], s.ubj[2]]);
+  const x0 = s.cp[0];
+  return intersect2(...armLine(s.lcaF, s.lcaR, s.lbj, x0), ...armLine(s.ucaF, s.ucaR, s.ubj, x0));
 }
 
 export function mirrorState(s) {
@@ -151,6 +163,32 @@ export const seriesOf = (M, key) => M.sw.pts.filter((p) => isFinite(p[key])).map
 
 export const wheelTravel = (M) => M.sw.pts[M.sw.pts.length - 1].travel - M.sw.pts[0].travel;
 
+// Wheel travel each way from ride height, wheels straight (in, both positive).
+export const travelSplit = (M) => { const p = M.sw0.pts; return { bump: p[p.length - 1].travel, droop: -p[0].travel }; };
+
+// The axle at ride height, wheels straight: left and right corner states.
+export const rideState = (M) => ({ L: M.sw0.s0, R: mirrorState(M.sw0.s0) });
+
+// Shock stroke used at a shock length, % of full stroke (0 = fully extended). At ride height this is the sag.
+export const strokeUsedPct = (g, shockLen) => (g.shock.ext - shockLen) / g.shock.stroke * 100;
+
+// Sideways move of the left contact patch from ride height (in, + = outboard) in corner state s.
+export const halfTrackChange = (M, s) => s.cp[1] - M.sw.s0.cp[1];
+
+// Sideways move of the contact patch between its extremes over the whole travel, wheels straight (in).
+export function halfTrackSpan(M) {
+  let lo = Infinity, hi = -Infinity;
+  M.sw0.pts.forEach((p) => { lo = Math.min(lo, p.cp[1]); hi = Math.max(hi, p.cp[1]); });
+  return hi - lo;
+}
+
+// Ground clearance at full bump (in): the lowest arm point above the ground under the tire, which has risen by the
+// bump travel. The frame pivots stay put; the ball joints are taken from the full-bump corner state sb.
+export const bumpClearance = (g, sb) => {
+  const P = g.pts;
+  return Math.min(P.lcaF[2], P.lcaR[2], P.ucaF[2], P.ucaR[2], sb.lbj[2], sb.ubj[2]) - sb.cp[2];
+};
+
 export function axleWidth(g, M) {
   const s = K.solve(M.S, 0, 0);
   let m = 0;
@@ -209,7 +247,7 @@ export function rideFacts(g, M) {
     steerArm: K.len(K.sub(v, K.mul(u, K.dot(v, u)))),
     shockRide: S.shockStatic,
     shockMin: g.shock.ext - g.shock.stroke,
-    sag: (g.shock.ext - S.shockStatic) / g.shock.stroke * 100,
+    sag: strokeUsedPct(g, S.shockStatic),
     toeRange: M.toeRange,
   };
 }
@@ -252,9 +290,9 @@ export function moveLowerEye(g, arm) {
 }
 
 export function sweepCsv(M) {
-  const p = M.sw.pts, c0 = M.sw.s0.cp[1];
+  const p = M.sw.pts;
   return ['travel_in,camber_deg,toe_deg,shock_len_in,motion_ratio,half_track_change_in']
-    .concat(p.map((s) => [s.travel, s.camber, s.toe, s.shockLen, s.mr, s.cp[1] - c0].map((v) => v.toFixed(4)).join(',')))
+    .concat(p.map((s) => [s.travel, s.camber, s.toe, s.shockLen, s.mr, halfTrackChange(M, s)].map((v) => v.toFixed(4)).join(',')))
     .join('\n');
 }
 

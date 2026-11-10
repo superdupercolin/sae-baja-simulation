@@ -1,17 +1,69 @@
-.vehicle-drawer {position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;z-index:100;background:var(--surface);color:var(--ink);border-left:1px solid var(--rule);box-shadow:-12px 0 40px #0003;display:flex;flex-direction:column;animation:vehicle-enter .18s ease-out;}
-.vehicle-drawer__head {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;border-bottom:1px solid var(--rule);}
-.vehicle-drawer p {font-size:13px;line-height:1.5;color:var(--ink-2);}
-.vehicle-drawer__body {overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:24px;}
-.vehicle-drawer section {display:flex;flex-direction:column;gap:12px;}
-.vehicle-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.vehicle-check {display:flex;gap:8px;align-items:center;font-size:14px;}
-.vehicle-summary {display:flex;flex-direction:column;align-items:flex-start;gap:12px;}
-.vehicle-summary p {color:var(--ink-2);font-size:14px;line-height:1.6;}
-@media(min-width:1100px){.vehicle-workspace--open {margin-right:420px;}}
-@keyframes vehicle-enter {from{transform:translateX(100%)}to{transform:translateX(0)}}
-@media(prefers-reduced-motion:reduce){.vehicle-drawer{animation:none}}
-.vehicle-drawer__sections {padding:14px 20px;border-bottom:1px solid var(--rule);}
-.vehicle-drawer__sections .seg {width:100%;}
+/* Settings drawer: a floating glass panel (.glass) at the right edge, in line with the navbar's top and the motion
+   dock's bottom. It is built like the page: the paper background with the palette washes (frosted, so the page still
+   shows through), and each group of settings (SettingGroup) a raised tile on it, with the tile's tint, sheen, top
+   edge and shadow. Its header and tabs stay put; the body scrolls. A group is a list of label / control rows
+   (.field--row), with derived values as a key / value list under them. */
+.vehicle-drawer {
+  --setting-rule: color-mix(in srgb, var(--ink) 14%, transparent);
+  position: fixed; top: 10px; right: 12px; bottom: 16px; z-index: 100;
+  width: 420px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--tile-r); color: var(--ink);
+  animation: vehicle-enter .18s ease-out;
+}
+.vehicle-drawer.glass {
+  background: linear-gradient(180deg, var(--glass-sheen), transparent 25%), var(--backdrop), color-mix(in srgb, var(--bg) 78%, transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vehicle-drawer.glass { background: var(--backdrop), var(--bg); }
+  .vehicle-drawer .setting-group { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vehicle-drawer.glass { background: var(--backdrop), var(--bg); }
+  .vehicle-drawer .setting-group { background: var(--surface); }
+}
+.vehicle-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 10px 18px; }
+.vehicle-drawer__title { display: flex; align-items: center; gap: 8px; }
+.vehicle-drawer__title h2 { font-size: 21px; }
+.vehicle-drawer__sections { padding: 0 14px 12px; border-bottom: 1px solid var(--setting-rule); }
+.vehicle-drawer__sections .seg { display: flex; flex-wrap: nowrap; }
+.vehicle-drawer__sections .seg button { flex: 1; padding: 0 6px; }
+.vehicle-drawer__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.vehicle-drawer__foot { display: flex; justify-content: flex-end; }
+/* a tab's own footer under the scrolling body (the optimizer's status and run / apply / discard) */
+.vehicle-drawer__actions { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--setting-rule); }
+.vehicle-drawer__actions .msg { margin: 0; }
 
-.vehicle-drawer__sections .seg button {flex:1;}
-.vehicle-drawer__title {display:flex;align-items:center;gap:8px;}
+/* one group of settings: a tile (same recipe as .tile, without its own blur: the panel already blurs) */
+.vehicle-drawer .setting-group {
+  gap: 6px; padding: 14px 16px 16px;
+  background: linear-gradient(180deg, var(--glass-sheen), transparent 40%), var(--tile-tint);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--tile-shadow);
+}
+.setting-group__head { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-bottom: 2px; }
+.setting-group__head h3 { display: flex; align-items: center; font: 600 18px/1.2 var(--display); letter-spacing: .005em; }
+.setting-group__head .swatch { width: 12px; height: 4px; margin-right: 8px; }
+.setting-group__tag { margin-left: auto; font: 500 12px var(--body); color: var(--ink-2); text-align: right; }
+/* the scenario picked in the motion dock */
+.vehicle-drawer .setting-group--current { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold), var(--tile-shadow); }
+.setting-group .switch { flex-direction: row-reverse; justify-content: space-between; gap: 12px; min-height: var(--ctl-h); font: 500 13.5px/1.3 var(--body); color: var(--ink); }
+/* derived values: read-only rows under a rule, so they don't read as inputs or as help text */
+.setting-group .kv { grid-template-columns: minmax(0, 1fr); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--setting-rule); }
+.setting-group .kv > div { border-bottom: 0; }
+.setting-group__warn { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.setting-group__warn .status { flex: none; margin: 2px 0 0; }
+
+.vehicle-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.vehicle-summary p { color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+
+/* wide windows: the page makes room for the drawer, and the motion dock centers on the page, not the window */
+@media (min-width: 1100px) {
+  .vehicle-workspace--open { margin-right: 420px; }
+  .vehicle-workspace--open .dock { left: calc(50% - 210px); max-width: calc(100vw - 444px); }
+}
+@media (max-width: 760px) {
+  .vehicle-drawer { top: 8px; right: 8px; bottom: 8px; max-width: calc(100vw - 16px); }
+}
+@keyframes vehicle-enter { from { transform: translateX(calc(100% + 12px)); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .vehicle-drawer { animation: none; } }

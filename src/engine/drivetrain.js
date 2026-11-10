@@ -1,6 +1,14 @@
 // SI internally. Ratios always mean input speed / output speed.
 export const defaultCurve = [[1800,17],[2200,18.2],[2600,18.8],[3000,18.6],[3400,18.1],[3800,17.5]];
 export const defaults = { stages:2, p1:18, g1:54, p2:18, g2:54, module:3, face:30, allowable:180, service:2, mesh:.97, diameter:23, mass:300, mu:.7, driven:.6, rolling:.04, cdA:1, cvt:true, low:3, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800 };
+const MPH=.44704, INCH=.0254, GRAV=9.80665; // m/s per mph, m per in, m/s²
+// Wheel speed (rpm) at a road speed (mph) on a rolling diameter (in), and the road speed back from wheel rpm.
+export const wheelRpm=(mph,diameter)=>mph*MPH/(Math.PI*diameter*INCH)*60;
+export const mphAtWheelRpm=(rpm,diameter)=>rpm*Math.PI*diameter*INCH/60/MPH;
+// Power (hp) from torque (N·m) at a shaft speed (rpm).
+export const horsepower=(torque,rpm)=>torque*rpm*2*Math.PI/60/745.6999;
+// Most force (N) the driven tires can put down, from the static load on them.
+export const tractionLimit=c=>c.mu*c.mass*GRAV*c.driven;
 export function torqueAt(curve,rpm) {
   if (rpm < curve[0][0] || rpm > curve.at(-1)[0]) return null;
   for(let i=1;i<curve.length;i++) if(rpm<=curve[i][0]) { const [a,b]=curve[i-1], [c,d]=curve[i]; return b+(d-b)*(rpm-a)/(c-a); }
@@ -20,21 +28,21 @@ export function gearbox(c,curve,stages=c.stages) {
   return {ratio,gears,torque,efficiency:c.mesh**stages*(c.cvt?c.efficiency:1)};
 }
 export function operatingPoint(c,curve,box,mph,diameter=c.diameter) {
-  const speed=mph*.44704, radius=diameter*.0254/2;
-  const wheelRpm=speed/(2*Math.PI*radius)*60;
-  const cvt=c.cvt?Math.max(c.high,Math.min(c.low,c.shift/Math.max(wheelRpm*box.ratio,1e-9))):1;
-  const rpm=wheelRpm*box.ratio*cvt;
+  const speed=mph*MPH, radius=diameter*INCH/2;
+  const wheel=wheelRpm(mph,diameter);
+  const cvt=c.cvt?Math.max(c.high,Math.min(c.low,c.shift/Math.max(wheel*box.ratio,1e-9))):1;
+  const rpm=wheel*box.ratio*cvt;
   // Low-speed points assume clutch slip at engagement; not a thermal clutch model.
   const engineRpm=c.cvt?Math.max(c.engagement,rpm):rpm;
   const torque=engineRpm>c.governor?null:torqueAt(curve,engineRpm);
   const raw=torque===null?0:torque*box.ratio*cvt*box.efficiency/radius;
-  const force=Math.min(raw,c.mu*c.mass*9.80665*c.driven);
-  const resistance=c.rolling*c.mass*9.80665+.5*1.225*c.cdA*speed*speed;
+  const force=Math.min(raw,tractionLimit(c));
+  const resistance=c.rolling*c.mass*GRAV+.5*1.225*c.cdA*speed*speed;
   return {rpm:engineRpm,cvt,force,net:force-resistance,valid:torque!==null};
 }
 export function performance(c,curve,stages=c.stages,diameter=c.diameter) {
-  const box=gearbox(c,curve,stages), radius=diameter*.0254/2;
-  const ceiling=c.governor/(box.ratio*(c.cvt?c.high:1))*2*Math.PI*radius/60/.44704;
+  const box=gearbox(c,curve,stages);
+  const ceiling=mphAtWheelRpm(c.governor/(box.ratio*(c.cvt?c.high:1)),diameter);
   const samples=Array.from({length:241},(_,i)=>{const mph=ceiling*i/240;return {mph,...operatingPoint(c,curve,box,mph,diameter)};});
   const feasible=samples.filter(p=>p.valid&&p.net>=0);
   return {box,ceiling,samples,top:feasible.length?feasible.at(-1).mph:0,launch:operatingPoint(c,curve,box,0,diameter)};
@@ -45,12 +53,11 @@ export const sizingDefaults = { speed:30, launch:900, grade:20, maxDiameter:250,
 // Bounded enumeration of integer teeth, standard modules and 1 mm face widths.
 // This is a preliminary bending/packaging screen, not a global optimizer.
 export function sizeGears(c,curve,target) {
- const wheelRpm=target.speed*.44704/(Math.PI*c.diameter*.0254)*60;
- const nominal=c.governor/(wheelRpm*(c.cvt?c.high:1));
+ const nominal=c.governor/(wheelRpm(target.speed,c.diameter)*(c.cvt?c.high:1));
  const slope=Math.atan(target.grade/100);
- const gradeForce=c.mass*9.80665*(Math.sin(slope)+c.rolling*Math.cos(slope));
+ const gradeForce=c.mass*GRAV*(Math.sin(slope)+c.rolling*Math.cos(slope));
  const demand=Math.max(target.launch,gradeForce);
- const traction=c.mu*c.mass*9.80665*c.driven;
+ const traction=tractionLimit(c);
  if(c.cvt && demand>traction) return {candidates:[],reason:'Launch/grade demand exceeds the current tire traction cap.',nominal,demand};
  const found=new Map();
  const counts=target.architecture==='both'?[1,2]:[+target.architecture];
@@ -97,7 +104,7 @@ export function shaftPoints(c,curve,result,shaft){
  return result.samples.map(p=>{
   let rpm=p.rpm,torque=p.valid?torqueAt(curve,p.rpm):null;
   if(shaft!=='engine'){
-   if(c.cvt){rpm=p.mph*.44704/(Math.PI*c.diameter*.0254)*60*result.box.ratio;torque=torque===null?null:torque*p.cvt*c.efficiency;}
+   if(c.cvt){rpm=wheelRpm(p.mph,c.diameter)*result.box.ratio;torque=torque===null?null:torque*p.cvt*c.efficiency;}
    const count=shaft==='axle'?c.stages:shaft==='intermediate'?1:0;
    for(let i=0;i<count;i++){const g=result.box.gears[i],ratio=g.g/g.p;rpm/=ratio;torque=torque===null?null:torque*ratio*c.mesh;}
   }
@@ -112,20 +119,20 @@ export function acceleration(c,curve,{duration=30,dt=.02}={}) {
  const upper=Math.min(c.governor,curve.at(-1)[0]);
  if(c.engagement<curve[0][0]||Math.max(c.engagement,c.shift)>upper)return {error:'Engine data and RPM limit must cover both engagement and target shift RPM.'};
  if(!(duration>0&&duration<=120&&dt>0&&dt<=1))return {error:'Invalid simulation duration or time step.'};
- const box=gearbox(c,curve),ceiling=upper/(box.ratio*c.high)*Math.PI*c.diameter*.0254/60;
+ const box=gearbox(c,curve),ceiling=mphAtWheelRpm(upper/(box.ratio*c.high),c.diameter)*MPH;
  const dataLimited=curve.at(-1)[0]<c.governor;
- const at=v=>operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/.44704);
+ const at=v=>operatingPoint(c,curve,box,Math.min(v,ceiling*(1-1e-12))/MPH);
  const rows=[{time:0,mph:0,distance:0}],times={10:null,20:null,30:null};
  let time=0,v=0,distance=0,reason='duration';
  while(time<duration-1e-9){
   const h=Math.min(dt,duration-time),a=at(v).net/c.mass;
   const mid=Math.max(0,Math.min(ceiling,v+a*h/2));
   const next=Math.max(0,Math.min(ceiling,v+at(mid).net/c.mass*h));
-  const previousMph=v/.44704,mph=next/.44704;
+  const previousMph=v/MPH,mph=next/MPH;
   for(const target of [10,20,30])if(times[target]===null&&previousMph<target&&mph>=target)times[target]=time+h*(target-previousMph)/(mph-previousMph);
   distance+=(v+next)*h/2;time+=h;v=next;
   rows.push({time,mph,distance});
   if(dataLimited&&v>=ceiling){reason='engine-data-limit';break;}
  }
- return {rows,times,reason,final:rows.at(-1),ceiling:ceiling/.44704};
+ return {rows,times,reason,final:rows.at(-1),ceiling:ceiling/MPH};
 }
