@@ -25,8 +25,8 @@ Everything is computed in the browser. There is no account and no database.
 Requires Node 20 or newer.
 
 ```sh
-git clone https://github.com/cobell206/suspension.git
-cd suspension
+git clone https://github.com/superdupercolin/sae-baja-simulation.git
+cd sae-baja-simulation
 npm install
 npm run dev        # http://localhost:3000 with hot reload
 ```
