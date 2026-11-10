@@ -23,6 +23,9 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(summary.getByRole('heading', { name: 'Design summary' })).toBeVisible();
   await expect(summary.getByRole('columnheader').filter({ hasText: /Stage/ })).toHaveText(['Stage 1', 'Stage 2']);
   await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('60.0');
+  // the event times come from a web worker: wait for them, or the snapshot can catch "Calculating event times…"
+  await expect(summary).not.toContainText('Calculating event times');
+  await expect(summary.getByRole('row', { name: /150 ft from rest/ })).not.toContainText('—');
   const before = await summary.innerText();
   await expect(toggle).toBeChecked();
   await expect(diagram).toHaveAccessibleName(/engine, CVT, 2-stage gearbox and driven wheels/);
