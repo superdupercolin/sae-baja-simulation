@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "start": "NODE_ENV=production node server.js",
+    "start": "node server.js --production",
     "dev": "nodemon server.js",
     "test": "node --test",
     "test:e2e": "playwright test"

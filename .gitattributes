@@ -1,0 +1,5 @@
+# LF on every OS. Git for Windows would otherwise check text out as CRLF, which breaks the .githooks/ shell scripts
+# ("/bin/sh^M") and anything else run by sh.
+* text=auto eol=lf
+*.png binary
+*.db binary
