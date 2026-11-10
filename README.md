@@ -243,6 +243,7 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved |
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
+| `optimize_axle` | Runs the app's own hardpoint optimizer on one axle with the targets and variables the agent picks (from the Optimize tab's defaults); returns each target before and after, any hard limit still broken, and the points moved; can save the result as a proposal |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
 A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes and when you

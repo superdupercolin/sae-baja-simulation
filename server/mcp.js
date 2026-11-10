@@ -22,6 +22,7 @@ How to work:
 - Start with describe_model: it lists every setting you can change (path, unit, limits), the test inputs, and every metric with what it means, which way is better, and where it is calculated. Use its ids and units; don't invent metrics.
 - A car is "current" (the car on the user's screen), "default" (the app's starting car), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by } or { op: "fitTieRod", axle }.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
+- optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
 - These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
@@ -33,7 +34,9 @@ ${GUIDANCE.map((g) => `- ${g}`).join('\n')}`;
 // Numbers to 6 significant figures: the models aren't more precise than that, and the rest costs tokens.
 const round = (k, v) => (typeof v === 'number' && Number.isFinite(v) && !Number.isInteger(v) ? Number(v.toPrecision(6)) : v);
 const json = (v) => ({ content: [{ type: 'text', text: JSON.stringify(v, round) }] });
-const run = (f) => { try { return json(f()); } catch (e) { if (!e.expose) console.error(e); return { isError: true, content: [{ type: 'text', text: e.expose ? e.message : 'Server error.' }] }; } };
+const fail = (e) => { if (!e.expose) console.error(e); return { isError: true, content: [{ type: 'text', text: e.expose ? e.message : 'Server error.' }] }; };
+const run = (f) => { try { return json(f()); } catch (e) { return fail(e); } };
+const runAsync = async (f) => { try { return json(await f()); } catch (e) { return fail(e); } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
   .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), a saved profile id, or a profile object { vehicle, designs, drive }. Default: "default".');
@@ -57,7 +60,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the model\'s assumptions and sources. Call this first.',
-    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests', 'guidance', 'assumptions']).optional().describe('Only part of it. Default: all.') },
+    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests', 'guidance', 'assumptions', 'optimizer']).optional().describe('Only part of it. Default: all. optimizer: the search\'s cost function, presets, variables and targets (with each axle\'s defaults).') },
     annotations: READ,
   }, ({ part = 'all' }) => run(() => {
     const d = h.model();
@@ -109,6 +112,35 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     },
     annotations: READ,
   }, (args) => run(() => h.sweep(args)));
+  const propose = (name, note, profile) => {
+    const saved = store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), `Proposal: ${name.trim()}`), profile, { note: note.trim(), author: 'agent' });
+    return {
+      id: saved.id, name: saved.name,
+      links: { show: `${origin}/?show=${saved.id}#suspension`, compare: `${origin}/?compare=current,${saved.id}&show=${saved.id}#compare` },
+    };
+  };
+  server.registerTool('optimize_axle', {
+    title: 'Optimize one axle',
+    description: 'Runs the app\'s hardpoint optimizer (the Optimize tab\'s own search and cost function) on one axle of a car: it moves the variables you allow to meet the targets you set, honouring hard limits, then places the tie rod / toe link for bump steer. Starts from the Optimize tab\'s defaults (preset "basic", that axle\'s default targets); see describe_model part "optimizer" for presets, variables, targets and the cost. Returns each target before and after (met or not), hard limits still broken, the hardpoints moved (flagged when a variable hit its range limit), and the changed car\'s checks. A result with broken limits or variables at their range limits is a compromise: say so. propose saves the result as a proposal.',
+    inputSchema: {
+      car, changes,
+      axle: z.enum(['front', 'rear']),
+      preset: z.string().optional().describe('A preset id: basic (arm heights and width), angles, bj (ball joints too), shock (shock mounts)'),
+      variables: z.array(z.object({ id: z.string(), range: z.number().optional() })).optional().describe('Exactly these variables move (overrides the preset); range is ± in the variable\'s unit'),
+      pairs: z.object({ upper: z.boolean().optional(), lower: z.boolean().optional() }).optional().describe('Whether each arm\'s two pivots move together (off lets the pivot axis tilt)'),
+      targets: z.array(z.object({ id: z.string(), on: z.boolean().optional(), kind: z.enum(['goal', 'min', 'max', 'minimize']).optional(),
+        goal: z.number().optional(), tol: z.number().optional(), priority: z.enum(['low', 'medium', 'high']).optional(), hard: z.boolean().optional() }))
+        .optional().describe('Target changes merged onto the axle\'s defaults; a target named here counts unless on: false'),
+      tests, metrics,
+      propose: z.object({ name: z.string().min(1).max(48), note: z.string().min(1).max(2000) }).optional().describe('Also save the result as a proposal (see propose_car)'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ propose: prop, ...args }) => runAsync(async () => {
+    const r = await h.optimize(args);
+    const { profile, ...rest } = r;
+    return { ...rest, ...(prop && rest.moved.length ? { proposal: propose(prop.name, prop.note, profile) } : {}),
+      ...(prop && !rest.moved.length ? { proposal: null, why: 'Nothing better was found, so nothing was saved.' } : {}) };
+  }));
   server.registerTool('propose_car', {
     title: 'Propose a car',
     description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare page at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
@@ -120,11 +152,8 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ name, note, car: ref, changes: ch }) => run(() => {
     const e = h.evaluate({ car: ref, changes: ch, withProfile: true, metrics: [] });
-    const wanted = `Proposal: ${name.trim()}`;
-    const saved = store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), wanted), e.profile, { note: note.trim(), author: 'agent' });
     return {
-      id: saved.id, name: saved.name, status: e.status, ...(e.moved ? { moved: e.moved } : {}),
-      links: { show: `${origin}/?show=${saved.id}#suspension`, compare: `${origin}/?compare=current,${saved.id}&show=${saved.id}#compare` },
+      ...propose(name, note, e.profile), status: e.status, ...(e.moved ? { moved: e.moved } : {}),
       next: 'Give the user the links: show draws it dashed and dotted on the suspension and drivetrain pages beside their car; compare opens the Compare page with both.',
     };
   }));
