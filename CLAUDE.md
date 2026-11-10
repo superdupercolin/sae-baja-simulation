@@ -80,6 +80,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far, variable = one optimizer
                         variable via optcore applyVars, e.g. lz both lower pivots; sweepCar takes `variable` too), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
+                        scenarioHistory (one scenario over time, thinned, every peak kept; evaluate's `history`),
                         optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates,
                         from the user's shared Optimize settings or the defaults), readObjective / scoreMetrics (a
                         whole-car objective scored with optcore softCost; evaluate, compare and sweep take `objective`),
@@ -95,7 +96,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         SIZING_LIMITS (the form's and the tool's target ranges)
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
-                        hardpoint CSV
+                        hardpoint CSV; bumpClearancePoint (which point sets bumpClearance)
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
   checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; gear bending and

@@ -8,7 +8,8 @@
 // designs.front.pts.lbj.z (one coordinate: x, y or z), designs.rear.shock.stroke, drive.settings.g2. PARAMETERS lists
 // them with units and limits.
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
-import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
+import { bestColumns, buildCar, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
+import { SCENARIOS } from './scenarios.js';
 import { ASSUMPTIONS, textParts } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
@@ -28,7 +29,9 @@ const TIRE = { tireDia: ['Tire diameter', 'in'], tireW: ['Tire width', 'in'], ri
 const DESIGN = [
   ['staticCamber', 'Static camber (negative = top in)', '°'], ['staticToe', 'Static toe (positive = toe-in)', '°'],
   ['sagTarget', 'Sag target of the Design tab\'s Fit shock tool, which moves the upper shock eye to give it; changing it alone changes nothing (sag comes from the geometry)', '%'], ['shock.ext', 'Shock extended length', 'in'], ['shock.stroke', 'Shock stroke', 'in'],
-  ['prog', 'Air spring progression', ''], ['zetaC', 'Compression damping ratio', ''], ['zetaR', 'Rebound damping ratio', ''],
+  ['prog', 'Air spring progression: full-stroke force over a linear spring\'s (1 = linear)', ''],
+  ['zetaC', 'Compression damping ratio: fraction of critical damping of the sprung corner on its wheel rate, below the 10 in/s knee', ''],
+  ['zetaR', 'Rebound damping ratio, the same way', ''],
 ];
 const DRIVE = [
   ['stages', 'Gearbox stages (1 or 2)', '', [1, 2]], ['p1', 'Stage 1 pinion teeth', '', [8, 240]], ['g1', 'Stage 1 gear teeth', '', [8, 240]],
@@ -53,7 +56,7 @@ export const PARAMETERS = [
   ...AXES.flatMap((ax) => Object.entries(TIRE).map(([k, [label, unit]]) => ({ path: `vehicle.tires.${ax}.${k}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, limits: TIRE_LIMITS[k] }))),
   ...AXES.flatMap((ax) => [
     ...HARDPOINTS(ax).filter(([k]) => k !== 'wc').map(([k, label]) => ({ path: `designs.${ax}.pts.${k}`, label: `${NAME[ax]} ${label.toLowerCase()} [x, y, z]; or .x, .y, .z`, unit: 'in' })),
-    { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z]: its height above the ground is the tire's radius, so raising z lowers every hardpoint by as much`, unit: 'in' },
+    { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z]: its height above the ground is the tire's radius, so raising z lowers every hardpoint by as much (on the car: the spindle's height on the upright)`, unit: 'in' },
     { path: `designs.${ax}.shockId`, label: `${NAME[ax]} shock: ${Object.entries(SHOCKS).filter(([k]) => k !== 'custom').map(([k, s]) => `${k} (${s.label})`).join(', ')}, or custom`, unit: '' },
     { path: `designs.${ax}.shockOn`, label: `${NAME[ax]} arm the shock's lower eye is on: lower or upper`, unit: '' },
     ...DESIGN.map(([k, label, unit]) => ({ path: `designs.${ax}.${k}`, label: `${NAME[ax]} ${label.toLowerCase()}`, unit, limits: TUNING_LIMITS[k] })),
@@ -200,6 +203,31 @@ export function applyChanges(profile, changes = []) {
 export function movedPoints(from, to) {
   const r3 = (v) => +v.toFixed(3);
   return Object.fromEntries(AXES.map((ax) => [ax, pointMoves(from.designs[ax], to.designs[ax]).map((m) => ({ key: m.key, d: m.d.map(r3) }))]).filter(([, m]) => m.length));
+}
+
+// ---- Time histories ----
+// One scenario's response over time for a car under the test inputs (lib/sims runSims scenarios, the Simulations charts'
+// own data), thinned to about `samples` points: { scenario, t, chassisLoad (g), wheelTravel / tireLoad (lb) / camber
+// (°) per wheel { fl, fr, rl, rr }, peaks (time and value of the highest of each) }, or { error }. Every series' highest
+// and lowest samples are kept.
+export const HISTORY_KINDS = SCENARIOS.map((s) => s.value);
+export function scenarioHistory(profile, tests, kind, samples = 60) {
+  if (!HISTORY_KINDS.includes(kind)) throw new Error(`history must be one of ${HISTORY_KINDS.join(', ')}.`);
+  const car = buildCar(profile, tests);
+  if (car.error) return { error: car.error };
+  if (car.sims.error) return { error: car.sims.error };
+  const r = car.sims.scenarios[kind], n = r.t.length, step = Math.max(1, Math.ceil(n / samples));
+  // evenly spaced samples, plus every series' highest and lowest sample, so thinning never hides a peak
+  const series = [r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k]))];
+  const ext = (arr, sign) => arr.reduce((b, v, i) => (sign * v > sign * arr[b] ? i : b), 0);
+  const idx = [...new Set([...Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step), n - 1, ...series.flatMap((s) => [ext(s, 1), ext(s, -1)])])].sort((a, b) => a - b);
+  const pick = (arr) => idx.map((i) => +arr[i].toFixed(4));
+  const wheels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, pick(v)]));
+  const peak = (arr) => { const i = ext(arr, 1); return { t: +r.t[i].toFixed(4), value: +arr[i].toFixed(4) }; };
+  return {
+    scenario: kind, t: pick(r.t), chassisLoad: pick(r.chassisLoad), wheelTravel: wheels(r.wheelTravel), tireLoad: wheels(r.tireLoad), camber: wheels(r.camber),
+    peaks: { chassisLoad: peak(r.chassisLoad), wheelTravel: Object.fromEntries(Object.entries(r.wheelTravel).map(([k, v]) => [k, peak(v)])), tireLoad: Object.fromEntries(Object.entries(r.tireLoad).map(([k, v]) => [k, peak(v)])) },
+  };
 }
 
 // ---- Objectives ----
@@ -407,6 +435,8 @@ export const GUIDANCE = [
   'Geometry detail metrics (geo-*) give the optimizer\'s own measurements for any car: camber at bump and droop, camber gain, roll center movement, motion ratio, shock clearance to the upper arm, arm gap, kingpin, caster, scrub. Each about text gives the Optimize tab\'s default for that axle. Packaging limits (shock clearance, arm gap, ground clearance) are not design checks, so status doesn\'t show them: read them.',
   'Gear margins: bending uses peak engine torque through the CVT\'s lowest ratio and the service factor; the landing shock is the drop sim\'s peak load on both driven tires × friction × rolling radius, driven back through each stage with no service factor. Lewis bending with form factor 0.484 − 2.87 / teeth, the weaker of pinion and gear. bending-1 / -2 and landing-1 / -2 show which stage sets the margin; module1 / face1 and module2 / face2 size one stage alone.',
   'The optimizer (optimize_axle, POST /api/study/optimize) is the Optimize tab\'s own search from its defaults: preset basic moves only arm heights and width. Read its broken limits and variables at their range limits: a hard limit it can\'t meet makes it push everything (the default rear design breaks shock clearance, which only the shock preset can fix). Pick variables that can reach the goal, then compare the result with the car before.',
+  'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
+  'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
   'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They can also pick any saved profile with Show on the pages (Profiles menu or a Compare page column). Name the exact changes (path and value) too, so they can make them.',
 ];

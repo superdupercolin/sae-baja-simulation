@@ -2,7 +2,8 @@
 // scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", "current" (the car on screen,
 // server/live), a saved profile's id, or a profile object; `changes` edit it first (lib/evaluate applyChanges).
 //   GET  /model                                         -> settings, test inputs and metrics, with what each means
-//   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, moved?, metrics, profile? }
+//   POST /evaluate { car, changes?, tests?, metrics?, objective?, history?, withProfile? } -> { name, status, statusBy, moved?,
+//                  metrics, objective?, history? (one scenario over time), profile? }
 //   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
 //   POST /sweep    { car, changes?, path, values | from, to, steps, by?, after?, tests?, metrics? } -> { path, points, metrics }
 //   POST /optimize { car, changes?, axle, settings? (mine | defaults), preset?, variables?, pairs?, targets?, tests?,
@@ -15,7 +16,7 @@
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import { Worker } from 'node:worker_threads';
 import express from 'express';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, sweepCar } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, scenarioHistory, sweepCar } from '../src/lib/evaluate.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 
@@ -82,6 +83,7 @@ export function studyHandlers(x) {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
       const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, objective: objective(b.objective), run }));
+      if (b.history !== undefined) out.history = study(() => scenarioHistory(c.profile, t, b.history));
       return { name: c.name, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
     },
     compare: (b) => {

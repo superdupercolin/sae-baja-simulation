@@ -7,7 +7,7 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, scenarioHistory, sweepCar, valueAt } from '../src/lib/evaluate.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
 const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
@@ -222,6 +222,24 @@ test('rates: wheel rate and ride frequency are the sims\' own, and a stiffer rea
   assert.ok(s.lltd < b.lltd, 'more of the load transfer at the rear');
 });
 
+test('clearance says which point sets it, and histories keep every peak', () => {
+  const at = (p) => Object.fromEntries(evaluateCar(p, SIM_DEF, { metrics: ['clearance-rear', 'clearancept-rear', 'dropg'] }).metrics.map((m) => [m.id, m.value]));
+  const b = at(base);
+  assert.equal(b['clearancept-rear'], 'Lower arm, both pivots');
+  // one pivot lower than the other: it alone sets the clearance, and the clearance follows it
+  const low = at(applyChanges(base, [{ path: 'designs.rear.pts.lcaR.z', by: -0.3 }]));
+  assert.equal(low['clearancept-rear'], 'Lower arm, rear pivot');
+  near(low['clearance-rear'], b['clearance-rear'] - 0.3, 0.1, 'the clearance follows the pivot that sets it (the arm\'s motion shifts a little too)');
+  assert.match(describeModel().metrics.find((m) => m.id === 'clearance-rear').about, /at least 1\.75 in/);
+  // the drop history's peak is the drop metric itself, however it is thinned
+  const h = scenarioHistory(base, SIM_DEF, 'drop', 20);
+  assert.equal(h.peaks.chassisLoad.value, +b.dropg.toFixed(4));
+  assert.equal(Math.max(...h.chassisLoad), h.peaks.chassisLoad.value, 'the peak sample is kept');
+  assert.ok(h.t.length < 50 && h.t.every((t, i) => !i || t > h.t[i - 1]), 'thinned, in time order');
+  assert.deepEqual(Object.keys(h.tireLoad), ['fl', 'fr', 'rl', 'rr']);
+  assert.throws(() => scenarioHistory(base, SIM_DEF, 'jump'), /history must be one of/);
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
@@ -255,6 +273,9 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     assert.equal(e.body.metrics[0].value, 660);
     assert.equal(e.body.profile.vehicle.weight, 660);
     assert.equal(e.body.moved, undefined, 'a vehicle change moves no hardpoints');
+    const hist = await post('/evaluate', { metrics: ['dropg'], history: 'drop' });
+    assert.equal(hist.body.history.peaks.chassisLoad.value, +hist.body.metrics[0].value.toFixed(4));
+    assert.match((await post('/evaluate', { history: 'jump' })).body.error, /history must be one of/);
     const fit = await post('/evaluate', { changes: [{ path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }], metrics: ['steer-rear'] });
     assert.deepEqual(fit.body.moved.rear.map((m) => m.key), ['lbj', 'tri']);
 
