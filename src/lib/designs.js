@@ -1,0 +1,51 @@
+// Saved designs and design files. Pure helpers; the store keeps the list and writes it to localStorage.
+// A saved design: { id, name, ax: 'front' | 'rear', g, at } where g is a full design (as in DEFAULTS).
+import { SHOCKS } from './constants.js';
+
+const POINT_KEYS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tri', 'tro', 'shkL', 'shkU'];
+const xyz = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+
+// Reads a design from parsed JSON (a design file, an old "Copy setup JSON" paste or a saved entry) onto a copy
+// of `base`, so missing optional fields keep their current values. Throws with a readable message.
+export function readDesign(o, base) {
+  if (!o || typeof o !== 'object') throw new Error('this is not a design file.');
+  const src = o.design && typeof o.design === 'object' && o.design.pts ? o.design : o;
+  if (!src.pts) throw new Error('it has no hardpoints ("pts").');
+  const g = JSON.parse(JSON.stringify(base));
+  for (const k of POINT_KEYS) {
+    if (!xyz(src.pts[k])) throw new Error(`point "${k}" needs three numbers.`);
+    g.pts[k] = [...src.pts[k]];
+  }
+  ['tireDia', 'tireW', 'rimDia', 'staticCamber', 'staticToe', 'sagTarget'].forEach((k) => { if (Number.isFinite(src[k])) g[k] = src[k]; });
+  if (xyz(src.wc)) g.wc = [...src.wc];
+  if (src.shock && Number.isFinite(src.shock.ext) && Number.isFinite(src.shock.stroke)) g.shock = { ext: src.shock.ext, stroke: src.shock.stroke };
+  if (src.shockId) g.shockId = src.shockId in SHOCKS ? src.shockId : 'custom';
+  if (src.shockOn === 'upper' || src.shockOn === 'lower') g.shockOn = src.shockOn;
+  return g;
+}
+
+// Which axle a file says it is for, if any.
+export const fileAxle = (o) => (o && (o.axle === 'front' || o.axle === 'rear') ? o.axle : o && (o.design === 'front' || o.design === 'rear') ? o.design : null);
+
+export const designFile = (ax, name, g) => JSON.stringify({ app: 'baja-suspension', version: 1, axle: ax, name, design: g }, null, 1);
+
+export const safeFileName = (s) => s.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'design';
+
+// Unique name: "Name", then "Name 2", "Name 3"…
+export function uniqueName(list, ax, name) {
+  const taken = new Set(list.filter((d) => d.ax === ax).map((d) => d.name));
+  if (!taken.has(name)) return name;
+  let i = 2;
+  while (taken.has(`${name} ${i}`)) i++;
+  return `${name} ${i}`;
+}
+
+// Largest hardpoint move between two designs, in inches.
+export function maxMove(a, b) {
+  let m = 0;
+  for (const k of POINT_KEYS) for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.pts[k][i] - b.pts[k][i]));
+  for (let i = 0; i < 3; i++) m = Math.max(m, Math.abs(a.wc[i] - b.wc[i]));
+  return m;
+}

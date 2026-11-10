@@ -2,7 +2,7 @@ import { VehicleSetupButton } from '../vehicle/VehicleSetup.jsx';
 // Drop and cornering sims using both designs and the vehicle weight and CG, with 3D playback.
 import { PanelChart } from '../../components/charts/PanelChart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
-import { Button, IconButton } from '../../components/ui/Button.jsx';
+import { IconButton } from '../../components/ui/Button.jsx';
 import { CompareTable, Group, Row, Txt } from '../../components/ui/CompareTable.jsx';
 import { Disclosure, KeyValues, Message, Note, Status } from '../../components/ui/display.jsx';
 import { Field, NumberField } from '../../components/ui/fields.jsx';
@@ -25,11 +25,6 @@ function SimField({ k, label, unit, step, width = 's' }) {
   return <NumberField id={`sim-${k}`} label={label} unit={unit} step={step} min={SIM_LIMITS[k][0]} max={SIM_LIMITS[k][1]} width={width} value={v} onCommit={(x) => setSim(k, x)} />;
 }
 
-function playIn3d(kind) {
-  useStore.getState().pbStart(kind);
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.querySelector('#sec-car .car-view')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-}
 
 // Hovering a sim chart while that sim plays in 3D moves the playback to the hovered time.
 function usePlaybackFollow(kind) {
@@ -68,14 +63,13 @@ function DropSim() {
   const panels = r ? dropPanels(r, sims.ax, C) : null;
   return (
     <>
-      <Tile span={4} spanMd={5} title="Drop test" hint="The car lands flat from the set height and pitch.">
+      <Tile span={4} spanMd={5} title="Drop test" hint="The car lands flat from the set height and pitch. To watch it in 3D, choose Drop in the bar at the bottom of the page and press play.">
         <div className="field-grid">
           <SimField k="H" label="Drop height" unit="ft" step={0.5} />
           <SimField k="pitch0" label="Nose-up pitch" unit="°" step={1} />
         </div>
-        <div><Button variant="primary" icon="play" disabled={!r} onClick={() => playIn3d('drop')}>Play in 3D</Button></div>
       </Tile>
-      <Tile span={8} spanMd={7} rows={2} title="Wheel travel and chassis load" hint="Time from touchdown">
+      <Tile span={8} spanMd={7} rows={2} title="Wheel travel and chassis load" unit="time from touchdown">
         {panels && (
           <PanelChart
             label="Drop test: wheel travel and chassis load over time"
@@ -120,25 +114,38 @@ function dropPanels(r, ax, C) {
   ];
 }
 
+// Rows most people won't need, folded under the main results table.
+function MoreResults({ children }) {
+  return (
+    <Disclosure summary="More results" className="tile__more">
+      <CompareTable head={false} live={false}>{children}</CompareTable>
+    </Disclosure>
+  );
+}
+
 function DropTable({ r, H }) {
   const bottomed = r.front.overtravel > 0.005 || r.rear.overtravel > 0.005;
   const used = (a) => <><Status state={a.overtravel > 0.005 ? 'crit' : a.xMaxPct > 90 ? 'warn' : 'good'} />{fmt(Math.min(a.xMaxPct, 999), 0)}%</>;
   const row = (label, f) => <Row label={label} front={f(r.front)} rear={f(r.rear)} />;
   return (
+    <>
     <CompareTable>
       <Group>Drop from {fmt(H, 2)} ft</Group>
-      <Row label="Touchdown speed" wide={`${fmt(r.v0 / 12, 1)} ft/s`} />
       <Row label="Peak chassis load" wide={`${fmt(r.nz.max, 1)} g`} />
-      <Row label="Pitch range" wide={`${fmt(r.pitch.min, 1, true)} to ${fmt(r.pitch.max, 1, true)}°`} />
       <Row label="Bottomed out" wide={<><Status state={bottomed ? 'crit' : 'good'} /><Txt>{bottomed ? 'yes' : 'no'}</Txt></>} />
       <Group>Per axle, at the worst moment</Group>
       {row('Max bump travel (in)', (a) => fmt(a.sMax, 2, true))}
       {row('Shock stroke used', used)}
       {row('Peak shock force (lb)', (a) => fmt(a.shockMax, 0))}
       {row('Peak tire load (lb)', (a) => fmt(a.tireMax, 0))}
-      {row('Wheels off ground (s)', (a) => (a.air > 0.005 ? fmt(a.air, 2) : '0'))}
       {row('Camber at max bump (°)', (a) => fmt(a.camber, 1, true))}
     </CompareTable>
+    <MoreResults>
+      <Row label="Touchdown speed" wide={`${fmt(r.v0 / 12, 1)} ft/s`} />
+      <Row label="Pitch range" wide={`${fmt(r.pitch.min, 1, true)} to ${fmt(r.pitch.max, 1, true)}°`} />
+      {row('Wheels off ground (s)', (a) => (a.air > 0.005 ? fmt(a.air, 2) : '0'))}
+    </MoreResults>
+    </>
   );
 }
 
@@ -152,16 +159,15 @@ function CornerSim() {
   const last = r && r.rows[r.rows.length - 1];
   return (
     <>
-      <Tile span={4} spanMd={5} title="Steady turn" hint="Speed sweeps from standstill to the set value.">
+      <Tile span={4} spanMd={5} title="Steady turn" hint="Speed sweeps from standstill to the set value. To watch it in 3D, choose Corner in the bar at the bottom of the page and press play.">
         <div className="field-grid">
           <SimField k="R" label="Turn radius" unit="ft" step={5} />
           <SimField k="V" label="Speed" unit="mph" step={1} />
           <Field label="Grip (μ)"><span className="readout readout--action">{fmt(sim.mu, 2)}<VehicleSetupButton section="traction">Edit</VehicleSetupButton></span></Field>
           <Field label="Lateral g"><span className="readout">{fmt(latG(sim.V, sim.R), 2)} g</span></Field>
         </div>
-        <div><Button variant="primary" icon="play" disabled={!r} onClick={() => playIn3d('corner')}>Play in 3D</Button></div>
       </Tile>
-      <Tile span={8} spanMd={7} rows={2} title="Outside camber and inside tire load" hint="Against speed">
+      <Tile span={8} spanMd={7} rows={2} title="Outside camber and inside tire load" unit="against speed">
         {r && (
           <PanelChart
             label="Cornering: outside tire camber and inside tire load versus speed"
@@ -216,21 +222,25 @@ function CornerTable({ r, sim, geo }) {
   const row = (label, f) => <Row label={label} front={f(last.front, 'front')} rear={f(last.rear, 'rear')} />;
   const strokePct = (a, ax) => { const pct = a.xo / geo[ax].shock.stroke * 100; return <>{pct > 90 && <Status state={pct > 100 ? 'crit' : 'warn'} />}{fmt(pct, 0)}%</>; };
   return (
+    <>
     <CompareTable>
       <Group>{fmt(last.v, 1)} mph on a {fmt(sim.R, 0)} ft radius</Group>
       <Row label="Lateral g" wide={`${fmt(last.ay, 2)} g`} />
       <Row label="Body roll" wide={`${fmt(last.phi, 1)}°`} />
       <Row label="Tires start to slide" wide={<><Status state={slideV < sim.V ? 'warn' : 'good'} />{fmt(slideV, 1)} mph</>} />
       <Row label="Inside wheel lifts" wide={liftAy.length ? <><Status state="crit" /><Txt>{liftEnd}</Txt> {fmt(liftV, 1)} mph</> : <><Status state="good" /><Txt>no</Txt></>} />
-      <Row label="Rigid rollover speed" wide={<>{rollV < sim.V && <Status state="crit" />}{fmt(rollV, 1)} mph</>} />
-      <Row label="Front share of load transfer" wide={`${fmt(last.lltdF, 0)}%`} />
       <Group>Per axle, outside / inside wheel</Group>
       {row('Wheel travel (in)', (a) => pair(a.so, a.si, 1, true))}
       {row('Camber to ground (°)', (a) => pair(a.camO, a.camI, 1, true))}
       {row('Tire load (lb)', (a) => <>{a.inn <= 0 ? <Status state="crit" /> : a.inn < 25 ? <Status state="warn" /> : null}{pair(a.out, Math.max(0, a.inn), 0, false)}</>)}
       {row('Outside shock stroke', strokePct)}
-      {row('Roll center (in)', (a) => fmt(a.rc, 1))}
     </CompareTable>
+    <MoreResults>
+      <Row label="Rigid rollover speed" wide={<>{rollV < sim.V && <Status state="crit" />}{fmt(rollV, 1)} mph</>} />
+      <Row label="Front share of load transfer" wide={`${fmt(last.lltdF, 0)}%`} />
+      {row('Roll center (in)', (a) => fmt(a.rc, 1))}
+    </MoreResults>
+    </>
   );
 }
 

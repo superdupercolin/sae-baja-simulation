@@ -44,6 +44,21 @@ export const HARDPOINTS = (ax) => [
   ['wc', 'Wheel center'],
 ];
 
+// Hardpoints grouped by part for the editor. `pair` points move together when dragged in the front view
+// (the arm's two pivots usually share Y and Z).
+export const PARTS = (ax) => [
+  { id: 'lower', title: 'Lower arm', keys: ['lcaF', 'lcaR', 'lbj'] },
+  { id: 'upper', title: 'Upper arm', keys: ['ucaF', 'ucaR', 'ubj'] },
+  { id: 'steer', title: ax === 'front' ? 'Steering' : 'Toe link', keys: ['tri', 'tro'] },
+  { id: 'shock', title: 'Shock', keys: ['shkL', 'shkU'] },
+  { id: 'wheel', title: 'Wheel', keys: ['wc'] },
+];
+export const SHORT_LABEL = (ax) => ({
+  lcaF: 'Front pivot', lcaR: 'Rear pivot', lbj: 'Ball joint', ucaF: 'Front pivot', ucaR: 'Rear pivot', ubj: 'Ball joint',
+  tri: ax === 'front' ? 'Inner (rack)' : 'Inner (frame)', tro: ax === 'front' ? 'Outer (steering arm)' : 'Outer (upright)',
+  shkL: 'Lower eye', shkU: 'Upper eye (frame)', wc: 'Wheel center',
+});
+
 export const VEH_DEF = { wb: 62, weight: 600, cgh: 20, fpct: 42 };
 export const VEH_LIMITS = { wb: [30, 120], weight: [200, 1200], cgh: [8, 40], fpct: [20, 70] };
 
@@ -72,7 +87,7 @@ export const CURVES = [
 export const LOAD_CASES = ['Static', 'Drop', 'Corner', 'Brake'];
 
 // localStorage keys (kept from the single-file version so saved designs carry over).
-export const STORE_KEYS = { geo: 'baja-aarm-kin-v1', veh: 'baja-aarm-veh', sim: 'baja-aarm-sim', opt: 'baja-aarm-opt-v1' };
+export const STORE_KEYS = { geo: 'baja-aarm-kin-v1', veh: 'baja-aarm-veh', sim: 'baja-aarm-sim', opt: 'baja-aarm-opt-v1', designs: 'baja-aarm-designs-v1' };
 
 export const MPH = 1.46667; // ft/s per mph
 export const GFT = 32.174; // ft/s^2

@@ -1,16 +1,21 @@
 // Front-vs-rear readout table: grouped rows with one value per axle, or one value across both.
 import { Swatch } from './display.jsx';
 
-export function CompareTable({ children, columns = [['Front', 'var(--front)'], ['Rear', 'var(--rear)']], live = true }) {
+// Fixed column widths, so stacked tables (e.g. a "More results" table under the main one) line up.
+// head={false} hides the column header row.
+export function CompareTable({ children, columns = [['Front', 'var(--front)'], ['Rear', 'var(--rear)']], live = true, head = true }) {
   return (
     <div className="table-wrap">
       <table className="table table--readout" aria-live={live ? 'polite' : undefined}>
-        <thead>
-          <tr>
-            <th />
-            {columns.map(([name, color]) => <th scope="col" key={name}><Swatch color={color} />{name}</th>)}
-          </tr>
-        </thead>
+        <colgroup><col /><col className="table__value-col" /><col className="table__value-col" /></colgroup>
+        {head && (
+          <thead>
+            <tr>
+              <th />
+              {columns.map(([name, color]) => <th scope="col" key={name}><Swatch color={color} />{name}</th>)}
+            </tr>
+          </thead>
+        )}
         <tbody>{children}</tbody>
       </table>
     </div>

@@ -6,6 +6,7 @@ import { Legend, Swatch } from '../../components/ui/display.jsx';
 import { CURVES, NAME } from '../../lib/constants.js';
 import { fmt } from '../../lib/format.js';
 import { interp, rcOf, seriesOf } from '../../lib/geometry.js';
+import { useBaseline } from '../../hooks/useBaseline.js';
 import { useCurrents } from '../../hooks/useSuspension.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { useStore } from '../../state/store.js';
@@ -14,35 +15,54 @@ const one = () => 1;
 const height = () => 132;
 const tipX = (x) => `${fmt(x, 2, true)} in wheel travel`;
 
-function currentValue(key, M, cur) {
-  if (key === 'mr') return interp(seriesOf(M, 'mr'), cur.L.travel);
+function currentValue(key, M, cur, side = 'L') {
+  const s = side === 'L' ? cur.L : cur.Rraw;
+  if (key === 'mr') return interp(seriesOf(M, 'mr'), s.travel);
   if (key === 'rch') { const r = rcOf(cur); return r ? r[1] : null; }
-  return cur.L[key];
+  return s[key];
+}
+
+// Current value for a tile header: left / right when the two sides differ (roll, or the front steered).
+function nowText(c, ax, M, cur, mode, rack) {
+  const split = c.key !== 'rch' && (mode === 'roll' || (ax === 'front' && Math.abs(rack) > 1e-6));
+  if (!split) return fmt(currentValue(c.key, M, cur), c.dec, c.sign) + c.sfx;
+  const d = Math.max(1, c.dec - 1);
+  return `${fmt(currentValue(c.key, M, cur, 'L'), d, c.sign)} / ${fmt(currentValue(c.key, M, cur, 'R'), d, c.sign)}${c.sfx}`;
 }
 
 export function TravelCurves() {
   const models = useStore((s) => s.models);
   const scrubTravel = useStore((s) => s.scrubTravel);
+  const mode = useStore((s) => s.mode);
+  const rack = useStore((s) => s.rack);
   const cur = useCurrents();
   const C = usePalette();
+  const baseF = useBaseline('front'), baseR = useBaseline('rear');
 
-  const series = useMemo(() => Object.fromEntries(CURVES.map((c) => [c.key,
-    ['rear', 'front'].map((ax) => ({ name: NAME[ax], color: C[ax], pts: seriesOf(models[ax], c.key) }))])), [models, C]);
+  // baselines (Compare in Geometry) draw dashed under the current curves
+  const series = useMemo(() => {
+    const base = { front: baseF, rear: baseR };
+    return Object.fromEntries(CURVES.map((c) => [c.key, [
+      ...['rear', 'front'].filter((ax) => base[ax]).map((ax) => ({ name: `${NAME[ax]}: ${base[ax].label}`, color: C[ax], dash: true, pts: seriesOf(base[ax].M, c.key) })),
+      ...['rear', 'front'].map((ax) => ({ name: NAME[ax], color: C[ax], pts: seriesOf(models[ax], c.key) })),
+    ]]));
+  }, [models, C, baseF, baseR]);
+  const comparing = baseF || baseR;
 
   return (
     <Section
       id="sec-travel"
       label="Front and rear kinematics through travel"
       title="Travel curves"
-      hint="Camber, toe, motion ratio and roll center from full droop to full bump. Drag across a chart to move both suspensions."
-      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }]} />}
+      hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The numbers by each title are the current values (left / right wheel in roll or when steered). Drag across a chart to move both suspensions."
+      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: 'Compared design' }] : [])]} />}
     >
       <Bento>
         {CURVES.map((c) => {
           const marks = ['rear', 'front'].map((ax) => ({ x: cur[ax].L.travel, y: currentValue(c.key, models[ax], cur[ax]), color: C[ax] })).filter((m) => m.y !== null);
-          const now = ['front', 'rear'].map((ax) => fmt(currentValue(c.key, models[ax], cur[ax]), c.dec, c.sign) + c.sfx);
+          const now = ['front', 'rear'].map((ax) => nowText(c, ax, models[ax], cur[ax], mode, rack));
           return (
-            <Tile key={c.key} span={3} spanMd={6} title={c.title} hint={c.unit} actions={<span className="tile__value" aria-label="Current front and rear values"><span><Swatch color="var(--front)" />{now[0]}</span><span><Swatch color="var(--rear)" />{now[1]}</span></span>}>
+            <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} actions={<span className="tile__value" aria-label="Current front and rear values"><span><Swatch color="var(--front)" />{now[0]}</span><span><Swatch color="var(--rear)" />{now[1]}</span></span>}>
               <PanelChart
                 label={`${c.title} versus wheel travel, front and rear`}
                 panels={[{ ...c, title: c.title, series: series[c.key], marks }]}

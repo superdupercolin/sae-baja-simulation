@@ -5,8 +5,10 @@ import { create } from 'zustand';
 import K from '../engine/kin.js';
 import Opt from '../engine/optcore.js';
 import { AXES, CAMS, D2R, DEFAULTS, OPT_DEF, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, VEH_DEF, VEH_LIMITS } from '../lib/constants.js';
+import { designFile, newId, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
 import { clamp, clone, fmt, loadJSON, saveJSON } from '../lib/format.js';
-import { bestInnerTieRod, buildModel, fitShock, fracForTravel, mirrorState, moveLowerEye, rollCenter, staticFrac } from '../lib/geometry.js';
+import { bestInnerTieRod, buildModel, fitShock, fracForTravel, groundDesign, mirrorState, moveLowerEye, rollCenter, shiftZ, staticFrac } from '../lib/geometry.js';
+import { emptyHistory, pushHistory, redoHistory, undoHistory } from '../lib/history.js';
 import { playbackRange, runSims } from '../lib/sims.js';
 
 export const OPT = Opt.create(K, { rollCenter, mirrorState, fitShock, clone });
@@ -16,6 +18,8 @@ function initialDesigns() {
   const saved = loadJSON(STORE_KEYS.geo, null);
   const valid = saved && saved.front && saved.rear && saved.front.pts && saved.rear.pts;
   for (const geo of valid ? [saved, clone(DEFAULTS)] : [clone(DEFAULTS)]) {
+    // designs saved before tire changes moved the car could have the tire off the ground
+    AXES.forEach((ax) => groundDesign(geo[ax]));
     try { return { geo, models: { front: buildModel(geo.front, 0), rear: buildModel(geo.rear, 0) } }; } catch { /* try defaults */ }
   }
   throw new Error('default designs do not assemble');
@@ -30,7 +34,7 @@ function initOpt(ax, saved) {
   return {
     targets: OPT.TARGETS.map((t) => ({ ...t, on: sv.on && t.id in sv.on ? sv.on[t.id] : true, goal: sv.goals && Number.isFinite(sv.goals[t.id]) ? sv.goals[t.id] : OPT_DEF[ax].goals[t.id], weight: 1 })),
     vars: OPT.VARS.map((v) => ({ ...v, on: sv.von && v.id in sv.von ? sv.von[v.id] : true, range: sv.range && Number.isFinite(sv.range[v.id]) ? sv.range[v.id] : v.range })),
-    before: null, moved: null, undo: null, running: false, msg: '',
+    before: null, moved: null, running: false, msg: '',
   };
 }
 function saveOpt(opt) {
@@ -47,6 +51,11 @@ function saveOpt(opt) {
 
 const { geo: geo0, models: models0 } = initialDesigns();
 const savedOpt = loadJSON(STORE_KEYS.opt, {}) || {};
+const library0 = (() => {
+  const v = loadJSON(STORE_KEYS.designs, []);
+  return Array.isArray(v) ? v.filter((d) => d && d.id && d.name && (d.ax === 'front' || d.ax === 'rear') && d.g && d.g.pts) : [];
+})();
+const sameDesign = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---------- animation loop handles (not state: they never render) ----------
 let simsRaf = 0, playRaf = 0, playT0 = 0, pbRaf = 0, pbLast = 0;
@@ -61,19 +70,33 @@ export const useStore = create((set, get) => {
     });
   };
 
-  // Applies a change to a clone of one design. mutate(g) returns false to skip (invalid input).
-  // Rejects changes that stop the linkage assembling. Returns { ok, error }.
-  const editGeo = (ax, mutate, { resetF = false } = {}) => {
-    const s = get(), g = clone(s.geo[ax]);
-    if (mutate(g) === false) return { ok: false };
+  // Puts a whole design in place (no history). Returns { ok, error }.
+  const applyGeo = (ax, g, { resetF = false, sims = true } = {}) => {
+    const s = get();
     let M;
     try { M = buildModel(g, ax === 'front' ? s.rack : 0); } catch (e) { return { ok: false, error: e.message }; }
     const geo = { ...s.geo, [ax]: g };
     set({ geo, models: { ...s.models, [ax]: M }, f: resetF ? { ...s.f, [ax]: staticFrac(M) } : s.f });
     saveJSON(STORE_KEYS.geo, geo);
-    scheduleSims();
+    if (sims) scheduleSims();
     return { ok: true };
   };
+
+  // Applies a change to a clone of one design and records it for undo. mutate(g) returns false to skip (invalid
+  // input). Rejects changes that stop the linkage assembling. Returns { ok, error }.
+  //   tag / merge: name the edit; repeated edits with the same tag within `merge` ms share one undo step
+  //     (default 1.5 s when tagged, so typing a number is one step).
+  //   sims: false skips the sim rerun (during a drag; call flushSims at the end).
+  const editGeo = (ax, mutate, { resetF = false, tag = null, merge, sims = true } = {}) => {
+    const s = get(), before = s.geo[ax], g = clone(before);
+    if (mutate(g) === false) return { ok: false };
+    if (sameDesign(g, before)) return { ok: true };
+    const r = applyGeo(ax, g, { resetF, sims });
+    if (r.ok) set((st) => ({ hist: { ...st.hist, [ax]: pushHistory(st.hist[ax], before, { tag, merge: merge ?? (tag ? 1500 : 0) }) } }));
+    return r;
+  };
+
+  const saveLibrary = (library) => { set({ library }); saveJSON(STORE_KEYS.designs, library); };
 
   const setOpt = (ax, patch) => set((s) => ({ opt: { ...s.opt, [ax]: { ...s.opt[ax], ...patch } } }));
 
@@ -133,10 +156,16 @@ export const useStore = create((set, get) => {
     // ---- optimizer ----
     opt: { front: initOpt('front', savedOpt), rear: initOpt('rear', savedOpt) },
 
-    tab: 'design',
+    // ---- design editing ----
+    hist: { front: emptyHistory(), rear: emptyHistory() }, // undo / redo per design
+    edit: { ax: 'front', sel: null, view: 'front' }, // axle shown in Geometry, selected point key, front or side view
+    library: library0, // saved designs [{ id, name, ax, g, at }]
+    loaded: { front: null, rear: null }, // id of the saved design last loaded or saved, per axle
+    compare: { front: null, rear: null }, // baseline: null, 'default', 'optimizer' or a saved design id
+    optBase: { front: null, rear: null }, // design before the last optimizer run
+
 
     // ================= actions =================
-    setTab: (tab) => set({ tab }),
 
     // motion
     setTravel: (ax, f) => { stopPlay(); set((s) => ({ f: { ...s.f, [ax]: f } })); },
@@ -167,10 +196,96 @@ export const useStore = create((set, get) => {
 
     // design edits
     editGeo,
-    setNumber: (ax, apply) => editGeo(ax, apply),
+    flushSims: () => scheduleSims(),
     setHardpoint: (ax, key, i, v) => {
-      const r = editGeo(ax, (g) => { if (key === 'wc') g.wc[i] = v; else g.pts[key][i] = v; });
+      if (key === 'wc' && i === 2) return null; // set by the tire radius
+      const r = editGeo(ax, (g) => { if (key === 'wc') g.wc[i] = v; else g.pts[key][i] = v; }, { tag: `hp-${key}-${i}` });
       return r.error ? 'The linkage cannot assemble with this value' : null;
+    },
+    // Moves several points at once: updates = { key: [x, y, z] }. The wheel center keeps its height.
+    movePoints: (ax, updates, opts) => editGeo(ax, (g) => {
+      Object.entries(updates).forEach(([k, p]) => { if (k === 'wc') g.wc = [p[0], p[1], g.wc[2]]; else g.pts[k] = p.map((v) => +v.toFixed(4)); });
+    }, opts),
+    // Tire sizes. A new diameter moves the whole design with the tire, so the contact patch stays on the ground.
+    setTire: (ax, key, v) => editGeo(ax, (g) => { if (key === 'tireDia') shiftZ(g, (v - g.tireDia) / 2); g[key] = v; }, { tag: `tire-${key}`, resetF: key === 'tireDia' }),
+    undo: (ax) => {
+      const s = get(), r = undoHistory(s.hist[ax], s.geo[ax]);
+      if (!r || !applyGeo(ax, clone(r.design), { resetF: true }).ok) return false;
+      set((st) => ({ hist: { ...st.hist, [ax]: r.history } }));
+      return true;
+    },
+    redo: (ax) => {
+      const s = get(), r = redoHistory(s.hist[ax], s.geo[ax]);
+      if (!r || !applyGeo(ax, clone(r.design), { resetF: true }).ok) return false;
+      set((st) => ({ hist: { ...st.hist, [ax]: r.history } }));
+      return true;
+    },
+
+    // what the Geometry section shows and edits
+    setEdit: (patch) => set((s) => ({ edit: { ...s.edit, ...patch } })),
+    // Before a point is dragged or nudged: stop any motion and put that axle at ride height, wheels straight,
+    // so the drawing shows the design positions being edited.
+    beginEdit: (ax) => {
+      const s = get();
+      if (s.pb.on) s.pbExit();
+      const patch = { playing: false, f: { ...s.f, [ax]: staticFrac(s.models[ax]) } };
+      if (ax === 'front' && s.rack) {
+        try { const M = buildModel(s.geo.front, 0); patch.rack = 0; patch.models = { ...s.models, front: M }; patch.f.front = staticFrac(M); } catch { /* keep steering */ }
+      }
+      set(patch);
+    },
+
+    // saved designs
+    saveDesign: (ax, name) => {
+      const s = get(), id = newId();
+      saveLibrary([...s.library, { id, name: uniqueName(s.library, ax, name.trim() || `${ax === 'front' ? 'Front' : 'Rear'} design`), ax, g: clone(s.geo[ax]), at: Date.now() }]);
+      set((st) => ({ loaded: { ...st.loaded, [ax]: id } }));
+      return id;
+    },
+    updateDesign: (id) => {
+      const s = get(), d = s.library.find((x) => x.id === id);
+      if (!d) return;
+      saveLibrary(s.library.map((x) => (x.id === id ? { ...x, g: clone(s.geo[d.ax]), at: Date.now() } : x)));
+      set((st) => ({ loaded: { ...st.loaded, [d.ax]: id } }));
+    },
+    loadDesign: (id) => {
+      const s = get(), d = s.library.find((x) => x.id === id);
+      if (!d) return 'That design is gone.';
+      const g = clone(d.g);
+      groundDesign(g);
+      const r = editGeo(d.ax, (gg) => { Object.keys(gg).forEach((k) => delete gg[k]); Object.assign(gg, g); }, { resetF: true, tag: 'load' });
+      if (!r.ok) return `"${d.name}" no longer assembles: ${r.error}`;
+      set((st) => ({ loaded: { ...st.loaded, [d.ax]: id } }));
+      return `Loaded "${d.name}". Undo puts the previous design back.`;
+    },
+    deleteDesign: (id) => {
+      const s = get();
+      saveLibrary(s.library.filter((x) => x.id !== id));
+      set((st) => ({
+        loaded: Object.fromEntries(AXES.map((a) => [a, st.loaded[a] === id ? null : st.loaded[a]])),
+        compare: Object.fromEntries(AXES.map((a) => [a, st.compare[a] === id ? null : st.compare[a]])),
+      }));
+    },
+    setCompare: (ax, v) => set((s) => ({ compare: { ...s.compare, [ax]: v || null } })),
+    // Loads a design file (or pasted JSON) into one axle. Returns a message.
+    importDesign: (ax, text, fileName = '') => {
+      try {
+        let o;
+        try { o = JSON.parse(text); } catch { throw new Error('the file is not valid JSON.'); }
+        const g = readDesign(o, get().geo[ax]);
+        groundDesign(g);
+        const r = editGeo(ax, (gg) => { Object.assign(gg, g); }, { resetF: true, tag: 'import' });
+        if (!r.ok) throw new Error(r.error || 'the linkage does not assemble.');
+        set((st) => ({ loaded: { ...st.loaded, [ax]: null } }));
+        const fa = fileAxle(o), name = (o && o.name) || fileName;
+        return `Loaded ${name ? `"${name}"` : 'the file'} into the ${ax} design${fa && fa !== ax ? ` (it was saved from the ${fa})` : ''}. Undo puts the previous design back.`;
+      } catch (err) {
+        return 'Could not load: ' + err.message;
+      }
+    },
+    exportDesign: (ax) => {
+      const s = get(), d = s.library.find((x) => x.id === s.loaded[ax]);
+      return { name: d ? d.name : `${ax} design`, text: designFile(ax, d ? d.name : `${ax === 'front' ? 'Front' : 'Rear'} design`, s.geo[ax]) };
     },
     selectShock: (ax, id) => {
       let msg = '';
@@ -179,7 +294,7 @@ export const useStore = create((set, get) => {
         if (id === 'custom') return;
         g.shock.ext = SHOCKS[id].ext; g.shock.stroke = SHOCKS[id].stroke;
         msg = fitShock(g) ? `Upper eye moved to Z ${fmt(g.pts.shkU[2], 2)} in for ${g.sagTarget}% sag.` : 'This shock cannot reach the lower eye from the current upper eye. Move the upper eye in X or Y.';
-      }, { resetF: true });
+      }, { resetF: true, tag: 'shock' });
       return msg;
     },
     setShockArm: (ax, arm) => {
@@ -197,36 +312,20 @@ export const useStore = create((set, get) => {
     minimizeBumpSteer: (ax) => {
       const s = get(), before = s.models[ax].toeRange;
       const tri = bestInnerTieRod(s.geo[ax], s.models[ax], ax === 'front' ? s.rack : 0);
-      editGeo(ax, (g) => { g.pts.tri = tri; });
-      return `Inner ${ax === 'front' ? 'tie rod' : 'toe link'} end moved to Y ${fmt(tri[1], 2)}, Z ${fmt(tri[2], 2)} in. Toe swing ${fmt(before, 2)}° → ${fmt(get().models[ax].toeRange, 2)}°.`;
+      editGeo(ax, (g) => { g.pts.tri = tri; }, { tag: 'bump-steer' });
+      const msg = `Inner ${ax === 'front' ? 'tie rod' : 'toe link'} end moved to Y ${fmt(tri[1], 2)}, Z ${fmt(tri[2], 2)} in. Toe swing ${fmt(before, 2)}° → ${fmt(get().models[ax].toeRange, 2)}°.`;
+      setOpt(ax, { msg });
+      return msg;
     },
+    // Back to the built-in design. Keeps this car's tire sizes, which belong to Vehicle setup.
     resetDesign: (ax) => {
       if (ax === 'front') set({ rack: 0 });
-      editGeo(ax, (g) => { Object.assign(g, clone(DEFAULTS[ax])); }, { resetF: true });
-    },
-    // Loads a pasted setup JSON into one design. Returns a message.
-    loadSetup: (ax, text) => {
-      try {
-        const o = JSON.parse(text);
-        if (!o.pts) throw new Error('missing "pts".');
-        let bad = null;
-        const r = editGeo(ax, (g) => {
-          for (const k of Object.keys(g.pts)) {
-            if (!Array.isArray(o.pts[k]) || o.pts[k].length !== 3 || !o.pts[k].every(Number.isFinite)) { bad = `point "${k}" needs three numbers.`; return false; }
-            g.pts[k] = o.pts[k];
-          }
-          ['tireDia', 'tireW', 'rimDia', 'staticCamber', 'staticToe', 'sagTarget'].forEach((k) => { if (Number.isFinite(o[k])) g[k] = o[k]; });
-          if (Array.isArray(o.wc) && o.wc.length === 3 && o.wc.every(Number.isFinite)) g.wc = o.wc;
-          if (o.shock && Number.isFinite(o.shock.ext) && Number.isFinite(o.shock.stroke)) g.shock = { ext: o.shock.ext, stroke: o.shock.stroke };
-          if (o.shockId) g.shockId = o.shockId in SHOCKS ? o.shockId : 'custom';
-          if (o.shockOn === 'upper' || o.shockOn === 'lower') g.shockOn = o.shockOn;
-        }, { resetF: true });
-        if (bad) throw new Error(bad);
-        if (!r.ok) throw new Error(r.error || 'the linkage does not assemble.');
-        return `Loaded into the ${ax} design.`;
-      } catch (err) {
-        return 'Could not load: ' + err.message;
-      }
+      editGeo(ax, (g) => {
+        const tires = { tireDia: g.tireDia, tireW: g.tireW, rimDia: g.rimDia }, d = clone(DEFAULTS[ax]);
+        shiftZ(d, (tires.tireDia - d.tireDia) / 2);
+        Object.assign(g, d, tires);
+      }, { resetF: true, tag: 'reset' });
+      set((st) => ({ loaded: { ...st.loaded, [ax]: null } }));
     },
 
     // vehicle and sim settings (out-of-range values are ignored, as the inputs show them invalid)
@@ -316,8 +415,9 @@ export const useStore = create((set, get) => {
         Object.values(g.pts).forEach((p) => { for (let i = 0; i < 3; i++) p[i] = Math.round(p[i] * 100) / 100; });
         const moved = {};
         vars.forEach((v, k) => { const u = clamp((res.u || [])[k] || 0, -1, 1); moved[v.id] = { d: u * v.range, lim: Math.abs(u) > 0.98 }; });
-        const r = editGeo(ax, (gg) => { Object.assign(gg, g); }, { resetF: true });
+        const r = editGeo(ax, (gg) => { Object.assign(gg, g); }, { resetF: true, tag: 'optimizer', merge: 0 });
         if (!r.ok) { setOpt(ax, { running: false, msg: 'The best layout found does not assemble. Try smaller ranges.' }); return; }
+        set((st) => ({ optBase: { ...st.optBase, [ax]: base } }));
         const m = OPT.metrics(g);
         const hits = targets.filter((t) => m && (t.id === 'toe' ? m.toe <= 0.25 : Math.abs(m[t.id] - t.goal) <= t.scale)).length;
         const SHORT = { uz: 'upper arm height', uy: 'upper arm width', lz: 'lower arm height', sy: 'shock eye position' };
@@ -325,15 +425,15 @@ export const useStore = create((set, get) => {
         const limMsg = atLim.length
           ? ` ${atLim.join(' and ').replace(/^./, (c) => c.toUpperCase())} hit ${atLim.length > 1 ? 'their range limits' : 'its range limit'}; widen ${atLim.length > 1 ? 'them' : 'it'} if you can.`
           : '';
-        setOpt(ax, { running: false, undo: base, before, moved, msg: `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s. ${hits} of ${targets.length} targets within tolerance.${limMsg}` });
+        setOpt(ax, { running: false, before, moved, msg: `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s. ${hits} of ${targets.length} targets within tolerance.${limMsg}` });
       };
       requestAnimationFrame(step);
     },
+    // Undo the run, if it is still the last edit of this design.
     undoOptimizer: (ax) => {
-      const o = get().opt[ax];
-      if (!o.undo) return;
-      editGeo(ax, (g) => { Object.assign(g, o.undo); }, { resetF: true });
-      setOpt(ax, { undo: null, before: null, moved: null, msg: 'Restored the hardpoints from before the run.' });
+      if (get().hist[ax].tag !== 'optimizer') return;
+      get().undo(ax);
+      setOpt(ax, { before: null, moved: null, msg: 'Restored the hardpoints from before the run.' });
     },
   };
 });

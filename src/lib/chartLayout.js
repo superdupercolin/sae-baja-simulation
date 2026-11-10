@@ -1,5 +1,5 @@
 // Layout for small-multiple line charts: panel cells, scales, ticks and mark label placement.
-// A panel: { title, unit, short, dec, sign, sfx, minSpan, zero, series:[{name, color, pts}], marks:[{x,y,color,label}], refs:[{y,color,label}] }
+// A panel: { title, unit, short, dec, sign, sfx, minSpan, zero, series:[{name, color, pts, dash?}] (dash: a dashed baseline line), marks:[{x,y,color,label}], refs:[{y,color,label}] }
 import { niceTicks } from './format.js';
 
 export function layoutPanels(cfg, W) {

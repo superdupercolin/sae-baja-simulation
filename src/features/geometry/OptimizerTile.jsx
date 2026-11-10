@@ -19,13 +19,14 @@ function TargetValue({ t, v }) {
 export function OptimizerTile({ ax }) {
   const g = useStore((s) => s.geo[ax]);
   const opt = useStore((s) => s.opt[ax]);
-  const { setOptTarget, setOptVar, runOptimizer, undoOptimizer } = useStore.getState();
+  const canUndo = useStore((s) => s.hist[ax].tag === 'optimizer');
+  const { setOptTarget, setOptVar, runOptimizer, undoOptimizer, minimizeBumpSteer, setCompare } = useStore.getState();
   const metrics = useMemo(() => OPT.metrics(g), [g]);
   const id = (n) => `${ax}-opt-${n}`;
 
   return (
-    <Tile flush>
-      <Disclosure size="lg" summary={`${NAME[ax]} optimizer`} hint="Moves hardpoints to hit your targets">
+    <Tile flush span={12}>
+      <Disclosure size="lg" summary={`${NAME[ax]} optimizer`} hint="Moves hardpoints to hit your targets, or just fixes bump steer">
         <div className="split">
           <div>
             <h4>Targets</h4>
@@ -75,7 +76,9 @@ export function OptimizerTile({ ax }) {
         </div>
         <div className="actions">
           <Button variant="primary" disabled={opt.running} onClick={() => runOptimizer(ax)}>{opt.running ? 'Running…' : 'Run optimizer'}</Button>
-          <Button disabled={!opt.undo} onClick={() => undoOptimizer(ax)}>Undo</Button>
+          <Button disabled={!canUndo} onClick={() => undoOptimizer(ax)}>Undo run</Button>
+          {canUndo && <Button onClick={() => setCompare(ax, 'optimizer')}>Compare with before</Button>}
+          <Button onClick={() => minimizeBumpSteer(ax)}>Fix bump steer only</Button>
           <Message>{opt.msg}</Message>
         </div>
       </Disclosure>

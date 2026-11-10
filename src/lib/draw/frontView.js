@@ -1,9 +1,11 @@
 // Front view of one axle: both corners, frame, tires, shock and the roll center construction.
+// For editing it can also draw a baseline design as a dashed ghost and highlight the selected point.
+import { FRONT_HANDLES, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { mir, rollCenter, tireRect } from '../geometry.js';
 import { FONT, FONT_BOLD, alpha, fitCanvas, ground, pen } from './canvas.js';
 
-function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
+export function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
   const comp = g.shock.ext - g.shock.stroke, bodyLen = Math.max(1, comp - 1.4);
   const dx = bot[0] - top[0], dy = bot[1] - top[1];
   const frac = Math.min(1, bodyLen / Math.max(curLen, 1e-6));
@@ -14,15 +16,32 @@ function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
   [top, bot].forEach((p) => { ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fillStyle = C.surface; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.shock; ctx.stroke(); });
 }
 
-// B: combined bounds of both designs, so front and rear draw at one scale.
-export function drawFrontView(cv, { g, cur, B, showRC, C }) {
+// Screen transform for bounds B in a w × h canvas: screen = (ox + y·sc, oy − z·sc).
+export function frontTransform(B, w, h) {
+  const pad = 14;
+  const sc = Math.min((w - 2 * pad) / (2 * B.yMax), (h - 2 * pad - 14) / (B.zMax - B.zMin));
+  return { sc, ox: w / 2, oy: h - pad - 14 - (-B.zMin) * sc };
+}
+
+// Grab handles at the current corner positions: [{ key, side: 'L' | 'R', at: [sx, sy] }].
+export function frontHandles(cur, xf) {
+  const out = [];
+  [['L', cur.L], ['R', cur.R]].forEach(([side, s]) => FRONT_HANDLES.forEach((key) => {
+    const p = pointIn(s, key);
+    out.push({ key, side, at: [xf.ox + p[1] * xf.sc, xf.oy - p[2] * xf.sc] });
+  }));
+  return out;
+}
+
+// B: bounds (both designs combined, so front and rear draw at one scale). Optional: ghost = baseline corner
+// states { L, R }; sel / hover = selected and hovered selection keys; xf = a fixed transform (held during a drag).
+// Returns the transform used.
+export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, hover, xf: xfFixed }) {
   const fit = Math.max(0.5, Math.min(0.75, (B.zMax - B.zMin) / (2 * B.yMax) + 0.1));
   const { ctx, w, h } = fitCanvas(cv, fit, fit + 0.06);
   ctx.clearRect(0, 0, w, h);
   const { line, dot } = pen(ctx, C);
-  const pad = 14;
-  const sc = Math.min((w - 2 * pad) / (2 * B.yMax), (h - 2 * pad - 14) / (B.zMax - B.zMin));
-  const ox = w / 2, oy = h - pad - 14 - (-B.zMin) * sc;
+  const xf = xfFixed || frontTransform(B, w, h), { sc, ox, oy } = xf;
   const P = (p) => [ox + p[1] * sc, oy - p[2] * sc];
   const Q = (yz) => [ox + yz[0] * sc, oy - yz[1] * sc];
 
@@ -89,6 +108,40 @@ export function drawFrontView(cv, { g, cur, B, showRC, C }) {
     dot(m, 3, C.axle);
   });
 
+  // baseline ghost, drawn over the design so it shows where they overlap: dashed linkage, tire outline and
+  // hollow markers at its points
+  if (ghost) {
+    const gc = alpha(C.muted, 0.9), gw = 1.25, dash = [4, 3];
+    [ghost.L, ghost.R].forEach((s) => {
+      const r = tireRect(s.wc, s.axis, ghostG.tireDia, ghostG.tireW).map(Q);
+      ctx.beginPath(); r.forEach((c, i) => (i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]))); ctx.closePath();
+      ctx.strokeStyle = alpha(C.muted, 0.6); ctx.lineWidth = 1; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+      [[s.lcaF, s.lbj], [s.lcaR, s.lbj], [s.ucaF, s.ubj], [s.ucaR, s.ubj], [s.lbj, s.ubj], [s.tri, s.tro], [s.shkL, s.shkU]]
+        .forEach(([a, b]) => line(P(a), P(b), gc, gw, dash));
+      [s.lbj, s.ubj, s.tro, s.tri, s.shkL, s.shkU, s.lcaF, s.ucaF].forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });
+    });
+  }
+
+  // hover and selection rings, with the selected point's coordinates
+  const ring = (key, strong) => {
+    [cur.L, cur.R].forEach((s, i) => {
+      const p = P(pointIn(s, key));
+      ctx.beginPath(); ctx.arc(p[0], p[1], strong ? 8 : 7, 0, 7);
+      ctx.strokeStyle = strong ? C.gold : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
+      if (strong && i === 0) {
+        const q = pointIn({ ...g.pts, wc: g.wc }, key); // design coordinates
+        const txt = `Y ${fmt(q[1], 2)}  Z ${fmt(q[2], 2)}`;
+        ctx.font = FONT; const tw = ctx.measureText(txt).width;
+        const lx = Math.min(p[0] + 12, w - tw - 10), ly = Math.max(p[1] - 22, 4);
+        ctx.fillStyle = alpha(C.surface, 0.92); ctx.fillRect(lx - 4, ly - 2, tw + 8, 18);
+        ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(txt, lx, ly + 1);
+      }
+    });
+  };
+  const handleFor = (k) => FRONT_HANDLES.find((hk) => overlaps(hk, k));
+  if (hover && !overlaps(hover, sel)) ring(handleFor(hover), false);
+  if (sel) ring(handleFor(sel), true);
+
   // labels and scale bar
   ctx.font = FONT_BOLD(12); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
   ctx.textAlign = 'right'; ctx.fillText('Left', w - 8, 8);
@@ -97,4 +150,5 @@ export function drawFrontView(cv, { g, cur, B, showRC, C }) {
   line(sb0, sb1, C['ink-2'], 1.5); line([sb0[0], sb0[1] - 4], [sb0[0], sb0[1] + 2], C['ink-2'], 1.5); line([sb1[0], sb1[1] - 4], [sb1[0], sb1[1] + 2], C['ink-2'], 1.5);
   ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   ctx.fillText('12 in', sb1[0] + 6, h - 4);
+  return xf;
 }

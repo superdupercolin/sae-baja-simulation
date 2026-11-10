@@ -1,4 +1,4 @@
-// Floating bar at the bottom of the Design tab: what the car does (bump, roll, drop, corner), play/pause and reset.
+// Floating bar at the bottom of the suspension page: what the car does (bump, roll, drop, corner), play/pause and reset.
 // Bump and roll move both front views, the travel-curve marks and the readouts; drop and corner play the sim in the
 // 3D view and on the sim chart. Kept in reach while scrolling anywhere on the page.
 import { IconButton } from '../../components/ui/Button.jsx';

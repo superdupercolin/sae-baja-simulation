@@ -132,14 +132,14 @@ function Cell({ c, layout, C, xUnit, xZero, hovX, cursorX, noTitle }) {
       {pn.series.map((se) => {
         const pts = se.pts.filter((p) => isFinite(p[1]));
         if (pts.length < 2) return null;
-        return <path key={se.name} d={pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ')} fill="none" stroke={se.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />;
+        return <path key={se.name} d={pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ')} fill="none" stroke={se.color} strokeWidth={se.dash ? 1.5 : 2} strokeDasharray={se.dash ? '5 4' : undefined} strokeOpacity={se.dash ? 0.8 : 1} strokeLinejoin="round" strokeLinecap="round" />;
       })}
       {(pn.marks || []).filter((m) => isFinite(m.y)).map((m, i) => <circle key={`m${i}`} cx={X(m.x)} cy={Y(m.y)} r="5" fill={m.color} stroke={C.surface} strokeWidth="2.5" />)}
       {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill="var(--ink-2)" style={num}>{lb.text}</text>)}
       {hovX !== null && (
         <g>
           <line x1={X(hovX)} x2={X(hovX)} y1={T} y2={B} stroke={C['ink-2']} strokeWidth="1" />
-          {pn.series.map((se) => { const v = interp(se.pts, hovX); return v !== null && isFinite(v) ? <circle key={se.name} cx={X(hovX)} cy={Y(v)} r="4" fill={se.color} stroke={C.surface} strokeWidth="2" /> : null; })}
+          {pn.series.filter((se) => !se.dash).map((se) => { const v = interp(se.pts, hovX); return v !== null && isFinite(v) ? <circle key={se.name} cx={X(hovX)} cy={Y(v)} r="4" fill={se.color} stroke={C.surface} strokeWidth="2" /> : null; })}
         </g>
       )}
       {cursorX !== null && cursorX !== undefined && cursorX >= x0 && cursorX <= x1 && <line x1={X(cursorX)} x2={X(cursorX)} y1={T} y2={B} stroke={C.shock} strokeWidth="2" />}

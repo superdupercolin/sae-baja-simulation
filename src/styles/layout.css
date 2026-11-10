@@ -62,8 +62,7 @@
 /* ---- sections ---- */
 .section { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 132px; }
 .section__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
-.section__title { display: flex; flex-direction: column; gap: 4px; max-width: 70ch; }
-.section__title p { color: var(--ink-2); font-size: 14px; }
+.section__title { display: flex; align-items: center; gap: 10px; }
 .section__actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 
 /* ---- bento grid ----
@@ -120,10 +119,10 @@
 .tile--accent { border-top: 3px solid var(--axle); }
 
 .tile__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 30px; }
-.tile__title { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.tile__title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .tile__title h3 { display: flex; align-items: center; }
 .tile__title-lg { font: 600 21px/1.15 var(--display); letter-spacing: .005em; }
-.tile__hint { font-size: 12.5px; color: var(--muted); }
+.tile__unit { font-size: 12.5px; color: var(--muted); }
 .tile__actions { display: flex; align-items: center; gap: 8px; }
 .tile__value { display: inline-flex; gap: 10px; font: 600 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tile__value span { display: inline-flex; align-items: center; }
@@ -150,8 +149,30 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ---- feature layout ---- */
-.summary .tile { justify-content: center; }
+/* travel curves: current values on their own line so all four charts line up */
+.curve-tile .tile__head { flex-direction: column; align-items: flex-start; gap: 2px; }
+.curve-tile .tile__actions { min-height: 18px; }
+
+/* design checks strip */
+.checks .tile { gap: 8px; }
+.check-tile__body { display: flex; align-items: flex-start; gap: 10px; }
+.check-tile__body > .status { width: 22px; height: 22px; margin: 2px 0 0; font-size: 12px; }
+.check-tile__lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check-tile__line { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+.check-tile__line b { font: 600 17px/1.25 var(--display); font-variant-numeric: tabular-nums; }
+.check-tile__axle { color: var(--ink-2); min-width: 38px; }
+.check-tile__sub { font-size: 12px; color: var(--muted); }
+@media (max-width: 699px) { .checks > .tile { grid-column: span 6; } }
 .car-view .travel-sliders { display: grid; gap: 4px 24px; }
-@container (min-width: 600px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr; } }
+@container (min-width: 600px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* geometry: drawing beside the hardpoint table; on wide screens the table scrolls inside its tile so the two stay
+   side by side */
+.geo { align-items: start; }
+@media (min-width: 1100px) { .hp-editor__body { max-height: min(640px, calc(100vh - 200px)); overflow: auto; } }
+.design-view__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 36px; font-size: 13px; }
+.design-view__compare { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.design-view__foot .msg { margin: 0; color: var(--crit); }
+.hp-editor__facts { padding: 10px var(--tile-pad) var(--tile-pad); }
 
 .prose ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 90ch; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }

@@ -33,7 +33,7 @@ export function VehicleSetup(){
   return()=>{window.removeEventListener('keydown',escape);if(previous?.isConnected)previous.focus();};
  },[setup.open]);
  const number=(label,value,unit,min,max,step,commit)=><NumberField label={label} value={value} unit={unit} min={min} max={max} step={step} onCommit={v=>{if(!Number.isFinite(v)||v<min||v>max)return `Enter ${min}–${max}.`;return commit(v);}}/>;
- const tire=(ax,key,label,min,max)=>number(label,geo[ax][key],'in',min,max,.1,v=>{const r=useStore.getState().editGeo(ax,g=>{g[key]=v;});return r.ok?'':r.error||'Could not update tire geometry.';});
+ const tire=(ax,key,label,min,max)=>number(label,geo[ax][key],'in',min,max,.1,v=>{const r=useStore.getState().setTire(ax,key,v);return r.ok?'':r.error||'Could not update tire geometry.';});
  return <aside id="vehicle-setup-drawer" className={`vehicle-drawer${setup.open?' is-open':''}`} role="dialog" aria-label="Vehicle setup" hidden={!setup.open}>
   <header className="vehicle-drawer__head"><div className="vehicle-drawer__title"><h2>Vehicle setup</h2><InfoTip label="Vehicle setup">Changes apply to both pages immediately and save on this device. {HELP[setup.section]}</InfoTip></div><button ref={closeRef} className="btn" aria-label="Close vehicle setup" onClick={close}>Close</button></header>
   <div className="vehicle-drawer__sections"><Segmented label="Setup section" value={setup.section} onChange={setup.setSection} options={[{value:'vehicle',label:'Vehicle'},{value:'tires',label:'Tires'},{value:'traction',label:'Traction'},{value:'road',label:'Road'}]}/></div>

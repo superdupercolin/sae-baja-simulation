@@ -169,26 +169,27 @@ export function rollAxis(curF, curR, veh) {
   return { rf, rr, xcg, za, arm: veh.cgh - za, slope: Math.atan2(rf[1] - rr[1], veh.wb) * R2D, zAt, yAt };
 }
 
-// Ride-height numbers listed under "Derived at ride height".
-export function derivedValues(ax, g, M) {
-  const P = g.pts, s = K.solve(M.S, 0, 0), S = M.S, fr = ax === 'front';
+// Ride-height numbers for the hardpoint editor (inches and degrees).
+export function rideFacts(g, M) {
+  const P = g.pts, s = K.solve(M.S, 0, 0), S = M.S;
   const kp = K.sub(P.ubj, P.lbj);
   const ground = K.add(P.lbj, K.mul(kp, -P.lbj[2] / kp[2]));
-  const armLen = (bj, a, b) => { const u = K.norm(K.sub(a, b)); const v = K.sub(bj, b); return K.len(K.sub(v, K.mul(u, K.dot(v, u)))); };
-  const steerArm = (() => { const u = K.norm(kp); const v = K.sub(P.tro, P.lbj); return K.len(K.sub(v, K.mul(u, K.dot(v, u)))); })();
-  return [
-    ['Track (contact patches)', fmt(2 * s.cp[1], 2) + ' in'],
-    ['Kingpin inclination', fmt(Math.atan2(-kp[1], kp[2]) * R2D, 1) + '°'],
-    ['Caster', fmt(Math.atan2(-kp[0], kp[2]) * R2D, 1) + '°'],
-    ['Scrub radius', fmt(s.cp[1] - ground[1], 2) + ' in'],
-    ['Mechanical trail', fmt(ground[0] - s.cp[0], 2) + ' in'],
-    ['Lower arm length', fmt(armLen(P.lbj, P.lcaF, P.lcaR), 2) + ' in'],
-    ['Upper arm length', fmt(armLen(P.ubj, P.ucaF, P.ucaR), 2) + ' in'],
-    [fr ? 'Tie rod length' : 'Toe link length', fmt(S.trLen, 2) + ' in'],
-    [fr ? 'Steering arm' : 'Toe arm', fmt(steerArm, 2) + ' in'],
-    ['Shock at ride height', fmt(S.shockStatic, 2) + ' in'],
-    ['Shock compressed length', fmt(g.shock.ext - g.shock.stroke, 2) + ' in'],
-  ];
+  const u = K.norm(kp), v = K.sub(P.tro, P.lbj);
+  const lower = armInfo(g, 'lower'), upper = armInfo(g, 'upper');
+  return {
+    track: 2 * s.cp[1],
+    kpi: Math.atan2(-kp[1], kp[2]) * R2D,
+    caster: Math.atan2(-kp[0], kp[2]) * R2D,
+    scrub: s.cp[1] - ground[1],
+    trail: ground[0] - s.cp[0],
+    lowerLen: lower.length, lowerAng: lower.angle, upperLen: upper.length, upperAng: upper.angle,
+    tieRod: S.trLen,
+    steerArm: K.len(K.sub(v, K.mul(u, K.dot(v, u)))),
+    shockRide: S.shockStatic,
+    shockMin: g.shock.ext - g.shock.stroke,
+    sag: (g.shock.ext - S.shockStatic) / g.shock.stroke * 100,
+    toeRange: M.toeRange,
+  };
 }
 
 // Grid search over the inner tie rod / toe link end (Y, Z) for the least toe change through travel.
@@ -226,4 +227,52 @@ export function sweepCsv(M) {
   return ['travel_in,camber_deg,toe_deg,shock_len_in,motion_ratio,half_track_change_in']
     .concat(p.map((s) => [s.travel, s.camber, s.toe, s.shockLen, s.mr, s.cp[1] - c0].map((v) => v.toFixed(4)).join(',')))
     .join('\n');
+}
+
+// ---------- design editing helpers ----------
+
+// Every point of a design that sits on the car (the hardpoints plus the wheel center), as [key, xyz].
+export const designPoints = (g) => [...Object.entries(g.pts), ['wc', g.wc]];
+
+// Height of the contact patch at ride height. The origin is the ground, so this should be 0.
+export function groundGap(g) {
+  const S = K.prepare(g), s = K.solve(S, 0, 0);
+  return s ? s.cp[2] : 0;
+}
+
+// Moves every point of a design up by dz. Mutates g.
+export function shiftZ(g, dz) {
+  if (!dz) return g;
+  designPoints(g).forEach(([, p]) => { p[2] = +(p[2] + dz).toFixed(4); });
+  return g;
+}
+
+// Puts the tire back on the ground at ride height by moving the whole design up or down, if it is off by more
+// than `tol` (static camber alone lifts the patch a few thousandths). Mutates g; returns the shift.
+export function groundDesign(g, tol = 0.02) {
+  let gap;
+  try { gap = groundGap(g); } catch { return 0; }
+  if (!Number.isFinite(gap) || Math.abs(gap) <= tol) return 0;
+  shiftZ(g, -gap);
+  return -gap;
+}
+
+// Front-view facts about one A-arm at ride height: length from the pivot axis to the ball joint, and the
+// front-view angle above horizontal going outboard (negative = ball joint below the pivots).
+export function armInfo(g, arm) {
+  const P = g.pts, [a, b, bj] = arm === 'upper' ? [P.ucaF, P.ucaR, P.ubj] : [P.lcaF, P.lcaR, P.lbj];
+  const u = K.norm(K.sub(a, b)), v = K.sub(bj, b), perp = K.sub(v, K.mul(u, K.dot(v, u)));
+  const mid = [(a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  return { length: K.len(perp), angle: Math.atan2(bj[2] - mid[1], bj[1] - mid[0]) * R2D };
+}
+
+// Hardpoints of both corners for CAD: one row per point, right corner mirrored. Inches.
+export function hardpointCsv(g, ax, labels) {
+  const rows = ['point,side,x_in,y_in,z_in'];
+  labels.forEach(([k, label]) => {
+    const p = k === 'wc' ? g.wc : g.pts[k];
+    const q = (s) => `"${ax} ${label}",${s},${s === 'left' ? p.map((v) => v.toFixed(3)).join(',') : [p[0], -p[1], p[2]].map((v) => v.toFixed(3)).join(',')}`;
+    rows.push(q('left'), q('right'));
+  });
+  return rows.join('\n');
 }

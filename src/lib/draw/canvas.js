@@ -14,7 +14,10 @@ export function fitCanvas(cv, ratio, mobileRatio) {
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
   }
   const ctx = cv.getContext('2d');
+  // the context keeps its state between frames; start every frame from the same defaults
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   return { ctx, w, h };
 }
 

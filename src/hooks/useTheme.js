@@ -1,7 +1,7 @@
 // Canvas and SVG colors come from the CSS custom properties, so drawings follow light and dark mode.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
-const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field'];
+const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'gold'];
 
 let version = 0;
 const listeners = new Set();

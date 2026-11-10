@@ -1,4 +1,5 @@
-// Whole-car viewport: zoomable 3D orbit view or roll-axis side view, and per-axle travel sliders.
+// Whole-car viewport: zoomable 3D orbit view or roll-axis side view, per-axle travel sliders and the steering rack.
+// Rack + moves the rack toward the car's left, which steers right with this rear-steer layout.
 // Motion and sim playback controls live in the floating MotionDock.
 import { useMemo } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
@@ -23,13 +24,14 @@ export function CarView({ cur, ra }) {
   const models = useStore((s) => s.models);
   const veh = useStore((s) => s.veh);
   const f = useStore((s) => s.f);
+  const rack = useStore((s) => s.rack);
   const carView = useStore((s) => s.carView);
   const carCam = useStore((s) => s.carCam);
   const carZoom = useStore((s) => s.carZoom);
   const pb = useStore((s) => s.pb);
   const sims = useStore((s) => s.sims);
   const sim = useStore((s) => s.sim);
-  const { setCarView, orbitCar, setTravel, setCarZoom } = useStore.getState();
+  const { setCarView, orbitCar, setTravel, setCarZoom, setRack } = useStore.getState();
   const C = usePalette();
   const axisView = carView === 'axis';
 
@@ -69,10 +71,10 @@ export function CarView({ cur, ra }) {
   return (
     <Tile
       span={8}
-      rows={2}
       className="car-view"
       as="figure"
       title={<Segmented label="View" options={VIEWS} value={carView} onChange={setCarView} />}
+      infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis.'}
     >
       <div className="viewport" hidden={axisView}>
@@ -87,6 +89,14 @@ export function CarView({ cur, ra }) {
       <div className="travel-sliders">
         {travel('front')}
         {travel('rear')}
+        <RangeField
+          label="Steering"
+          min={-200}
+          max={200}
+          value={Math.round(rack * 100)}
+          onChange={(v) => setRack(v / 100)}
+          output={`${fmt(rack, 2, true)} in rack`}
+        />
       </div>
     </Tile>
   );
