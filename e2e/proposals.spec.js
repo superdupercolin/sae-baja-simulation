@@ -54,7 +54,12 @@ test('the agent reads the car on screen as "current"', async ({ page, request })
   await weight.fill('615');
   await weight.press('Enter');
   await page.keyboard.press('Escape');
-  // the page sends its car half a second after the last change
-  await expect.poll(async () => (await tool(request, 'evaluate_car', { car: 'current', metrics: ['weight'] })).data.metrics?.[0].value, { timeout: 5000 }).toBe(615);
+  // the page sends its car half a second after a change, and again on focus: other specs' pages run alongside and
+  // send theirs, so focus this one (as a person would by using it) while waiting
+  await expect.poll(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(700);
+    return (await tool(request, 'evaluate_car', { car: 'current', metrics: ['weight'] })).data.metrics?.[0].value;
+  }, { timeout: 15000 }).toBe(615);
   errors.check();
 });

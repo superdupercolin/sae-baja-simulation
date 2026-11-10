@@ -245,7 +245,8 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
-A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes. Every tool but
+A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes and when you
+switch to it, so with several pages open it is the one in use. Every tool but
 `propose_car` only reads; `propose_car` adds a profile and never changes or deletes one, or anything on your screen. A
 proposal shows up in the Profiles menu and on the Compare page at once, marked "Agent proposal" with its note; delete
 it there when you're done. The same studies are plain HTTP too:

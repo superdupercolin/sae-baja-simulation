@@ -1,6 +1,7 @@
 // What the server shares live, beside the profiles database: an event for every change to the profiles (so open
 // pages refresh their list, and an agent's proposal shows up while someone is looking), and the car on screen in the
-// browser (so agents can use "current"). Only kept in memory: the last browser to send its car wins.
+// browser (so agents can use "current"). Only kept in memory: the last page to send its car wins (pages send on a
+// change and on getting focus, so that is the page in use).
 import { EventEmitter } from 'node:events';
 import { readProfile } from '../src/lib/profiles.js';
 

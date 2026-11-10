@@ -1,5 +1,5 @@
-// The page's live link with its server (server/live.js): it sends the car on screen as it changes (so agents can use
-// the car "current"), refreshes the profile list when the server says the profiles changed (an agent's proposal shows
+// The page's live link with its server (server/live.js): it sends the car on screen as it changes, and again when the
+// page gets focus or comes into view, so "current" (for agents) is the car on the page in use, refreshes the profile list when the server says the profiles changed (an agent's proposal shows
 // up at once), and applies a link's ?show= and ?compare= when the page opens. Started once, from main.jsx.
 import { useCompare } from './compare.js';
 import { useDriveStore } from './drive.js';
@@ -35,6 +35,10 @@ export function startLive() {
   useStore.subscribe((s, prev) => { if (s.veh !== prev.veh || s.geo !== prev.geo) soon(); });
   useDriveStore.subscribe(soon);
   soon();
+  // the page in use is the one whose car counts: send it again (even unchanged) when it gets focus or comes into view
+  const again = () => { last = ''; soon(); };
+  window.addEventListener('focus', again);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
   // the profile list, whenever it changes on the server; a profile shown on the pages needs the list from the start
   if (typeof EventSource === 'function') {
     const events = new EventSource('/api/events');
