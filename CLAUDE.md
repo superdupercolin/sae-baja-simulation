@@ -69,11 +69,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
                         inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
                         runs, ~0.1 s), COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
-                        (judged at shown precision), signature. Each row also says what it is (`about`) and where
+                        (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain).
+                        Groups include Geometry detail (geo-*: engine/optcore metrics per axle, with each axle's Optimize
+                        tab default in the about text) and per-stage gear margins. Each row also says what it is (`about`) and where
                         it is calculated (`source`), which /api/study/model hands to agents
   evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
                         path, { path, value } or { path, by }, checked against limits and read back, or by an op: OPS
-                        fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far), movedPoints, evaluateCar,
+                        fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far, variable = one optimizer
+                        variable via optcore applyVars, e.g. lz both lower pivots; sweepCar takes `variable` too), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
                         optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates,
                         from the user's shared Optimize settings or the defaults), readObjective / scoreMetrics (a

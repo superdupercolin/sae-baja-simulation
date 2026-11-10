@@ -160,6 +160,8 @@ export function describeOptimizer() {
     default: { on: t.on, kind: t.kind, goal: t.goal, tol: t.tol, priority: t.pri, hard: t.hard }, ...(t.needs ? { needs: t.needs } : {}) }));
   return {
     cost: 'Each target scores priority × (miss ÷ tolerance)², priority 1 (low), 4 (medium) or 16 (high); "min" and "max" targets score only past their limit, "minimize" against 0, "goal" against the goal. A hard limit adds a penalty that grows with the overshoot and is raised tenfold while the best layout still breaks one. A tiny cost per move keeps points that don\'t help where they are. Stage 1 is Nelder-Mead with random restarts over the variables; stage 2 places the inner tie rod (front) or toe link (rear) end for bump steer when the toe target is on.',
+    met: 'A target is met when goal: within ± tol of the goal; min: at or above the goal; max: at or below it; minimize: at or below tol (each with 2% of tol slack, as results are rounded to 0.01 in).',
+    followers: 'Points that follow a run without being variables: the shock\'s lower eye rides along its arm, the upper eye\'s height is refit to hold sag, and with the toe target on the inner tie rod / toe link end is placed for bump steer.',
     needs: { bj: 'needs a ball joint variable (preset "bj")', sv: 'needs a pivot-axis tilt variable (pairs off)', track: 'needs the track variable' },
     presets: OPT.PRESETS.map((p) => ({ id: p.id, label: p.label, variables: p.on, pairsTogether: p.pair })),
     variables: OPT.VARS.map((v) => ({ id: v.id, part: v.part, label: v.label, unit: v.unit, defaultRange: v.range, ...(v.tilt ? { tilt: true } : {}) })),

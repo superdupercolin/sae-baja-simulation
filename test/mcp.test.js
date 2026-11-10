@@ -12,6 +12,7 @@ import { applyChanges, defaultProfile } from '../src/lib/evaluate.js';
 import { asLive } from '../server/live.js';
 
 const data = (r) => JSON.parse(r.content[0].text);
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 
 test('mcp: tools, the numbers through them, tool errors, and local-only requests', async () => {
   const live = asLive(openProfiles(':memory:')), store = live.store;
@@ -58,6 +59,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.deepEqual(p.moved.rear.map((m) => m.key), ['lbj', 'tri']);
     const proposal = store.get(p.id);
     assert.deepEqual([proposal.author, proposal.note], ['agent', 'Clearance +0.85 in, bump steer kept by fitTieRod.']);
+    assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'default' } })).profile.vehicle.weight, 600, 'get_profile reads the default car');
     const listed = data(await client.callTool({ name: 'list_profiles', arguments: {} })).find((x) => x.id === p.id);
     assert.equal(listed.by, 'agent');
     assert.equal(data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'again' } })).name, 'Proposal: rear arm up 2');
@@ -86,6 +88,9 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(none.content[0].text, /No browser has the app open/);
     live.setCurrent(applyChanges(defaultProfile(), [{ path: 'vehicle.weight', value: 640 }]));
     assert.equal(data(await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } })).metrics[0].value, 640);
+    assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'current' } })).profile.vehicle.weight, 640, 'and the car on screen');
+    const sw = data(await client.callTool({ name: 'sweep_setting', arguments: { variable: { axle: 'front', id: 'track' }, values: [0, 0.5], metrics: ['width-front'] } }));
+    near(sw.points[1].values['width-front'] - sw.points[0].values['width-front'], 1, 0.01, 'track 0.5 in out each side is 1 in wider');
   } catch (e) {
     server.closeAllConnections(); server.close(); store.close();
     throw e;

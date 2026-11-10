@@ -39,7 +39,17 @@ test('changes: set, add, one coordinate of a point, shock presets; refused chang
     [[{ path: '__proto__.x', value: 1 }], /not a setting path/],
   ]) assert.throws(() => applyChanges(base, changes), why);
   // every listed setting exists on a profile
-  for (const p of PARAMETERS) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  for (const p of PARAMETERS) {
+    if (/\.(module|face)[12]$/.test(p.path)) continue; // optional per-stage sizes, set below
+    assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  }
+  // a stage's own size starts from the shared one, and only that stage changes
+  const s2 = applyChanges(base, [{ path: 'drive.settings.face2', value: 60 }]);
+  assert.deepEqual([s2.drive.settings.face, s2.drive.settings.face2], [30, 60]);
+  const m = evaluateCar(s2, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
+  const m0 = evaluateCar(base, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
+  near(m[0], m0[0], 1e-9, 'stage 1 unchanged');
+  near(m[1], m0[1] * 2, 1e-9, 'stage 2 margin doubles with its face width');
 });
 
 test('evaluate and compare give the Compare page\'s numbers; deltas and best follow the baseline', () => {
@@ -170,6 +180,32 @@ test('objectives: the optimizer\'s cost formula over the comparison\'s metrics; 
   assert.throws(() => readObjective({ terms: [{ metric: 'drive', kind: 'goal', goal: 1, tol: 1 }] }), /not a number/);
   assert.throws(() => readObjective({ terms: [{ metric: 'weight', kind: 'max', tol: 0 }] }), /tol must be above 0/);
   assert.throws(() => readObjective([]), /a list of/);
+});
+
+test('what the tool-only agents asked for: variables as changes, geometry detail, status by part, clearer optimizer results', () => {
+  // an optimizer variable as a change: both lower pivots together, the shock eyes following, sag held
+  const up = applyChanges(base, [{ op: 'variable', axle: 'rear', id: 'lz', by: 0.7 }]);
+  const mv = movedPoints(base, up).rear;
+  assert.deepEqual(mv.slice(0, 2).map((m) => [m.key, m.d[2]]), [['lcaF', 0.7], ['lcaR', 0.7]]);
+  assert.ok(mv.some((m) => m.key === 'shkU'), 'the upper eye refit');
+  near(evaluateCar(up, SIM_DEF, { metrics: ['sag-rear'] }).metrics[0].value, 30, 0.5, 'sag held');
+  assert.throws(() => applyChanges(base, [{ op: 'variable', axle: 'rear', id: 'nope', by: 1 }]), /unknown id "nope"/);
+  // and as a sweep, re-solving bump steer at each point
+  const s = sweepCar(base, SIM_DEF, { variable: { axle: 'rear', id: 'lz' }, values: [0, 1], after: [{ op: 'fitTieRod', axle: 'rear' }], metrics: ['clearance-rear', 'steer-rear'] });
+  assert.ok(s.points[1].values['clearance-rear'] > s.points[0].values['clearance-rear'] + 0.5 && s.points[1].values['steer-rear'] < 0.25);
+  // geometry detail rows are the optimizer's own measurements
+  const ev = evaluateCar(base, SIM_DEF, { metrics: ['geo-shockClear-rear', 'geo-camB-front'] });
+  near(ev.metrics[0].value, 0.107, 0.001, 'the default rear shock is 0.107 in from the upper arm');
+  assert.match(describeModel().metrics.find((m) => m.id === 'geo-shockClear-rear').about, /at least 1\.25 in/);
+  // status by part: the default gears fail, the rear passes
+  assert.deepEqual(ev.statusBy, { front: 'warn', rear: 'good', drivetrain: 'crit' });
+  // the optimizer says a hard limit was already broken, why follower points moved, and where they went
+  const r = optimizeCar(base, 'rear', {});
+  assert.deepEqual(r.startBroken, ['shockClear']);
+  assert.match(r.warning, /already broke shockClear/);
+  const shk = r.moved.find((m) => m.key === 'shkU');
+  assert.equal(shk.why, 'refit to hold sag');
+  assert.deepEqual(shk.to, r.profile.designs.rear.pts.shkU);
 });
 
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
