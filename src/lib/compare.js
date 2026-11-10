@@ -44,6 +44,8 @@ export function profileMetrics(profile, sim) {
       // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
       geo: OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim })) || {},
       travel: wheelTravel(M), bump: split.bump, droop: split.droop,
+      // the air spring at ride height, from the sims' axle model (engine/simcore axleModel)
+      rate: ok ? sims.ax[ax].kw : null, freq: ok ? sims.ax[ax].freq : null,
       rc: rcOf(rideState(M))[1],
       clearance: bumpClearance(g, M.sw0.pts.at(-1)),
       halfTrack: halfTrackSpan(M),
@@ -70,6 +72,8 @@ export function profileMetrics(profile, sim) {
     dropG: ok ? sims.drop.nz.max : null,
     cornerG: corner ? corner.ay : null,
     cornerRoll: corner ? corner.phi : null,
+    rollGrad: ok && sims.corner.rows.length ? sims.corner.rollGrad : null,
+    lltdF: corner ? corner.lltdF : null,
     liftG: ok ? (() => { const g = AXES.map((ax) => sims.corner.lift[ax]).filter((x) => x !== null); return g.length ? Math.min(...g) : null; })() : null,
     simError: ok ? null : sims.error,
     reduction: perf.box.ratio,
@@ -137,6 +141,8 @@ export const COMPARE_GROUPS = [
     ...perAxle('rc', 'Roll center at ride height', 'in', 1, null, (a) => a.rc, 'Roll center height above the ground at ride height, from each arm\'s front-view line cut at the contact patch\'s station.', 'lib/geometry rollCenter'),
     ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance, 'Lowest arm point above the ground under the tire at full bump (the ground risen by the bump travel).', 'lib/geometry bumpClearance'),
     ...perAxle('halftrack', 'Half-track change', 'in', 2, 'lower', (a) => a.halfTrack, 'How far the contact patch moves sideways over the whole travel (tire scrub).', 'lib/geometry halfTrackSpan'),
+    ...perAxle('rate', 'Wheel rate at ride height', 'lb/in', 0, null, (a) => a.rate, 'Spring force change per inch of wheel travel at ride height, per corner: the air spring set for the design sag, through the motion ratio.', 'engine/simcore axleModel'),
+    ...perAxle('freq', 'Ride frequency', 'Hz', 2, null, (a) => a.freq, 'Natural frequency of the sprung corner on its wheel rate (tire left out).', 'engine/simcore axleModel'),
     ...perAxle('shockforce', 'Static shock force', 'lb', 0, null, (a) => a.shockForce, 'Shock force with the car standing at ride height, compression positive.', 'engine/loads via lib/sims scenarioLoad'),
     { id: 'rollarm', label: 'Roll moment arm', unit: 'in', dec: 1, better: 'lower', get: (m) => m.rollArm, about: 'CG height above the roll axis at the CG\'s station: the lever that rolls the body in a turn.', source: 'lib/geometry rollAxis' },
   ] },
@@ -144,6 +150,8 @@ export const COMPARE_GROUPS = [
   { title: 'Simulations', rows: [
     { id: 'dropg', label: 'Drop, peak chassis load', unit: 'g', dec: 2, better: 'lower', get: (m) => m.dropG, about: 'Peak vertical chassis acceleration landing flat from the test drop height (pitch-plane half car, RK4).', source: 'engine/simcore drop' },
     ...perAxle('dropstroke', 'Drop, stroke used', '%', 0, 'lower', (a) => a.drop[0], 'Most shock stroke used in the drop; over 100% means the shock bottoms out.', 'lib/checks checkDrop'),
+    { id: 'rollgrad', label: 'Corner, roll gradient', unit: '°/g', dec: 2, better: 'lower', get: (m) => m.rollGrad, about: 'Body roll per g of lateral acceleration, at 0.5 g in the test turn: the roll stiffness of the springs and roll centers together.', source: 'engine/simcore corner' },
+    { id: 'lltd', label: 'Corner, front share of load transfer', unit: '%', dec: 0, better: null, get: (m) => m.lltdF, about: 'Share of the lateral load transfer carried by the front axle at the end speed: above the front weight share pushes the car toward understeer.', source: 'engine/simcore corner' },
     { id: 'roll', label: 'Corner, body roll at end speed', unit: '°', dec: 1, better: 'lower', get: (m) => m.cornerRoll, about: 'Body roll in the steady turn at the test speed and radius (quasi-static).', source: 'engine/simcore corner' },
     { id: 'lift', label: 'Corner, inside wheel lifts at', unit: 'g', dec: 2, better: 'higher', get: (m) => m.liftG, none: 'No lift', about: 'Lateral g at which the first inside wheel unloads to 0 lb, up to the test speed; none if neither lifts.', source: 'engine/simcore corner' },
   ] },

@@ -208,6 +208,20 @@ test('what the tool-only agents asked for: variables as changes, geometry detail
   assert.deepEqual(shk.to, r.profile.designs.rear.pts.shkU);
 });
 
+test('rates: wheel rate and ride frequency are the sims\' own, and a stiffer rear moves roll and balance the right way', async () => {
+  const { runSims } = await import('../src/lib/sims.js');
+  const { buildCar } = await import('../src/lib/compare.js');
+  const car = buildCar(base, SIM_DEF);
+  const at = (p) => Object.fromEntries(evaluateCar(p, SIM_DEF, { metrics: ['rate-rear', 'freq-rear', 'rollgrad', 'lltd', 'roll'] }).metrics.map((m) => [m.id, m.value]));
+  const b = at(base);
+  assert.equal(b['rate-rear'], car.sims.ax.rear.kw);
+  assert.equal(b['freq-rear'], runSims(car.geo, car.models, base.vehicle, SIM_DEF).ax.rear.freq);
+  const s = at(applyChanges(base, [{ path: 'designs.rear.pts.shkU.z', by: 0.3 }]));
+  assert.ok(s['rate-rear'] > b['rate-rear'] && s['freq-rear'] > b['freq-rear'], 'less sag, a stiffer air spring');
+  assert.ok(s.rollgrad < b.rollgrad && s.roll < b.roll, 'less roll');
+  assert.ok(s.lltd < b.lltd, 'more of the load transfer at the rear');
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }

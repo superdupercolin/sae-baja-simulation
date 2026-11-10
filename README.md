@@ -247,6 +247,7 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
 | `optimize_axle` | Runs the app's own hardpoint optimizer on one axle with the targets and variables the agent picks (from the Optimize tab's defaults); returns each target before and after, any hard limit still broken, and the points moved; can save the result as a proposal |
+| `size_gears` | The drivetrain page's Size gears search on a car: gearboxes that meet speed, launch, grade, packaging and bending targets, smallest first, each judged on the whole car including the landing shock check |
 | `list_objectives`, `save_objective` | The team's objectives: what a whole car should do, as weighted terms over the metrics (the optimizer's cost formula). `evaluate_car`, `compare_cars` and `sweep_setting` take `objective` and give each car a score and the limits it breaks. An agent saves one only with the goals and weights you give it |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
