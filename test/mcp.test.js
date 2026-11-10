@@ -27,7 +27,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(client.getInstructions(), /describe_model/);
     assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_objectives', 'list_profiles', 'optimize_axle', 'propose_car', 'save_objective', 'sweep_setting']);
+    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_objectives', 'list_profiles', 'optimize_axle', 'propose_car', 'save_objective', 'size_gears', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);

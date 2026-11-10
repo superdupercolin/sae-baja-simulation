@@ -11,8 +11,10 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { z } from 'zod';
 import { GUIDANCE, readObjective } from '../src/lib/evaluate.js';
+import { SIZING_LIMITS } from '../src/lib/gearSizing.js';
 import { uniqueProfileName } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
+import { sizingHandler } from './sizing.js';
 import { studyHandlers } from './study.js';
 
 // How to work with the tools; MCP clients show this to the model when it connects.
@@ -25,6 +27,7 @@ How to work:
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
+- size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
 - These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
@@ -69,7 +72,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // One MCP server with the tools, on the profiles store (or a live one, server/live). origin: the app's address, for
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
-  const store = asLive(x).store;
+  const store = asLive(x).store, size = sizingHandler(x, h);
   const server = new McpServer({ name: 'baja-design', version: '1.2.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
@@ -175,6 +178,23 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     return { ...rest, ...(prop && rest.moved.length ? { proposal: propose(prop.name, prop.note, profile) } : {}),
       ...(prop && !rest.moved.length ? { proposal: null, why: 'Nothing better was found, so nothing was saved.' } : {}) };
   }));
+  const lim = (k, what) => z.number().min(SIZING_LIMITS[k][0]).max(SIZING_LIMITS[k][1]).optional().describe(`${what} (${SIZING_LIMITS[k][0]} to ${SIZING_LIMITS[k][1]})`);
+  server.registerTool('size_gears', {
+    title: 'Size gears',
+    description: 'Runs the drivetrain page\'s Size gears search on a car: gearboxes (one or two stages, integer teeth, standard modules, 1 mm face widths) that reach the top speed, launch force and starting grade asked for, fit the packaging limits and hold the bending margin, smallest first (at most 12). Each candidate is then judged on the whole car, including the landing shock check, which the search itself doesn\'t consider: its status, statusBy and metrics (default: gear margins, sizes, mass, reduction and the event times). Each candidate\'s changes are drive.settings edits: pass them to evaluate_car, compare_cars or propose_car. minLanding keeps only candidates whose landing shock margin is at least that. Gear mass and inertia are not added to the car, so a heavier gearbox\'s effect on the landing and on performance is not included.',
+    inputSchema: {
+      car, changes, tests,
+      target: z.object({
+        speed: lim('speed', 'Minimum top speed, mph'), launch: lim('launch', 'Minimum launch force, N'), grade: lim('grade', 'Starting grade, %'),
+        maxDiameter: lim('maxDiameter', 'Largest gear outside diameter, mm'), maxCenter: lim('maxCenter', 'Largest center distance per stage, mm'),
+        maxSpan: lim('maxSpan', 'Largest shaft span, mm'), maxFace: lim('maxFace', 'Widest face, mm'), margin: lim('margin', 'Least bending margin, ×'),
+        architecture: z.enum(['both', '1', '2']).optional().describe('Stages searched: both, 1 (single reduction) or 2 (double)'),
+      }).optional().describe('Search targets; the rest are the page\'s defaults (speed 30 mph, launch 900 N, grade 20 %, 250 mm gears, 180 mm centers, 350 mm span, 50 mm face, margin 1.5×, both architectures). The result gives the full target used.'),
+      minLanding: z.number().optional().describe('Keep only candidates whose landing shock margin (metric landing, ×) is at least this'),
+      metrics,
+    },
+    annotations: READ,
+  }, (args) => run(() => size(args)));
   server.registerTool('propose_car', {
     title: 'Propose a car',
     description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare page at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',

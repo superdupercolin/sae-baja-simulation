@@ -1,4 +1,4 @@
-// Everything under /api: health, the team's profiles, design studies (evaluate, compare, sweep), the live event
+// Everything under /api: health, the team's profiles, design studies (evaluate, compare, sweep, size gears), the live event
 // stream and the car on screen, and a JSON 404 for the rest. Takes the profiles store (server/db.js openProfiles) or
 // a live one (server/live.js asLive), shared with /mcp.
 //   GET /events   server-sent events: `profiles` / `objectives` after any change to them (open pages refresh)
@@ -10,6 +10,7 @@ import express from 'express';
 import { asLive } from './live.js';
 import { objectivesRouter } from './objectives.js';
 import { profilesRouter } from './profiles.js';
+import { sizingRouter } from './sizing.js';
 import { studyRouter } from './study.js';
 
 export function apiRouter(store) {
@@ -19,6 +20,7 @@ export function apiRouter(store) {
   api.use('/profiles', profilesRouter(live.store));
   api.use('/objectives', objectivesRouter(live.store));
   api.use('/study', studyRouter(live));
+  api.use('/study/size-gears', sizingRouter(live));
   api.get('/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     res.flushHeaders();
