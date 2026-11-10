@@ -9,6 +9,7 @@
 // them with units and limits.
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from './compare.js';
+import { ASSUMPTIONS, textParts } from './assumptions.js';
 import { readProfile } from './profiles.js';
 
 const AXIS = { x: 0, y: 1, z: 2 };
@@ -41,7 +42,7 @@ export const PARAMETERS = [
   ...AXES.flatMap((ax) => Object.entries(TIRE).map(([k, [label, unit]]) => ({ path: `vehicle.tires.${ax}.${k}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, limits: TIRE_LIMITS[k] }))),
   ...AXES.flatMap((ax) => [
     ...HARDPOINTS(ax).filter(([k]) => k !== 'wc').map(([k, label]) => ({ path: `designs.${ax}.pts.${k}`, label: `${NAME[ax]} ${label.toLowerCase()} [x, y, z]; or .x, .y, .z`, unit: 'in' })),
-    { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z] (z is set by the tire)`, unit: 'in' },
+    { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z]: its height above the ground is the tire's radius, so raising z lowers every hardpoint by as much`, unit: 'in' },
     { path: `designs.${ax}.shockId`, label: `${NAME[ax]} shock: ${Object.entries(SHOCKS).filter(([k]) => k !== 'custom').map(([k, s]) => `${k} (${s.label})`).join(', ')}, or custom`, unit: '' },
     { path: `designs.${ax}.shockOn`, label: `${NAME[ax]} arm the shock's lower eye is on: lower or upper`, unit: '' },
     ...DESIGN.map(([k, label, unit]) => ({ path: `designs.${ax}.${k}`, label: `${NAME[ax]} ${label.toLowerCase()}`, unit, limits: TUNING_LIMITS[k] })),
@@ -232,6 +233,27 @@ export function sweepCar(profile, tests, { path, by = false, metrics, run = dire
   return { path, mode: by ? 'by' : 'value', points, metrics: rs.map((r) => ({ id: r.id, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null })) };
 }
 
+// How the settings behave, learned the hard way: for anyone (or any agent) changing a car through these studies.
+// Each is a fact of the models here, not general advice.
+export const GUIDANCE = [
+  'The "default" car is the app\'s starting car, not the car on the user\'s screen, which the tools can\'t see. To work on the user\'s car, ask them to save it as a profile (Profiles menu) and use its id.',
+  'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
+  'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
+  'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height trims the slope of the toe curve but not its curvature, so some layouts can\'t be brought back by height alone; the optimizer in the Design tab (Optimize) searches the inner point properly. Always read steer-<axle> after a geometry change.',
+  'Air spring progression (designs.<axle>.prog) firms the end of the stroke: less drop bottom-out, a little more peak drop g and a little less body roll. Damping ratios (zetaC, zetaR) change the drop\'s response.',
+  'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
+  'More tire friction (vehicle.mu) lowers the landing shock margin: the grip caps the tire force that back-drives the gears on landing. A higher drop (tests.H) lowers it too.',
+  'A car\'s status is its worst check: the suspension checks of both axles and the two gear checks. Each check\'s threshold is in its metric\'s about text.',
+  'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
+  'The user sees a saved profile beside their own car with Show on the pages (Profiles menu or a Compare page column). These tools only read, so give the user the exact changes (path and value) for a design you recommend.',
+];
+
+// The assumptions as plain text, a source as "label (url)".
+export const assumptionsText = () => ASSUMPTIONS.map((g) => ({
+  title: g.title,
+  items: g.items.map((t) => textParts(t).map((p) => (typeof p === 'string' ? p : `${p.label} (${p.href})`)).join('')),
+}));
+
 // What a study can name and what each number means, for GET /api/study/model.
 export function describeModel() {
   return {
@@ -244,5 +266,8 @@ export function describeModel() {
     tests: TESTS,
     metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check), about: r.about, source: r.source })),
     checkStates: { good: 'pass', warn: 'warning', crit: 'fail' },
+    guidance: GUIDANCE,
+    assumptions: assumptionsText(),
+    assumptionsNote: 'Suspension, whole-car, optimizer, simulation and link-load assumptions. The drivetrain\'s are on the app\'s Assumptions page, not here yet: an ideal CVT, Lewis bending, a full-throttle run with rotating inertia, load transfer and a grip limit, and no wheelspin, belt slip or engine spool-up.',
   };
 }

@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { z } from 'zod';
+import { GUIDANCE } from '../src/lib/evaluate.js';
 import { studyHandlers } from './study.js';
 
 // How to work with the tools; MCP clients show this to the model when it connects.
@@ -18,8 +19,11 @@ How to work:
 - A car is "default", the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value } or { path, by }.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
-- These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); say which result a recommendation rests on and how large the change is.
-- Units: inches, pounds, degrees; drivetrain forces in N and gear sizes in mm. Axes: X forward, Y outboard (left corner), Z up, origin on the ground at the axle centerline.`;
+- These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
+- Units: inches, pounds, degrees; drivetrain forces in N and gear sizes in mm. Axes: X forward, Y outboard (left corner), Z up, origin on the ground at the axle centerline.
+
+How the settings behave:
+${GUIDANCE.map((g) => `- ${g}`).join('\n')}`;
 
 // Numbers to 6 significant figures: the models aren't more precise than that, and the rest costs tokens.
 const round = (k, v) => (typeof v === 'number' && Number.isFinite(v) && !Number.isInteger(v) ? Number(v.toPrecision(6)) : v);
@@ -42,8 +46,8 @@ export function mcpServer(store, h = studyHandlers(store)) {
   const server = new McpServer({ name: 'baja-design', version: '1.0.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
-    description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, and every metric (id, unit, which way is better, what it means, where it is calculated). Call this first.',
-    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests']).optional().describe('Only part of it. Default: all.') },
+    description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the model\'s assumptions and sources. Call this first.',
+    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests', 'guidance', 'assumptions']).optional().describe('Only part of it. Default: all.') },
     annotations: READ,
   }, ({ part = 'all' }) => run(() => {
     const d = h.model();

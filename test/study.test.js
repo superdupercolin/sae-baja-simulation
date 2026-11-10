@@ -94,9 +94,30 @@ test('gears: their checks count in a car\'s status, and bigger gears show their 
   near(b.gearmass.value / v.gearmass.value, (5 / 3) ** 2 * 2, 1e-9, 'mass grows with diameter squared and face width');
 });
 
+test('the guidance holds: sag target alone changes nothing, the wheel center height moves the hardpoints, progression firms the stroke', () => {
+  const at = (changes, ids) => Object.fromEntries(evaluateCar(applyChanges(base, changes), SIM_DEF, { metrics: ids }).metrics.map((m) => [m.id, m.value]));
+  const ids = ['clearance-front', 'rc-front', 'sag-front', 'droplimit-front', 'dropg', 'roll', 'travel-front'];
+  const b = at([], ids);
+  assert.deepEqual(at([{ path: 'designs.front.sagTarget', value: 20 }], ids), b, 'sag target alone');
+  const wc = at([{ path: 'designs.front.wc.z', by: 1 }], ids);
+  near(wc['clearance-front'], b['clearance-front'] - 1, 0.01, 'a 1 in higher wheel center lowers the arms 1 in');
+  assert.ok(wc['rc-front'] < b['rc-front']);
+  const prog = at([{ path: 'designs.front.prog', value: 2.2 }], ids);
+  assert.ok(prog['droplimit-front'] < b['droplimit-front'] && prog.dropg > b.dropg && prog.roll < b.roll, 'firmer end of stroke');
+  const tire = at([{ path: 'vehicle.tires.front.tireDia', value: 25 }], ids);
+  near(tire['clearance-front'], b['clearance-front'] + 1, 0.05, 'a 1 in bigger radius lifts the design');
+  near(tire['travel-front'], b['travel-front'], 0.05, 'and keeps the travel');
+  const grip = (mu) => at([{ path: 'vehicle.mu', value: mu }], ['landing']).landing;
+  assert.ok(grip(1) < grip(0.6), 'more grip, less landing margin');
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
+  assert.ok(d.guidance.length >= 8);
+  const all = d.assumptions.flatMap((g) => g.items);
+  assert.ok(all.some((t) => /pitch-plane half-car/.test(t)), 'the drop model is described');
+  assert.ok(all.every((t) => !/[<>]|\]\(/.test(t)), 'plain text, sources as label (url)');
   assert.ok(d.parameters.some((p) => p.path === 'designs.rear.pts.shkU'));
   assert.equal(readTests({ H: 3 }).H, 3);
   assert.throws(() => readTests({ H: 30 }), /from 0.1 to 8/);

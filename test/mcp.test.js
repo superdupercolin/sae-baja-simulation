@@ -23,11 +23,14 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
   try {
     await client.connect(new StreamableHTTPClientTransport(new URL(url)));
     assert.match(client.getInstructions(), /describe_model/);
+    assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
+    const { assumptions } = data(await client.callTool({ name: 'describe_model', arguments: { part: 'assumptions' } }));
+    assert.ok(assumptions.find((g) => g.title === 'Simulations').items.length > 3);
     assert.deepEqual(data(await client.callTool({ name: 'list_profiles', arguments: {} })).map((p) => p.name), ['Endurance']);
 
     const e = data(await client.callTool({ name: 'evaluate_car', arguments: { car: saved.id, metrics: ['travel-front', 'dropg'] } }));

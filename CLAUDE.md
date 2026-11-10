@@ -61,6 +61,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         `baja-drivetrain-sims-v1`), runDriveSims (both runs), driveEvents (100 / 150 ft times and
                         steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
                         peak tire load back through the gears), playback clock (advance, rowAt)
+  assumptions.js        the model's assumptions and sources as plain text ([label](url) for a source): the Assumptions
+                        page (features/notes Notes) renders it and describe_model hands it to agents. The drivetrain's
+                        are still in features/notes/DrivetrainNotes.jsx
   profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
@@ -71,7 +74,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
                         path, { path, value } or { path, by }, checked against limits and read back), evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
-                        PARAMETERS / TESTS / describeModel
+                        PARAMETERS / TESTS / describeModel, GUIDANCE (how the settings behave, each checked in study.test.js;
+                        also the MCP instructions)
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
