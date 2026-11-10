@@ -1,24 +1,29 @@
 // Express server for the Baja suspension design tool.
 // Development (default): Vite runs as middleware on the same port, with hot reload for the React app.
 // Production (NODE_ENV=production): serves the Vite build in dist/ (run `npm run build` first).
+// The team's profiles are kept in SQLite at $DATA_DIR/baja.db (default ./data; /data in the Docker image).
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { apiRouter } from './server/api.js';
+import { openProfiles } from './server/db.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
+// This machine only, unless HOST says otherwise (the Docker image sets 0.0.0.0; compose publishes it on 127.0.0.1).
+const HOST = process.env.HOST || '127.0.0.1';
 const isProd = process.env.NODE_ENV === 'production';
+const dataDir = path.resolve(root, process.env.DATA_DIR || 'data');
+fs.mkdirSync(dataDir, { recursive: true });
+const store = openProfiles(path.join(dataDir, 'baja.db'));
 
 const app = express();
 app.disable('x-powered-by');
 const server = http.createServer(app);
 
-// API routes go under /api.
-const api = express.Router();
-api.get('/health', (req, res) => res.json({ ok: true }));
-app.use('/api', api);
-app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+app.use('/api', apiRouter(store));
 
 // Front end
 if (isProd) {
@@ -31,6 +36,16 @@ if (isProd) {
   app.use(vite.middlewares);
 }
 
-server.listen(PORT, () => {
-  console.log(`Baja suspension tool (${isProd ? 'production' : 'dev'}) at http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`Baja suspension tool (${isProd ? 'production' : 'dev'}) at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}, data in ${dataDir}`);
 });
+// Docker stops the container with SIGTERM: finish requests and close the database cleanly.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => {
+    const stop = () => { store.close(); process.exit(0); };
+    server.close(stop);
+    server.closeIdleConnections();
+    // sockets that never go idle (the dev server's HMR websocket isn't an HTTP connection) get 3 s
+    setTimeout(stop, 3000).unref();
+  });
+}

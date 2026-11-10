@@ -29,3 +29,15 @@ jobs:
           name: playwright-results
           path: test-results/
           retention-days: 7
+  docker:
+    # the image builds and serves the app and the API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t baja-design-tools .
+      - name: Health check
+        run: |
+          docker run -d --name app -p 3000:3000 baja-design-tools
+          for i in $(seq 1 20); do curl -fs localhost:3000/api/health && exit 0; sleep 1; done
+          docker logs app; exit 1

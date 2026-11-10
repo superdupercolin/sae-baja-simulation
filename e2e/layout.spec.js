@@ -23,11 +23,13 @@ test('suspension page shows every section and the default results', async ({ pag
   await expect(row('Wheel travel (in)')).toContainText('11.8');
 });
 
-test('the motion dock stays inside the window', async ({ page }) => {
-  await open(page);
-  const dock = page.getByRole('toolbar', { name: 'Global scenario' });
-  await expect(dock).toBeVisible();
-  const box = await dock.boundingBox(), vw = page.viewportSize().width;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw);
-});
+for (const hash of ['suspension', 'drivetrain']) {
+  test(`the ${hash} page's dock stays inside the window`, async ({ page }) => {
+    await open(page, hash);
+    const dock = page.getByRole('toolbar', { name: 'Global scenario' });
+    await expect(dock).toBeVisible();
+    const box = await dock.boundingBox(), vw = page.viewportSize().width;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vw);
+  });
+}

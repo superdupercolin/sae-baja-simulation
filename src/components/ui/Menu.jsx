@@ -1,10 +1,11 @@
 // Button that opens a panel (native popover, light dismiss and Escape close it), placed under the button and
-// kept inside the window. children may be a function of close().
+// kept inside the window. children may be a function of close(). onOpen runs each time the panel opens.
 import { useEffect, useId, useRef } from 'react';
 import { Icon } from './Icon.jsx';
 
-export function MenuButton({ label, icon, children, className, panelClassName, align = 'end' }) {
-  const id = useId(), button = useRef(null), panel = useRef(null);
+export function MenuButton({ label, icon, children, className, panelClassName, align = 'end', onOpen }) {
+  const id = useId(), button = useRef(null), panel = useRef(null), opened = useRef(onOpen);
+  opened.current = onOpen;
   const position = () => {
     const p = panel.current, b = button.current;
     if (!p || !b || !p.matches(':popover-open')) return;
@@ -15,7 +16,7 @@ export function MenuButton({ label, icon, children, className, panelClassName, a
   };
   useEffect(() => {
     const p = panel.current;
-    const onToggle = (e) => { if (e.newState === 'open') position(); };
+    const onToggle = (e) => { if (e.newState === 'open') { position(); opened.current?.(); } };
     p.addEventListener('toggle', onToggle);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);

@@ -1,0 +1,117 @@
+import { useMemo, useRef } from 'react';
+import { useElementWidth } from '../../hooks/useElementWidth.js';
+
+// The gearbox seen from the side, shafts into the page, laid out along one line: (engine, CVT,) the gear stages, (the
+// driven wheel). Gear pitch circles share one millimeter scale; the engine, CVT and wheel are schematic and sized to
+// the gears. Text and strokes keep one screen size whatever the gears' size (k: millimeters per screen pixel, set on
+// the svg as --k for the stylesheet). Labels sit in rows above and below the drawing, pushed apart so none overlap,
+// with a leader to their circle; stage center distances get their own row under everything.
+const PAD = 6, MAX_H = 440, FONT = 12, CHAR = 6.6, GAP = 10;
+const f = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '–');
+
+// Spread labels ({x, w}) along a row so neighbors keep GAP pixels apart, inside lo..hi where they fit.
+function spread(items, lo, hi, k) {
+  const row = [...items].sort((a, b) => a.x - b.x), g = GAP * k;
+  row.forEach((it, i) => { it.lx = Math.max(it.x, lo + it.w / 2, i ? row[i - 1].lx + (row[i - 1].w + it.w) / 2 + g : -Infinity); });
+  for (let i = row.length - 1; i >= 0; i--) {
+    const right = i < row.length - 1 ? row[i + 1].lx - (row[i + 1].w + row[i].w) / 2 - g : hi - row[i].w / 2;
+    row[i].lx = Math.min(row[i].lx, right);
+  }
+  return row;
+}
+
+// Everything in millimeters, for a given scale k.
+function layout(box, c, context, k) {
+  const gears = box.gears, pos = [0];
+  gears.forEach(g => pos.push(pos.at(-1) + g.center));
+  const R = Math.max(...gears.map(g => Math.max(g.outerP, g.outerG) / 2));
+  const gap = Math.max(0.3 * R, 16 * k);
+  let x0 = Math.min(...gears.flatMap((g, i) => [pos[i] - g.outerP / 2, pos[i + 1] - g.outerG / 2]));
+  let x1 = Math.max(...gears.flatMap((g, i) => [pos[i] + g.outerP / 2, pos[i + 1] + g.outerG / 2]));
+  const below = [], above = [];
+  const tw = text => text.length * CHAR * k;
+  const label = (row, text, x, y) => row.push({ text, x, w: tw(text), ty: y });
+  gears.forEach((g, i) => {
+    const row = i % 2 ? below : above, s = i % 2 ? 1 : -1;
+    label(row, `${g.p}T, Ø${f(g.dp, 0)}`, pos[i], s * g.dp / 2);
+    label(row, `${g.g}T, Ø${f(g.dg, 0)}`, pos[i + 1], s * g.dg / 2);
+  });
+  let ctx = null;
+  if (context) {
+    const pinion = gears[0].dp / 2, out = pos.at(-1), outR = gears.at(-1).dg / 2;
+    const rw = R, xw = x1 + gap * 1.5 + rw;
+    if (c.cvt) {
+      const rd = 0.5 * R, re = 0.34 * R, xd = x0 - gap - rd, xe = xd - rd - gap * 1.4 - re;
+      ctx = { cvt: true, xd, rd, xe, re, link: [xd + rd, -pinion] };
+      label(below, 'Engine', xe, re);
+      label(below, `CVT ${f(c.low, 2)}–${f(c.high, 2)}:1`, xd, rd);
+      x0 = xe - re;
+    } else {
+      const w = 0.9 * R, h = 0.6 * R, xe = x0 - gap * 1.5 - w / 2;
+      ctx = { cvt: false, xe, w, h, link: [xe + w / 2, -pinion] };
+      label(below, 'Engine', xe, h / 2);
+      label(above, 'Fixed coupling', (xe + w / 2 + pos[0] - pinion) / 2, 0);
+      x0 = xe - w / 2;
+    }
+    Object.assign(ctx, { xw, rw, out: [out + outR, xw - rw] });
+    label(below, 'Driven wheel', xw, rw);
+    x1 = xw + rw;
+  }
+  const top = Math.max(R, ctx ? ctx.rw : 0);
+  // rows: labels above (text baseline), labels below, then the center distances
+  const yA = -top - 12 * k, yB = top + 26 * k;
+  const yD = (below.length ? yB : top) + 16 * k;
+  const dims = gears.map((g, i) => ({ text: `${f(g.center)} mm`, x: (pos[i] + pos[i + 1]) / 2, w: tw(`${f(g.center)} mm`), a: pos[i], b: pos[i + 1] }));
+  spread(above, x0, x1, k); spread(below, x0, x1, k); spread(dims, x0, x1, k);
+  const all = [...above, ...below, ...dims];
+  const lo = Math.min(x0, ...all.map(l => l.lx - l.w / 2)) - PAD * k, hi = Math.max(x1, ...all.map(l => l.lx + l.w / 2)) + PAD * k;
+  const vy0 = (above.length ? yA - FONT * k : -top) - PAD * k, vy1 = yD + 18 * k + PAD * k;
+  return { gears, pos, ctx, above, below, dims, yA, yB, yD, vb: [lo, vy0, hi - lo, vy1 - vy0] };
+}
+
+export function GearDiagram({ box, c, showDrivetrain = false }) {
+  const ref = useRef(null);
+  const width = useElementWidth(ref) || 600;
+  const { L, k } = useMemo(() => {
+    // the scale that fills the width; if that is taller than MAX_H, the scale that fits the height instead
+    let k = 1, L = null;
+    for (let i = 0; i < 3; i++) {
+      L = layout(box, c, showDrivetrain, k);
+      k = Math.max(L.vb[2] / width, L.vb[3] / MAX_H);
+    }
+    return { L: layout(box, c, showDrivetrain, k), k };
+  }, [box, c, showDrivetrain, width]);
+  const { gears, pos, ctx } = L;
+  const leader = (l, s) => {
+    const y0 = s < 0 ? L.yA + 4 * k : L.yB - FONT * k, y1 = l.ty + s * 3 * k;
+    return Math.abs(y1 - y0) > 4 * k ? <line className="drive-leader" x1={l.lx} y1={y0} x2={l.x} y2={y1} /> : null;
+  };
+  return <svg ref={ref} className={`drive-gear-svg${showDrivetrain ? ' drive-diagram--context' : ''}`} viewBox={L.vb.join(' ')} style={{ '--k': k }} role="img"
+    aria-label={showDrivetrain ? `Drivetrain layout: engine, ${c.cvt ? 'CVT' : 'fixed coupling'}, ${gears.length}-stage gearbox and driven wheels` : 'Gearbox pitch circles drawn to a common millimeter scale'}>
+    {ctx && <g className="drive-context">
+      <path className="drive-connection" d={`M${ctx.link[0]} 0 H${ctx.link[1]} M${ctx.out[0]} 0 H${ctx.out[1]}`} />
+      {ctx.cvt ? <>
+        <path className="drive-context-belt" d={`M${ctx.xe} ${-ctx.re} L${ctx.xd} ${-ctx.rd} A${ctx.rd} ${ctx.rd} 0 0 1 ${ctx.xd} ${ctx.rd} L${ctx.xe} ${ctx.re} A${ctx.re} ${ctx.re} 0 0 1 ${ctx.xe} ${-ctx.re} Z`} />
+        <circle className="drive-context-pulley" cx={ctx.xe} cy="0" r={ctx.re} />
+        <circle className="drive-context-pulley" cx={ctx.xd} cy="0" r={ctx.rd} />
+        <circle className="drive-hub" cx={ctx.xe} cy="0" r={3 * k} /><circle className="drive-hub" cx={ctx.xd} cy="0" r={3 * k} />
+      </> : <rect className="drive-context-engine" x={ctx.xe - ctx.w / 2} y={-ctx.h / 2} width={ctx.w} height={ctx.h} rx={ctx.h * 0.15} />}
+      <g className="drive-context-wheel" transform={`translate(${ctx.xw} 0)`}>
+        <circle className="drive-tire" r={ctx.rw * 0.8} strokeWidth={ctx.rw * 0.4} />
+        <circle className="drive-rim" r={ctx.rw * 0.6} />
+        <circle className="drive-rim" r={ctx.rw * 0.22} />
+        {[0, 1, 2, 3].map(i => <circle key={i} className="drive-hub" r={ctx.rw * 0.045} cx={Math.cos(i * Math.PI / 2 + Math.PI / 4) * ctx.rw * 0.13} cy={Math.sin(i * Math.PI / 2 + Math.PI / 4) * ctx.rw * 0.13} />)}
+      </g>
+    </g>}
+    {gears.map((g, i) => <g key={i} className={`drive-stage-${i}`}>
+      {[[pos[i], g.dp], [pos[i + 1], g.dg]].map(([x, d], j) => <g key={j}>
+        <circle className={i ? 'drive-gear drive-gear--behind' : 'drive-gear'} cx={x} cy="0" r={d / 2} />
+        <circle className="drive-hub" cx={x} cy="0" r={3 * k} />
+      </g>)}
+      <path className="drive-dim" d={`M${pos[i]} ${L.yD - 4 * k} v${8 * k} M${pos[i]} ${L.yD} H${pos[i + 1]} M${pos[i + 1]} ${L.yD - 4 * k} v${8 * k}`} />
+    </g>)}
+    {L.above.map(l => <g key={`a${l.text}${l.x}`}>{leader(l, -1)}<text x={l.lx} y={L.yA} textAnchor="middle">{l.text}</text></g>)}
+    {L.below.map(l => <g key={`b${l.text}${l.x}`}>{leader(l, 1)}<text x={l.lx} y={L.yB} textAnchor="middle">{l.text}</text></g>)}
+    {L.dims.map(l => <text key={`d${l.a}`} x={l.lx} y={L.yD + 15 * k} textAnchor="middle">{l.text}</text>)}
+  </svg>;
+}

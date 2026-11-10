@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { useCurrents } from '../../hooks/useSuspension.js';
 import { useStore } from '../../state/store.js';
-import { useVehicleSetup } from '../../state/vehicleSetup.js';
+import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { Readouts } from '../car/Readouts.jsx';
 import { WholeCar } from '../car/WholeCar.jsx';
 import { DesignView } from './DesignView.jsx';
@@ -16,7 +16,7 @@ import { AXLES } from './DesignPanel.jsx';
 
 const VIEWS = [{ value: 'car', label: 'Whole car' }, { value: '2d', label: '2D' }];
 
-const openOptimizer = () => { const s = useVehicleSetup.getState(); s.setSection('optimize'); s.setOpen(true); };
+const openOptimizer = () => { const s = useSettingsDrawer.getState(); s.setSection('optimize'); s.setOpen(true); };
 
 const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 

@@ -62,13 +62,49 @@ test('moving a pivot pair keeps the wheel center height', () => {
 
 test('store: a bigger tire raises the car and keeps the travel', () => {
   const travel0 = S().models.front.sw.pts.at(-1).travel - S().models.front.sw.pts[0].travel;
-  S().setTire('front', 'tireDia', 25);
+  const steps = S().hist.front.past.length;
+  assert.equal(S().setTire('front', 'tireDia', 25).ok, true);
+  assert.equal(S().veh.tires.front.tireDia, 25, 'the vehicle holds the tire');
+  assert.equal(S().geo.front.tireDia, 25, 'the design carries it');
   near(groundGap(S().geo.front), 0, 0.005, 'contact patch on the ground');
   const M = S().models.front, travel = M.sw.pts.at(-1).travel - M.sw.pts[0].travel;
   near(travel, travel0, 0.01, 'wheel travel');
+  assert.equal(S().hist.front.past.length, steps, 'a tire is a vehicle setting, not a design undo step');
+  assert.match(S().setTire('front', 'tireDia', 99).error, /Enter/);
+  // undoing a later design edit keeps the tire, and the design stays on the ground
+  S().setHardpoint('front', 'tri', 2, S().geo.front.pts.tri[2] + 0.1);
   S().undo('front');
-  assert.equal(S().geo.front.tireDia, 23);
-  near(S().geo.front.pts.lbj[2], DEFAULTS.front.pts.lbj[2], 1e-9, 'undo restores the points');
+  assert.equal(S().geo.front.tireDia, 25);
+  near(groundGap(S().geo.front), 0, 0.005, 'contact patch after undo');
+  S().setTire('front', 'tireDia', 23);
+  near(S().geo.front.pts.lbj[2], DEFAULTS.front.pts.lbj[2], 1e-9, 'back on the default tire, back to the default points');
+  // the rolling diameter factor is only for the drivetrain: the design doesn't move
+  const lbj = [...S().geo.front.pts.lbj];
+  S().setTire('front', 'rollFactor', 0.97);
+  assert.deepEqual(S().geo.front.pts.lbj, lbj);
+  S().setTire('front', 'rollFactor', 1);
+});
+
+test('store: saved designs and files leave tires to the vehicle', () => {
+  const id = S().saveDesign('rear', 'On 23 in tires');
+  const saved = S().library.find((d) => d.id === id);
+  assert.equal(saved.g.tireDia, undefined, 'a saved design has no tire');
+  assert.equal(JSON.parse(S().exportDesign('rear').text).design.tireW, undefined, 'nor does a design file');
+  S().setTire('rear', 'tireDia', 26);
+  S().loadDesign(id);
+  assert.equal(S().geo.rear.tireDia, 26, 'loading keeps the car\'s tires');
+  assert.equal(S().veh.tires.rear.tireDia, 26);
+  near(groundGap(S().geo.rear), 0, 0.02, 'a loaded design sits on the ground');
+  // an older design file drawn on other tires is put on this car's tires and grounded
+  const old = { ...structuredClone(DEFAULTS.rear), tireDia: 20 };
+  assert.match(S().importDesign('rear', JSON.stringify(old)), /Loaded/);
+  assert.equal(S().geo.rear.tireDia, 26);
+  near(groundGap(S().geo.rear), 0, 0.02, 'an imported design sits on the ground');
+  S().resetDesign('rear');
+  assert.equal(S().geo.rear.tireDia, 26, 'reset keeps the car\'s tires');
+  near(groundGap(S().geo.rear), 0, 0.005, 'a reset design sits on the ground');
+  S().setTire('rear', 'tireDia', 23);
+  S().deleteDesign(id);
 });
 
 test('store: edits undo and redo; typing one field is one step', () => {

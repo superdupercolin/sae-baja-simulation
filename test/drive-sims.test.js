@@ -1,0 +1,133 @@
+// Drivetrain simulations: the runs the page shows, each design's event numbers, the landing check against the
+// suspension's drop sim, and the dock's playback. The run physics is checked in acceleration.test.js.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { acceleration, backdriven, defaults as design, defaultCurve, gearbox, steepestGrade } from '../src/engine/drivetrain.js';
+import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
+import { advance, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
+import { buildModel } from '../src/lib/geometry.js';
+import { runSims } from '../src/lib/sims.js';
+import { vehicleDriveInputs } from '../src/lib/vehicle.js';
+
+const c = { ...design, ...vehicleDriveInputs(VEH_DEF) };
+const geo = structuredClone(DEFAULTS);
+const drop = runSims(geo, { front: buildModel(geo.front), rear: buildModel(geo.rear) }, VEH_DEF, SIM_DEF).drop;
+const LBF = 4.4482216152605;
+
+test('test inputs: every input has a default inside its limits, and a bad save falls back to it', () => {
+  const keys = DRIVE_SIM_INPUTS.flatMap((g) => g.inputs.map((i) => i[0]));
+  assert.deepEqual(keys.sort(), Object.keys(DRIVE_SIM_DEF).sort());
+  for (const k of keys) assert.ok(DRIVE_SIM_DEF[k] >= DRIVE_SIM_LIMITS[k][0] && DRIVE_SIM_DEF[k] <= DRIVE_SIM_LIMITS[k][1]);
+  assert.deepEqual(DRIVE_SIM_INPUTS.map((g) => g.id), DRIVE_SCENARIOS.map((s) => s.value));
+  assert.deepEqual(readDriveSimInputs(null), DRIVE_SIM_DEF);
+  assert.deepEqual(readDriveSimInputs({ grade: 45, duration: 1e6, length: 'x', other: 1 }), { ...DRIVE_SIM_DEF, grade: 45 });
+});
+
+test('the runs: acceleration is timed at 100 and 150 ft, the hill climb ends at the top', () => {
+  const sims = runDriveSims(c, defaultCurve, DRIVE_SIM_DEF);
+  assert.deepEqual(sims.accel.splits.map((s) => s.feet), [100, 150]);
+  assert.ok(Math.abs(sims.accel.final.time - DRIVE_SIM_DEF.duration) < 1e-6);
+  assert.equal(sims.hill.reason, 'distance');
+  assert.ok(sims.hill.final.time < HILL_TIME);
+  assert.ok(Math.abs(sims.hill.splits[0].time - sims.hill.final.time) < 0.02, 'the top is the end of the run');
+  assert.ok(sims.hill.splits[0].time > sims.accel.splits[1].time, 'the same 150 ft takes longer uphill');
+  // every row is finite, so every chart and the playback cursor have something to draw
+  for (const run of [sims.accel, sims.hill]) {
+    for (const p of run.rows) for (const k of ['time', 'mph', 'feet', 'force', 'grip', 'rpm']) assert.ok(Number.isFinite(p[k]), k);
+    assert.ok(run.rows.every((p) => p.force <= p.grip + 1e-9), 'tire force never exceeds grip');
+  }
+  // too steep from rest: the run says so instead of drawing a flat line
+  const stuck = runDriveSims(c, defaultCurve, { ...DRIVE_SIM_DEF, grade: 90 }).hill;
+  assert.equal(stuck.reason, 'stalled');
+  assert.equal(stuck.final.time, 0);
+  assert.ok(runDriveSims({ ...c, cvt: false }, defaultCurve, DRIVE_SIM_DEF).accel.error);
+});
+
+test('event numbers of a design agree with the acceleration run and the steepest grade', () => {
+  const e = driveEvents(c, defaultCurve), run = acceleration(c, defaultCurve);
+  assert.equal(e.t100, run.splits[0].time);
+  assert.equal(e.t150, run.splits[1].time);
+  assert.deepEqual(e.steepest, steepestGrade(c, defaultCurve));
+  // a single reduction with the same first-stage teeth has a third of the launch force
+  const single = driveEvents({ ...c, stages: 1 }, defaultCurve);
+  assert.ok(single.t100 > e.t100 && single.steepest.grade < e.steepest.grade);
+  assert.deepEqual(driveEvents({ ...c, cvt: false }, defaultCurve), { t100: null, t150: null, steepest: null });
+});
+
+test('landing load is the drop sim\'s peak tire load on the driven tires', () => {
+  assert.ok(Math.abs(landingLoad(drop, 'rear') - 2 * drop.rear.tireMax * LBF) < 1e-6);
+  assert.ok(Math.abs(landingLoad(drop, 'front') - 2 * drop.front.tireMax * LBF) < 1e-6);
+  const all = landingLoad(drop, 'all');
+  assert.ok(all >= Math.max(landingLoad(drop, 'rear'), landingLoad(drop, 'front')));
+  assert.ok(all <= landingLoad(drop, 'rear') + landingLoad(drop, 'front') + 1e-6);
+  assert.equal(landingLoad(undefined, 'rear'), null);
+});
+
+test('landing check: grip × load × radius on the output shaft, back through every stage', () => {
+  const box = gearbox(c, defaultCurve), check = landingCheck(c, box, drop, 'rear');
+  const torque = c.mu * landingLoad(drop, 'rear') * c.diameter * 0.0254 / 2;
+  assert.ok(Math.abs(check.torque - torque) < 1e-9);
+  assert.ok(Math.abs(check.ratio - torque / box.torque) < 1e-12);
+  assert.deepEqual(check.stages, backdriven(c, box, torque));
+  assert.equal(check.stages.length, c.stages);
+  // the upstream stage carries the torque divided by the last stage's ratio
+  const last = box.gears.at(-1);
+  assert.ok(Math.abs(check.stages[0].ft * box.gears[0].dg / (check.stages[1].ft * last.dg) - last.p / last.g) < 1e-12);
+  // the default 2 ft drop puts several times the engine's torque on the output shaft
+  assert.ok(check.ratio > 2 && check.ratio < 10, `landing / engine torque: ${check.ratio}`);
+  assert.equal(landingCheck(c, box, undefined, 'rear'), null);
+});
+
+test('playback clock and readout', () => {
+  assert.deepEqual(advance({ t: 1, playing: true, speed: 2 }, 0.5, 10), { t: 2, playing: true, speed: 2 });
+  assert.deepEqual(advance({ t: 9.8, playing: true, speed: 2 }, 0.5, 10), { t: 10, playing: false, speed: 2 });
+  const run = { rows: [{ time: 0, mph: 0, feet: 0 }, { time: 1, mph: 10, feet: 8 }, { time: 2, mph: 14, feet: 30 }] };
+  assert.deepEqual(rowAt(run, 1.5), { time: 1.5, mph: 12, feet: 19 });
+  assert.equal(rowAt(run, -1), run.rows[0]);
+  assert.equal(rowAt(run, 5), run.rows[2]);
+  assert.equal(rowAt({ error: 'x' }, 1), null);
+});
+
+// The dock's store, without starting animation timers.
+const frames = [];
+globalThis.requestAnimationFrame = (f) => { frames.push(f); return frames.length; };
+const { useDriveSims } = await import('../src/state/driveSims.js');
+const S = () => useDriveSims.getState();
+
+test('dock: play runs to the end and stops, play again starts over, and a new run or scenario stops playback', () => {
+  S().setEnd(4);
+  S().togglePlay();
+  assert.equal(S().pb.playing, true);
+  frames.shift()(1000);           // first frame sets the clock's start
+  frames.shift()(1040);           // 40 ms later
+  assert.ok(Math.abs(S().pb.t - 0.04) < 1e-9);
+  S().setSpeed(5);
+  frames.shift()(1080);
+  assert.ok(Math.abs(S().pb.t - 0.24) < 1e-9);
+  S().seek(3.99);
+  assert.equal(S().pb.playing, false);
+  frames.shift()(1120);           // the frame already asked for finds playback paused and stops the loop
+  assert.equal(frames.length, 0);
+  S().togglePlay();
+  frames.shift()(2000); frames.shift()(2050);
+  assert.deepEqual([S().pb.t, S().pb.playing], [4, false]);
+  S().togglePlay();
+  assert.deepEqual([S().pb.t, S().pb.playing], [0, true], 'play at the end starts over');
+  S().setEnd(2);
+  assert.deepEqual([S().pb.t, S().pb.playing], [0, false], 'a new run stops playback');
+  S().seek(99);
+  assert.equal(S().pb.t, 2);
+  S().setScenario('hill');
+  assert.deepEqual([S().scenario, S().pb.t, S().pb.playing], ['hill', 0, false]);
+  S().seek(1); S().toStart();
+  assert.equal(S().pb.t, 0);
+  S().setEnd(0); S().togglePlay();
+  assert.equal(S().pb.playing, false, 'nothing to play without a run');
+});
+
+test('dock: test inputs save and reset', () => {
+  S().setInput('grade', 45);
+  assert.equal(S().inputs.grade, 45);
+  S().resetInputs();
+  assert.deepEqual(S().inputs, DRIVE_SIM_DEF);
+});

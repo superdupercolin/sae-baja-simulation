@@ -1,8 +1,8 @@
 // Camber, toe, motion ratio and roll center through travel, front and rear overlaid. Drag a chart to move both axles.
-import { useMemo } from 'react';
-import { PanelChart } from '../../components/charts/PanelChart.jsx';
+import { useMemo, useState } from 'react';
+import { Chart } from '../../components/charts/Chart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
-import { Legend, Swatch } from '../../components/ui/display.jsx';
+import { Legend } from '../../components/ui/display.jsx';
 import { STEER_FAIL, STEER_OK } from '../../lib/checks.js';
 import { CURVES, NAME } from '../../lib/constants.js';
 import { fmt } from '../../lib/format.js';
@@ -12,9 +12,7 @@ import { useCurrents } from '../../hooks/useSuspension.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { useStore } from '../../state/store.js';
 
-const one = () => 1;
-const height = () => 132;
-const tipX = (x) => `${fmt(x, 2, true)} in wheel travel`;
+const xFmt = (x) => `${fmt(x, 2, true)} in`;
 
 // Bump steer allowance: a STEER_OK-tall band centered on the axle's toe curve. The curve stays inside it exactly when
 // its swing from droop to bump is within the limit.
@@ -33,31 +31,29 @@ function currentValue(key, M, cur, side = 'L') {
   return s[key];
 }
 
-// Current value for a tile header: left / right when the two sides differ (roll, or the front steered).
-function nowText(c, ax, M, cur, mode, rack) {
-  const split = c.key !== 'rch' && (mode === 'roll' || (ax === 'front' && Math.abs(rack) > 1e-6));
-  if (!split) return fmt(currentValue(c.key, M, cur), c.dec, c.sign) + c.sfx;
-  const d = Math.max(1, c.dec - 1);
-  return `${fmt(currentValue(c.key, M, cur, 'L'), d, c.sign)} / ${fmt(currentValue(c.key, M, cur, 'R'), d, c.sign)}${c.sfx}`;
-}
-
 export function TravelCurves() {
   const models = useStore((s) => s.models);
   const scrubTravel = useStore((s) => s.scrubTravel);
-  const mode = useStore((s) => s.scenario === 'corner' ? 'roll' : s.mode);
-  const rack = useStore((s) => s.rack);
   const cur = useCurrents();
   const C = usePalette();
   const baseF = useBaseline('front'), baseR = useBaseline('rear');
+  const [hoverX, setHoverX] = useState(null); // one crosshair across the four charts
 
   // baselines (Compare in Geometry) draw dashed under the current curves
   const series = useMemo(() => {
     const base = { front: baseF, rear: baseR };
     return Object.fromEntries(CURVES.map((c) => [c.key, [
-      ...['rear', 'front'].filter((ax) => base[ax]).map((ax) => ({ name: `${NAME[ax]}: ${base[ax].label}`, color: C[ax], dash: true, pts: seriesOf(base[ax].M, c.key) })),
-      ...['rear', 'front'].map((ax) => ({ name: NAME[ax], color: C[ax], pts: seriesOf(models[ax], c.key) })),
+      ...['front', 'rear'].filter((ax) => base[ax]).map((ax) => ({ name: `${NAME[ax]}: ${base[ax].label}`, color: C[ax], base: true, pts: seriesOf(base[ax].M, c.key) })),
+      ...['front', 'rear'].map((ax) => ({ name: NAME[ax], color: C[ax], pts: seriesOf(models[ax], c.key) })),
     ]]));
   }, [models, C, baseF, baseR]);
+  // the plots only change with the design or the position, not with the crosshair
+  const plots = useMemo(() => CURVES.map((c) => ({
+    ...c,
+    series: series[c.key],
+    marks: ['front', 'rear'].map((ax) => ({ x: cur[ax].L.travel, y: currentValue(c.key, models[ax], cur[ax]), color: C[ax] })).filter((m) => m.y !== null),
+    bands: c.key === 'toe' ? ['front', 'rear'].map((ax) => steerBand(models[ax], C[ax])).filter(Boolean) : undefined,
+  })), [series, models, cur, C]);
   const comparing = baseF || baseR;
   const bases = [baseF, baseR].filter(Boolean);
   const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design' : 'Compared design';
@@ -67,32 +63,25 @@ export function TravelCurves() {
       id="sec-travel"
       label="Front and rear kinematics through travel"
       title="Travel curves"
-      hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The numbers by each title are the current values (left / right wheel in roll or when steered). Drag across a chart to move both suspensions."
+      hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The dots are the current position. Point at a chart to read all four at that wheel travel; drag across one to move both suspensions."
       actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: dashLabel }] : [])]} />}
     >
       <Bento>
-        {CURVES.map((c) => {
-          const marks = ['rear', 'front'].map((ax) => ({ x: cur[ax].L.travel, y: currentValue(c.key, models[ax], cur[ax]), color: C[ax] })).filter((m) => m.y !== null);
-          const now = ['front', 'rear'].map((ax) => nowText(c, ax, models[ax], cur[ax], mode, rack));
-          const bands = c.key === 'toe' ? ['front', 'rear'].map((ax) => steerBand(models[ax], C[ax])).filter(Boolean) : undefined;
-          return (
-            <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} hint={c.key === 'toe' ? TOE_HINT : undefined} actions={<span className="tile__value" aria-label="Current front and rear values"><span><Swatch color="var(--front)" />{now[0]}</span><span><Swatch color="var(--rear)" />{now[1]}</span></span>}>
-              <PanelChart
-                label={`${c.title} versus wheel travel, front and rear`}
-                panels={[{ ...c, title: c.title, series: series[c.key], marks, bands }]}
-                colColors={[C.front, C.rear]}
-                xUnit="in"
-                xZero
-                colsFor={one}
-                ph={height}
-                noTitle
-                fill
-                tipX={tipX}
-                onScrub={scrubTravel}
-              />
-            </Tile>
-          );
-        })}
+        {plots.map((c) => (
+          <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} hint={c.key === 'toe' ? TOE_HINT : undefined}>
+            <Chart
+              label={`${c.title} versus wheel travel, front and rear`}
+              plot={c}
+              xUnit="in"
+              xZero
+              fill
+              xFmt={xFmt}
+              onScrub={scrubTravel}
+              hoverX={hoverX}
+              onHoverX={setHoverX}
+            />
+          </Tile>
+        ))}
       </Bento>
     </Section>
   );

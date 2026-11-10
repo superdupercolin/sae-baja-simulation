@@ -12,7 +12,8 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   apply / discard; a result is the first card (moves, checks before and after). Every typed input (hardpoints grouped by part, shock, spring and damping, wheel alignment, undo/redo,
   saved designs) is in the Design tab of the Settings drawer, which opens beside the page from the motion dock's gear.
   Suspension Settings tabs: Design | Optimize | Vehicle (car, unsprung, tires, traction, road) | Sims (scenario test inputs).
-  Drivetrain has Design | Size gears | Vehicle; Assumptions shows only Vehicle.
+  Drivetrain has Design | Size gears | Vehicle | Sims (run duration, hill grade / length / entry speed, and the
+  suspension drop height for the landing check); Assumptions shows only Vehicle.
 - **Travel curves** – camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid.
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
 - **Link loads** – forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
@@ -41,10 +42,24 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         sprung() (sprung weight and its CG) and tireDamping(), shared with response.js
   response.js           seven-degree-of-freedom response (bump, roll, brake, static); START and brakeLevel(p, t)
   loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
+  drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), operatingPoint / performance (ideal CVT, force
+                        against speed), sizeGears, shaftPoints; full-throttle runs: acceleration(c, curve, { duration,
+                        grade, entry, until, splits, ratio }) is the one run model (launchState: rotating inertia,
+                        load transfer onto the driven tires, grip limit solved with the acceleration) behind the
+                        acceleration event, the hill climb, steepestGrade and reductionSweep; roadLoad; gripTorque and
+                        backdriven (the landing shock through the gears)
 
 src/lib/                pure functions on top of the engines (no React, no DOM except draw/):
   constants.js          shock presets, default designs, vehicle/sim defaults and limits, camera presets, storage keys
   format.js             fmt (true minus, fixed decimals), ticks, clone/clamp, localStorage helpers
+  vehicle.js            readVehicle (the vehicle from its save and the older keys), rollingDiameter, vehicleDriveInputs
+                        (what the drivetrain takes from the vehicle)
+  driveSettings.js      the saved drivetrain design: readDriveSettings, validCurve / readCurve, storage keys
+  driveSims.js          the drivetrain page's simulations: DRIVE_SCENARIOS and their test inputs (defaults, limits,
+                        `baja-drivetrain-sims-v1`), runDriveSims (both runs), driveEvents (100 / 150 ft times and
+                        steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
+                        peak tire load back through the gears), playback clock (advance, rowAt)
+  profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
@@ -54,54 +69,91 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         Readouts (width, sag, travel limit) and the optimizer's before / after table
   sims.js               runSims -> { ax, drop, corner, scenarios } or { error }; scenarioLoad (the one link-load path:
                         the loads at a moment of a scenario); playback range and frames for the 3D view
-  chartLayout.js        small-multiple chart layout (cells, scales, ticks, mark labels) and pointer -> x
+  chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view), sideView (roll axis), loadsDiagram; canvas.js helpers
 
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
                         playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
-src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model), usePalette (CSS variables, follows light/dark),
+src/state/settingsDrawer.js  whether the Settings drawer is open and its tab (UI only)
+src/state/drive.js      the saved drivetrain design (settings, engine curve), shared by the drivetrain page and profiles
+src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (saved; not part of a profile), playback
+src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
+                        the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
+                        tag `profile`) / put back what was there before / delete / file export and import
+src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model, on the car's tires), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
                         useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover; optional zoom/pan:
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
   layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
-  layout/Navbar.jsx     sticky glass app bar: brand, page links, Settings gear (pages without the motion dock only), theme switch (system/light/dark, localStorage `baja-theme`,
+  layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset, the
+                        page's Settings button) and DockPlayback (scrubber, clock, speed)
+  layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (the Profiles menu), Settings gear (pages without a dock only), theme switch (system/light/dark, localStorage `baja-theme`,
                         applied before paint by index.html), optional second row for the current page
   ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
                         Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
-  charts/PanelChart.jsx SVG small multiples with hover tooltip, drag-to-scrub and a playback cursor
+  charts/Chart.jsx      the one line chart (SVG), one plot per tile: series, marks, reference lines, bands, drag-to-scrub, a
+                        playback cursor. Hover (or focus + arrow keys) reads every series as a chip in the strip above the plot
+                        and x as a chip on the axis, never over the data; hoverX / onHoverX link the crosshair across tiles
 
 src/features/           one folder per page section: car (CarView, Readouts, MotionDock),
                         geometry (DesignView; DesignPanel = the Settings Design tab: HardpointTable,
                         DesignSettings (ShockFields, TuningFields, AlignmentFields), DesignsMenu; Optimizer = the
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
-src/features/drivetrain/ DriveWorkspace owns saved gear inputs, applied engine curve, run duration and gear search/preview;
+src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
+src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
+                        simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
                         GearSizing and GearSizingActions hold targets, candidate cards and pinned preview/apply/discard
                         actions. Changes to search inputs invalidate candidates. Preview never writes saved settings.
-                        Drivetrain shows gearbox + per-stage readouts, four performance charts, shaft comparison and
-                        tire/gear sweeps. At 1800+ available pixels, two columns; smaller workspaces stack sections.
+                        Drivetrain shows gearbox (GearDiagram: side view along one line, labels in rows that never
+                        overlap, text a fixed screen size) + per-stage readouts, four performance charts, shaft comparison and
+                        tire/gear sweeps, all on charts/Chart (DriveChart: one plot; DrivePlots: plots stacked on one x
+                        with a linked crosshair; engine torque and power share one scale, never a second y axis). At
+                        1800+ available pixels, two columns whose side-by-side sections are the same height (charts
+                        fill stretched tiles; a gearbox under 1100 px puts the summary beside the drawing and the
+                        tooth loads below); smaller workspaces stack sections. Simulations (DriveSims) is the same
+                        four plots against time (speed, distance, tire force against grip, engine speed) for the
+                        scenario picked in DriveDock (acceleration run or hill climb), with one crosshair and the
+                        dock's playback cursor; it spans both columns as a row of four on wide screens. Event times
+                        and the steepest launch grade are rows of the architecture comparison, the landing check a
+                        warn / pass row of the strength checks, and ReductionSweep (event time against gearbox
+                        reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
 src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
                         components.css; index.css imports them in that order
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
-test/defaults.test.js   default-design numbers below (npm test); editing.test.js: tire grounding, undo/redo, saved
+test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js: drive inputs and reading older saves;
+                        profiles.test.js: profile files, the store against a real API (save / load / put back,
+                        conflicts, server down); server.test.js: the API routes and the SQLite store;
+                        acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
+                        inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
+                        editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
                         designs and files; optimizer.test.js: result preview, apply / discard, stale results
 e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e): layout
                         (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
-                        leaves no undo step). playwright.config.js builds and serves production on port 4173.
+                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), profiles (save on one
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
-                        JSON routes under /api (GET /api/health), unknown /api -> 404 JSON. PORT env, default 3000.
+                        /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
+server/api.js           /api: GET /health, /profiles, JSON 404 and error handler
+server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
+                        the version it changed (409 with the current entry if someone else saved first); names unique
+server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON
+                        text, version per row, migrations by PRAGMA user_version, WAL; server/backup.js: VACUUM INTO
+Dockerfile              two stages on node:24-alpine (build dist/, then prod deps + server + src/lib + src/engine);
+                        runs as node, HOST=0.0.0.0, data on the /data volume, health check on /api/health. docker-compose.yml:
+                        one service published on 127.0.0.1 only, volume baja-data. CI builds the image and checks its health
 ```
 
 MotionDock is a fixed bar at the bottom of the suspension page: one selector for bump / roll / drop / corner, play/pause for
@@ -111,13 +163,18 @@ it on the Optimize tab. The drawer is a floating glass panel: tabs, then
 one `SettingGroup` card per group of settings, each a list of label / control rows (`row` on NumberField / SelectField) with
 derived values as a KeyValues list under them. Drop and corner add a scrubber and speed.
 The scroll wheel zooms the 3D car view when the pointer is over it.
+The drivetrain page has the same dock (features/drivetrain DriveDock on the shared components/layout Dock): acceleration
+/ hill climb, play / pause, back to the start, the Settings gear, and always a scrubber. Playing moves a cursor across
+the four Simulations charts; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
-Suspension page order: travel curves (current values in each tile header, left / right in roll or when steered; the
+Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
 compared design dashed; the bump steer band on toe) → geometry (whole car or 2D, Readouts beside) →
 simulations → link loads. Wide screens (layout.css, workspace container): 1400+ puts simulations beside geometry
 (1800+) or below it as a row of four; 1800+ also moves the travel curves down beside link loads as a 2x2. Each value has
-one home: tire sizes, tire rate, grip and unsprung weights live in the shared Settings drawer and show read-only
-here (stored in `veh` / `sim`); spring progression and damping are per axle on each design (`prog`, `zetaC`,
+one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
+store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
+edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only
+the scenario test inputs; spring progression and damping are per axle on each design (`prog`, `zetaC`,
 `zetaR`), edited in the Shock tile with undo; the scenarios' test inputs (drop, road bump, corner, brake;
 `SCENARIO_INPUTS` in lib/scenarios.js) are in the drawer's Sims tab, so Simulations is just the four charts; sims are played from
 the motion dock only; the steering rack slider sits with the travel sliders under the 3D view.
@@ -125,15 +182,18 @@ the motion dock only; the steering rack slider sits with the travel sliders unde
 Readouts (the tile titled "Design summary") answers "does this design work?" with fixed numbers for the design as drawn: the ride-height checks (a failed
 travel limit says which end and why, `limitFaults`), wheel travel and its bump / droop split, ground clearance at full
 bump, half-track change over the travel, and the roll axis at ride height. Nothing in it follows the travel slider
-(current values are on the travel-curve tiles) and it doesn't echo inputs from Settings.
+(the travel curves show the current position and read values on hover) and it doesn't echo inputs from Settings.
 
 Design editing: every design change goes through `editGeo`, which records an undo step per axle (`hist`). Pass a `tag`
 so a run of small edits (typing one field, one drag, arrow nudges) is one step; drags pass `sims: false` and call
 `flushSims` at the end. Dragging or nudging first calls `beginEdit` (that axle to ride height, wheels straight). The
-wheel center's Z is set by the tire: `setTire` moves the whole design by the change in radius so the contact patch stays
+wheel center's Z is set by the tire. Tire sizes belong to the vehicle (`veh.tires`), not to a design: each axle design
+carries a copy for the engines and drawings, written only by `fitTires` (lib/geometry) whenever a design is put in
+place, so `setTire` (no undo step) moves the whole design by the change in radius so the contact patch stays
 on the ground, and loading a design re-grounds it. An optimizer run doesn't change the design: its result is
 drawn as the ghost (ahead of Compare) until Apply (one `editGeo`, tag `optimizer`) or Discard; any change to that
-axle's design discards it, and a run whose design changed mid-search is dropped. Saved designs (`baja-aarm-designs-v1`) are per axle; Compare draws one
+axle's design discards it, and a run whose design changed mid-search is dropped. Saved designs (`baja-aarm-designs-v1`) are per axle and,
+like design files, have no tire sizes (`designOnly`): loading one puts it on the car's tires; Compare draws one
 (or the default, or the layout before the last optimizer run) as a dashed ghost in the drawing and the travel curves.
 
 Conventions: components read the store with narrow selectors (`useStore((s) => s.x)`) and call actions from
@@ -144,13 +204,13 @@ are never flagged off-step). New styling goes in the global stylesheets, as a co
 
 ## Things that must stay true
 
-- One home per calculation: equations live in `src/engine` and `src/lib` only, each formula once (roll center: lib/geometry `rollCenter`; sag and stroke used: `strokeUsedPct`; ground clearance at full bump: `bumpClearance`; sprung CG: `Sim.sprung`; brake ramp: `brakeLevel`; check thresholds: lib/checks). Components format numbers, they don't derive them. The store builds `models` and `sims` once per change and everything reads those. `test/physics.test.js` checks the equations against independent methods (link lengths, virtual work, contact-patch velocity, equilibrium residuals, moment balances) and that values derived in two places agree; extend it when adding a calculation.
+- One home per calculation: equations live in `src/engine` and `src/lib` only, each formula once (roll center: lib/geometry `rollCenter`; sag and stroke used: `strokeUsedPct`; ground clearance at full bump: `bumpClearance`; sprung CG: `Sim.sprung`; brake ramp: `brakeLevel`; check thresholds: lib/checks; drivetrain road load: `roadLoad`; full-throttle run: `acceleration` / `launchState`; Lewis bending: `lewis`). Components format numbers, they don't derive them. The store builds `models` and `sims` once per change and everything reads those. `test/physics.test.js` checks the equations against independent methods (link lengths, virtual work, contact-patch velocity, equilibrium residuals, moment balances) and that values derived in two places agree; extend it when adding a calculation.
 - Roll center: each arm's front-view line is its plane cut at the contact patch's station (not the pivots' midpoint), so tilted pivot axes are right.
 - Kinematics: lower arm rotated by theta (Rodrigues); upper ball joint by circle–sphere intersection; tie rod end by a circle about the kingpin axis. Camber = −asin(a_z), toe = atan2(a_x, a_y) from the spin axis. Motion ratio = −d(shock)/d(wheel).
 - Sign conventions shown to users: camber negative = top in; toe positive = toe-in; loads + = tension, − = compression; wheel travel + = bump.
 - Known check: default front static shock force is 228.7 lb, matching a virtual-work check of 228.6 lb. Keep a test for this.
-- Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈11.8 in, RC 5.2 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 3.0° roll.
-- State (geometry, vehicle, sim settings, optimizer settings, saved designs) persists in localStorage keys `baja-aarm-*` (same keys as the old single-file version).
+- Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈11.8 in, RC 5.2 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 3.0° roll; drivetrain: 100 ft in ≈4.75 s, 150 ft in ≈6.1 s, steepest launch grade ≈48% (engine-limited), 2 ft landing ≈4.2× the engine's output torque.
+- State (geometry, vehicle, sim settings, optimizer settings, saved designs) persists in localStorage keys `baja-aarm-*` (same keys as the old single-file version); drivetrain `baja-drivetrain-*`. Profiles are the one thing kept on the server (SQLite, server/db.js).
 
 ## Design system
 

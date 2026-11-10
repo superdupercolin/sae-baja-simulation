@@ -1,6 +1,6 @@
 // Pure geometry helpers and the per-axle kinematic model built on the Kin engine.
 import K from '../engine/kin.js';
-import { D2R, R2D } from './constants.js';
+import { D2R, R2D, TIRE_KEYS } from './constants.js';
 import { fmt } from './format.js';
 
 export const mir = (p) => [p[0], -p[1], p[2]];
@@ -322,6 +322,17 @@ export function groundDesign(g, tol = 0.02) {
   if (!Number.isFinite(gap) || Math.abs(gap) <= tol) return 0;
   shiftZ(g, -gap);
   return -gap;
+}
+
+// Gives a design the vehicle's tire sizes (veh.tires[ax]). A new diameter moves the whole design by the change in
+// radius, so the contact patch stays on the ground and the wheel's travel is unchanged; a design that had no tire
+// (a saved design or file, which leave tires to the vehicle) is grounded instead. Mutates g.
+export function fitTires(g, tires) {
+  const had = Number.isFinite(g.tireDia);
+  if (had) shiftZ(g, (tires.tireDia - g.tireDia) / 2);
+  TIRE_KEYS.forEach((k) => { g[k] = tires[k]; });
+  if (!had) groundDesign(g);
+  return g;
 }
 
 // Front-view facts about one A-arm at ride height: length from the pivot axis to the ball joint, and the

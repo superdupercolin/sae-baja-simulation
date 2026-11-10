@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults, defaultCurve, torqueAt, gearbox, performance, operatingPoint } from '../src/engine/drivetrain.js';
+import { defaults as design, defaultCurve, torqueAt, gearbox, performance, operatingPoint } from '../src/engine/drivetrain.js';
+import { VEH_DEF } from '../src/lib/constants.js';
+import { vehicleDriveInputs } from '../src/lib/vehicle.js';
+// a model input: the drivetrain design on the default car
+const defaults = { ...design, ...vehicleDriveInputs(VEH_DEF) };
 test('torque interpolates without extrapolation',()=>{
  assert.equal(torqueAt([[2000,20],[3000,10]],2500),15);
  assert.equal(torqueAt(defaultCurve,1000),null);

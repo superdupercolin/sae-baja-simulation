@@ -23,9 +23,9 @@ const geo = clone(DEFAULTS);
 const models = { front: buildModel(geo.front), rear: buildModel(geo.rear) };
 const sims = runSims(geo, models, VEH_DEF, SIM_DEF);
 const AX = ['front', 'rear'];
-const wuOf = (ax) => (ax === 'front' ? SIM_DEF.wuF : SIM_DEF.wuR);
+const wuOf = (ax) => (ax === 'front' ? VEH_DEF.wuF : VEH_DEF.wuR);
 const vv = { W: VEH_DEF.weight, fpct: VEH_DEF.fpct, wb: VEH_DEF.wb, cgh: VEH_DEF.cgh };
-const Wu = { front: SIM_DEF.wuF, rear: SIM_DEF.wuR };
+const Wu = { front: VEH_DEF.wuF, rear: VEH_DEF.wuR };
 
 // A front design with both pivot axes tilted, as the optimizer's tilt variables make: upper axis `side`° in side
 // view, lower axis `top`° in top view.
@@ -112,7 +112,7 @@ test('link loads: static shock force equals the virtual-work value', () => {
 });
 
 test('drop model: a car set down with no drop stays level at ride height', () => {
-  const d = Sim.drop(vv, sims.ax, { H: 0, pitch0: 0, kt: SIM_DEF.kt, Wu, T: 6 }), n = d.rec.t.length - 1;
+  const d = Sim.drop(vv, sims.ax, { H: 0, pitch0: 0, kt: VEH_DEF.kt, Wu, T: 6 }), n = d.rec.t.length - 1;
   near(d.rec.th[n], 0, 0.002, 'pitch at rest (deg)');
   near(d.rec.sf[n], 0, 0.002, 'front travel at rest (in)');
   near(d.rec.sr[n], 0, 0.002, 'rear travel at rest (in)');
@@ -140,7 +140,7 @@ test('braking: the response settles on the load transfer W · h · a / wheelbase
 });
 
 test('response: the answers do not move with a four times smaller time step', () => {
-  const p = { ...SIM_DEF, Wu, track: { front: 2 * models.front.sw0.s0.cp[1], rear: 2 * models.rear.sw0.s0.cp[1] } };
+  const p = { ...SIM_DEF, kt: VEH_DEF.kt, Wu, track: { front: 2 * models.front.sw0.s0.cp[1], rear: 2 * models.rear.sw0.s0.cp[1] } };
   const peak = (rows) => Math.max(...rows.map((s) => Math.max(...s.tire)));
   for (const kind of ['heave', 'roll', 'brake']) near(peak(response(kind, vv, sims.ax, p, 0.0005)) / peak(response(kind, vv, sims.ax, p, 0.000125)), 1, 0.002, `${kind} peak tire load`);
 });

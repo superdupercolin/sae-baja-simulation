@@ -24,7 +24,8 @@ export default defineConfig({
     { name: 'phone', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
   webServer: {
-    command: `npm run build && NODE_ENV=production PORT=${PORT} node server.js`,
+    // a fresh profiles database each run (specs run in parallel against it, so they use their own names)
+    command: `rm -rf .e2e-data && npm run build && DATA_DIR=.e2e-data NODE_ENV=production PORT=${PORT} node server.js`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

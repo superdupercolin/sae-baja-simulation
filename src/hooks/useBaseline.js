@@ -1,9 +1,10 @@
 // The design each axle is drawn against as a dashed ghost. A previewed optimizer result comes first; otherwise the
 // Compare menu's choice: a saved design, the built-in default or the layout before the last optimizer run.
-// Returns { g, M, label, candidate } or null; `candidate` is true for an optimizer result.
+// Returns { g, M, label, candidate } or null; `candidate` is true for an optimizer result. A compared design is drawn
+// on the car's current tires (saved designs have none of their own).
 import { useMemo } from 'react';
 import { DEFAULTS } from '../lib/constants.js';
-import { buildModel, groundDesign } from '../lib/geometry.js';
+import { buildModel, fitTires, groundDesign } from '../lib/geometry.js';
 import { useStore } from '../state/store.js';
 
 export function baselineSource(s, ax) {
@@ -17,11 +18,11 @@ export function baselineSource(s, ax) {
   return d ? { g: d.g, label: d.name } : null;
 }
 
-const build = (src) => {
+const build = (src, tires) => {
   if (!src) return null;
   if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate };
   try {
-    const g = JSON.parse(JSON.stringify(src.g));
+    const g = fitTires(JSON.parse(JSON.stringify(src.g)), tires);
     groundDesign(g);
     return { g, M: buildModel(g, 0), label: src.label, candidate: false };
   } catch { return null; }
@@ -32,8 +33,9 @@ export function useBaseline(ax) {
   const library = useStore((s) => s.library);
   const optBase = useStore((s) => s.optBase[ax]);
   const candidate = useStore((s) => s.opt[ax].candidate);
+  const tires = useStore((s) => s.veh.tires[ax]);
   return useMemo(
-    () => build(baselineSource({ compare: { [ax]: compare }, library, optBase: { [ax]: optBase }, candidate: { [ax]: candidate } }, ax)),
-    [ax, compare, library, optBase, candidate],
+    () => build(baselineSource({ compare: { [ax]: compare }, library, optBase: { [ax]: optBase }, candidate: { [ax]: candidate } }, ax), tires),
+    [ax, compare, library, optBase, candidate, tires],
   );
 }

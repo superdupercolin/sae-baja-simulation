@@ -125,8 +125,6 @@
 .tile__title-lg { font: 600 21px/1.15 var(--display); letter-spacing: .005em; }
 .tile__unit { font-size: 12.5px; color: var(--muted); }
 .tile__actions { display: flex; align-items: center; gap: 8px; }
-.tile__value { display: inline-flex; gap: 10px; font: 600 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tile__value span { display: inline-flex; align-items: center; }
 .tile__foot { padding: 10px var(--tile-pad) var(--tile-pad); }
 
 /* A column of tiles that occupies one grid cell. */
@@ -193,9 +191,6 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ---- feature layout ---- */
-/* travel curves: current values on their own line so all four charts line up */
-.curve-tile .tile__head { flex-direction: column; align-items: flex-start; gap: 2px; }
-.curve-tile .tile__actions { min-height: 18px; }
 .car-view .travel-sliders { display: grid; gap: 4px 24px; }
 @container (min-width: 800px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
 .geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
