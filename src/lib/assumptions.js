@@ -1,6 +1,6 @@
 // The model's assumptions and sources, one home for the Assumptions page (features/notes) and for agents
 // (lib/evaluate describeModel, the MCP describe_model tool). Plain text; a source is [label](url).
-// Suspension and the whole car here; the drivetrain's are still in features/notes/DrivetrainNotes.jsx.
+// ASSUMPTIONS: the whole car and suspension; DRIVETRAIN_ASSUMPTIONS: the drivetrain.
 // [{ title, span (the page's tile width), items: [text] }]
 export const ASSUMPTIONS = [
   {
@@ -62,6 +62,30 @@ export const ASSUMPTIONS = [
     span: 12,
     items: [
       "The upright and wheel are one rigid body. The arm without the shock is two two-force legs; with the tie rod (or toe link) and the three ball-joint force components of the shock-carrying arm, that is six unknowns, solved from six equilibrium equations as a 6×6 matrix (A·f = −F). The shock-carrying arm is then solved on its own: the moment about its pivot axis gives the shock force, and the rest gives the two pivot loads, with the load along the pivot axis split evenly. Loads are quasi-static: the unsprung weight hangs at the wheel center, unsprung inertia is ignored, and brakes are taken as outboard so the braking force acts at the contact patch. Signs: + is tension and − is compression for the shock, arm legs and tie rod; ball-joint and pivot loads are sizes. Fx, Fy and Fz are the force each part puts on the frame at chassis mounts, or on the upright at ball joints, for the left corner with x forward, y outboard and z up (flip Fy for the right corner). The force diagram follows the selected scenario and playback time, using the simulated tire load and wheel position. Cornering side force is tire load × lateral g; braking force is tire load × current braking g. The design checks retain their separate peak-load cases.",
+    ],
+  },
+];
+
+// The drivetrain's assumptions and sources (the Assumptions page's Drivetrain research and sources section).
+export const DRIVETRAIN_ASSUMPTIONS = [
+  {
+    title: "What is established and what needs measurement",
+    items: [
+      "The historical Briggs Model 19 / 19L232-0054-G1 is documented in the [2017 SAE rules](https://www.bajasae.net/content/2017_BAJA_Rules_11_21_16.pdf). This reference is not a claim of current eligibility; confirm your event’s engine rules before choosing hardware.",
+      "[University of Cincinnati’s 2013 drivetrain report, Appendix H](https://drc.libraries.uc.edu/server/api/core/bitstreams/1dbcd3ec-f0ca-4974-8fed-f0fd2489c280/content) reproduces historical Briggs power and torque plots. It is a historical reference, not a validated curve for your particular Model 19 engine. The starter curve above has not been digitized from that plot.",
+      "[Gaged Engineering still lists the GX9](https://www.gagedengineering.com/gx9-specifications/), including 15–18 lb assembled weight and pulley dimensions. Its public specifications do not provide a complete ratio or efficiency map, so those remain editable assumptions. This confirms a current product listing, not competition prevalence or stock availability.",
+      "[KHK spur gear technical information](https://khkgears.net/pdf/spur-tech.pdf) provides manufacturer guidance for geometry and strength selection. The Lewis screen here does not implement the full KHK/JGMA calculation.",
+    ],
+  },
+  {
+    title: "Drivetrain simulations: what the model does and leaves out",
+    items: [
+      "Acceleration and hill climb are one model: a full-throttle run on a constant grade, stepped at 0.02 s (midpoint method). The CVT is ideal: below engagement speed the clutch slips and passes the engine's torque at the engagement RPM; then the lowest ratio holds until the engine reaches the target shift RPM, the CVT holds that RPM while it shifts, and the highest ratio holds after that.",
+      "The shaft layout draws that ratio as the belt on the CVT's two pulleys, at the dock's playback time. It is schematic: the two belt radii are those of an open belt of constant length between two shafts (secondary radius ÷ primary radius = the ratio), with proportions picked to look like a typical CVT, not taken from yours. Real sheave diameters, center distance and belt length are not inputs.",
+      "Rotating inertia is counted as extra mass: each wheel and tire as inertia ÷ rolling radius² (all four, on the driven tires' radius), and the engine with its primary clutch as inertia × (overall ratio)² × driveline efficiency ÷ radius², but only while engine speed rises with the car (clutch locked in the lowest ratio, or shifted out to the highest). While the CVT holds engine speed the engine's energy doesn't change, so it costs nothing. The two inertia values in Settings are estimates, not measurements.",
+      "Load transfer: accelerating and climbing move (mass × acceleration + weight along the slope) × CG height ÷ wheelbase from the front tires to the rear. The driven tires' force is capped at friction × the load on them, and since that load depends on the acceleration, the two are solved together. If every bit of weight ends up on the driven axle the other axle is lifting, and the load stops there.",
+      "Not modeled: wheelspin itself (when grip is the limit the car accelerates at the grip limit, and the engine speed shown follows road speed), tire slip curves, engine spool-up, belt slip and heat, suspension squat, aerodynamic lift or downforce, and rolling back on a hill (a car that can't pull away is reported as stopped). The steepest launch grade is the slope where full throttle from rest gives exactly zero acceleration; a car carrying speed can get over a short steeper section.",
+      "Landing check: if the car lands with the driven wheels turning at a different speed from the ground, the tires slip and drive the gearbox backwards. The torque on the output shaft is taken as friction × the peak load on the driven tires in the suspension's drop simulation × rolling radius, passed up through every stage with no losses and screened with the same Lewis bending formula, without the load factor (the shock is the load). This is an upper bound: it needs a speed mismatch at the moment of peak load, it ignores the share of the torque that only spins the wheels up or down, and a slipping belt would limit what reaches the gears. It shows as a warning, not a failure, because the allowable stress entered is usually a fatigue value and a rare shock is more fairly judged against yield.",
     ],
   },
 ];

@@ -10,7 +10,7 @@
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, buildCar, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
 import { SCENARIOS } from './scenarios.js';
-import { ASSUMPTIONS, textParts } from './assumptions.js';
+import { ASSUMPTIONS, DRIVETRAIN_ASSUMPTIONS, textParts } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
@@ -442,7 +442,7 @@ export const GUIDANCE = [
 ];
 
 // The assumptions as plain text, a source as "label (url)".
-export const assumptionsText = () => ASSUMPTIONS.map((g) => ({
+export const assumptionsText = () => [...ASSUMPTIONS, ...DRIVETRAIN_ASSUMPTIONS].map((g) => ({
   title: g.title,
   items: g.items.map((t) => textParts(t).map((p) => (typeof p === 'string' ? p : `${p.label} (${p.href})`)).join('')),
 }));
@@ -463,6 +463,6 @@ export function describeModel() {
     optimizer: describeOptimizer(),
     objectives: 'An objective scores a whole car: { terms: [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal, tol, priority (low | medium | high), hard }], checks?: "pass" }. Each term costs priority (1, 4, 16) × (miss ÷ tol)², with the optimizer\'s meaning of each kind; lower totals are better. A hard term, and with checks "pass" any failed design check, is reported as a broken limit. The team\'s saved objectives: list_objectives (GET /api/objectives).',
     assumptions: assumptionsText(),
-    assumptionsNote: 'Suspension, whole-car, optimizer, simulation and link-load assumptions. The drivetrain\'s full notes are on the app\'s Assumptions page, not here yet. In short: an ideal CVT (slip below engagement, then lowest ratio, then holds the shift speed while it shifts); full-throttle runs with the engine and wheel rotating inertia, load transfer onto the driven tires and a grip limit solved together; no wheelspin, belt slip, engine spool-up or suspension squat; gear strength by Lewis bending (see guidance for the landing shock).',
+    assumptionsNote: 'Every assumption and source on the app\'s Assumptions page: the whole car, geometry, shocks, the optimizer, travel curves, simulations, link loads, and the drivetrain (engine and CVT sources, the full-throttle run, the landing check).',
   };
 }

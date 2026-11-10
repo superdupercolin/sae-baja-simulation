@@ -1,10 +1,17 @@
+// The drivetrain's research and sources on the Assumptions page; the text is lib/assumptions DRIVETRAIN_ASSUMPTIONS,
+// which describe_model also hands to agents.
 import { Section, Tile } from '../../components/layout/Bento.jsx';
-export function DrivetrainNotes(){return ( <Section title="Drivetrain research and sources"><Tile title="What is established and what needs measurement"><p>The historical Briggs Model 19 / 19L232-0054-G1 is documented in the <a href="https://www.bajasae.net/content/2017_BAJA_Rules_11_21_16.pdf">2017 SAE rules</a>. This reference is not a claim of current eligibility; confirm your event’s engine rules before choosing hardware.</p><p><a href="https://drc.libraries.uc.edu/server/api/core/bitstreams/1dbcd3ec-f0ca-4974-8fed-f0fd2489c280/content">University of Cincinnati’s 2013 drivetrain report, Appendix H</a> reproduces historical Briggs power and torque plots. It is a historical reference, not a validated curve for your particular Model 19 engine. The starter curve above has not been digitized from that plot.</p><p><a href="https://www.gagedengineering.com/gx9-specifications/">Gaged Engineering still lists the GX9</a>, including 15–18 lb assembled weight and pulley dimensions. Its public specifications do not provide a complete ratio or efficiency map, so those remain editable assumptions. This confirms a current product listing, not competition prevalence or stock availability.</p><p><a href="https://khkgears.net/pdf/spur-tech.pdf">KHK spur gear technical information</a> provides manufacturer guidance for geometry and strength selection. The Lewis screen here does not implement the full KHK/JGMA calculation.</p></Tile>
-<Tile title="Drivetrain simulations: what the model does and leaves out">
-<p>Acceleration and hill climb are one model: a full-throttle run on a constant grade, stepped at 0.02 s (midpoint method). The CVT is ideal: below engagement speed the clutch slips and passes the engine's torque at the engagement RPM; then the lowest ratio holds until the engine reaches the target shift RPM, the CVT holds that RPM while it shifts, and the highest ratio holds after that.</p>
-<p>The shaft layout draws that ratio as the belt on the CVT's two pulleys, at the dock's playback time. It is schematic: the two belt radii are those of an open belt of constant length between two shafts (secondary radius ÷ primary radius = the ratio), with proportions picked to look like a typical CVT, not taken from yours. Real sheave diameters, center distance and belt length are not inputs.</p>
-<p>Rotating inertia is counted as extra mass: each wheel and tire as inertia ÷ rolling radius² (all four, on the driven tires' radius), and the engine with its primary clutch as inertia × (overall ratio)² × driveline efficiency ÷ radius², but only while engine speed rises with the car (clutch locked in the lowest ratio, or shifted out to the highest). While the CVT holds engine speed the engine's energy doesn't change, so it costs nothing. The two inertia values in Settings are estimates, not measurements.</p>
-<p>Load transfer: accelerating and climbing move (mass × acceleration + weight along the slope) × CG height ÷ wheelbase from the front tires to the rear. The driven tires' force is capped at friction × the load on them, and since that load depends on the acceleration, the two are solved together. If every bit of weight ends up on the driven axle the other axle is lifting, and the load stops there.</p>
-<p>Not modeled: wheelspin itself (when grip is the limit the car accelerates at the grip limit, and the engine speed shown follows road speed), tire slip curves, engine spool-up, belt slip and heat, suspension squat, aerodynamic lift or downforce, and rolling back on a hill (a car that can't pull away is reported as stopped). The steepest launch grade is the slope where full throttle from rest gives exactly zero acceleration; a car carrying speed can get over a short steeper section.</p>
-<p>Landing check: if the car lands with the driven wheels turning at a different speed from the ground, the tires slip and drive the gearbox backwards. The torque on the output shaft is taken as friction × the peak load on the driven tires in the suspension's drop simulation × rolling radius, passed up through every stage with no losses and screened with the same Lewis bending formula, without the load factor (the shock is the load). This is an upper bound: it needs a speed mismatch at the moment of peak load, it ignores the share of the torque that only spins the wheels up or down, and a slipping belt would limit what reaches the gears. It shows as a warning, not a failure, because the allowable stress entered is usually a fatigue value and a rare shock is more fairly judged against yield.</p>
-</Tile></Section>);}
+import { DRIVETRAIN_ASSUMPTIONS } from '../../lib/assumptions.js';
+import { AssumptionText } from './AssumptionText.jsx';
+
+export function DrivetrainNotes() {
+  return (
+    <Section title="Drivetrain research and sources">
+      {DRIVETRAIN_ASSUMPTIONS.map((g) => (
+        <Tile key={g.title} title={g.title}>
+          {g.items.map((t, i) => <p key={i}><AssumptionText text={t} /></p>)}
+        </Tile>
+      ))}
+    </Section>
+  );
+}

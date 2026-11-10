@@ -246,6 +246,7 @@ test('the model description: every metric says what it is and where it is calcul
   assert.ok(d.guidance.length >= 8);
   assert.ok(d.optimizer.cost.includes('priority') && d.optimizer.targets.rear.find((t) => t.id === 'clearance').default.goal === 1.75);
   const all = d.assumptions.flatMap((g) => g.items);
+  assert.ok(all.some((t) => /Landing check: if the car lands/.test(t)), 'the drivetrain notes too');
   assert.ok(all.some((t) => /pitch-plane half-car/.test(t)), 'the drop model is described');
   assert.ok(all.every((t) => !/[<>]|\]\(/.test(t)), 'plain text, sources as label (url)');
   assert.ok(d.parameters.some((p) => p.path === 'designs.rear.pts.shkU'));

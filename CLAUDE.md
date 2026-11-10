@@ -63,8 +63,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         peak tire load back through the gears), playback clock (advance, rowAt), the shaft layout's
                         CVT belt (beltRadii: one belt length at every ratio, schematic proportions; sheaveRadii)
   assumptions.js        the model's assumptions and sources as plain text ([label](url) for a source): the Assumptions
-                        page (features/notes Notes) renders it and describe_model hands it to agents. The drivetrain's
-                        are still in features/notes/DrivetrainNotes.jsx
+                        page (features/notes Notes and DrivetrainNotes, AssumptionText for the links) renders it and
+                        describe_model hands it to agents: ASSUMPTIONS (car, suspension) and DRIVETRAIN_ASSUMPTIONS
   profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
