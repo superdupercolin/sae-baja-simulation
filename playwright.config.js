@@ -26,8 +26,10 @@ export default defineConfig({
     { name: 'screen', testMatch: /screen\.spec\.js/, dependencies: ['desktop', 'wide', 'phone'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
-    // a fresh profiles database each run (specs run in parallel against it, so they use their own names)
-    command: `rm -rf .e2e-data && npm run build && DATA_DIR=.e2e-data NODE_ENV=production PORT=${PORT} node server.js`,
+    // a fresh profiles database each run (specs run in parallel against it, so they use their own names). Only node
+    // and &&, so it runs in sh, cmd.exe and PowerShell alike: no rm, no VAR=value prefixes (env carries those).
+    command: `node -e "require('fs').rmSync('.e2e-data', { recursive: true, force: true })" && npm run build && node server.js --production`,
+    env: { DATA_DIR: '.e2e-data', PORT: String(PORT) },
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
