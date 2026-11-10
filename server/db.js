@@ -17,6 +17,13 @@ const MIGRATIONS = [
   // who saved it ('' a person, 'agent' a proposal from the design study tools) and why
   `ALTER TABLE profiles ADD COLUMN note TEXT NOT NULL DEFAULT '';
    ALTER TABLE profiles ADD COLUMN author TEXT NOT NULL DEFAULT ''`,
+  // the team's objectives: what a car should do, scored by lib/evaluate scoreMetrics
+  `CREATE TABLE objectives (
+     name TEXT PRIMARY KEY COLLATE NOCASE,
+     objective TEXT NOT NULL CHECK (json_valid(objective)),
+     note TEXT NOT NULL DEFAULT '',
+     updated_at INTEGER NOT NULL
+   ) STRICT`,
 ];
 
 const entry = (row) => row && { id: row.id, name: row.name, at: row.updated_at, version: row.version, note: row.note, author: row.author, profile: JSON.parse(row.profile) };
@@ -37,7 +44,12 @@ export function openProfiles(file) {
     insert: db.prepare('INSERT INTO profiles (id, name, profile, version, created_at, updated_at, note, author) VALUES (?, ?, ?, 1, ?, ?, ?, ?)'),
     update: db.prepare('UPDATE profiles SET name = ?, profile = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?'),
     remove: db.prepare('DELETE FROM profiles WHERE id = ?'),
+    objectives: db.prepare('SELECT * FROM objectives ORDER BY name'),
+    objective: db.prepare('SELECT * FROM objectives WHERE name = ?'),
+    putObjective: db.prepare('INSERT INTO objectives (name, objective, note, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET objective = excluded.objective, note = excluded.note, updated_at = excluded.updated_at'),
+    removeObjective: db.prepare('DELETE FROM objectives WHERE name = ?'),
   };
+  const objective = (r) => r && { name: r.name, objective: JSON.parse(r.objective), note: r.note, at: r.updated_at };
   return {
     list: () => q.list.all().map(entry),
     get: (id) => entry(q.get.get(id)),
@@ -57,6 +69,11 @@ export function openProfiles(file) {
       return r.changes ? now : { conflict: now };
     },
     remove: (id) => q.remove.run(id).changes > 0,
+    // objectives, by name (case-insensitive): { name, objective, note, at }
+    objectives: () => q.objectives.all().map(objective),
+    objective: (name) => objective(q.objective.get(name)),
+    putObjective: (name, value, note = '') => { q.putObjective.run(name, JSON.stringify(value), note, Date.now()); return objective(q.objective.get(name)); },
+    removeObjective: (name) => q.removeObjective.run(name).changes > 0,
     close: () => db.close(),
   };
 }

@@ -55,6 +55,19 @@ export function initOpt(ax, saved) {
   };
 }
 
+// The saved form of both axles' settings (`baja-aarm-opt-v1`, initOpt reads it back): what the store keeps and
+// what the page shares with the server so agents can run the user's own targets.
+export function optSaved(opt) {
+  return Object.fromEntries(['front', 'rear'].map((a) => {
+    const p = opt[a];
+    return [a, {
+      t: Object.fromEntries(p.targets.map((t) => [t.id, { on: t.on, kind: t.kind, goal: t.goal, tol: t.tol, pri: t.pri, hard: t.hard }])),
+      von: Object.fromEntries(p.vars.map((v) => [v.id, v.on])), range: Object.fromEntries(p.vars.map((v) => [v.id, v.range])),
+      pairs: p.pairs,
+    }];
+  }));
+}
+
 // The run a settings object asks for: { vars, targets } (targets switched on that the variables can change), or
 // { error } when there is nothing to do.
 export function runPlan(o) {
@@ -98,13 +111,14 @@ export function optimizeDesign(base, o, ctx, { maxEvals } = {}) {
   return { ...out, evals: st.evals, targets: plan.targets, vars: plan.vars, before: OPT.metrics(base, ctx) };
 }
 
-// Settings for a run from a request: the Optimize tab's defaults (initOpt with no save), then a preset or an explicit
-// list of variables, arm pairing, and target changes. Throws, naming the problem, on an unknown id or value.
+// Settings for a run from a request: a saved settings object (the user's Optimize tab, optSaved's form) or the
+// defaults, then a preset or an explicit list of variables, arm pairing, and target changes. Throws, naming the
+// problem, on an unknown id or value.
 //   preset: an OPT.PRESETS id. variables: [{ id, range? }] (exactly these move; a range is ± the default's unit).
 //   pairs: { upper?, lower? } (an arm's two pivots move together; off lets its pivot axis tilt).
 //   targets: [{ id, on?, kind?, goal?, tol?, priority? (low | medium | high), hard? }], merged onto the defaults.
-export function optSettings(ax, { preset, variables, pairs, targets } = {}) {
-  const o = initOpt(ax, null);
+export function optSettings(ax, { preset, variables, pairs, targets } = {}, saved = null) {
+  const o = initOpt(ax, saved);
   if (preset !== undefined) {
     const p = OPT.PRESETS.find((x) => x.id === preset);
     if (!p) throw new Error(`unknown preset "${preset}" (known: ${OPT.PRESETS.map((x) => x.id).join(', ')}).`);
@@ -146,6 +160,8 @@ export function describeOptimizer() {
     default: { on: t.on, kind: t.kind, goal: t.goal, tol: t.tol, priority: t.pri, hard: t.hard }, ...(t.needs ? { needs: t.needs } : {}) }));
   return {
     cost: 'Each target scores priority × (miss ÷ tolerance)², priority 1 (low), 4 (medium) or 16 (high); "min" and "max" targets score only past their limit, "minimize" against 0, "goal" against the goal. A hard limit adds a penalty that grows with the overshoot and is raised tenfold while the best layout still breaks one. A tiny cost per move keeps points that don\'t help where they are. Stage 1 is Nelder-Mead with random restarts over the variables; stage 2 places the inner tie rod (front) or toe link (rear) end for bump steer when the toe target is on.',
+    met: 'A target is met when goal: within ± tol of the goal; min: at or above the goal; max: at or below it; minimize: at or below tol (each with 2% of tol slack, as results are rounded to 0.01 in).',
+    followers: 'Points that follow a run without being variables: the shock\'s lower eye rides along its arm, the upper eye\'s height is refit to hold sag, and with the toe target on the inner tie rod / toe link end is placed for bump steer.',
     needs: { bj: 'needs a ball joint variable (preset "bj")', sv: 'needs a pivot-axis tilt variable (pairs off)', track: 'needs the track variable' },
     presets: OPT.PRESETS.map((p) => ({ id: p.id, label: p.label, variables: p.on, pairsTogether: p.pair })),
     variables: OPT.VARS.map((v) => ({ id: v.id, part: v.part, label: v.label, unit: v.unit, defaultRange: v.range, ...(v.tilt ? { tilt: true } : {}) })),

@@ -303,6 +303,8 @@
 .compare-table td.is-best { color: var(--gold-d); font-weight: 650; }
 .compare__delta { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .compare__pending { color: var(--muted); }
+/* a list of broken limits wraps inside its column */
+.table.compare-table td.compare__broken { white-space: normal; font-size: 12px; line-height: 1.35; }
 .compare__tests, .compare__empty { margin: 0; padding: 12px var(--tile-pad) 14px; }
 /* narrow screens scroll the cars sideways; the row labels stay put */
 @media (max-width: 760px) {

@@ -5,7 +5,7 @@
 import { EventEmitter } from 'node:events';
 import { readProfile } from '../src/lib/profiles.js';
 
-// live: { store (the profiles store, sending 'profiles' after each change), events, current() / setCurrent(profile) }.
+// live: { store (the profiles store, sending 'profiles' after each change), events, current() / setCurrent(profile, opt) }.
 // Takes a store from server/db.js openProfiles, or something already live.
 export function asLive(x) {
   if (x && x.events) return x;
@@ -13,11 +13,17 @@ export function asLive(x) {
   events.setMaxListeners(0); // one per open page
   const changed = (f) => (...a) => { const r = f(...a); events.emit('profiles'); return r; };
   const store = { ...x, create: changed(x.create), update: changed(x.update), remove: changed(x.remove) };
+  const objChanged = (f) => (...a) => { const r = f(...a); events.emit('objectives'); return r; };
+  if (x.putObjective) Object.assign(store, { putObjective: objChanged(x.putObjective), removeObjective: objChanged(x.removeObjective) });
   let current = null; // { profile, at }
   return {
     store, events,
     current: () => current,
-    // throws if it isn't a profile
-    setCurrent: (profile) => { current = { profile: readProfile(profile), at: Date.now() }; events.emit('current'); return current; },
+    // throws if it isn't a profile. opt: the page's Optimize tab settings (lib/optimizer optSaved's form), or null
+    setCurrent: (profile, opt = null) => {
+      current = { profile: readProfile(profile), opt: opt && typeof opt === 'object' ? opt : null, at: Date.now() };
+      events.emit('current');
+      return current;
+    },
   };
 }

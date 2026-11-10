@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { profileMetrics } from '../lib/compare.js';
 import { loadJSON, saveJSON } from '../lib/format.js';
 
-const KEY = 'baja-compare-v1';
+const KEY = 'baja-compare-v1', OBJ_KEY = 'baja-compare-objective';
 export const MAX_COLUMNS = 6;
 const readPicked = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, MAX_COLUMNS) : ['current']);
 
@@ -29,6 +29,9 @@ export const useCompare = create((set, get) => {
 
     setPicked: (picked) => { const p = readPicked(picked); set({ picked: p }); saveJSON(KEY, p); },
     setBaseline: (baseline) => set({ baseline }),
+    // the team objective the cars are scored against (its name), or null
+    objective: (() => { const v = loadJSON(OBJ_KEY, null); return typeof v === 'string' ? v : null; })(),
+    setObjective: (name) => { set({ objective: name || null }); saveJSON(OBJ_KEY, name || null); },
     // The columns now on the page: [{ sig, profile, sim }]. Results for others are dropped; missing ones are queued.
     request: (jobs) => {
       const wanted = new Set(jobs.map((j) => j.sig)), { results } = get();

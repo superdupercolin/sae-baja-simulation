@@ -10,7 +10,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { z } from 'zod';
-import { GUIDANCE } from '../src/lib/evaluate.js';
+import { GUIDANCE, readObjective } from '../src/lib/evaluate.js';
 import { uniqueProfileName } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 import { studyHandlers } from './study.js';
@@ -20,8 +20,10 @@ export const INSTRUCTIONS = `Baja SAE car design tools: front and rear double A-
 
 How to work:
 - Start with describe_model: it lists every setting you can change (path, unit, limits), the test inputs, and every metric with what it means, which way is better, and where it is calculated. Use its ids and units; don't invent metrics.
-- A car is "current" (the car on the user's screen), "default" (the app's starting car), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by } or { op: "fitTieRod", axle }.
+- A car is "current" (the car on the user's screen), "default" (the app's starting car), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by }, { op: "variable", axle, id, by } (an optimizer variable, e.g. lz = both lower pivots, track) or { op: "fitTieRod", axle }.
+- Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
+- For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
@@ -44,19 +46,31 @@ const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
   by: z.number().optional().describe('Added to the current number instead of value'),
-  op: z.enum(['fitTieRod']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far'),
+  op: z.enum(['fitTieRod', 'variable']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far; variable moves one of the optimizer\'s variables (id) by `by`, e.g. lz = both lower pivots up, track = upright and wheel out (shock eyes follow, sag held)'),
   axle: z.enum(['front', 'rear']).optional().describe('The axle an op works on'),
+  id: z.string().optional().describe('For op variable: the variable (describe_model part "optimizer" lists them)'),
 });
 const changes = z.array(change).optional().describe('Edits made to the car, in order, before it is run: { path, value }, { path, by } or { op: "fitTieRod", axle } (after geometry changes)');
 const tests = z.record(z.string(), z.number()).optional().describe('Test inputs to change, e.g. { "H": 3 } for a 3 ft drop. See describe_model tests.');
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
 const READ = { readOnlyHint: true, openWorldHint: false };
+const term = z.object({
+  metric: z.string().describe('A numeric metric id (describe_model metrics)'),
+  kind: z.enum(['goal', 'min', 'max', 'minimize']),
+  goal: z.number().optional().describe('The target value, or the limit for min / max (not for minimize)'),
+  tol: z.number().describe('The miss that costs 1 at low priority (cost = priority × (miss ÷ tol)²)'),
+  priority: z.enum(['low', 'medium', 'high']).optional(),
+  hard: z.boolean().optional().describe('A limit: a car that misses it is reported as breaking it'),
+});
+const objectiveSpec = z.object({ terms: z.array(term).min(1), checks: z.enum(['pass']).optional().describe('pass: every design check that fails counts as a broken limit') });
+const objective = z.union([z.string(), objectiveSpec]).optional()
+  .describe('Score each car against an objective: the name of a team objective (list_objectives), or one inline { terms, checks? }. Lower scores are better; broken lists the limits missed.');
 
 // One MCP server with the tools, on the profiles store (or a live one, server/live). origin: the app's address, for
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const store = asLive(x).store;
-  const server = new McpServer({ name: 'baja-design', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.2.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the model\'s assumptions and sources. Call this first.',
@@ -74,10 +88,11 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, () => run(() => store.list().map((e) => ({ id: e.id, name: e.name, saved: new Date(e.at).toISOString(), version: e.version, ...(e.author ? { by: e.author } : {}), ...(e.note ? { note: e.note } : {}) }))));
   server.registerTool('get_profile', {
     title: 'Get a saved profile',
-    description: 'One saved profile in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve.',
-    inputSchema: { id: z.string() },
+    description: 'One car in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve. A saved profile, "current" or "default".',
+    inputSchema: { id: z.string().describe('A saved profile id, "current" (the car on the user\'s screen) or "default"') },
     annotations: READ,
   }, ({ id }) => run(() => {
+    if (id === 'current' || id === 'default') return h.profile(id);
     const e = store.get(id);
     if (!e) throw Object.assign(new Error(`No saved profile has the id "${id}".`), { expose: true });
     return e;
@@ -85,7 +100,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   server.registerTool('evaluate_car', {
     title: 'Evaluate a car',
     description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
-    inputSchema: { car, changes, tests, metrics, withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
+    inputSchema: { car, changes, tests, metrics, objective, withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
   }, (args) => run(() => h.evaluate(args)));
   server.registerTool('compare_cars', {
@@ -94,7 +109,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     inputSchema: {
       cars: z.array(z.object({ car, changes, name: z.string().optional() })).min(1).max(8),
       baseline: z.number().int().min(0).optional().describe('Index of the car differences are taken from. Default: 0.'),
-      tests, metrics,
+      tests, metrics, objective,
     },
     annotations: READ,
   }, (args) => run(() => h.compare(args)));
@@ -103,15 +118,32 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     description: 'Moves one setting (or one test input, as tests.H) through up to 25 values, everything else held, and returns the chosen metrics at each: how a trade-off moves. Give values, or from, to and steps. by: true adds the values to the car\'s own setting.',
     inputSchema: {
       car, changes,
-      path: z.string().describe('The setting to move (describe_model parameters), or tests.<key> for a test input, e.g. tests.H for the drop height'),
+      path: z.string().optional().describe('The setting to move (describe_model parameters), or tests.<key> for a test input, e.g. tests.H for the drop height'),
+      variable: z.object({ axle: z.enum(['front', 'rear']), id: z.string() }).optional().describe('Instead of path: one of the optimizer\'s variables, moved by each value (in, or °), e.g. { axle: "rear", id: "lz" } for both lower pivots'),
       values: z.array(z.union([z.number(), z.array(z.number())])).optional(),
       from: z.number().optional(), to: z.number().optional(), steps: z.number().int().min(2).max(25).optional(),
       by: z.boolean().optional().describe('Values are offsets from the car\'s own setting'),
       after: z.array(change).optional().describe('Changes made at every point after the swept one, e.g. [{ "op": "fitTieRod", "axle": "rear" }] to re-solve bump steer as a hardpoint moves'),
-      tests, metrics,
+      tests, metrics, objective,
     },
     annotations: READ,
   }, (args) => run(() => h.sweep(args)));
+  server.registerTool('list_objectives', {
+    title: 'List team objectives',
+    description: 'The team\'s saved objectives: what a whole car should do, as weighted terms over the metrics (the optimizer\'s cost formula). Use a name as objective in evaluate_car, compare_cars or sweep_setting. If there are none, the team hasn\'t defined one: don\'t invent weights, ask the user.',
+    inputSchema: {},
+    annotations: READ,
+  }, () => run(() => (store.objectives ? store.objectives() : [])));
+  server.registerTool('save_objective', {
+    title: 'Save a team objective',
+    description: 'Saves (or replaces) a team objective under a name, for everyone to score cars against, on the Compare page too. Only save the terms, goals, tolerances and priorities the user gave you or agreed to; never invent the team\'s weights.',
+    inputSchema: { name: z.string().min(1).max(60), objective: objectiveSpec, note: z.string().max(2000).optional().describe('What it is for and who set it') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  }, ({ name, objective: o, note }) => run(() => {
+    let read;
+    try { read = readObjective(o); } catch (e) { throw Object.assign(new Error(`The objective is not valid: ${e.message}`), { expose: true }); }
+    return store.putObjective(name.trim(), read, note || '');
+  }));
   const propose = (name, note, profile) => {
     const saved = store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), `Proposal: ${name.trim()}`), profile, { note: note.trim(), author: 'agent' });
     return {
@@ -121,10 +153,11 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   };
   server.registerTool('optimize_axle', {
     title: 'Optimize one axle',
-    description: 'Runs the app\'s hardpoint optimizer (the Optimize tab\'s own search and cost function) on one axle of a car: it moves the variables you allow to meet the targets you set, honouring hard limits, then places the tie rod / toe link for bump steer. Starts from the Optimize tab\'s defaults (preset "basic", that axle\'s default targets); see describe_model part "optimizer" for presets, variables, targets and the cost. Returns each target before and after (met or not), hard limits still broken, the hardpoints moved (flagged when a variable hit its range limit), and the changed car\'s checks. A result with broken limits or variables at their range limits is a compromise: say so. propose saves the result as a proposal.',
+    description: 'Runs the app\'s hardpoint optimizer (the Optimize tab\'s own search and cost function) on one axle of a car: it moves the variables you allow to meet the targets you set, honouring hard limits, then places the tie rod / toe link for bump steer. Starts from the user\'s own Optimize tab settings when their page has shared them (settingsFrom says which), else the tab\'s defaults (preset "basic", that axle\'s default targets); see describe_model part "optimizer" for presets, variables, targets and the cost. Returns each target before and after (met or not), hard limits still broken, the hardpoints moved (flagged when a variable hit its range limit), and the changed car\'s checks. A result with broken limits or variables at their range limits is a compromise: say so. propose saves the result as a proposal.',
     inputSchema: {
       car, changes,
       axle: z.enum(['front', 'rear']),
+      settings: z.enum(['mine', 'defaults']).optional().describe('Start from the user\'s own Optimize tab settings (mine, the default when the page has shared them) or the tab\'s defaults'),
       preset: z.string().optional().describe('A preset id: basic (arm heights and width), angles, bj (ball joints too), shock (shock mounts)'),
       variables: z.array(z.object({ id: z.string(), range: z.number().optional() })).optional().describe('Exactly these variables move (overrides the preset); range is ± in the variable\'s unit'),
       pairs: z.object({ upper: z.boolean().optional(), lower: z.boolean().optional() }).optional().describe('Whether each arm\'s two pivots move together (off lets the pivot axis tilt)'),
@@ -133,11 +166,12 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
         .optional().describe('Target changes merged onto the axle\'s defaults; a target named here counts unless on: false'),
       tests, metrics,
       propose: z.object({ name: z.string().min(1).max(48), note: z.string().min(1).max(2000) }).optional().describe('Also save the result as a proposal (see propose_car)'),
+      withProfile: z.boolean().optional().describe('Also return the changed car (to compare, sweep or propose it later)'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ propose: prop, ...args }) => runAsync(async () => {
     const r = await h.optimize(args);
-    const { profile, ...rest } = r;
+    const { _profile: profile, ...rest } = r;
     return { ...rest, ...(prop && rest.moved.length ? { proposal: propose(prop.name, prop.note, profile) } : {}),
       ...(prop && !rest.moved.length ? { proposal: null, why: 'Nothing better was found, so nothing was saved.' } : {}) };
   }));

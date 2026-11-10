@@ -8,8 +8,10 @@ import { driveEvents, landingCheck } from './driveSims.js';
 import { buildModel, bumpClearance, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
 import { runSims, scenarioLoad } from './sims.js';
 import { vehicleDriveInputs } from './vehicle.js';
+import { initOpt, OPT, optContext } from './optimizer.js';
 
 const STEEL = 7850; // kg/m³
+const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when the test inputs don't give one
 
 // One profile's car put together the way the pages put the current one together: each design on the profile's
 // tires and grounded, its model, and the sims under the test inputs. { veh, geo, models, sims } or { error } if a
@@ -39,6 +41,8 @@ export function profileMetrics(profile, sim) {
     const g = geo[ax], M = models[ax], split = travelSplit(M);
     const shock = ok ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
     return [ax, {
+      // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
+      geo: OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim })) || {},
       travel: wheelTravel(M), bump: split.bump, droop: split.droop,
       rc: rcOf(rideState(M))[1],
       clearance: bumpClearance(g, M.sw0.pts.at(-1)),
@@ -73,6 +77,7 @@ export function profileMetrics(profile, sim) {
     launch: c.cvt && perf.launch.valid ? perf.launch.force : null,
     t100: events.t100, t150: events.t150, steepest: events.steepest,
     landingMargin, bending,
+    stageBending: gears.map((g) => g.safety), stageLanding: landing ? landing.stages.map((s) => s.safety) : null,
     bendingCheck: checkBending(bending), landingCheck: checkLanding(landingMargin),
     // packaging and weight: the largest gear, the shafts' span (collinear shafts, as Size gears assumes) and the
     // gears as solid steel discs of their outside diameter (an upper bound, for comparing designs)
@@ -89,6 +94,32 @@ export function profileMetrics(profile, sim) {
 const perAxle = (id, label, unit, dec, better, get, about, source) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m), about, source }));
 const checkRow = (id, label, rule, unit, show, about) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, check: (m) => m.axle[ax][rule], show, about, source: `lib/checks check${rule[0].toUpperCase()}${rule.slice(1)}` }));
 const INPUT = 'an input (the profile)';
+
+// The optimizer's measurements (engine/optcore metrics) worth comparing, per axle; each about text gives that axle's
+// Optimize tab default so a reader knows what the team aims for. better: null where it is a design choice.
+const GEO = [
+  ['camB', 'Camber at full bump', null, 'Camber at full bump, wheels straight (negative = top in).'],
+  ['camD', 'Camber at full droop', null, 'Camber at full droop, wheels straight.'],
+  ['camGain', 'Camber gain at ride height', null, 'Camber change per inch of travel over ±1 in from ride height.'],
+  ['rcMove', 'Roll center movement, ±2 in heave', 'lower', 'How far the roll center moves over ±2 in of heave.'],
+  ['mr', 'Motion ratio at ride height', null, 'Shock length change per inch of wheel travel at ride height.'],
+  ['mrProg', 'Motion ratio progression', null, 'Motion ratio at full bump over ride height (above 1 = rising rate).'],
+  ['shockClear', 'Shock clearance to the upper arm', 'higher', 'Shortest distance from the shock centerline to the upper arm\'s legs through travel, for a shock on the lower arm (none otherwise); tube and shock radius not included.'],
+  ['armGap', 'Smallest gap between the arms', 'higher', 'Closest the two arms come through travel.'],
+  ['shockEye', 'Shock upper eye height', null, 'Height of the shock\'s frame mount above the ground.'],
+  ['kpi', 'Kingpin inclination', null, 'Kingpin axis lean in front view.'],
+  ['caster', 'Caster', null, 'Kingpin axis lean in side view.'],
+  ['scrub', 'Scrub radius', null, 'Kingpin axis to contact patch at the ground, in front view.'],
+];
+const GEO_DEF = Object.fromEntries(AXES.map((ax) => [ax, Object.fromEntries(initOpt(ax, null).targets.map((t) => [t.id, t]))]));
+const defText = (t) => (!t ? '' : t.kind === 'min' ? ` Optimize tab default: at least ${t.goal}${t.unit && t.unit !== '°' ? ` ${t.unit}` : t.unit}.`
+  : t.kind === 'max' ? ` Optimize tab default: at most ${t.goal}${t.unit && t.unit !== '°' ? ` ${t.unit}` : t.unit}.`
+    : t.kind === 'minimize' ? ` Optimize tab default: as small as possible (within ${t.tol}).` : ` Optimize tab default goal: ${t.goal} ± ${t.tol}.`);
+const GEO_ROWS = GEO.flatMap(([key, label, better, about]) => AXES.map((ax) => {
+  const t = GEO_DEF[ax][key];
+  return { id: `geo-${key}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit: t ? t.unit : '', dec: t ? t.dec : 2, better,
+    get: (m) => { const v = m.axle[ax].geo[key]; return Number.isFinite(v) ? v : null; }, about: about + defText(t), source: 'engine/optcore metrics' };
+}));
 
 export const COMPARE_GROUPS = [
   { title: 'Car', rows: [
@@ -109,6 +140,7 @@ export const COMPARE_GROUPS = [
     ...perAxle('shockforce', 'Static shock force', 'lb', 0, null, (a) => a.shockForce, 'Shock force with the car standing at ride height, compression positive.', 'engine/loads via lib/sims scenarioLoad'),
     { id: 'rollarm', label: 'Roll moment arm', unit: 'in', dec: 1, better: 'lower', get: (m) => m.rollArm, about: 'CG height above the roll axis at the CG\'s station: the lever that rolls the body in a turn.', source: 'lib/geometry rollAxis' },
   ] },
+  { title: 'Geometry detail', rows: GEO_ROWS },
   { title: 'Simulations', rows: [
     { id: 'dropg', label: 'Drop, peak chassis load', unit: 'g', dec: 2, better: 'lower', get: (m) => m.dropG, about: 'Peak vertical chassis acceleration landing flat from the test drop height (pitch-plane half car, RK4).', source: 'engine/simcore drop' },
     ...perAxle('dropstroke', 'Drop, stroke used', '%', 0, 'lower', (a) => a.drop[0], 'Most shock stroke used in the drop; over 100% means the shock bottoms out.', 'lib/checks checkDrop'),
@@ -126,6 +158,8 @@ export const COMPARE_GROUPS = [
     { id: 'gearsize', label: 'Largest gear, outside diameter', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearDia, about: 'The biggest outside diameter of any gear: packaging (Size gears defaults to a 250 mm limit).', source: 'engine/drivetrain gearbox' },
     { id: 'gearspan', label: 'Shaft span', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearSpan, about: 'Input to output shaft, the sum of the stages\' center distances with the shafts in line (Size gears defaults to a 350 mm limit).', source: 'engine/drivetrain gearbox' },
     { id: 'gearmass', label: 'Gear mass, solid discs', unit: 'kg', dec: 1, better: 'lower', get: (m) => m.gearMass, about: 'Every gear as a solid steel disc of its outside diameter and face width: an upper bound for comparing designs, not a part weight.', source: 'lib/compare profileMetrics' },
+    ...[1, 2].map((n) => ({ id: `bending-${n}`, label: `Gear bending margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageBending[n - 1] ?? null, about: `Stage ${n}'s bending margin at the engine's peak torque (the weaker of its pinion and gear); none with fewer stages.`, source: 'engine/drivetrain gearbox' })),
+    ...[1, 2].map((n) => ({ id: `landing-${n}`, label: `Landing shock margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageLanding?.[n - 1] ?? null, about: `Stage ${n}'s margin under the drop's landing shock.`, source: 'lib/driveSims landingCheck' })),
     { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin, about: 'Smallest gear margin when the drop\'s peak tire load back-drives the gears at the grip limit.', source: 'lib/driveSims landingCheck' },
   ] },
   { title: 'Checks', rows: [
@@ -140,6 +174,11 @@ export const COMPARE_GROUPS = [
   ] },
 ];
 
+// The worst check of each part of the car: { front, rear, drivetrain }, so a question about one isn't hidden by another.
+export const statusBy = (m) => ({
+  ...Object.fromEntries(AXES.map((ax) => [ax, worst(...['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1]))])),
+  drivetrain: worst(m.bendingCheck[1], m.landingCheck[1]),
+});
 // The worst check state of one profile (suspension and gear checks), for its column header.
 export const overallState = (m) => worst(...AXES.flatMap((ax) => ['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1]);
 

@@ -12,6 +12,7 @@ import { applyChanges, defaultProfile } from '../src/lib/evaluate.js';
 import { asLive } from '../server/live.js';
 
 const data = (r) => JSON.parse(r.content[0].text);
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 
 test('mcp: tools, the numbers through them, tool errors, and local-only requests', async () => {
   const live = asLive(openProfiles(':memory:')), store = live.store;
@@ -26,7 +27,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(client.getInstructions(), /describe_model/);
     assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'optimize_axle', 'propose_car', 'sweep_setting']);
+    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_objectives', 'list_profiles', 'optimize_axle', 'propose_car', 'save_objective', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
@@ -58,6 +59,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.deepEqual(p.moved.rear.map((m) => m.key), ['lbj', 'tri']);
     const proposal = store.get(p.id);
     assert.deepEqual([proposal.author, proposal.note], ['agent', 'Clearance +0.85 in, bump steer kept by fitTieRod.']);
+    assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'default' } })).profile.vehicle.weight, 600, 'get_profile reads the default car');
     const listed = data(await client.callTool({ name: 'list_profiles', arguments: {} })).find((x) => x.id === p.id);
     assert.equal(listed.by, 'agent');
     assert.equal(data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'again' } })).name, 'Proposal: rear arm up 2');
@@ -69,11 +71,26 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.equal(store.get(o.proposal.id).author, 'agent');
     assert.equal(o.profile, undefined, 'the changed car itself is not echoed back');
 
+    // objectives: none until the team saves one; then cars are scored against it by name
+    assert.deepEqual(data(await client.callTool({ name: 'list_objectives', arguments: {} })), []);
+    const spec = { terms: [{ metric: 'landing', kind: 'min', goal: 1, tol: 0.2, hard: true, priority: 'high' }, { metric: 't150', kind: 'max', goal: 6.2, tol: 0.1 }], checks: 'pass' };
+    assert.equal(data(await client.callTool({ name: 'save_objective', arguments: { name: 'Endurance', objective: spec, note: 'from the user' } })).name, 'Endurance');
+    const scored = data(await client.callTool({ name: 'compare_cars', arguments: { objective: 'Endurance', metrics: ['weight'],
+      cars: [{ car: 'default' }, { car: 'default', name: 'gears', changes: [{ path: 'drive.settings.module', value: 4 }, { path: 'drive.settings.face', value: 70 }] }] } }));
+    assert.deepEqual(scored.cars[0].broken, ['landing', 'gearcheck']);
+    assert.deepEqual(scored.cars[1].broken, []);
+    assert.equal(scored.best, 1, 'the only car that breaks no limit');
+    const bad = await client.callTool({ name: 'save_objective', arguments: { name: 'x', objective: { terms: [{ metric: 'tire-front', kind: 'max', goal: 1, tol: 1 }] } } });
+    assert.match(bad.content[0].text, /not a number/);
+
     // the car on screen
     const none = await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } });
     assert.match(none.content[0].text, /No browser has the app open/);
     live.setCurrent(applyChanges(defaultProfile(), [{ path: 'vehicle.weight', value: 640 }]));
     assert.equal(data(await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } })).metrics[0].value, 640);
+    assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'current' } })).profile.vehicle.weight, 640, 'and the car on screen');
+    const sw = data(await client.callTool({ name: 'sweep_setting', arguments: { variable: { axle: 'front', id: 'track' }, values: [0, 0.5], metrics: ['width-front'] } }));
+    near(sw.points[1].values['width-front'] - sw.points[0].values['width-front'], 1, 0.01, 'track 0.5 in out each side is 1 in wider');
   } catch (e) {
     server.closeAllConnections(); server.close(); store.close();
     throw e;

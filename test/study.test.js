@@ -7,7 +7,7 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
 const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
@@ -39,7 +39,17 @@ test('changes: set, add, one coordinate of a point, shock presets; refused chang
     [[{ path: '__proto__.x', value: 1 }], /not a setting path/],
   ]) assert.throws(() => applyChanges(base, changes), why);
   // every listed setting exists on a profile
-  for (const p of PARAMETERS) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  for (const p of PARAMETERS) {
+    if (/\.(module|face)[12]$/.test(p.path)) continue; // optional per-stage sizes, set below
+    assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  }
+  // a stage's own size starts from the shared one, and only that stage changes
+  const s2 = applyChanges(base, [{ path: 'drive.settings.face2', value: 60 }]);
+  assert.deepEqual([s2.drive.settings.face, s2.drive.settings.face2], [30, 60]);
+  const m = evaluateCar(s2, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
+  const m0 = evaluateCar(base, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
+  near(m[0], m0[0], 1e-9, 'stage 1 unchanged');
+  near(m[1], m0[1] * 2, 1e-9, 'stage 2 margin doubles with its face width');
 });
 
 test('evaluate and compare give the Compare page\'s numbers; deltas and best follow the baseline', () => {
@@ -159,6 +169,45 @@ test('optimize: the Optimize tab\'s search on a profile, its targets before and 
   assert.match(optimizeCar(base, 'front', { variables: [{ id: 'uz' }], targets: OPT_TARGET_IDS.map((id) => ({ id, on: false })) }).error, /Turn on at least one target/);
 });
 
+test('objectives: the optimizer\'s cost formula over the comparison\'s metrics; hard terms and failed checks are broken limits', () => {
+  const ob = readObjective({ terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, priority: 'high', hard: true }, { metric: 'dropg', kind: 'goal', goal: 5, tol: 0.5 }], checks: 'pass' });
+  const at = (w) => evaluateCar(applyChanges(base, [{ path: 'vehicle.weight', value: w }]), SIM_DEF, { metrics: [], objective: ob }).objective;
+  const light = at(590), heavy = at(620);
+  near(light.terms[0].cost, 0, 1e-12, 'under a max costs nothing');
+  near(heavy.terms[0].cost, 16 * (20 / 10) ** 2, 1e-9, 'high priority × (miss ÷ tol)²');
+  assert.ok(heavy.broken.includes('weight') && !light.broken.includes('weight'));
+  assert.ok(light.broken.includes('gearcheck'), 'checks: pass counts a failed check');
+  assert.throws(() => readObjective({ terms: [{ metric: 'drive', kind: 'goal', goal: 1, tol: 1 }] }), /not a number/);
+  assert.throws(() => readObjective({ terms: [{ metric: 'weight', kind: 'max', tol: 0 }] }), /tol must be above 0/);
+  assert.throws(() => readObjective([]), /a list of/);
+});
+
+test('what the tool-only agents asked for: variables as changes, geometry detail, status by part, clearer optimizer results', () => {
+  // an optimizer variable as a change: both lower pivots together, the shock eyes following, sag held
+  const up = applyChanges(base, [{ op: 'variable', axle: 'rear', id: 'lz', by: 0.7 }]);
+  const mv = movedPoints(base, up).rear;
+  assert.deepEqual(mv.slice(0, 2).map((m) => [m.key, m.d[2]]), [['lcaF', 0.7], ['lcaR', 0.7]]);
+  assert.ok(mv.some((m) => m.key === 'shkU'), 'the upper eye refit');
+  near(evaluateCar(up, SIM_DEF, { metrics: ['sag-rear'] }).metrics[0].value, 30, 0.5, 'sag held');
+  assert.throws(() => applyChanges(base, [{ op: 'variable', axle: 'rear', id: 'nope', by: 1 }]), /unknown id "nope"/);
+  // and as a sweep, re-solving bump steer at each point
+  const s = sweepCar(base, SIM_DEF, { variable: { axle: 'rear', id: 'lz' }, values: [0, 1], after: [{ op: 'fitTieRod', axle: 'rear' }], metrics: ['clearance-rear', 'steer-rear'] });
+  assert.ok(s.points[1].values['clearance-rear'] > s.points[0].values['clearance-rear'] + 0.5 && s.points[1].values['steer-rear'] < 0.25);
+  // geometry detail rows are the optimizer's own measurements
+  const ev = evaluateCar(base, SIM_DEF, { metrics: ['geo-shockClear-rear', 'geo-camB-front'] });
+  near(ev.metrics[0].value, 0.107, 0.001, 'the default rear shock is 0.107 in from the upper arm');
+  assert.match(describeModel().metrics.find((m) => m.id === 'geo-shockClear-rear').about, /at least 1\.25 in/);
+  // status by part: the default gears fail, the rear passes
+  assert.deepEqual(ev.statusBy, { front: 'warn', rear: 'good', drivetrain: 'crit' });
+  // the optimizer says a hard limit was already broken, why follower points moved, and where they went
+  const r = optimizeCar(base, 'rear', {});
+  assert.deepEqual(r.startBroken, ['shockClear']);
+  assert.match(r.warning, /already broke shockClear/);
+  const shk = r.moved.find((m) => m.key === 'shkU');
+  assert.equal(shk.why, 'refit to hold sag');
+  assert.deepEqual(shk.to, r.profile.designs.rear.pts.shkU);
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
@@ -199,11 +248,29 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     assert.deepEqual(c.body.cars.map((x) => x.name), ['Default car', 'Saved']);
     assert.deepEqual(c.body.rows[0].deltas, [null, 50]);
 
-    const o = await post('/optimize', { axle: 'rear', preset: 'shock' });
+    // the user's own Optimize tab settings, once the page has shared them
+    assert.equal((await post('/optimize', { axle: 'rear', settings: 'mine' })).status, 404);
+    const mine = { rear: { t: { clearance: { on: true, kind: 'min', goal: 2.2, tol: 0.25, pri: 'medium', hard: true } } } };
+    await fetch(url.replace('/study', '/current'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: base, opt: mine }) });
+    const m = await post('/optimize', { axle: 'rear', preset: 'shock' });
+    assert.equal(m.body.settingsFrom, 'the user\'s Optimize tab');
+    assert.equal(m.body.targets.find((x) => x.id === 'clearance').goal, 2.2);
+    assert.equal((await post('/optimize', { axle: 'rear', preset: 'shock', settings: 'defaults' })).body.targets.find((x) => x.id === 'clearance').goal, 1.75);
+    const o = await post('/optimize', { axle: 'rear', preset: 'shock', settings: 'defaults' });
     assert.equal(o.status, 200);
     assert.ok(o.body.targets.find((x) => x.id === 'shockClear').met && o.body.metrics.some((m) => m.id === 'sag-rear'), 'run in a worker');
     assert.match((await post('/optimize', { axle: 'middle' })).body.error, /front or rear/);
     assert.match((await post('/optimize', { axle: 'rear', variables: [{ id: 'nope' }] })).body.error, /Optimize: unknown variable/);
+    // objectives: saved and scored by name, inline, and refused when unknown
+    const put = (name, body) => fetch(url.replace('/study', `/objectives/${name}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal((await put('Light', { objective: { terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, hard: true }] } })).status, 200);
+    assert.equal((await put('Bad', { objective: { terms: [{ metric: 'weight', kind: 'sideways', tol: 1 }] } })).status, 400);
+    const heavy = await post('/evaluate', { changes: [{ path: 'vehicle.weight', value: 640 }], metrics: [], objective: 'light' });
+    assert.deepEqual(heavy.body.objective.broken, ['weight'], 'names ignore case');
+    assert.ok(heavy.body.objective.score > 15);
+    assert.equal((await post('/evaluate', { objective: 'nope' })).status, 404);
+    const sw = await post('/sweep', { path: 'vehicle.weight', values: [580, 620], metrics: ['weight'], objective: { terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, hard: true }] } });
+    assert.deepEqual(sw.body.points.map((p) => p.broken.length), [0, 1]);
     const s = await post('/sweep', { car: 'default', path: 'vehicle.cgh', values: [16, 24], metrics: ['rollarm'] });
     assert.ok(s.body.points[1].values.rollarm > s.body.points[0].values.rollarm, 'a higher CG, a longer roll moment arm');
 
