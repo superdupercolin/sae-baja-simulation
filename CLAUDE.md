@@ -17,7 +17,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 - **Travel curves** – camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid.
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
 - **Link loads** – forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
-- A second tab, **Assumptions and sources**, documents every model assumption.
+- **Compare** – saved profiles and the setup on screen side by side for design trade-offs: one column per car (up to
+  six), each number's difference from a baseline column, the best of a row in gold, checks with pass / warn / fail.
+- A further tab, **Assumptions and sources**, documents every model assumption.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
@@ -26,7 +28,7 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 ```
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
-src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #assumptions) under one Navbar
+src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #compare, #assumptions) under one Navbar
                         and their section anchors (#sec-* and #drive-*); drivetrain wraps page and drawer in DriveWorkspace
 src/App.jsx             suspension page sections and the motion dock; exports SuspensionNav (section links), shown as
                         the navbar's second row
@@ -59,13 +61,28 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         `baja-drivetrain-sims-v1`), runDriveSims (both runs), driveEvents (100 / 150 ft times and
                         steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
                         peak tire load back through the gears), playback clock (advance, rowAt)
+  assumptions.js        the model's assumptions and sources as plain text ([label](url) for a source): the Assumptions
+                        page (features/notes Notes) renders it and describe_model hands it to agents. The drivetrain's
+                        are still in features/notes/DrivetrainNotes.jsx
   profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
+  compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
+                        together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
+                        inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
+                        runs, ~0.1 s), COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
+                        (judged at shown precision), signature. Each row also says what it is (`about`) and where
+                        it is calculated (`source`), which /api/study/model hands to agents
+  evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
+                        path, { path, value } or { path, by }, checked against limits and read back), evaluateCar,
+                        compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
+                        PARAMETERS / TESTS / describeModel, GUIDANCE (how the settings behave, each checked in study.test.js;
+                        also the MCP instructions)
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
-  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift), shared by
+  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; gear bending and
+                        landing shock, checkBending / checkLanding, which Compare and studies count in a car's status), shared by
                         Readouts (width, sag, travel limit) and the optimizer's before / after table
   sims.js               runSims -> { ax, drop, corner, scenarios } or { error }; scenarioLoad (the one link-load path:
                         the loads at a moment of a scenario); playback range and frames for the 3D view
@@ -82,7 +99,15 @@ src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (sav
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
                         tag `profile`) / put back what was there before / delete / file export and import
-src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model, on the car's tires), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
+src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), baseline, and results by signature, worked out
+                        one column per tick off the render; a column reruns only when its profile or the test inputs change
+src/state/overlay.js    the profile shown on the pages (`baja-overlay-v1`), picked with Show on the pages in the Profiles
+                        menu or a Compare page column:
+                        useOverlayCar (its car, built once per profile version and test inputs). Suspension: each axle's
+                        compared design (2D drawing, dashed in the 3D car view on its own wheelbase, travel curves) unless the Geometry Compare menu or an optimizer result picks another, and dotted
+                        lines on the simulation charts. Drivetrain: DriveWorkspace `compared` (its performance and runs),
+                        dotted on force, CVT ratio, engine, reduction sweep and simulation charts (DrivePlots comparedSeries)
+src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model, on the car's tires; else the compared profile's, on its own), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
                         useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover; optional zoom/pan:
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
@@ -106,6 +131,8 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
+src/features/compare/   Compare page: Cars (pick, baseline) and Results (CompareTable-style table; on phones the row labels
+                        stay put while the cars scroll sideways; a saved car's header can show it on the pages). Its Settings drawer has Vehicle and Sims tabs
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
@@ -130,8 +157,11 @@ docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits,
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
 test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js: drive inputs and reading older saves;
+                        compare.test.js: compared numbers equal the pages' own, move the right way, best as shown;
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
+                        study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
+                        mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
@@ -141,12 +171,17 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
-                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), profiles (save on one
+                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped), profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
-server/api.js           /api: GET /health, /profiles, JSON 404 and error handler
+server/api.js           /api: GET /health, /profiles, /study, JSON 404 and error handler
+server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
+                        saved profile's id or a profile; `changes` edit it first. studyHandlers is shared with MCP
+server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
+                        get_profile, evaluate_car, compare_cars, sweep_setting on studyHandlers; INSTRUCTIONS tell the
+                        model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
 server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON

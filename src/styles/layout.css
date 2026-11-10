@@ -280,3 +280,32 @@
 @container compact-sims (min-width: 600px) {
   #sec-sims > .bento > .response-chart { grid-column: span 6; }
 }
+
+/* ---- Compare page: cars to pick, then one column per car ---- */
+.compare-picker { display: flex; flex-direction: column; gap: 12px; }
+.compare-picker__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 20px; }
+.compare-picker__list li { border-bottom: 1px solid var(--line); }
+.compare-picker .field { max-width: 420px; }
+.compare-picker__list label { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer; }
+.compare-picker__list label > span { display: flex; flex-direction: column; min-width: 0; }
+.compare-picker__list b { font-weight: 600; overflow-wrap: anywhere; }
+.compare-picker .note { margin: 0; }
+/* columns share the width; a wide comparison scrolls inside its tile */
+.compare-table { table-layout: auto; min-width: calc(220px + var(--cols, 1) * 112px); }
+/* (.table thead th, in components.css, loads later and keeps headers on one line) */
+.table.compare-table thead th { white-space: normal; vertical-align: bottom; }
+.compare__tag { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+/* (.btn, in components.css, loads later: this needs the table's specificity to sit on its own line) */
+.table.compare-table thead .compare__show { display: flex; width: fit-content; margin: 6px 0 0 auto; font-weight: 500; }
+.compare__show[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
+.compare-table thead .status { margin-right: 6px; vertical-align: -2px; }
+.compare-table td .status { margin-left: 6px; }
+.compare-table td.is-best { color: var(--gold-d); font-weight: 650; }
+.compare__delta { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.compare__pending { color: var(--muted); }
+.compare__tests, .compare__empty { margin: 0; padding: 12px var(--tile-pad) 14px; }
+/* narrow screens scroll the cars sideways; the row labels stay put */
+@media (max-width: 760px) {
+  .compare-table th[scope=row], .compare-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  .compare__group { position: sticky; left: var(--tile-pad); }
+}

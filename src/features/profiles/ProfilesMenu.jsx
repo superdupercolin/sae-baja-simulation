@@ -1,7 +1,8 @@
 // Profiles: the whole car (vehicle settings, front and rear designs, drivetrain) saved under one name on the team's
-// server, from the navbar on every page. Save, update, load (with a way back), delete, and profile files. The list is
-// fetched each time the menu opens.
-import { useMemo, useRef, useState } from 'react';
+// server, from the navbar on every page. Save, update, load (with a way back), delete, profile files, and the profile
+// shown on the charts for comparison (state/overlay). The list is fetched each time the menu opens, and at the start
+// when a profile is shown on the charts.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button.jsx';
 import { Message } from '../../components/ui/display.jsx';
 import { MenuButton } from '../../components/ui/Menu.jsx';
@@ -9,6 +10,7 @@ import { safeFileName } from '../../lib/designs.js';
 import { downloadText } from '../../lib/download.js';
 import { profileOf, sameProfile } from '../../lib/profiles.js';
 import { useDriveStore } from '../../state/drive.js';
+import { useOverlay } from '../../state/overlay.js';
 import { useProfiles } from '../../state/profiles.js';
 import { useStore } from '../../state/store.js';
 
@@ -23,6 +25,10 @@ export function ProfilesMenu() {
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
   const st = useProfiles.getState;
+  const shownId = useOverlay((s) => s.id);
+  const shown = list.find((p) => p.id === shownId);
+  const show = useOverlay.getState().show;
+  useEffect(() => { if (useOverlay.getState().id) useProfiles.getState().refresh(); }, []);
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState(null);
@@ -57,6 +63,13 @@ export function ProfilesMenu() {
         {changed && <span className="note">changed since saved</span>}
         {changed && <Button size="sm" disabled={busy} onClick={() => act(() => st().updateProfile(current.id))}>Update “{current.name}”</Button>}
       </div>
+      {shown && (
+        <div className="saved-menu__now">
+          <span className="saved-menu__label">Shown on the pages (dashed and dotted beside this setup)</span>
+          <b>{shown.name}</b>
+          <Button size="sm" onClick={() => show(null)}>Stop showing</Button>
+        </div>
+      )}
       <p className="note">A profile is the whole car: vehicle settings and tires, the front and rear designs, and the drivetrain with its engine curve. Profiles are shared with everyone using this server. Simulation test inputs and optimizer settings stay as they are.</p>
       {offline && <p className="saved-menu__offline" role="status">Can't reach the server, so team profiles are unavailable. Profile files still download and open here once it's back.</p>}
       <form className="saved-menu__save" onSubmit={save}>
@@ -71,12 +84,14 @@ export function ProfilesMenu() {
               <span className="saved-menu__name"><b>{p.name}</b><span className="note">{when(p.at)}</span></span>
               {confirm === p.id ? (
                 <>
-                  <Button size="sm" disabled={busy} onClick={() => { setConfirm(null); act(() => st().deleteProfile(p.id)); }}>Delete</Button>
+                  <Button size="sm" disabled={busy} onClick={() => { setConfirm(null); if (shownId === p.id) show(null); act(() => st().deleteProfile(p.id)); }}>Delete</Button>
                   <Button size="sm" onClick={() => setConfirm(null)}>Keep</Button>
                 </>
               ) : (
                 <>
                   <Button size="sm" disabled={busy} onClick={() => act(() => st().loadProfile(p.id))}>Load</Button>
+                  <Button size="sm" aria-pressed={shownId === p.id} title="Draw it on the charts and drawings beside the car on screen"
+                    onClick={() => show(shownId === p.id ? null : p.id)}>{shownId === p.id ? 'Shown on the pages' : 'Show on the pages'}</Button>
                   <Button size="sm" aria-label={`Download ${p.name}`} onClick={() => download(p.id)}>Download</Button>
                   <Button size="sm" className="btn--quiet" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p.id)}>Delete</Button>
                 </>

@@ -7,6 +7,8 @@ import { useDriveInputs } from '../../hooks/useDriveInputs.js';
 import { readDriveSettings, validCurve } from '../../lib/driveSettings.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useSettingsDrawer } from '../../state/settingsDrawer.js';
+import { useOverlayEntry } from '../../state/overlay.js';
+import { driveOf } from '../../lib/compare.js';
 
 const DriveContext = createContext(null);
 const curveText = (curve) => curve.map(p => p.join(', ')).join('\n');
@@ -41,6 +43,13 @@ export function DriveWorkspace({ children }) {
   const events = useMemo(() => [1, 2].map(stages => driveEvents({ ...c, stages }, curve)), [c, curve]);
   const drop = useStore(s => s.sims.drop), driveAxle = useStore(s => s.veh.driveAxle);
   const landing = useMemo(() => landingCheck(c, result.box, drop, driveAxle), [c, result, drop, driveAxle]);
+  // the profile shown on the charts (state/overlay): its own drivetrain and vehicle, under the same test inputs
+  const shown = useOverlayEntry();
+  const compared = useMemo(() => {
+    if (!shown) return null;
+    const { c: oc, curve: ocurve } = driveOf(shown.profile);
+    return { name: shown.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: runDriveSims(oc, ocurve, simInputs) };
+  }, [shown, simInputs]);
   useEffect(() => setSelected(null), [signature]);
   // a curve put in place elsewhere (a profile) shows in the curve editor
   useEffect(() => { setText(curveText(curve)); setError(''); }, [curve]);
@@ -65,7 +74,7 @@ export function DriveWorkspace({ children }) {
     useDriveStore.getState().replaceDrive({ settings: preview.design });
     setSearch(null); setSelected(null); setNotice('Gear design applied and saved.');
   };
-  return <DriveContext.Provider value={{ c, base, curve, result, comparisons, sims, events, landing, text, setText, error, applyCurve, update,
+  return <DriveContext.Provider value={{ c, base, curve, result, comparisons, sims, events, landing, compared, text, setText, error, applyCurve, update,
     target, setTarget, search, stale, preview, setSelected, runSearch, applyPreview, notice,
     discardPreview: () => { setSelected(null); setNotice('Preview discarded.'); },
     customCurve: JSON.stringify(curve) !== JSON.stringify(defaultCurve),

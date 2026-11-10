@@ -63,7 +63,7 @@ export default function Drivetrain() {
     setShowDrivetrain(value);
     saveJSON('baja-drivetrain-context-v1', value);
   }
-  const { c, curve, result, comparisons, events, landing, customCurve, preview, applyPreview, discardPreview } = useDrive();
+  const { c, curve, result, comparisons, events, landing, compared, customCurve, preview, applyPreview, discardPreview } = useDrive();
   const edit = <Button size="sm" aria-controls="vehicle-setup-drawer" onClick={() => openDriveSettings()}>Edit design</Button>;
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
     <header className="drive-heading"><h1>Drivetrain</h1><span className="drive-provenance">{customCurve ? 'Custom engine curve' : 'Illustrative engine curve'} · {c.cvt ? 'Ideal CVT' : 'Fixed coupling'}</span></header>
@@ -84,7 +84,7 @@ export default function Drivetrain() {
         <Bento className="drive-chart-grid">
           <Tile span={6} title="Tractive force versus speed" className="drive-chart-tile" hint="Available tire force after traction limiting, compared with rolling resistance and aerodynamic drag. Predicted top speed is the highest sampled speed with enough force to overcome resistance within the engine data. The RPM speed ceiling comes from the RPM limit and gearing; it may not be reachable."><ForceChart c={c} result={result} /></Tile>
           <Tile span={6} title="Engine torque and power" className="drive-chart-tile" hint="Torque in N·m and power in horsepower on one scale against engine RPM; pointing at the chart gives each with its unit. Edit the curve in Settings."><EngineChart curve={curve} /></Tile>
-          <Tile span={6} title={c.cvt ? 'CVT ratio versus speed' : 'Fixed coupling ratio'} className="drive-chart-tile" hint="Input RPM divided by output RPM. The ideal CVT shift model holds target engine RPM within its configured ratio range."><DriveChart title="Transmission ratio" unit=":1" series={[{ name: c.cvt ? 'CVT' : 'Fixed coupling', pts: result.samples.map(p => [p.mph, p.cvt]) }]} /></Tile>
+          <Tile span={6} title={c.cvt ? 'CVT ratio versus speed' : 'Fixed coupling ratio'} className="drive-chart-tile" hint="Input RPM divided by output RPM. The ideal CVT shift model holds target engine RPM within its configured ratio range."><DriveChart title="Transmission ratio" unit=":1" series={[{ name: c.cvt ? 'CVT' : 'Fixed coupling', pts: result.samples.map(p => [p.mph, p.cvt]) }]} compare={compared && { name: compared.name, series: [{ pts: compared.result.samples.map(p => [p.mph, p.cvt]) }] }} /></Tile>
           <Tile span={6} title="Acceleration time versus reduction" className="drive-chart-tile" hint="Seconds from rest to 100 ft and 150 ft at full throttle on level ground, for gearbox reductions from half to twice this design's, everything else unchanged (the acceleration simulation, run once per reduction). Too little reduction and the car is short of force off the line; too much and it runs out of engine speed before the finish."><ReductionSweep c={c} curve={curve} /></Tile>
         </Bento>
       </Section>
@@ -103,17 +103,21 @@ export default function Drivetrain() {
   </main>;
 }
 
+// The compared profile's force and road resistance (DriveWorkspace `compared`) are dotted under the design's.
+const forceSeries = (result) => [
+  { name: 'Available force', pts: result.samples.filter(p => p.valid).map(p => [p.mph, p.force]) },
+  { name: 'Road resistance', pts: result.samples.map(p => [p.mph, p.force - p.net]) },
+];
 function ForceChart({ c, result }) {
+  const compared = useDrive().compared;
   const top = result.samples.find(p => p.mph === result.top && p.valid && p.net >= 0);
   const marks = [
     ...(c.cvt && result.launch.valid ? [{ x: 0, y: result.launch.force, color: 'var(--front)', label: `Launch tire force ${f(result.launch.force, 0)} N`, below: true }] : []),
     ...(top ? [{ x: top.mph, y: top.force, color: 'var(--front)', label: `Predicted top speed ${f(result.top)} mph`, below: true }] : []),
   ];
   return <>
-    <DriveChart title="Tractive force and road resistance" unit="N" marks={marks} xRefs={[{ x: result.ceiling, label: `RPM ceiling ${f(result.ceiling)} mph` }]} series={[
-      { name: 'Available force', pts: result.samples.filter(p => p.valid).map(p => [p.mph, p.force]) },
-      { name: 'Road resistance', pts: result.samples.map(p => [p.mph, p.force - p.net]) },
-    ]} />
+    <DriveChart title="Tractive force and road resistance" unit="N" marks={marks} xRefs={[{ x: result.ceiling, label: `RPM ceiling ${f(result.ceiling)} mph` }]} series={forceSeries(result)}
+      compare={compared && { name: compared.name, series: forceSeries(compared.result) }} />
     {!c.cvt && <p className="drive-provenance">Launch tire force needs a clutch model.</p>}
     {c.cvt && !result.launch.valid && <p className="drive-provenance">Launch tire force unavailable: engine data and RPM limit must cover engagement RPM.</p>}
     {!top && <p className="drive-provenance">No sustainable speed within the modeled range.</p>}

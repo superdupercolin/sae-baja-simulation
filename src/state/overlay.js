@@ -1,0 +1,42 @@
+// The profile drawn on the pages' charts beside the car on screen, to see a design change against it. One for the
+// whole app (saved on this device), picked in the Profiles menu. Its car is built once per profile version and test
+// inputs, by the same code that builds a Compare column (lib/compare buildCar), and every chart reads that.
+// On the suspension page it is the compared design of each axle unless the Geometry Compare menu or an optimizer
+// result picks another (hooks/useBaseline), and dotted lines on the simulation charts.
+import { useMemo } from 'react';
+import { create } from 'zustand';
+import { buildCar } from '../lib/compare.js';
+import { loadJSON, saveJSON } from '../lib/format.js';
+import { useProfiles } from './profiles.js';
+import { useStore } from './store.js';
+
+const KEY = 'baja-overlay-v1';
+
+export const useOverlay = create((set) => ({
+  id: (() => { const v = loadJSON(KEY, null); return typeof v === 'string' ? v : null; })(), // a saved profile's id
+  show: (id) => { set({ id: id || null }); saveJSON(KEY, id || null); },
+}));
+
+// The saved profile shown, or null (none picked, deleted, or the list not fetched yet).
+export function useOverlayEntry() {
+  const id = useOverlay((s) => s.id);
+  return useProfiles((s) => (id ? s.list.find((p) => p.id === id) || null : null));
+}
+
+let built = { key: null, car: null };
+// The shown profile's car: { id, name, veh, geo, models, sims } (sims may be { error }), or null. A design that
+// doesn't assemble gives { id, name, error }.
+export function useOverlayCar() {
+  const entry = useOverlayEntry();
+  const sim = useStore((s) => s.sim);
+  return useMemo(() => {
+    if (!entry) return null;
+    const key = `${entry.id}:${entry.version}:${entry.at}:${JSON.stringify(sim)}`;
+    if (built.key !== key) {
+      let car;
+      try { car = buildCar(entry.profile, sim); } catch (e) { car = { error: e.message }; }
+      built = { key, car: { id: entry.id, name: entry.name, ...car } };
+    }
+    return built.car;
+  }, [entry, sim]);
+}

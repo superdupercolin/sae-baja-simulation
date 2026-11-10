@@ -44,6 +44,13 @@ export const checkLift = (sims, ax) => {
   return [lifts, lifts ? 'crit' : 'good'];
 };
 
+// Gear strength (drivetrain page, design summary): a margin is the allowable bending stress over the Lewis stress.
+// Under BENDING_MIN at the engine's peak torque fails; under it for the drop's landing shock is a warning (a rare,
+// short load the gears may survive). The landing margin is null without a drop result.
+export const BENDING_MIN = 1;
+export const checkBending = (margin) => [margin, margin < BENDING_MIN ? 'crit' : 'good'];
+export const checkLanding = (margin) => (margin === null ? [null, 'warn'] : [margin, margin < BENDING_MIN ? 'warn' : 'good']);
+
 // All checks for one axle, as rows for a table: { id, label, value, state }. `value` is display-ready text.
 export function axleChecks(ax, g, M, sims, fmt) {
   const pct = (v) => (v === null ? '–' : `${fmt(Math.min(v, 999), 0)}%`);

@@ -18,6 +18,7 @@ Everything is computed in the browser. There is no account and no database.
 - [Testing](#testing)
 - [Contributing](#contributing)
 - [Deployment and data](#deployment-and-data)
+- [Working with an AI agent](#working-with-an-ai-agent)
 - [Further reading](#further-reading)
 
 ## Quick start
@@ -89,6 +90,16 @@ values, edited in the Settings drawer's Vehicle tab on every page. Tire sizes be
 axle design puts it on the car's tires. **Profiles** in the navbar save the whole car under one name: the vehicle, the
 front and rear designs, and the drivetrain with its engine curve. Profiles are saved on the server, so the whole team
 sees them. Load one (the previous setup can be put back), or download it as a file. Simulation test inputs and optimizer settings are not part of a profile.
+
+**Compare** puts up to six cars side by side for design trade-offs: saved profiles and the setup on screen, all run
+through the same models and tests (the suspension sims' test inputs and the drivetrain's event runs). Each number shows
+its difference from the baseline car you choose, the best of each row is marked, and the design checks pass, warn or
+fail per car. Rows cover the car, suspension geometry, the drop and cornering sims, drivetrain performance (top speed,
+launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
+
+To see a change against a saved car on the pages themselves, press **Show on the pages** beside it in the Profiles menu or in its Compare page column: it is
+drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
+ratio, engine and reduction charts, until you stop comparing.
 
 The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
 diameters for packaging and a comparison of one- and two-stage architectures. Tooth loads, center distances and
@@ -219,6 +230,33 @@ Two people saving the same profile can't overwrite each other; the second is tol
 Designs, vehicle settings, simulation settings and saved axle designs are stored in the browser's `localStorage` (keys
 prefixed `baja-`) and never leave the device. Designs and profiles export and import as JSON files, and hardpoints and
 travel sweeps export as CSV. The page loads its fonts from Google Fonts; it makes no other outside request.
+
+## Working with an AI agent
+
+The server offers design study tools over [MCP](https://modelcontextprotocol.io) at `/mcp`, so an agent such as
+Claude Code or Codex can reason about trade-offs with the same models the pages use, instead of its own equations.
+
+| Tool | What it does |
+| --- | --- |
+| `describe_model` | Every setting a change can name (path, unit, limits), the test inputs, and every metric: what it means, which way is better, where it is calculated |
+| `list_profiles`, `get_profile` | The team's saved profiles |
+| `evaluate_car` | One car, optionally changed (`{ path, value }` or `{ path, by }`), through the geometry, sims, drivetrain runs and checks |
+| `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
+| `sweep_setting` | One setting through up to 25 values, everything else held, with the metrics you ask for |
+
+The tools only read: they never change a saved profile or what's on screen. The same studies are plain HTTP too:
+`GET /api/study/model`, `POST /api/study/evaluate`, `/compare`, `/sweep` (see `server/study.js`).
+
+With the server running (`npm run dev`), Claude Code in this folder picks up `.mcp.json` and asks once to connect.
+Elsewhere, `claude mcp add --transport http baja http://127.0.0.1:3000/mcp`. For Codex, add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.baja]
+url = "http://127.0.0.1:3000/mcp"
+```
+
+Use the port the server runs on (Docker compose: `PORT`, default 3000). `/mcp` answers requests from this machine
+only, and refuses browser requests from other sites.
 
 ## Further reading
 

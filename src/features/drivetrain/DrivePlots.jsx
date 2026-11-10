@@ -5,10 +5,22 @@ import { Chart } from '../../components/charts/Chart.jsx';
 // row grow from here to fill their tiles.
 export const DRIVE_H = 170, DRIVE_STACK_H = 120;
 
-// Series keys, drawn like the chart's own hover keys (solid or dashed).
+// Series keys, drawn like the chart's own hover keys (solid or dashed). A compared profile's lines (see compared)
+// get one dotted key with the profile's name.
 export function DriveLegend({ series }) {
-  return <div className="drive-legend">{series.map(s => <span key={s.name}><i className={s.dash ? 'chart__key chart__key--dash' : 'chart__key'} style={{ color: s.color }} />{s.name}</span>)}</div>;
+  const own = series.filter(s => !s.base), other = series.find(s => s.compared);
+  return <div className="drive-legend">
+    {own.map(s => <span key={s.name}><i className={s.dash ? 'chart__key chart__key--dash' : 'chart__key'} style={{ color: s.color }} />{s.name}</span>)}
+    {other && <span><i className="chart__key chart__key--dots" style={{ color: 'var(--muted)' }} />Compared: {other.compared}</span>}
+  </div>;
 }
+
+// The profile shown on the charts (state/overlay, through DriveWorkspace `compared`): each of `own` series' match
+// from the compared car, dotted in the same color, under the car's own and left out of the hover readout.
+// other: [{ pts }] in the order of own (null entries are skipped).
+export const DOTS = '2 3';
+export const comparedSeries = (name, own, other) => (other || []).flatMap((o, i) => (o && own[i]
+  ? [{ ...o, name: `${name}: ${own[i].name}`, color: own[i].color, base: true, dash: DOTS, compared: name }] : []));
 
 // Plots stacked over one shared x with one crosshair: two measures in different units get a plot each, never a second y axis.
 // plots: [{ title, label, plot, legend? }], memoized by the caller. Each plot fills its share of a stretched tile.

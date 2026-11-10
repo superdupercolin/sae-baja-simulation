@@ -1,9 +1,10 @@
 // Orbit-camera 3D renderer for one or both axles (painter's algorithm on projected primitives).
 import K from '../../engine/kin.js';
-import { mir } from '../geometry.js';
+import { mir, mirrorState } from '../geometry.js';
 import { FONT, FONT_BOLD, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
 
-// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh, zoom: { z, px, py } }
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh, zoom: { z, px, py }, ghosts }
+// ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
 export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
   ctx.clearRect(0, 0, w, h);
@@ -34,7 +35,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const P = (p) => Pw(XF(p));
 
   const prims = [];
-  const addLine = (a, b, col, wd, bias) => { const A = P(a), Bp = P(b); prims.push({ t: 'l', pts: [A, Bp], col, wd, d: (A[2] + Bp[2]) / 2 + (bias || 0) }); };
+  const addLine = (a, b, col, wd, bias, dash) => { const A = P(a), Bp = P(b); prims.push({ t: 'l', pts: [A, Bp], col, wd, dash, d: (A[2] + Bp[2]) / 2 + (bias || 0) }); };
   const addPoly = (arr, fill, stroke, wd, bias) => { const pts = arr.map(P); prims.push({ t: 'p', pts, fill, stroke, wd, d: pts.reduce((s, p) => s + p[2], 0) / pts.length + (bias || 0) }); };
   const addRing = (arr, col, wd, bias) => { const pts = arr.map(P); prims.push({ t: 'r', pts, col, wd, d: pts.reduce((q, p) => q + p[2], 0) / pts.length + bias }); };
   const addDot = (a, r, col) => { const A = P(a); prims.push({ t: 'd', pts: [A], r, col, d: A[2] + 0.3 }); };
@@ -93,6 +94,25 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       addDot(s.shkU, jr, C.shock); addDot(s.shkL, jr, C.shock);
     });
   });
+  // compared designs: dashed, thin, in the axle's color, on top of the car so they stay readable
+  const DASH = [5, 4];
+  (opts.ghosts || []).forEach((gh) => {
+    const T = (p) => [p[0] + gh.xo, p[1], p[2]], col = alpha(C[gh.ax], 0.95), wd = 2;
+    const s0 = gh.M.sw0.s0;
+    [s0, mirrorState(s0)].forEach((st) => {
+      const s = {};
+      ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU'].forEach((k) => { s[k] = T(st[k]); });
+      [['lcaF', 'lbj'], ['lcaR', 'lbj'], ['ucaF', 'ubj'], ['ucaR', 'ubj'], ['lbj', 'ubj'], ['tri', 'tro'], ['shkL', 'shkU']]
+        .forEach(([a, b]) => addLine(s[a], s[b], col, wd, 50, DASH));
+      const a = K.norm(st.axis);
+      let r1 = K.cross(a, [0, 0, 1]); if (K.len(r1) < 1e-6) r1 = [1, 0, 0]; r1 = K.norm(r1);
+      const r2 = K.cross(a, r1), c0 = K.add(s.wc, K.mul(a, gh.g.tireW / 2)), rad = gh.g.tireDia / 2;
+      for (let i = 0; i < 40; i++) {
+        const at = (j) => { const t = j / 40 * 2 * Math.PI; return K.add(c0, K.add(K.mul(r1, rad * Math.cos(t)), K.mul(r2, rad * Math.sin(t)))); };
+        if (i % 2 === 0) addLine(at(i), at(i + 1), col, 1.6, 50);
+      }
+    });
+  });
   // tie the two axle frames together on the whole-car view
   if (frames.length === 2) {
     const f = frames.find((x) => x.ax === 'front'), r = frames.find((x) => x.ax === 'rear');
@@ -105,7 +125,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   prims.sort((a, b) => a.d - b.d);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   prims.forEach((p) => {
-    if (p.t === 'l') { ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]); ctx.lineTo(p.pts[1][0], p.pts[1][1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
+    if (p.t === 'l') { ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]); ctx.lineTo(p.pts[1][0], p.pts[1][1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; if (p.dash) ctx.setLineDash(p.dash); ctx.stroke(); if (p.dash) ctx.setLineDash([]); }
     else if (p.t === 'r') { ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
     else if (p.t === 'p') {
       ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();

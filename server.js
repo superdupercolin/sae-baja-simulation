@@ -2,6 +2,7 @@
 // Development (default): Vite runs as middleware on the same port, with hot reload for the React app.
 // Production (NODE_ENV=production): serves the Vite build in dist/ (run `npm run build` first).
 // The team's profiles are kept in SQLite at $DATA_DIR/baja.db (default ./data; /data in the Docker image).
+// Agents connect to /mcp (server/mcp.js) for the design study tools.
 import express from 'express';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -9,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { apiRouter } from './server/api.js';
 import { openProfiles } from './server/db.js';
+import { mcpRouter } from './server/mcp.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -24,6 +26,8 @@ app.disable('x-powered-by');
 const server = http.createServer(app);
 
 app.use('/api', apiRouter(store));
+// design study tools for agents (MCP, Streamable HTTP): see server/mcp.js and .mcp.json
+app.use('/mcp', mcpRouter(store));
 
 // Front end
 if (isProd) {
