@@ -2,12 +2,13 @@
 // scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", a saved profile's id, or a
 // profile object; `changes` edit it first (lib/evaluate applyChanges).
 //   GET  /model                                         -> settings, test inputs and metrics, with what each means
-//   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, metrics, profile? }
-//   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars, baseline, rows }
-//   POST /sweep    { car, changes?, path, values | from, to, steps, by?, tests?, metrics? } -> { path, points, metrics }
+//   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, moved?, metrics, profile? }
+//   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
+//   POST /sweep    { car, changes?, path, values | from, to, steps, by?, after?, tests?, metrics? } -> { path, points, metrics }
+// moved: the hardpoints the changes moved (lib/evaluate movedPoints), so a fitTieRod's result is visible.
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import express from 'express';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, readTests, sweepCar } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readTests, sweepCar } from '../src/lib/evaluate.js';
 import { readProfile } from '../src/lib/profiles.js';
 
 const MAX_CARS = 8;
@@ -16,7 +17,7 @@ const bad = (message, status = 400) => Object.assign(new Error(message), { statu
 // The same handlers for HTTP and MCP: each takes the request body and returns the result, or throws `bad`.
 export function studyHandlers(store) {
   const run = metricsCache();
-  // { name, profile } of a car reference, with its changes made
+  // { name, profile, moved? } of a car reference, with its changes made
   const car = (ref, changes) => {
     let name, profile;
     if (ref === undefined || ref === 'default') { name = 'Default car'; profile = defaultProfile(); }
@@ -29,8 +30,9 @@ export function studyHandlers(store) {
       name = 'Car';
     }
     if (changes !== undefined) {
+      const from = profile;
       try { profile = applyChanges(profile, changes); } catch (e) { throw bad(`Change refused: ${e.message}`); }
-      if (changes.length) name += ' (changed)';
+      if (changes.length) { const moved = movedPoints(from, profile); return { name: `${name} (changed)`, profile, ...(Object.keys(moved).length ? { moved } : {}) }; }
     }
     return { name, profile };
   };
@@ -44,7 +46,7 @@ export function studyHandlers(store) {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
       const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, run }));
-      return { name: c.name, ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
+      return { name: c.name, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
     },
     compare: (b) => {
       b = body(b);
@@ -52,16 +54,19 @@ export function studyHandlers(store) {
       if (b.cars.length > MAX_CARS) throw bad(`Compare at most ${MAX_CARS} cars at a time.`);
       const cars = b.cars.map((x, i) => {
         const c = car(x && typeof x === 'object' && !x.vehicle ? x.car : x, x && x.changes);
-        return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile };
+        return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile, moved: c.moved };
       });
       const t = tests(b.tests);
-      return study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, run }));
+      const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, run }));
+      out.cars.forEach((x, i) => { if (cars[i].moved) x.moved = cars[i].moved; });
+      return out;
     },
     sweep: (b) => {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
-      const { path, values, from, to, steps, by, metrics } = b;
-      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), metrics, run })) };
+      const { path, values, from, to, steps, by, after, metrics } = b;
+      if (after !== undefined && !Array.isArray(after)) throw bad('after must be a list of changes.');
+      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), after, metrics, run })) };
     },
   };
 }

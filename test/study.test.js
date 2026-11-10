@@ -7,7 +7,7 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
 
 const base = defaultProfile();
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
@@ -111,6 +111,30 @@ test('the guidance holds: sag target alone changes nothing, the wheel center hei
   assert.ok(grip(1) < grip(0.6), 'more grip, less landing margin');
 });
 
+test('fitTieRod: re-solves bump steer after a geometry change, in order, and the moved points say where it went', () => {
+  const up = [{ path: 'designs.rear.pts.lcaF.z', by: 1 }, { path: 'designs.rear.pts.lcaR.z', by: 1 }, { path: 'designs.rear.pts.lbj.z', by: 1 }];
+  const steer = (p) => evaluateCar(p, SIM_DEF, { metrics: ['steer-rear', 'clearance-rear'] }).metrics.map((m) => m.value);
+  const [raised, clear] = steer(applyChanges(base, up));
+  const fixed = applyChanges(base, [...up, { op: 'fitTieRod', axle: 'rear' }]);
+  const [after, clearAfter] = steer(fixed);
+  assert.ok(raised > 0.5 && after < 0.15, `raised ${raised}°, fitted ${after}°`);
+  near(clearAfter, clear, 0.001, 'only the toe link moved');
+  const moved = movedPoints(base, fixed);
+  assert.deepEqual(moved.rear.map((m) => m.key), ['lcaF', 'lcaR', 'lbj', 'tri']);
+  assert.equal(moved.front, undefined);
+  // in order: fitting first and then raising the arm leaves the bump steer the raise makes
+  assert.ok(steer(applyChanges(base, [{ op: 'fitTieRod', axle: 'rear' }, ...up]))[0] > 0.5);
+  // a design that sits higher on its tire: the toe link lands at the same place on the car
+  const a = applyChanges(base, [{ op: 'fitTieRod', axle: 'front' }]);
+  const b = applyChanges(applyChanges(base, [{ path: 'designs.front.pts.lbj.z', by: 0 }]), [{ op: 'fitTieRod', axle: 'front' }]);
+  assert.deepEqual(a.designs.front.pts.tri, b.designs.front.pts.tri);
+  assert.throws(() => applyChanges(base, [{ op: 'nope', axle: 'rear' }]), /unknown op "nope"/);
+  assert.throws(() => applyChanges(base, [{ op: 'fitTieRod' }]), /needs axle/);
+  // a sweep that re-solves at every point
+  const s = sweepCar(base, SIM_DEF, { path: 'designs.rear.pts.lbj.z', by: true, values: [0, 1], after: [{ op: 'fitTieRod', axle: 'rear' }], metrics: ['steer-rear'] });
+  assert.ok(s.points.every((p) => p.values['steer-rear'] < 0.2), JSON.stringify(s.points));
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
@@ -142,6 +166,9 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     assert.equal(e.body.name, 'Endurance (changed)');
     assert.equal(e.body.metrics[0].value, 660);
     assert.equal(e.body.profile.vehicle.weight, 660);
+    assert.equal(e.body.moved, undefined, 'a vehicle change moves no hardpoints');
+    const fit = await post('/evaluate', { changes: [{ path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }], metrics: ['steer-rear'] });
+    assert.deepEqual(fit.body.moved.rear.map((m) => m.key), ['lbj', 'tri']);
 
     const c = await post('/compare', { cars: ['default', { car: saved.id, name: 'Saved' }], metrics: ['weight'], tests: { H: 3 } });
     assert.deepEqual(c.body.cars.map((x) => x.name), ['Default car', 'Saved']);

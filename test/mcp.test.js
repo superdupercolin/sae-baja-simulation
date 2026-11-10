@@ -42,6 +42,8 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     const c = data(await client.callTool({ name: 'compare_cars', arguments: { cars: [{ car: 'default' }, { car: 'default', changes: [{ path: 'vehicle.cgh', by: 2 }], name: 'Higher CG' }], metrics: ['rollarm'] } }));
     assert.ok(Math.abs(c.rows[0].deltas[1] - 2) < 1e-6, 'the CG height adds straight onto the roll moment arm');
 
+    const fitted = data(await client.callTool({ name: 'evaluate_car', arguments: { changes: [{ path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }], metrics: ['steer-rear'] } }));
+    assert.ok(fitted.metrics[0].value < 0.2 && fitted.moved.rear.some((m) => m.key === 'tri'), 'an op through MCP');
     const refused = await client.callTool({ name: 'evaluate_car', arguments: { changes: [{ path: 'vehicle.weight', value: 5000 }] } });
     assert.equal(refused.isError, true);
     assert.match(refused.content[0].text, /from 200 to 1200/);

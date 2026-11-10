@@ -10,6 +10,8 @@
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from './compare.js';
 import { ASSUMPTIONS, textParts } from './assumptions.js';
+import { pointMoves } from './designs.js';
+import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
 import { readProfile } from './profiles.js';
 
 const AXIS = { x: 0, y: 1, z: 2 };
@@ -94,12 +96,34 @@ const LISTS = 'describe_model (GET /api/study/model) lists them';
 const noSetting = (path) => `there is no setting "${path}"; ${LISTS}.`;
 const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
 
-// A copy of a profile with the changes made, read back the way a saved profile is. Throws, naming the change, when a
-// path doesn't exist, a value has the wrong type, or the profile reader wouldn't keep it (out of range).
+// Operations a change can name instead of a path: { op, axle }.
+//   fitTieRod: the inner tie rod (front) or toe link (rear) end moved for the least toe swing over the travel, as the
+//   Design tab's bump steer button does (lib/geometry bestInnerTieRod), on the car as changed so far.
+export const OPS = {
+  fitTieRod: (p, ax) => {
+    const g = fitTires(structuredClone(p.designs[ax]), p.vehicle.tires[ax]);
+    groundDesign(g);
+    let M;
+    try { M = buildModel(g, 0); } catch (e) { throw new Error(`fitTieRod: the ${ax} design does not assemble: ${e.message}`); }
+    const tri = bestInnerTieRod(g, M, 0);
+    // the search works on the grounded design; the profile's design may sit higher or lower by a constant
+    const dz = g.pts.lbj[2] - p.designs[ax].pts.lbj[2];
+    p.designs[ax].pts.tri = [tri[0], tri[1], +(tri[2] - dz).toFixed(2)];
+  },
+};
+
+// A copy of a profile with the changes made, in order, read back the way a saved profile is. Throws, naming the
+// change, when a path doesn't exist, a value has the wrong type, or the profile reader wouldn't keep it (out of range).
 export function applyChanges(profile, changes = []) {
-  if (!Array.isArray(changes)) throw new Error('changes must be a list of { path, value } or { path, by }.');
+  if (!Array.isArray(changes)) throw new Error('changes must be a list of { path, value }, { path, by } or { op, axle }.');
   const p = structuredClone(profile);
   for (const c of changes) {
+    if (c && c.op !== undefined) {
+      if (!OPS[c.op]) throw new Error(`unknown op "${c.op}" (known: ${Object.keys(OPS).join(', ')}).`);
+      if (!AXES.includes(c.axle)) throw new Error(`${c.op} needs axle: front or rear.`);
+      OPS[c.op](p, c.axle);
+      continue;
+    }
     const at = c && locate(p, c.path);
     if (!at) throw new Error(noSetting(c && c.path));
     const now = at.o[at.key];
@@ -126,9 +150,16 @@ export function applyChanges(profile, changes = []) {
   }
   const out = readProfile(p);
   for (const c of changes) {
+    if (c.op !== undefined) continue;
     if (!same(valueAt(out, c.path), valueAt(p, c.path))) throw new Error(`${c.path} = ${JSON.stringify(valueAt(p, c.path))} is not a value this setting takes.`);
   }
   return out;
+}
+
+// The hardpoints the changes moved: { front: [{ key, d: [dx, dy, dz] }], rear: [...] } (axles with none left out).
+export function movedPoints(from, to) {
+  const r3 = (v) => +v.toFixed(3);
+  return Object.fromEntries(AXES.map((ax) => [ax, pointMoves(from.designs[ax], to.designs[ax]).map((m) => ({ key: m.key, d: m.d.map(r3) }))]).filter(([, m]) => m.length));
 }
 
 // ---- Results ----
@@ -210,8 +241,9 @@ export function sweepValues({ values, from, to, steps }) {
 // One setting or test input moved through values, everything else held: { path, mode ('value' | 'by'), points:
 // [{ x, status, error?, values: { metricId: value } }], metrics: [{ id, label, unit, better }] }. path is a setting
 // of the car, or tests.<key> for a test input (tests.H: the drop height). by: the values are added to the car's own
-// setting (or the test's) instead of replacing it. A value that can't be taken gives that point an error, not the sweep.
-export function sweepCar(profile, tests, { path, by = false, metrics, run = direct, ...range }) {
+// setting (or the test's) instead of replacing it. after: changes made at each point after the swept one (e.g.
+// { op: 'fitTieRod', axle } to re-solve bump steer). A value that can't be taken gives that point an error, not the sweep.
+export function sweepCar(profile, tests, { path, by = false, after = [], metrics, run = direct, ...range }) {
   const rs = pick(metrics), xs = sweepValues(range);
   const test = typeof path === 'string' && path.startsWith('tests.') ? path.slice(6) : null;
   if (test !== null ? !TEST_KEYS.includes(test) : valueAt(profile, path) === undefined) {
@@ -224,7 +256,7 @@ export function sweepCar(profile, tests, { path, by = false, metrics, run = dire
         const v = by ? tests[test] + x : x, [lo, hi] = SIM_LIMITS[test];
         if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`test input ${test} must be a number from ${lo} to ${hi} (asked for ${+Number(v).toFixed(4)}).`);
         t = { ...tests, [test]: v };
-      } else p = applyChanges(profile, [by ? { path, by: x } : { path, value: x }]);
+      } else p = applyChanges(profile, [by ? { path, by: x } : { path, value: x }, ...after]);
     } catch (e) { return { x, status: 'crit', error: e.message, values: {} }; }
     const m = run(p, t);
     if (m.error) return { x, status: 'crit', error: m.error, values: {} };
@@ -239,7 +271,7 @@ export const GUIDANCE = [
   'The "default" car is the app\'s starting car, not the car on the user\'s screen, which the tools can\'t see. To work on the user\'s car, ask them to save it as a profile (Profiles menu) and use its id.',
   'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
   'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
-  'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height trims the slope of the toe curve but not its curvature, so some layouts can\'t be brought back by height alone; the optimizer in the Design tab (Optimize) searches the inner point properly. Always read steer-<axle> after a geometry change.',
+  'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height alone trims the slope of the toe curve but not its curvature; end the changes with { op: "fitTieRod", axle } to search its inner point in Y and Z for the least toe swing (as the Design tab does), or pass it as a sweep\'s after. Always read steer-<axle> after a geometry change.',
   'Air spring progression (designs.<axle>.prog) firms the end of the stroke: less drop bottom-out, a little more peak drop g and a little less body roll. Damping ratios (zetaC, zetaR) change the drop\'s response.',
   'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
   'More tire friction (vehicle.mu) lowers the landing shock margin: the grip caps the tire force that back-drives the gears on landing. A higher drop (tests.H) lowers it too.',
@@ -260,7 +292,7 @@ export function describeModel() {
     units: 'Inches, pounds, degrees unless a unit says otherwise. Drivetrain forces in N, gear sizes in mm.',
     axes: 'X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.',
     signs: 'Camber negative = top in; toe positive = toe-in; wheel travel positive = bump; shock force positive = compression.',
-    changes: 'A change is { path, value } or { path, by } (added to a number). A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. A sweep can also move a test input: path tests.H, tests.R and so on.',
+    changes: 'A change is { path, value } or { path, by } (added to a number), made in order. A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. { op: "fitTieRod", axle } moves the inner tie rod (front) or toe link (rear) end for the least bump steer on the car as changed so far: put it after geometry changes. Results list the hardpoints the changes moved. A sweep can also move a test input (path tests.H, tests.R and so on), and its after changes are made at every point (e.g. fitTieRod).',
     cars: 'A car is "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
     parameters: PARAMETERS,
     tests: TESTS,

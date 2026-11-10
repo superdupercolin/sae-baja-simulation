@@ -240,9 +240,9 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | --- | --- |
 | `describe_model` | Every setting a change can name (path, unit, limits), the test inputs, and every metric: what it means, which way is better, where it is calculated |
 | `list_profiles`, `get_profile` | The team's saved profiles |
-| `evaluate_car` | One car, optionally changed (`{ path, value }` or `{ path, by }`), through the geometry, sims, drivetrain runs and checks |
+| `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved |
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
-| `sweep_setting` | One setting through up to 25 values, everything else held, with the metrics you ask for |
+| `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
 
 The tools only read: they never change a saved profile or what's on screen. The same studies are plain HTTP too:
 `GET /api/study/model`, `POST /api/study/evaluate`, `/compare`, `/sweep` (see `server/study.js`).

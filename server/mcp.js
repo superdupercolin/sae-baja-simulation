@@ -32,11 +32,14 @@ const run = (f) => { try { return json(f()); } catch (e) { if (!e.expose) consol
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
   .describe('"default", a saved profile id, or a profile object { vehicle, designs, drive }. Default: "default".');
-const changes = z.array(z.object({
-  path: z.string().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
+const change = z.object({
+  path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
   by: z.number().optional().describe('Added to the current number instead of value'),
-})).optional().describe('Edits made to the car before it is run');
+  op: z.enum(['fitTieRod']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far'),
+  axle: z.enum(['front', 'rear']).optional().describe('The axle an op works on'),
+});
+const changes = z.array(change).optional().describe('Edits made to the car, in order, before it is run: { path, value }, { path, by } or { op: "fitTieRod", axle } (after geometry changes)');
 const tests = z.record(z.string(), z.number()).optional().describe('Test inputs to change, e.g. { "H": 3 } for a 3 ft drop. See describe_model tests.');
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
 const READ = { readOnlyHint: true, openWorldHint: false };
@@ -71,7 +74,7 @@ export function mcpServer(store, h = studyHandlers(store)) {
   }));
   server.registerTool('evaluate_car', {
     title: 'Evaluate a car',
-    description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks) and the car\'s worst check.',
+    description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
     inputSchema: { car, changes, tests, metrics, withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
   }, (args) => run(() => h.evaluate(args)));
@@ -94,6 +97,7 @@ export function mcpServer(store, h = studyHandlers(store)) {
       values: z.array(z.union([z.number(), z.array(z.number())])).optional(),
       from: z.number().optional(), to: z.number().optional(), steps: z.number().int().min(2).max(25).optional(),
       by: z.boolean().optional().describe('Values are offsets from the car\'s own setting'),
+      after: z.array(change).optional().describe('Changes made at every point after the swept one, e.g. [{ "op": "fitTieRod", "axle": "rear" }] to re-solve bump steer as a hardpoint moves'),
       tests, metrics,
     },
     annotations: READ,
