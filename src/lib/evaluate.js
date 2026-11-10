@@ -10,7 +10,8 @@
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from './compare.js';
 import { ASSUMPTIONS, textParts } from './assumptions.js';
-import { pointMoves } from './designs.js';
+import { designOnly, pointMoves } from './designs.js';
+import { describeOptimizer, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
 import { readProfile } from './profiles.js';
 
@@ -162,6 +163,38 @@ export function movedPoints(from, to) {
   return Object.fromEntries(AXES.map((ax) => [ax, pointMoves(from.designs[ax], to.designs[ax]).map((m) => ({ key: m.key, d: m.d.map(r3) }))]).filter(([, m]) => m.length));
 }
 
+// ---- Optimizer ----
+// One axle of a profile through the hardpoint optimizer (lib/optimizer, the Optimize tab's own search) with request
+// settings (optSettings). The search runs on the design as the pages put it on the car (on its tires, grounded); the
+// result is moved back to the profile's coordinates. Returns { profile (with the result in place, unchanged if
+// nothing better was found), evals, targets: [{ id, label, unit, kind, goal, tol, hard, before, after, met }],
+// broken, binding, moved, atLimit } or { error }.
+export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF) {
+  if (!AXES.includes(ax)) throw new Error('axle must be front or rear.');
+  const o = optSettings(ax, request);
+  const base = fitTires(structuredClone(profile.designs[ax]), profile.vehicle.tires[ax]);
+  groundDesign(base);
+  const dz = base.pts.lbj[2] - profile.designs[ax].pts.lbj[2];
+  const run = optimizeDesign(base, o, optContext(ax, profile.vehicle, { ...SIM_DEF, ...tests }));
+  if (run.error) return { error: run.error };
+  const r = (v) => (typeof v === 'number' ? +v.toFixed(4) : v);
+  const targets = run.targets.map((t) => ({ id: t.id, label: t.label, unit: t.unit, kind: t.kind, goal: t.goal, tol: t.tol, hard: t.hard,
+    before: r(run.before && run.before[t.id]), after: r(run.metrics[t.id]), met: run.assess.met.includes(t.id) }));
+  const out = structuredClone(profile);
+  if (run.moves.length) {
+    const g = designOnly(run.g);
+    const down = (p) => [p[0], p[1], +(p[2] - dz).toFixed(3)];
+    Object.keys(g.pts).forEach((k) => { g.pts[k] = down(g.pts[k]); });
+    g.wc = down(g.wc);
+    out.designs[ax] = g;
+  }
+  return {
+    profile: readProfile(out), evals: run.evals, targets, broken: run.assess.broken, binding: run.assess.binding,
+    moved: run.moves.map((m) => ({ key: m.key, d: m.d.map((v) => +v.toFixed(3)), ...(m.lim ? { atRangeLimit: true } : {}) })),
+    atLimit: run.atLim.map((v) => v.id),
+  };
+}
+
 // ---- Results ----
 const rows = () => COMPARE_GROUPS.flatMap((g) => g.rows.map((r) => ({ ...r, group: g.title })));
 const ROWS = rows();
@@ -276,6 +309,7 @@ export const GUIDANCE = [
   'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
   'More tire friction (vehicle.mu) lowers the landing shock margin: the grip caps the tire force that back-drives the gears on landing. A higher drop (tests.H) lowers it too.',
   'A car\'s status is its worst check: the suspension checks of both axles and the two gear checks. Each check\'s threshold is in its metric\'s about text.',
+  'The optimizer (optimize_axle, POST /api/study/optimize) is the Optimize tab\'s own search from its defaults: preset basic moves only arm heights and width. Read its broken limits and variables at their range limits: a hard limit it can\'t meet makes it push everything (the default rear design breaks shock clearance, which only the shock preset can fix). Pick variables that can reach the goal, then compare the result with the car before.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
   'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They can also pick any saved profile with Show on the pages (Profiles menu or a Compare page column). Name the exact changes (path and value) too, so they can make them.',
 ];
@@ -299,6 +333,7 @@ export function describeModel() {
     metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check), about: r.about, source: r.source })),
     checkStates: { good: 'pass', warn: 'warning', crit: 'fail' },
     guidance: GUIDANCE,
+    optimizer: describeOptimizer(),
     assumptions: assumptionsText(),
     assumptionsNote: 'Suspension, whole-car, optimizer, simulation and link-load assumptions. The drivetrain\'s are on the app\'s Assumptions page, not here yet: an ideal CVT, Lewis bending, a full-throttle run with rotating inertia, load transfer and a grip limit, and no wheelspin, belt slip or engine spool-up.',
   };

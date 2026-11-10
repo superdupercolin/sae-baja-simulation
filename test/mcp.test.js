@@ -26,7 +26,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(client.getInstructions(), /describe_model/);
     assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'propose_car', 'sweep_setting']);
+    assert.deepEqual(names, ['compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_profiles', 'optimize_axle', 'propose_car', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
@@ -63,6 +63,11 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.equal(data(await client.callTool({ name: 'propose_car', arguments: { name: 'rear arm up', note: 'again' } })).name, 'Proposal: rear arm up 2');
     assert.equal((await client.callTool({ name: 'propose_car', arguments: { name: 'x', note: 'bad', changes: [{ path: 'vehicle.weight', value: 1 }] } })).isError, true, 'a refused change saves nothing');
     assert.equal(store.list().length, 3);
+    const o = data(await client.callTool({ name: 'optimize_axle', arguments: { axle: 'rear', preset: 'shock', propose: { name: 'shock clear', note: 'Shock off the upper arm.' } } }));
+    assert.ok(o.targets.find((x) => x.id === 'shockClear').met);
+    assert.equal(o.proposal.name, 'Proposal: shock clear');
+    assert.equal(store.get(o.proposal.id).author, 'agent');
+    assert.equal(o.profile, undefined, 'the changed car itself is not echoed back');
 
     // the car on screen
     const none = await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } });

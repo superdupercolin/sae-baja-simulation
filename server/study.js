@@ -5,14 +5,28 @@
 //   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, moved?, metrics, profile? }
 //   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
 //   POST /sweep    { car, changes?, path, values | from, to, steps, by?, after?, tests?, metrics? } -> { path, points, metrics }
+//   POST /optimize { car, changes?, axle, preset?, variables?, pairs?, targets?, tests?, metrics? } -> lib/evaluate
+//                  optimizeCar's result (targets before / after, broken, moved) with the changed car's checks; run in a
+//                  worker thread (server/optimize-worker.js) so the server keeps answering
 // moved: the hardpoints the changes moved (lib/evaluate movedPoints), so a fitTieRod's result is visible.
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
+import { Worker } from 'node:worker_threads';
 import express from 'express';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readTests, sweepCar } from '../src/lib/evaluate.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 
-const MAX_CARS = 8;
+const MAX_CARS = 8, OPTIMIZE_MS = 30000;
+
+// lib/evaluate optimizeCar in a worker thread. Resolves to its result or { error }.
+function inWorker(data) {
+  return new Promise((resolve) => {
+    const w = new Worker(new URL('./optimize-worker.js', import.meta.url), { workerData: data });
+    const timer = setTimeout(() => { w.terminate(); resolve({ error: `The search took longer than ${OPTIMIZE_MS / 1000} s and was stopped.` }); }, OPTIMIZE_MS);
+    w.once('message', (m) => { clearTimeout(timer); resolve(m); w.terminate(); });
+    w.once('error', (e) => { clearTimeout(timer); resolve({ error: e.message }); });
+  });
+}
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
 
 // The same handlers for HTTP and MCP: each takes the request body and returns the result, or throws `bad`.
@@ -68,6 +82,17 @@ export function studyHandlers(x) {
       out.cars.forEach((x, i) => { if (cars[i].moved) x.moved = cars[i].moved; });
       return out;
     },
+    // async: the search runs in a worker
+    optimize: async (b) => {
+      b = body(b);
+      const c = car(b.car, b.changes), t = tests(b.tests);
+      if (b.axle !== 'front' && b.axle !== 'rear') throw bad('Say which axle: front or rear.');
+      const { preset, variables, pairs, targets } = b;
+      const r = await inWorker({ profile: c.profile, axle: b.axle, request: { preset, variables, pairs, targets }, tests: t });
+      if (r.error) throw bad(`Optimize: ${r.error}`);
+      const after = study(() => evaluateCar(r.profile, t, { metrics: b.metrics ?? [`steer-${b.axle}`, `sag-${b.axle}`, `limit-${b.axle}`, `width-${b.axle}`, `droplimit-${b.axle}`, `travel-${b.axle}`, `rc-${b.axle}`, `clearance-${b.axle}`], run }));
+      return { name: c.name, axle: b.axle, ...r, status: after.status, metrics: after.metrics };
+    },
     sweep: (b) => {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
@@ -84,6 +109,7 @@ export function studyRouter(live) {
   r.use(express.json({ limit: '1mb' }));
   r.get('/model', (req, res) => res.json(h.model()));
   for (const k of ['evaluate', 'compare', 'sweep']) r.post(`/${k}`, (req, res) => res.json(h[k](req.body)));
+  r.post('/optimize', async (req, res, next) => { try { res.json(await h.optimize(req.body)); } catch (e) { next(e); } });
   r.use((err, req, res, next) => (err.type === 'entity.parse.failed' ? res.status(400).json({ error: 'The request is not valid JSON.' }) : next(err)));
   return r;
 }

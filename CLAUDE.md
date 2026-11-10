@@ -75,8 +75,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         path, { path, value } or { path, by }, checked against limits and read back, or by an op: OPS
                         fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
+                        optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates),
                         PARAMETERS / TESTS / describeModel, GUIDANCE (how the settings behave, each checked in study.test.js;
                         also the MCP instructions)
+  optimizer.js          the optimizer as the app runs it, for the Optimize tab and the optimize tool: OPT (engine/optcore
+                        with the geometry helpers), optContext, activeVars, canChange, initOpt (settings from a save or
+                        the defaults), runPlan / runBudget, finishRun (a result rounded, shock refit, model built, moves),
+                        optimizeDesign (a whole run at once), optSettings (a request's preset / variables / targets),
+                        describeOptimizer (cost, presets, variables, targets for describe_model)
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
@@ -185,10 +191,11 @@ server/live.js          asLive(store): the profiles store sending events on each
                         only, the last browser to send wins), shared by /api and /mcp
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
                         saved profile's id or a profile; `changes` edit it first. Results list the hardpoints the changes moved;
-                        a sweep's `after` changes are made at every point. studyHandlers is shared with MCP
+                        a sweep's `after` changes are made at every point. POST /optimize runs optimizeCar in a worker
+                        thread (server/optimize-worker.js, 30 s limit). studyHandlers is shared with MCP
 server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
-                        get_profile, evaluate_car, compare_cars, sweep_setting on studyHandlers, and propose_car (the one
-                        that writes: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
+                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle on studyHandlers, and
+                        propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
                         a car may be "current" (the screen's). INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique

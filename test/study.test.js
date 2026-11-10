@@ -7,7 +7,10 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { OPT, optSettings } from '../src/lib/optimizer.js';
+
+const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
 
 const base = defaultProfile();
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
@@ -135,10 +138,32 @@ test('fitTieRod: re-solves bump steer after a geometry change, in order, and the
   assert.ok(s.points.every((p) => p.values['steer-rear'] < 0.2), JSON.stringify(s.points));
 });
 
+test('optimize: the Optimize tab\'s search on a profile, its targets before and after, and request settings checked', () => {
+  // the default rear shock sits too close to the upper arm; the shock mounts preset moves it clear
+  const r = optimizeCar(base, 'rear', { preset: 'shock' });
+  const t = Object.fromEntries(r.targets.map((x) => [x.id, x]));
+  assert.ok(t.shockClear.met && t.shockClear.before < 1.25 && t.shockClear.after >= 1.25, JSON.stringify(t.shockClear));
+  assert.deepEqual(r.broken, []);
+  assert.ok(r.moved.every((m) => ['shkL', 'shkU'].includes(m.key)), 'only the shock mounts move');
+  const e = evaluateCar(r.profile, SIM_DEF, { metrics: ['sag-rear', 'limit-rear'] }).metrics;
+  near(e[0].value, 30, 0.5, 'sag held by refitting the upper eye');
+  assert.deepEqual(optimizeCar(base, 'rear', { preset: 'shock' }).moved, r.moved, 'the same run gives the same result');
+  assert.deepEqual(r.profile.designs.front.pts, base.designs.front.pts, 'the other axle is untouched');
+  // settings: explicit variables, a target change, and readable refusals
+  const v = optimizeCar(base, 'front', { variables: [{ id: 'uz', range: 1 }], targets: [{ id: 'rch', goal: 7, priority: 'high' }] });
+  assert.ok(v.moved.every((m) => ['ucaF', 'ucaR', 'tri'].includes(m.key)), JSON.stringify(v.moved));
+  assert.ok(v.targets.find((x) => x.id === 'rch').after > 6.6, 'the roll center rises toward 7 in');
+  assert.throws(() => optSettings('front', { variables: [{ id: 'nope' }] }), /unknown variable "nope"/);
+  assert.throws(() => optSettings('front', { targets: [{ id: 'rch', kind: 'sideways' }] }), /kind must be one of/);
+  assert.throws(() => optSettings('front', { preset: 'nope' }), /unknown preset/);
+  assert.match(optimizeCar(base, 'front', { variables: [{ id: 'uz' }], targets: OPT_TARGET_IDS.map((id) => ({ id, on: false })) }).error, /Turn on at least one target/);
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
   assert.ok(d.guidance.length >= 8);
+  assert.ok(d.optimizer.cost.includes('priority') && d.optimizer.targets.rear.find((t) => t.id === 'clearance').default.goal === 1.75);
   const all = d.assumptions.flatMap((g) => g.items);
   assert.ok(all.some((t) => /pitch-plane half-car/.test(t)), 'the drop model is described');
   assert.ok(all.every((t) => !/[<>]|\]\(/.test(t)), 'plain text, sources as label (url)');
@@ -174,6 +199,11 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     assert.deepEqual(c.body.cars.map((x) => x.name), ['Default car', 'Saved']);
     assert.deepEqual(c.body.rows[0].deltas, [null, 50]);
 
+    const o = await post('/optimize', { axle: 'rear', preset: 'shock' });
+    assert.equal(o.status, 200);
+    assert.ok(o.body.targets.find((x) => x.id === 'shockClear').met && o.body.metrics.some((m) => m.id === 'sag-rear'), 'run in a worker');
+    assert.match((await post('/optimize', { axle: 'middle' })).body.error, /front or rear/);
+    assert.match((await post('/optimize', { axle: 'rear', variables: [{ id: 'nope' }] })).body.error, /Optimize: unknown variable/);
     const s = await post('/sweep', { car: 'default', path: 'vehicle.cgh', values: [16, 24], metrics: ['rollarm'] });
     assert.ok(s.body.points[1].values.rollarm > s.body.points[0].values.rollarm, 'a higher CG, a longer roll moment arm');
 

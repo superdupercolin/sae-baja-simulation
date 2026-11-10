@@ -3,7 +3,6 @@
 // so components only read it. Animation loops (play, sim playback, optimizer) also live here.
 import { create } from 'zustand';
 import K from '../engine/kin.js';
-import Opt from '../engine/optcore.js';
 import { AXES, CAMS, D2R, DEFAULTS, DRIVE_AXLES, LEGACY_VEHICLE_KEYS, OPT_DEF, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, TIRE_LIMITS, TUNING_LIMITS, VEH_LIMITS } from '../lib/constants.js';
 import { designFile, designOnly, fillTuning, newId, pointMoves, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
 import { clamp, clone, fmt, loadJSON, saveJSON } from '../lib/format.js';
@@ -11,19 +10,12 @@ import { bestInnerTieRod, buildModel, bumpClearance, fitShock, fitTires, fracFor
 import { emptyHistory, pushHistory, redoHistory, undoHistory } from '../lib/history.js';
 import { cornerWeight, playbackRange, runSims } from '../lib/sims.js';
 import { SCENARIOS } from '../lib/scenarios.js';
+import { OPT, activeVars, canChange, finishRun, initOpt, optContext, runBudget, runPlan } from '../lib/optimizer.js';
+
+// the optimizer's helpers now live in lib/optimizer; these names stay importable from here
+export { OPT, activeVars, canChange, initOpt, optContext };
 import { readVehicle } from '../lib/vehicle.js';
 
-export const OPT = Opt.create(K, { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, bumpClearance, clone });
-
-// Vehicle numbers the optimizer's metrics need (anti-dive / anti-squat, shock force).
-export const optContext = (ax, veh, sim) => ({
-  ax, wb: veh.wb, cgh: veh.cgh, fpct: veh.fpct, brake: sim.brake,
-  sprungCorner: cornerWeight(ax, veh) - (ax === 'front' ? veh.wuF : veh.wuR),
-});
-// Variables a run uses: switched on, and for a pivot-axis tilt, only while that arm's pivots don't move together.
-export const activeVars = (o) => o.vars.filter((v) => v.on && !(v.tilt && o.pairs[v.part]));
-// Whether a target can change with these (active) variables: some need ball joints, pivot-axis tilt or track to move.
-export const canChange = (t, vars) => !t.needs || vars.some((v) => v.on && (v.provides || []).includes(t.needs));
 
 // ---------- initial state from localStorage ----------
 // The vehicle, gathered once from the older places its values lived and saved in its own key from then on.
@@ -62,39 +54,6 @@ function loadNumbers(key, defaults) {
   const v = loadJSON(key, null), out = { ...defaults };
   if (v) Object.keys(defaults).forEach((k) => { if (Number.isFinite(v[k])) out[k] = v[k]; });
   return out;
-}
-// Optimizer settings for one axle from a saved object (`baja-aarm-opt-v1`). Current saves: { t: { id: { on, kind,
-// goal, tol, pri, hard } }, von, range }; older ones had only { on: { id }, goals: { id }, von, range }.
-export function initOpt(ax, saved) {
-  const sv = (saved && saved[ax]) || {};
-  const st = sv.t || {};
-  const bool = (...xs) => xs.find((x) => typeof x === 'boolean');
-  const num = (...xs) => xs.find((x) => Number.isFinite(x));
-  return {
-    targets: OPT.TARGETS.map((T) => {
-      const o = st[T.id] || {};
-      return {
-        ...T,
-        label: OPT.labelOf(T, ax),
-        on: bool(o.on, sv.on && sv.on[T.id], T.on),
-        goal: num(o.goal, sv.goals && sv.goals[T.id], OPT_DEF[ax].goals[T.id], 0),
-        kind: T.kinds.includes(o.kind) ? o.kind : T.kind,
-        tol: o.tol > 0 ? o.tol : T.tol,
-        pri: o.pri in OPT.PRI ? o.pri : T.pri,
-        hard: T.stage2 ? false : bool(o.hard, T.hard),
-      };
-    }),
-    // variables default to the "Arm heights and width" preset (the old optimizer's four, whose saves carry over)
-    vars: OPT.VARS.map((v) => ({
-      ...v,
-      on: bool(sv.von && sv.von[v.id], OPT.PRESETS[0].on.includes(v.id)),
-      range: sv.range && sv.range[v.id] > 0 ? sv.range[v.id] : v.range,
-    })),
-    pairs: { upper: bool(sv.pairs && sv.pairs.upper, true), lower: bool(sv.pairs && sv.pairs.lower, true) },
-    // candidate: the last run's result, previewed until applied or discarded (not saved):
-    //   { g, M, base, metrics, moves: [{ key, d, lim }], varMoves: { id: { d, lim } }, hits, nTargets, broken, sims }
-    candidate: null, running: false, msg: '',
-  };
 }
 function saveOpt(opt) {
   const o = {};
@@ -517,13 +476,11 @@ export const useStore = create((set, get) => {
     runOptimizer: (ax) => {
       const s = get(), o = s.opt[ax];
       if (o.running) return;
-      const vars = activeVars(o);
-      const targets = o.targets.filter((t) => t.on && canChange(t, vars));
-      if (!targets.length) { setOpt(ax, { msg: 'Turn on at least one target.' }); return; }
-      if (!vars.length && !targets.some((t) => t.id === 'toe')) { setOpt(ax, { msg: 'Allow at least one hardpoint to move.' }); return; }
+      const plan = runPlan(o);
+      if (plan.error) { setOpt(ax, { msg: plan.error }); return; }
+      const { vars, targets } = plan;
       const base = clone(s.geo[ax]), ctx = optContext(ax, s.veh, s.sim);
-      // budget grows with the variables (random restarts need room); about 0.15 ms a layout, so at most ~1 s
-      const R = OPT.runner(base, vars, targets, { maxEvals: Math.min(6000, 1200 + 250 * vars.length), ctx });
+      const R = OPT.runner(base, vars, targets, { maxEvals: runBudget(vars), ctx });
       const t0 = performance.now();
       setOpt(ax, { running: true, candidate: null });
       const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');
@@ -539,27 +496,16 @@ export const useStore = create((set, get) => {
         if (!st.done) { setOpt(ax, { msg: `Searching: ${st.evals} layouts tried` }); requestAnimationFrame(step); return; }
         const secs = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
         if (!sameDesign(base, get().geo[ax])) { setOpt(ax, { running: false, msg: `${secs} The design changed during the search, so the result was dropped. Run again.` }); return; }
-        const res = R.result;
-        if (!res || !res.g || !res.metrics) { setOpt(ax, { running: false, msg: 'No layout in these ranges assembles and fits the shock. Try smaller ranges.' }); return; }
-        // round to 0.01 in for buildable numbers, then refit the upper eye (to 0.001 in) so sag stays on target
-        const g = res.g;
-        Object.values(g.pts).forEach((p) => { for (let i = 0; i < 3; i++) p[i] = Math.round(p[i] * 100) / 100; });
-        fitShock(g);
-        let M;
-        try { M = buildModel(g, 0); } catch { setOpt(ax, { running: false, msg: 'The best layout found does not assemble. Try smaller ranges.' }); return; }
-        const varMoves = {};
-        vars.forEach((v, k) => { const u = clamp((res.u || [])[k] || 0, -1, 1); varMoves[v.id] = { d: u * v.range, lim: Math.abs(u) > 0.98 }; });
-        const atLim = vars.filter((v) => varMoves[v.id].lim);
-        const limPts = new Set(atLim.flatMap((v) => v.pts || []));
-        const moves = pointMoves(base, g).map((p) => ({ ...p, lim: limPts.has(p.key) }));
+        const fin = finishRun(base, vars, targets, R.result, ctx);
+        if (fin.error) { setOpt(ax, { running: false, msg: fin.error }); return; }
+        const { g, M, moves, varMoves, atLim } = fin;
         if (!moves.length) {
           const now = OPT.assess(OPT.metrics(base, ctx), targets);
           const brk = now.broken.length ? ` The design still breaks ${names(now.broken)}. Widen the ranges or relax the limit.` : '';
           setOpt(ax, { running: false, msg: `${secs} No better layout in these ranges; the design is unchanged.${brk}` });
           return;
         }
-        const metrics = OPT.metrics(g, ctx);
-        const a = OPT.assess(metrics, targets);
+        const { metrics, assess: a } = fin;
         const lcFirst = (x) => x.charAt(0).toLowerCase() + x.slice(1);
         const limNames = atLim.map((v) => (['upper', 'lower', 'shock'].includes(v.part) ? `${OPT.VAR_PARTS[v.part].toLowerCase()} ${lcFirst(v.label)}` : lcFirst(v.label)));
         const limMsg = limNames.length > 3
