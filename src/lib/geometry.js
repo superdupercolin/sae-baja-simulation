@@ -1,6 +1,6 @@
 // Pure geometry helpers and the per-axle kinematic model built on the Kin engine.
 import K from '../engine/kin.js';
-import { R2D } from './constants.js';
+import { D2R, R2D } from './constants.js';
 import { fmt } from './format.js';
 
 export const mir = (p) => [p[0], -p[1], p[2]];
@@ -180,6 +180,19 @@ export function kingpinFacts(lbj, ubj, cp) {
     scrub: cp[1] - ground[1],
     trail: ground[0] - cp[0],
   };
+}
+
+// Roll axis from the front and rear roll center heights (in): slope (° , + = front higher), its height under the CG and
+// the roll moment arm (CG height above it). Same geometry as rollAxis, from heights alone.
+export function rollAxisFromHeights(rf, rr, veh) {
+  const za = rr + (rf - rr) * veh.fpct / 100; // the CG sits fpct% of the wheelbase ahead of the rear axle
+  return { slope: Math.atan2(rf - rr, veh.wb) * R2D, za, arm: veh.cgh - za };
+}
+
+// The front and rear roll center heights that give a roll axis slope (°) and roll moment arm (in)
+export function heightsForRollAxis(slope, arm, veh) {
+  const d = veh.wb * Math.tan(slope * D2R), rr = veh.cgh - arm - d * veh.fpct / 100;
+  return { rf: rr + d, rr };
 }
 
 // Ride-height numbers for the hardpoint editor (inches and degrees).

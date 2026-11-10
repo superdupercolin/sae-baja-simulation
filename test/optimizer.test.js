@@ -290,3 +290,28 @@ test('pairing and ranges of the new variables are saved', () => {
   assert.deepEqual(o.pairs, { upper: false, lower: true });
   assert.deepEqual(initOpt('rear', {}).pairs, { upper: true, lower: true });
 });
+
+// ---------- car-level roll axis (cheap version of plan step 6) ----------
+const G = await import('../src/lib/geometry.js');
+
+test('roll axis from roll center heights matches the whole-car roll axis at ride height', () => {
+  const M = { front: buildModel(structuredClone(DEFAULTS.front), 0), rear: buildModel(structuredClone(DEFAULTS.rear), 0) };
+  const cur = Object.fromEntries(['front', 'rear'].map((ax) => [ax, G.currentState(M[ax], G.staticFrac(M[ax]), 0, 'heave')]));
+  const full = G.rollAxis(cur.front, cur.rear, VEH_DEF);
+  const rf = OPT.metrics(structuredClone(DEFAULTS.front), ctxOf('front')).rch, rr = OPT.metrics(structuredClone(DEFAULTS.rear), ctxOf('rear')).rch;
+  const h = G.rollAxisFromHeights(rf, rr, VEH_DEF);
+  near(h.slope, full.slope, 1e-6, 'slope');
+  near(h.arm, full.arm, 1e-6, 'moment arm');
+});
+
+test('roll center goals from a roll axis give that roll axis back', () => {
+  for (const [slope, arm] of [[0, 14], [1.5, 12], [-2, 16.5]]) {
+    const { rf, rr } = G.heightsForRollAxis(slope, arm, VEH_DEF);
+    const back = G.rollAxisFromHeights(rf, rr, VEH_DEF);
+    near(back.slope, slope, 1e-9, 'slope');
+    near(back.arm, arm, 1e-9, 'arm');
+  }
+  const { rf, rr } = G.heightsForRollAxis(0, 14, VEH_DEF);
+  near(rf, VEH_DEF.cgh - 14, 1e-9, 'level axis: both at CG height minus the arm');
+  near(rr, rf, 1e-9, 'level axis');
+});

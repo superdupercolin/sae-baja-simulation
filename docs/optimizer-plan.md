@@ -1,6 +1,6 @@
 # Phase 2: a real optimizer
 
-Status: steps 1–4 (preview, targets, hard limits, variables) done; steps 5–6 not started. Phase 1 (editing workflow: draggable drawing, grouped hardpoints, undo/redo, saved
+Status: steps 1–4 (preview, targets, hard limits, variables) done, and a cheaper version of step 6; step 5 (layout) waits for the layout work. Phase 1 (editing workflow: draggable drawing, grouped hardpoints, undo/redo, saved
 designs, compare ghost, tire grounding) is done and is what this builds on.
 
 ## Problems with the current optimizer (`src/engine/optcore.js`, `features/geometry/OptimizerTile.jsx`)
@@ -178,6 +178,13 @@ Search:
 - Progress: "Searching: N layouts tried" (exists) plus a Cancel button (the runner already works in chunks).
 
 ### 6. Both axles (later)
+
+Done instead, for now: a cheaper version. The result's design checks add a whole-car group (roll axis slope and roll
+moment arm with the result on this axle and the other axle as it is), and a roll axis helper turns a target slope and
+moment arm into front and rear roll center goals (`rollAxisFromHeights` / `heightsForRollAxis` in `lib/geometry.js`).
+Since the roll axis depends only on the two ride-height roll centers, the wheelbase and the CG, per-axle roll center
+goals reach any roll axis; a joint run would only add value when the car-level number is fixed and each axle's roll
+center may float. The full version below stays planned.
 
 - "Optimize both" runs front and rear together with car-level targets: roll-axis slope (front RC vs rear RC with
   `veh.wb`), roll moment arm, and front/rear camber-gain balance. Uses `rollAxis` from `lib/geometry.js`.

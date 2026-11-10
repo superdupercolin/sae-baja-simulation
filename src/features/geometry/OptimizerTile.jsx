@@ -1,13 +1,14 @@
 // Target-based hardpoint optimizer for one design. A run's result is previewed (dashed in the drawing and the travel
 // curves, with its target values, point moves and design checks here) until it is applied or discarded.
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Disclosure, Message, Note, Status } from '../../components/ui/display.jsx';
-import { Checkbox, NumberInput, Select, Switch } from '../../components/ui/fields.jsx';
+import { Checkbox, NumberField, NumberInput, Select, Switch } from '../../components/ui/fields.jsx';
 import { axleChecks } from '../../lib/checks.js';
-import { HARDPOINTS, NAME } from '../../lib/constants.js';
+import { AXES, HARDPOINTS, NAME } from '../../lib/constants.js';
 import { fmt } from '../../lib/format.js';
+import { heightsForRollAxis, rollAxisFromHeights } from '../../lib/geometry.js';
 import { OPT, activeVars, canChange, optContext, useStore } from '../../state/store.js';
 
 const STATE_LABEL = { good: 'pass', warn: 'check', crit: 'fail' };
@@ -31,6 +32,51 @@ function CheckValue({ row }) {
   return <>{row.value}{row.state !== 'good' && <Status size="sm" state={row.state} label={STATE_LABEL[row.state]} />}</>;
 }
 
+// Roll center heights at ride height for both axles, wheels straight: the car-level roll axis comes from these
+function useRideRC() {
+  const geo = useStore((s) => s.geo);
+  const veh = useStore((s) => s.veh);
+  const sim = useStore((s) => s.sim);
+  return useMemo(() => Object.fromEntries(AXES.map((a) => {
+    const m = OPT.metrics(geo[a], optContext(a, veh, sim));
+    return [a, m ? m.rch : NaN];
+  })), [geo, veh, sim]);
+}
+
+// Sets both axles' roll center goals from a roll axis slope and roll moment arm
+function RollAxisHelper() {
+  const veh = useStore((s) => s.veh);
+  const rc = useRideRC();
+  const now = useMemo(() => rollAxisFromHeights(rc.front, rc.rear, veh), [rc, veh]);
+  const [slope, setSlope] = useState(null);
+  const [arm, setArm] = useState(null);
+  const [msg, setMsg] = useState('');
+  // until edited, the fields follow the current design
+  const sl = slope ?? +now.slope.toFixed(2), am = arm ?? +now.arm.toFixed(2);
+  const h = heightsForRollAxis(sl, am, veh);
+  const apply = () => {
+    const { setOptTarget } = useStore.getState();
+    setOptTarget('front', 'rch', { goal: +h.rf.toFixed(2), on: true });
+    setOptTarget('rear', 'rch', { goal: +h.rr.toFixed(2), on: true });
+    setMsg(`Roll center goals set: front ${fmt(h.rf, 2)} in, rear ${fmt(h.rr, 2)} in. Run each axle's optimizer to reach them.`);
+  };
+  return (
+    <Disclosure className="opt-axis" summary="Roll axis helper: both roll center goals from a roll axis">
+      <p className="note">
+        Now {fmt(now.slope, 2, true)}° slope (+ = front higher) and {fmt(now.arm, 2)} in roll moment arm, from roll centers of {fmt(rc.front, 2)} in front
+        and {fmt(rc.rear, 2)} in rear at ride height, a {fmt(veh.cgh, 1)} in CG and {fmt(veh.fpct, 0)}% front weight on a {fmt(veh.wb, 0)} in wheelbase.
+      </p>
+      <div className="opt-axis__row">
+        <NumberField label="Roll axis slope" unit="°" step={0.25} value={sl} onCommit={(v) => { setSlope(v); setMsg(''); }} />
+        <NumberField label="Roll moment arm" unit="in" step={0.25} value={am} onCommit={(v) => { setArm(v); setMsg(''); }} />
+        <span className="opt-axis__out">Needs front <b>{fmt(h.rf, 2)} in</b>, rear <b>{fmt(h.rr, 2)} in</b></span>
+        <Button size="sm" onClick={apply}>Set both roll center goals</Button>
+      </div>
+      <Message>{msg}</Message>
+    </Disclosure>
+  );
+}
+
 // What the previewed result changes: the points it moves and the design checks before and after.
 function CandidateDetails({ ax, cand }) {
   const g = useStore((s) => s.geo[ax]);
@@ -39,6 +85,18 @@ function CandidateDetails({ ax, cand }) {
   const names = useMemo(() => Object.fromEntries(HARDPOINTS(ax)), [ax]);
   const now = useMemo(() => axleChecks(ax, g, M, sims, fmt), [ax, g, M, sims]);
   const after = useMemo(() => axleChecks(ax, cand.g, cand.M, cand.sims, fmt), [ax, cand]);
+  // whole car: the roll axis with this axle's result and the other axle as it is
+  const veh = useStore((s) => s.veh);
+  const rc = useRideRC();
+  const car = useMemo(() => {
+    const a = rollAxisFromHeights(rc.front, rc.rear, veh);
+    const r = { ...rc, [ax]: cand.metrics ? cand.metrics.rch : NaN };
+    const b = rollAxisFromHeights(r.front, r.rear, veh);
+    return [
+      ['slope', 'Roll axis slope (+ = front higher)', `${fmt(a.slope, 2, true)}°`, `${fmt(b.slope, 2, true)}°`],
+      ['arm', 'Roll moment arm', `${fmt(a.arm, 2)} in`, `${fmt(b.arm, 2)} in`],
+    ];
+  }, [rc, veh, cand, ax]);
 
   return (
     <div className="split opt-result">
@@ -75,10 +133,14 @@ function CandidateDetails({ ax, cand }) {
                   <td className="num"><CheckValue row={after[i]} /></td>
                 </tr>
               ))}
+              <tr className="table__group"><th colSpan={3} scope="colgroup">Whole car</th></tr>
+              {car.map(([key, label, a, b]) => (
+                <tr key={key}><td className="table__label">{label}</td><td className="num">{a}</td><td className="num">{b}</td></tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <Note>Drop and cornering are rerun with the result on this axle and the other axle as it is.</Note>
+        <Note>Drop, cornering and the roll axis use the result on this axle and the other axle as it is.</Note>
       </div>
     </div>
   );
@@ -259,6 +321,7 @@ export function OptimizerTile({ ax }) {
             </tbody>
           </table>
         </div>
+        <RollAxisHelper />
         <div className="split opt-lower">
           <div>
             <VarsTable ax={ax} opt={opt} cand={cand} />
