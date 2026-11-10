@@ -69,9 +69,9 @@ export default function Drivetrain() {
     setShowDrivetrain(value);
     saveJSON('baja-drivetrain-context-v1', value);
   }
-  const { c, curve, result, comparisons, landing, compared, customCurve, preview, applyPreview, discardPreview } = useDrive();
+  const { c, curve, result, comparisons, landing, compared, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
-    <header className="drive-heading"><h1>Drivetrain</h1><a href="#simulation">Simulate this design</a><span className="drive-provenance">{customCurve ? 'Custom engine curve' : 'Illustrative engine curve'} · {c.cvt ? 'Ideal CVT' : 'Fixed coupling'}</span></header>
+    <header className="drive-heading"><h1>Drivetrain</h1></header>
     {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate</strong> · Page results reflect this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
       <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">
