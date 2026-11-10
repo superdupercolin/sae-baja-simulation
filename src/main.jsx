@@ -1,8 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import Pages from './Pages.jsx';
+import { startLive } from './state/live.js';
 import './styles/index.css';
 
+startLive();
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Pages />

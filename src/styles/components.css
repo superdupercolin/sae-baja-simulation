@@ -426,6 +426,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .saved-menu__name { flex: 1 1 140px; display: flex; flex-direction: column; min-width: 0; }
 .saved-menu__list .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
 .saved-menu__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.saved-menu__tag { color: var(--gold-d); font-weight: 600; }
+/* an agent's reasoning: three lines, the rest on hover */
+.saved-menu__note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; color: var(--ink-2); }
 .saved-menu__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .saved-menu__files .saved-menu__label { flex-basis: 100%; }
 .saved-menu .msg { margin: 0; }

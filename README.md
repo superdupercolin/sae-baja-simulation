@@ -243,8 +243,12 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved |
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
+| `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
-The tools only read: they never change a saved profile or what's on screen. The same studies are plain HTTP too:
+A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes. Every tool but
+`propose_car` only reads; `propose_car` adds a profile and never changes or deletes one, or anything on your screen. A
+proposal shows up in the Profiles menu and on the Compare page at once, marked "Agent proposal" with its note; delete
+it there when you're done. The same studies are plain HTTP too:
 `GET /api/study/model`, `POST /api/study/evaluate`, `/compare`, `/sweep` (see `server/study.js`).
 
 With the server running (`npm run dev`), Claude Code in this folder picks up `.mcp.json` and asks once to connect.

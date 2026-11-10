@@ -1,6 +1,8 @@
 // /mcp: the design study tools for agents (Claude Code, Codex, any MCP client) over MCP's Streamable HTTP transport.
 // The tools are thin wrappers on server/study.js studyHandlers and the profiles store, so an agent gets the pages' own
 // numbers. Stateless: each POST is one JSON-RPC exchange with a fresh server, so nothing is kept between calls.
+// Every tool reads, except propose_car, which saves a new profile marked as an agent's proposal (never changes or
+// deletes one); the open pages list it at once (server/live events).
 // Local only: the Host must be this machine and a browser's Origin must be too, so a web page can't drive it
 // (DNS rebinding).
 import express from 'express';
@@ -9,6 +11,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { z } from 'zod';
 import { GUIDANCE } from '../src/lib/evaluate.js';
+import { uniqueProfileName } from '../src/lib/profiles.js';
+import { asLive } from './live.js';
 import { studyHandlers } from './study.js';
 
 // How to work with the tools; MCP clients show this to the model when it connects.
@@ -16,7 +20,8 @@ export const INSTRUCTIONS = `Baja SAE car design tools: front and rear double A-
 
 How to work:
 - Start with describe_model: it lists every setting you can change (path, unit, limits), the test inputs, and every metric with what it means, which way is better, and where it is calculated. Use its ids and units; don't invent metrics.
-- A car is "default", the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value } or { path, by }.
+- A car is "current" (the car on the user's screen), "default" (the app's starting car), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by } or { op: "fitTieRod", axle }.
+- To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
 - These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
@@ -31,7 +36,7 @@ const json = (v) => ({ content: [{ type: 'text', text: JSON.stringify(v, round) 
 const run = (f) => { try { return json(f()); } catch (e) { if (!e.expose) console.error(e); return { isError: true, content: [{ type: 'text', text: e.expose ? e.message : 'Server error.' }] }; } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
-  .describe('"default", a saved profile id, or a profile object { vehicle, designs, drive }. Default: "default".');
+  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), a saved profile id, or a profile object { vehicle, designs, drive }. Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
@@ -44,8 +49,10 @@ const tests = z.record(z.string(), z.number()).optional().describe('Test inputs 
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
 const READ = { readOnlyHint: true, openWorldHint: false };
 
-// One MCP server with the tools, on the profiles store.
-export function mcpServer(store, h = studyHandlers(store)) {
+// One MCP server with the tools, on the profiles store (or a live one, server/live). origin: the app's address, for
+// the links propose_car returns.
+export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
+  const store = asLive(x).store;
   const server = new McpServer({ name: 'baja-design', version: '1.0.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
@@ -58,10 +65,10 @@ export function mcpServer(store, h = studyHandlers(store)) {
   }));
   server.registerTool('list_profiles', {
     title: 'List saved profiles',
-    description: 'The team\'s saved car profiles: id, name, when saved. Use an id as a car in the other tools.',
+    description: 'The team\'s saved car profiles: id, name, when saved, and for an agent\'s proposal by: "agent" and its note. Use an id as a car in the other tools.',
     inputSchema: {},
     annotations: READ,
-  }, () => run(() => store.list().map((e) => ({ id: e.id, name: e.name, saved: new Date(e.at).toISOString(), version: e.version }))));
+  }, () => run(() => store.list().map((e) => ({ id: e.id, name: e.name, saved: new Date(e.at).toISOString(), version: e.version, ...(e.author ? { by: e.author } : {}), ...(e.note ? { note: e.note } : {}) }))));
   server.registerTool('get_profile', {
     title: 'Get a saved profile',
     description: 'One saved profile in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve.',
@@ -102,6 +109,25 @@ export function mcpServer(store, h = studyHandlers(store)) {
     },
     annotations: READ,
   }, (args) => run(() => h.sweep(args)));
+  server.registerTool('propose_car', {
+    title: 'Propose a car',
+    description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare page at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
+    inputSchema: {
+      name: z.string().min(1).max(48).describe('A short name for the design, e.g. "rear arm up 1 in"'),
+      note: z.string().min(1).max(2000).describe('Why: what it changes, what it gains and costs (with numbers), and which results it rests on'),
+      car, changes,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ name, note, car: ref, changes: ch }) => run(() => {
+    const e = h.evaluate({ car: ref, changes: ch, withProfile: true, metrics: [] });
+    const wanted = `Proposal: ${name.trim()}`;
+    const saved = store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), wanted), e.profile, { note: note.trim(), author: 'agent' });
+    return {
+      id: saved.id, name: saved.name, status: e.status, ...(e.moved ? { moved: e.moved } : {}),
+      links: { show: `${origin}/?show=${saved.id}#suspension`, compare: `${origin}/?compare=current,${saved.id}&show=${saved.id}#compare` },
+      next: 'Give the user the links: show draws it dashed and dotted on the suspension and drivetrain pages beside their car; compare opens the Compare page with both.',
+    };
+  }));
   return server;
 }
 
@@ -113,12 +139,12 @@ const localOrigin = (req, res, next) => {
   next();
 };
 
-export function mcpRouter(store) {
-  const h = studyHandlers(store);
+export function mcpRouter(x) {
+  const live = asLive(x), h = studyHandlers(live);
   const r = express.Router();
   r.use(localhostHostValidation(), localOrigin, express.json({ limit: '1mb' }));
   r.post('/', async (req, res) => {
-    const server = mcpServer(store, h);
+    const server = mcpServer(live, h, `${req.protocol}://${req.headers.host}`);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { transport.close(); server.close(); });
     await server.connect(transport);

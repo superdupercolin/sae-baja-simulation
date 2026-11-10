@@ -268,7 +268,7 @@ export function sweepCar(profile, tests, { path, by = false, after = [], metrics
 // How the settings behave, learned the hard way: for anyone (or any agent) changing a car through these studies.
 // Each is a fact of the models here, not general advice.
 export const GUIDANCE = [
-  'The "default" car is the app\'s starting car, not the car on the user\'s screen, which the tools can\'t see. To work on the user\'s car, ask them to save it as a profile (Profiles menu) and use its id.',
+  'The car "current" is the one on the user\'s screen (the browser sends it as it changes; with several open, the last one to change); "default" is the app\'s starting car. If there is no current car, the app isn\'t open: ask the user to open it, or use a saved profile.',
   'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
   'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
   'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height alone trims the slope of the toe curve but not its curvature; end the changes with { op: "fitTieRod", axle } to search its inner point in Y and Z for the least toe swing (as the Design tab does), or pass it as a sweep\'s after. Always read steer-<axle> after a geometry change.',
@@ -277,7 +277,7 @@ export const GUIDANCE = [
   'More tire friction (vehicle.mu) lowers the landing shock margin: the grip caps the tire force that back-drives the gears on landing. A higher drop (tests.H) lowers it too.',
   'A car\'s status is its worst check: the suspension checks of both axles and the two gear checks. Each check\'s threshold is in its metric\'s about text.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
-  'The user sees a saved profile beside their own car with Show on the pages (Profiles menu or a Compare page column). These tools only read, so give the user the exact changes (path and value) for a design you recommend.',
+  'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They can also pick any saved profile with Show on the pages (Profiles menu or a Compare page column). Name the exact changes (path and value) too, so they can make them.',
 ];
 
 // The assumptions as plain text, a source as "label (url)".
@@ -293,7 +293,7 @@ export function describeModel() {
     axes: 'X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.',
     signs: 'Camber negative = top in; toe positive = toe-in; wheel travel positive = bump; shock force positive = compression.',
     changes: 'A change is { path, value } or { path, by } (added to a number), made in order. A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. { op: "fitTieRod", axle } moves the inner tie rod (front) or toe link (rear) end for the least bump steer on the car as changed so far: put it after geometry changes. Results list the hardpoints the changes moved. A sweep can also move a test input (path tests.H, tests.R and so on), and its after changes are made at every point (e.g. fitTieRod).',
-    cars: 'A car is "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
+    cars: 'A car is "current" (on the user\'s screen), "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
     parameters: PARAMETERS,
     tests: TESTS,
     metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check), about: r.about, source: r.source })),

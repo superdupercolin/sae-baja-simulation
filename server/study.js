@@ -1,6 +1,6 @@
 // /api/study: design studies on the server, for agents (the MCP tools in server/mcp.js call the same handlers) and
-// scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", a saved profile's id, or a
-// profile object; `changes` edit it first (lib/evaluate applyChanges).
+// scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", "current" (the car on screen,
+// server/live), a saved profile's id, or a profile object; `changes` edit it first (lib/evaluate applyChanges).
 //   GET  /model                                         -> settings, test inputs and metrics, with what each means
 //   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, moved?, metrics, profile? }
 //   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
@@ -10,17 +10,24 @@
 import express from 'express';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readTests, sweepCar } from '../src/lib/evaluate.js';
 import { readProfile } from '../src/lib/profiles.js';
+import { asLive } from './live.js';
 
 const MAX_CARS = 8;
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
 
 // The same handlers for HTTP and MCP: each takes the request body and returns the result, or throws `bad`.
-export function studyHandlers(store) {
+export function studyHandlers(x) {
+  const live = asLive(x), store = live.store;
   const run = metricsCache();
   // { name, profile, moved? } of a car reference, with its changes made
   const car = (ref, changes) => {
     let name, profile;
     if (ref === undefined || ref === 'default') { name = 'Default car'; profile = defaultProfile(); }
+    else if (ref === 'current') {
+      const c = live.current();
+      if (!c) throw bad('No browser has the app open on this server, so there is no car on screen. Ask the user to open it, or use a saved profile.', 404);
+      name = 'Car on screen'; profile = c.profile;
+    }
     else if (typeof ref === 'string') {
       const e = store.get(ref);
       if (!e) throw bad(`No saved profile has the id "${ref}". list_profiles (GET /api/profiles) gives the ids.`, 404);
@@ -71,8 +78,8 @@ export function studyHandlers(store) {
   };
 }
 
-export function studyRouter(store) {
-  const h = studyHandlers(store);
+export function studyRouter(live) {
+  const h = studyHandlers(live);
   const r = express.Router();
   r.use(express.json({ limit: '1mb' }));
   r.get('/model', (req, res) => res.json(h.model()));

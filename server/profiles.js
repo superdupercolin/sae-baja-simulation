@@ -1,13 +1,13 @@
 // /api/profiles: the team's saved profiles (lib/profiles format), checked with the same readProfile the browser uses.
-//   GET    /            -> [entry]                  entry = { id, name, at, version, profile }
+//   GET    /            -> [entry]                  entry = { id, name, at, version, note, author, profile }
 //   GET    /:id         -> entry | 404
-//   POST   /            { name, profile } -> 201 entry (the name is made unique: "Name 2"…)
+//   POST   /            { name, profile, note? } -> 201 entry (the name is made unique: "Name 2"…)
 //   PUT    /:id         { version, profile, name? } -> entry | 404 | 409 { error, current } when it changed since version
 //   DELETE /:id         -> 204 | 404
 import express from 'express';
 import { readProfile, uniqueProfileName } from '../src/lib/profiles.js';
 
-const MAX_NAME = 60;
+const MAX_NAME = 60, MAX_NOTE = 2000;
 
 export function profilesRouter(store) {
   const r = express.Router();
@@ -30,7 +30,9 @@ export function profilesRouter(store) {
   });
   r.post('/', (req, res) => {
     const b = body(req, res);
-    if (b) res.status(201).json(store.create(nameFor(b.name || 'Car setup'), b.profile));
+    const note = req.body && req.body.note;
+    if (b && note !== undefined && typeof note !== 'string') return res.status(400).json({ error: 'The note must be text.' });
+    if (b) res.status(201).json(store.create(nameFor(b.name || 'Car setup'), b.profile, { note: (note || '').slice(0, MAX_NOTE) }));
   });
   r.put('/:id', (req, res) => {
     const version = req.body && req.body.version;
