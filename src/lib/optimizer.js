@@ -55,6 +55,19 @@ export function initOpt(ax, saved) {
   };
 }
 
+// The saved form of both axles' settings (`baja-aarm-opt-v1`, initOpt reads it back): what the store keeps and
+// what the page shares with the server so agents can run the user's own targets.
+export function optSaved(opt) {
+  return Object.fromEntries(['front', 'rear'].map((a) => {
+    const p = opt[a];
+    return [a, {
+      t: Object.fromEntries(p.targets.map((t) => [t.id, { on: t.on, kind: t.kind, goal: t.goal, tol: t.tol, pri: t.pri, hard: t.hard }])),
+      von: Object.fromEntries(p.vars.map((v) => [v.id, v.on])), range: Object.fromEntries(p.vars.map((v) => [v.id, v.range])),
+      pairs: p.pairs,
+    }];
+  }));
+}
+
 // The run a settings object asks for: { vars, targets } (targets switched on that the variables can change), or
 // { error } when there is nothing to do.
 export function runPlan(o) {
@@ -98,13 +111,14 @@ export function optimizeDesign(base, o, ctx, { maxEvals } = {}) {
   return { ...out, evals: st.evals, targets: plan.targets, vars: plan.vars, before: OPT.metrics(base, ctx) };
 }
 
-// Settings for a run from a request: the Optimize tab's defaults (initOpt with no save), then a preset or an explicit
-// list of variables, arm pairing, and target changes. Throws, naming the problem, on an unknown id or value.
+// Settings for a run from a request: a saved settings object (the user's Optimize tab, optSaved's form) or the
+// defaults, then a preset or an explicit list of variables, arm pairing, and target changes. Throws, naming the
+// problem, on an unknown id or value.
 //   preset: an OPT.PRESETS id. variables: [{ id, range? }] (exactly these move; a range is ± the default's unit).
 //   pairs: { upper?, lower? } (an arm's two pivots move together; off lets its pivot axis tilt).
 //   targets: [{ id, on?, kind?, goal?, tol?, priority? (low | medium | high), hard? }], merged onto the defaults.
-export function optSettings(ax, { preset, variables, pairs, targets } = {}) {
-  const o = initOpt(ax, null);
+export function optSettings(ax, { preset, variables, pairs, targets } = {}, saved = null) {
+  const o = initOpt(ax, saved);
   if (preset !== undefined) {
     const p = OPT.PRESETS.find((x) => x.id === preset);
     if (!p) throw new Error(`unknown preset "${preset}" (known: ${OPT.PRESETS.map((x) => x.id).join(', ')}).`);

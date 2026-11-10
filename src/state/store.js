@@ -10,7 +10,7 @@ import { bestInnerTieRod, buildModel, bumpClearance, fitShock, fitTires, fracFor
 import { emptyHistory, pushHistory, redoHistory, undoHistory } from '../lib/history.js';
 import { cornerWeight, playbackRange, runSims } from '../lib/sims.js';
 import { SCENARIOS } from '../lib/scenarios.js';
-import { OPT, activeVars, canChange, finishRun, initOpt, optContext, runBudget, runPlan } from '../lib/optimizer.js';
+import { OPT, activeVars, canChange, finishRun, initOpt, optContext, optSaved, runBudget, runPlan } from '../lib/optimizer.js';
 
 // the optimizer's helpers now live in lib/optimizer; these names stay importable from here
 export { OPT, activeVars, canChange, initOpt, optContext };
@@ -56,16 +56,7 @@ function loadNumbers(key, defaults) {
   return out;
 }
 function saveOpt(opt) {
-  const o = {};
-  AXES.forEach((a) => {
-    const p = opt[a];
-    o[a] = {
-      t: Object.fromEntries(p.targets.map((t) => [t.id, { on: t.on, kind: t.kind, goal: t.goal, tol: t.tol, pri: t.pri, hard: t.hard }])),
-      von: Object.fromEntries(p.vars.map((v) => [v.id, v.on])), range: Object.fromEntries(p.vars.map((v) => [v.id, v.range])),
-      pairs: p.pairs,
-    };
-  });
-  saveJSON(STORE_KEYS.opt, o);
+  saveJSON(STORE_KEYS.opt, optSaved(opt));
 }
 
 const veh0 = initialVehicle();

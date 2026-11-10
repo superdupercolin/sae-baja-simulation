@@ -5,14 +5,17 @@
 //   POST /evaluate { car, changes?, tests?, metrics?, withProfile? } -> { name, status, moved?, metrics, profile? }
 //   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
 //   POST /sweep    { car, changes?, path, values | from, to, steps, by?, after?, tests?, metrics? } -> { path, points, metrics }
-//   POST /optimize { car, changes?, axle, preset?, variables?, pairs?, targets?, tests?, metrics? } -> lib/evaluate
+//   POST /optimize { car, changes?, axle, settings? (mine | defaults), preset?, variables?, pairs?, targets?, tests?,
+//                  metrics? } -> lib/evaluate
 //                  optimizeCar's result (targets before / after, broken, moved) with the changed car's checks; run in a
 //                  worker thread (server/optimize-worker.js) so the server keeps answering
 // moved: the hardpoints the changes moved (lib/evaluate movedPoints), so a fitTieRod's result is visible.
+// evaluate, compare and sweep take objective: a saved objective's name or one inline (lib/evaluate readObjective); each
+// car (or point) then gets its score and the limits it breaks.
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import { Worker } from 'node:worker_threads';
 import express from 'express';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readTests, sweepCar } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, sweepCar } from '../src/lib/evaluate.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 
@@ -58,6 +61,16 @@ export function studyHandlers(x) {
     return { name, profile };
   };
   const tests = (t) => { try { return readTests(t); } catch (e) { throw bad(e.message); } };
+  // an objective: a saved one's name, or one given inline (lib/evaluate readObjective)
+  const objective = (o) => {
+    if (o === undefined) return undefined;
+    if (typeof o === 'string') {
+      const s = store.objective && store.objective(o);
+      if (!s) throw bad(`No saved objective is called "${o}". GET /api/objectives (list_objectives) lists them.`, 404);
+      return readObjective(s.objective);
+    }
+    try { return readObjective(o); } catch (e) { throw bad(e.message); }
+  };
   const study = (f) => { try { return f(); } catch (e) { throw e.status ? e : bad(e.message); } };
   const body = (b) => (b && typeof b === 'object' ? b : {});
 
@@ -66,7 +79,7 @@ export function studyHandlers(x) {
     evaluate: (b) => {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
-      const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, run }));
+      const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, objective: objective(b.objective), run }));
       return { name: c.name, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
     },
     compare: (b) => {
@@ -78,7 +91,7 @@ export function studyHandlers(x) {
         return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile, moved: c.moved };
       });
       const t = tests(b.tests);
-      const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, run }));
+      const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, objective: objective(b.objective), run }));
       out.cars.forEach((x, i) => { if (cars[i].moved) x.moved = cars[i].moved; });
       return out;
     },
@@ -88,17 +101,22 @@ export function studyHandlers(x) {
       const c = car(b.car, b.changes), t = tests(b.tests);
       if (b.axle !== 'front' && b.axle !== 'rear') throw bad('Say which axle: front or rear.');
       const { preset, variables, pairs, targets } = b;
-      const r = await inWorker({ profile: c.profile, axle: b.axle, request: { preset, variables, pairs, targets }, tests: t });
+      // start from the user's own Optimize tab settings when the page has shared them, unless asked for the defaults
+      const mine = live.current() && live.current().opt;
+      if (b.settings !== undefined && b.settings !== 'mine' && b.settings !== 'defaults') throw bad('settings must be "mine" or "defaults".');
+      const saved = b.settings === 'defaults' ? null : mine;
+      if (b.settings === 'mine' && !mine) throw bad('No page has shared its Optimize settings: ask the user to open the app, or use settings "defaults".', 404);
+      const r = await inWorker({ profile: c.profile, axle: b.axle, request: { preset, variables, pairs, targets }, tests: t, saved });
       if (r.error) throw bad(`Optimize: ${r.error}`);
       const after = study(() => evaluateCar(r.profile, t, { metrics: b.metrics ?? [`steer-${b.axle}`, `sag-${b.axle}`, `limit-${b.axle}`, `width-${b.axle}`, `droplimit-${b.axle}`, `travel-${b.axle}`, `rc-${b.axle}`, `clearance-${b.axle}`], run }));
-      return { name: c.name, axle: b.axle, ...r, status: after.status, metrics: after.metrics };
+      return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', ...r, status: after.status, metrics: after.metrics };
     },
     sweep: (b) => {
       b = body(b);
       const c = car(b.car, b.changes), t = tests(b.tests);
       const { path, values, from, to, steps, by, after, metrics } = b;
       if (after !== undefined && !Array.isArray(after)) throw bad('after must be a list of changes.');
-      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), after, metrics, run })) };
+      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), after, metrics, objective: objective(b.objective), run })) };
     },
   };
 }

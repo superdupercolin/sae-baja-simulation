@@ -11,7 +11,7 @@ import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIM
 import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from './compare.js';
 import { ASSUMPTIONS, textParts } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
-import { describeOptimizer, optContext, optimizeDesign, optSettings } from './optimizer.js';
+import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
 import { readProfile } from './profiles.js';
 
@@ -163,15 +163,54 @@ export function movedPoints(from, to) {
   return Object.fromEntries(AXES.map((ax) => [ax, pointMoves(from.designs[ax], to.designs[ax]).map((m) => ({ key: m.key, d: m.d.map(r3) }))]).filter(([, m]) => m.length));
 }
 
+// ---- Objectives ----
+// A whole-car objective: what the team wants from a car, scored with the optimizer's own formula (engine/optcore
+// softCost: priority × (miss ÷ tolerance)², "min" / "max" only past their limit, "minimize" against 0), over the
+// comparison's metrics. [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal (not for
+// minimize), tol, priority (low | medium | high, default medium), hard (a limit to report as broken) }].
+// checks: 'pass' also counts every failed design check as a broken limit.
+export function readObjective(o) {
+  const terms = Array.isArray(o) ? o : o && Array.isArray(o.terms) ? o.terms : null;
+  if (!terms || !terms.length) throw new Error('an objective is a list of { metric, kind, goal, tol, priority?, hard? }.');
+  const out = terms.map((t, i) => {
+    const r = ROWS.find((x) => x.id === (t && t.metric));
+    const at = `objective term ${i + 1}`;
+    if (!r) throw new Error(`${at}: unknown metric "${t && t.metric}"; ${LISTS}.`);
+    if (r.check || !r.better && r.dec === undefined) throw new Error(`${at}: ${r.id} is not a number; use its check in checks: "pass", or a numeric metric.`);
+    if (!OPT.KINDS.includes(t.kind)) throw new Error(`${at}: kind must be one of ${OPT.KINDS.join(', ')}.`);
+    if (!(t.tol > 0)) throw new Error(`${at}: tol must be above 0 (the miss that costs 1 at low priority).`);
+    if (t.kind !== 'minimize' && !Number.isFinite(t.goal)) throw new Error(`${at}: goal must be a number.`);
+    if (t.priority !== undefined && !(t.priority in OPT.PRI)) throw new Error(`${at}: priority must be low, medium or high.`);
+    return { metric: r.id, label: r.label, unit: r.unit || '', kind: t.kind, goal: t.kind === 'minimize' ? 0 : t.goal, tol: t.tol, priority: t.priority || 'medium', hard: Boolean(t.hard) };
+  });
+  return { terms: out, checks: o && o.checks === 'pass' ? 'pass' : null };
+}
+// A car's score against an objective (lower is better): { score, broken: [metric ids, or check ids], terms:
+// [{ metric, value, cost, met }] }. A metric with no value (e.g. no wheel lift) costs nothing and is reported so.
+export function scoreMetrics(m, objective) {
+  const ob = objective.terms ? objective : readObjective(objective);
+  const terms = ob.terms.map((t) => {
+    const v = ROWS.find((x) => x.id === t.metric).get(m);
+    if (typeof v !== 'number' || !Number.isFinite(v)) return { metric: t.metric, value: null, cost: 0, met: null };
+    const opt = { kind: t.kind, goal: t.goal, tol: t.tol, pri: t.priority };
+    return { metric: t.metric, value: v, cost: OPT.softCost(opt, v), met: OPT.met(opt, v) };
+  });
+  const broken = [
+    ...ob.terms.filter((t, i) => t.hard && terms[i].met === false).map((t) => t.metric),
+    ...(ob.checks === 'pass' ? ROWS.filter((r) => r.check && r.check(m)[1] === 'crit').map((r) => r.id) : []),
+  ];
+  return { score: terms.reduce((s, t) => s + t.cost, 0), broken, terms };
+}
+
 // ---- Optimizer ----
 // One axle of a profile through the hardpoint optimizer (lib/optimizer, the Optimize tab's own search) with request
-// settings (optSettings). The search runs on the design as the pages put it on the car (on its tires, grounded); the
+// settings (optSettings, over saved: the user's Optimize tab settings, or null for the defaults). The search runs on the design as the pages put it on the car (on its tires, grounded); the
 // result is moved back to the profile's coordinates. Returns { profile (with the result in place, unchanged if
 // nothing better was found), evals, targets: [{ id, label, unit, kind, goal, tol, hard, before, after, met }],
 // broken, binding, moved, atLimit } or { error }.
-export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF) {
+export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF, saved = null) {
   if (!AXES.includes(ax)) throw new Error('axle must be front or rear.');
-  const o = optSettings(ax, request);
+  const o = optSettings(ax, request, saved);
   const base = fitTires(structuredClone(profile.designs[ax]), profile.vehicle.tires[ax]);
   groundDesign(base);
   const dz = base.pts.lbj[2] - profile.designs[ax].pts.lbj[2];
@@ -229,11 +268,12 @@ export function metricsCache(size = 300) {
 const direct = (profile, tests) => profileMetrics(profile, tests);
 
 // One car: { status, error?, metrics: [{ id, group, label, unit, value, state? }] }. status is the worst check.
-export function evaluateCar(profile, tests, { metrics, run = direct } = {}) {
+export function evaluateCar(profile, tests, { metrics, objective, run = direct } = {}) {
   const m = run(profile, tests);
   if (m.error) return { status: 'crit', error: m.error, metrics: [] };
   return {
     status: overallState(m),
+    ...(objective ? { objective: scoreMetrics(m, objective) } : {}),
     ...(m.simError ? { simError: m.simError } : {}),
     metrics: pick(metrics).map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', ...cell(r, m) })),
   };
@@ -241,7 +281,7 @@ export function evaluateCar(profile, tests, { metrics, run = direct } = {}) {
 
 // Cars side by side: [{ name, profile }] -> { cars: [{ name, status, error? }], baseline, rows: [{ id, group, label,
 // unit, better, values, deltas (from the baseline; null where either isn't a number), best (car indexes), states? }] }.
-export function compareCars(cars, tests, { baseline = 0, metrics, run = direct } = {}) {
+export function compareCars(cars, tests, { baseline = 0, metrics, objective, run = direct } = {}) {
   if (!Array.isArray(cars) || !cars.length) throw new Error('give at least one car.');
   if (!Number.isInteger(baseline) || baseline < 0 || baseline >= cars.length) throw new Error('baseline must be the index of one of the cars.');
   const ms = cars.map((c) => run(c.profile, tests));
@@ -257,7 +297,14 @@ export function compareCars(cars, tests, { baseline = 0, metrics, run = direct }
       ...(r.check ? { states: cells.map((c) => c.state ?? null) } : {}),
     };
   });
-  return { cars: cars.map((c, i) => ({ name: c.name, status: ms[i].error ? 'crit' : overallState(ms[i]), ...(ms[i].error ? { error: ms[i].error } : {}) })), baseline, rows: out };
+  const scores = objective ? ms.map((m) => (m.error ? null : scoreMetrics(m, objective))) : null;
+  return {
+    cars: cars.map((c, i) => ({ name: c.name, status: ms[i].error ? 'crit' : overallState(ms[i]), ...(ms[i].error ? { error: ms[i].error } : {}),
+      ...(scores && scores[i] ? { score: scores[i].score, broken: scores[i].broken } : {}) })),
+    baseline, rows: out,
+    // the lowest score among the cars that break no limit of the objective
+    ...(scores ? { best: (() => { const ok = scores.map((s, i) => [s, i]).filter(([s]) => s && !s.broken.length); return ok.length ? ok.reduce((a, b) => (b[0].score < a[0].score ? b : a))[1] : null; })() } : {}),
+  };
 }
 
 // The values a sweep visits: `values`, or `steps` evenly from `from` to `to`.
@@ -276,7 +323,7 @@ export function sweepValues({ values, from, to, steps }) {
 // of the car, or tests.<key> for a test input (tests.H: the drop height). by: the values are added to the car's own
 // setting (or the test's) instead of replacing it. after: changes made at each point after the swept one (e.g.
 // { op: 'fitTieRod', axle } to re-solve bump steer). A value that can't be taken gives that point an error, not the sweep.
-export function sweepCar(profile, tests, { path, by = false, after = [], metrics, run = direct, ...range }) {
+export function sweepCar(profile, tests, { path, by = false, after = [], metrics, objective, run = direct, ...range }) {
   const rs = pick(metrics), xs = sweepValues(range);
   const test = typeof path === 'string' && path.startsWith('tests.') ? path.slice(6) : null;
   if (test !== null ? !TEST_KEYS.includes(test) : valueAt(profile, path) === undefined) {
@@ -293,7 +340,8 @@ export function sweepCar(profile, tests, { path, by = false, after = [], metrics
     } catch (e) { return { x, status: 'crit', error: e.message, values: {} }; }
     const m = run(p, t);
     if (m.error) return { x, status: 'crit', error: m.error, values: {} };
-    return { x, status: overallState(m), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
+    const sc = objective ? scoreMetrics(m, objective) : null;
+    return { x, status: overallState(m), ...(sc ? { score: sc.score, broken: sc.broken } : {}), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
   });
   return { path, mode: by ? 'by' : 'value', points, metrics: rs.map((r) => ({ id: r.id, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null })) };
 }
@@ -334,6 +382,7 @@ export function describeModel() {
     checkStates: { good: 'pass', warn: 'warning', crit: 'fail' },
     guidance: GUIDANCE,
     optimizer: describeOptimizer(),
+    objectives: 'An objective scores a whole car: { terms: [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal, tol, priority (low | medium | high), hard }], checks?: "pass" }. Each term costs priority (1, 4, 16) × (miss ÷ tol)², with the optimizer\'s meaning of each kind; lower totals are better. A hard term, and with checks "pass" any failed design check, is reported as a broken limit. The team\'s saved objectives: list_objectives (GET /api/objectives).',
     assumptions: assumptionsText(),
     assumptionsNote: 'Suspension, whole-car, optimizer, simulation and link-load assumptions. The drivetrain\'s are on the app\'s Assumptions page, not here yet: an ideal CVT, Lewis bending, a full-throttle run with rotating inertia, load transfer and a grip limit, and no wheelspin, belt slip or engine spool-up.',
   };

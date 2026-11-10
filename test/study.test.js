@@ -7,7 +7,7 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, sweepCar, valueAt } from '../src/lib/evaluate.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
 const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
@@ -159,6 +159,19 @@ test('optimize: the Optimize tab\'s search on a profile, its targets before and 
   assert.match(optimizeCar(base, 'front', { variables: [{ id: 'uz' }], targets: OPT_TARGET_IDS.map((id) => ({ id, on: false })) }).error, /Turn on at least one target/);
 });
 
+test('objectives: the optimizer\'s cost formula over the comparison\'s metrics; hard terms and failed checks are broken limits', () => {
+  const ob = readObjective({ terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, priority: 'high', hard: true }, { metric: 'dropg', kind: 'goal', goal: 5, tol: 0.5 }], checks: 'pass' });
+  const at = (w) => evaluateCar(applyChanges(base, [{ path: 'vehicle.weight', value: w }]), SIM_DEF, { metrics: [], objective: ob }).objective;
+  const light = at(590), heavy = at(620);
+  near(light.terms[0].cost, 0, 1e-12, 'under a max costs nothing');
+  near(heavy.terms[0].cost, 16 * (20 / 10) ** 2, 1e-9, 'high priority × (miss ÷ tol)²');
+  assert.ok(heavy.broken.includes('weight') && !light.broken.includes('weight'));
+  assert.ok(light.broken.includes('gearcheck'), 'checks: pass counts a failed check');
+  assert.throws(() => readObjective({ terms: [{ metric: 'drive', kind: 'goal', goal: 1, tol: 1 }] }), /not a number/);
+  assert.throws(() => readObjective({ terms: [{ metric: 'weight', kind: 'max', tol: 0 }] }), /tol must be above 0/);
+  assert.throws(() => readObjective([]), /a list of/);
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
@@ -199,11 +212,29 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     assert.deepEqual(c.body.cars.map((x) => x.name), ['Default car', 'Saved']);
     assert.deepEqual(c.body.rows[0].deltas, [null, 50]);
 
-    const o = await post('/optimize', { axle: 'rear', preset: 'shock' });
+    // the user's own Optimize tab settings, once the page has shared them
+    assert.equal((await post('/optimize', { axle: 'rear', settings: 'mine' })).status, 404);
+    const mine = { rear: { t: { clearance: { on: true, kind: 'min', goal: 2.2, tol: 0.25, pri: 'medium', hard: true } } } };
+    await fetch(url.replace('/study', '/current'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: base, opt: mine }) });
+    const m = await post('/optimize', { axle: 'rear', preset: 'shock' });
+    assert.equal(m.body.settingsFrom, 'the user\'s Optimize tab');
+    assert.equal(m.body.targets.find((x) => x.id === 'clearance').goal, 2.2);
+    assert.equal((await post('/optimize', { axle: 'rear', preset: 'shock', settings: 'defaults' })).body.targets.find((x) => x.id === 'clearance').goal, 1.75);
+    const o = await post('/optimize', { axle: 'rear', preset: 'shock', settings: 'defaults' });
     assert.equal(o.status, 200);
     assert.ok(o.body.targets.find((x) => x.id === 'shockClear').met && o.body.metrics.some((m) => m.id === 'sag-rear'), 'run in a worker');
     assert.match((await post('/optimize', { axle: 'middle' })).body.error, /front or rear/);
     assert.match((await post('/optimize', { axle: 'rear', variables: [{ id: 'nope' }] })).body.error, /Optimize: unknown variable/);
+    // objectives: saved and scored by name, inline, and refused when unknown
+    const put = (name, body) => fetch(url.replace('/study', `/objectives/${name}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal((await put('Light', { objective: { terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, hard: true }] } })).status, 200);
+    assert.equal((await put('Bad', { objective: { terms: [{ metric: 'weight', kind: 'sideways', tol: 1 }] } })).status, 400);
+    const heavy = await post('/evaluate', { changes: [{ path: 'vehicle.weight', value: 640 }], metrics: [], objective: 'light' });
+    assert.deepEqual(heavy.body.objective.broken, ['weight'], 'names ignore case');
+    assert.ok(heavy.body.objective.score > 15);
+    assert.equal((await post('/evaluate', { objective: 'nope' })).status, 404);
+    const sw = await post('/sweep', { path: 'vehicle.weight', values: [580, 620], metrics: ['weight'], objective: { terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, hard: true }] } });
+    assert.deepEqual(sw.body.points.map((p) => p.broken.length), [0, 1]);
     const s = await post('/sweep', { car: 'default', path: 'vehicle.cgh', values: [16, 24], metrics: ['rollarm'] });
     assert.ok(s.body.points[1].values.rollarm > s.body.points[0].values.rollarm, 'a higher CG, a longer roll moment arm');
 

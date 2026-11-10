@@ -521,7 +521,7 @@ export default (function () {
       return state;
     }
 
-    return { VARS, VAR_PARTS, PRESETS, TARGETS, PRI, KINDS, labelOf, metrics, met, violation, assess, applyVars, placeTieRod, runner, minimizeToe, quickLimits };
+    return { VARS, VAR_PARTS, PRESETS, TARGETS, PRI, KINDS, labelOf, metrics, met, violation, softCost, assess, applyVars, placeTieRod, runner, minimizeToe, quickLimits };
   }
   const api = { create };
   return api;

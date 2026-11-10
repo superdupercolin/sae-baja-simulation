@@ -75,7 +75,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         path, { path, value } or { path, by }, checked against limits and read back, or by an op: OPS
                         fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
-                        optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates),
+                        optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates,
+                        from the user's shared Optimize settings or the defaults), readObjective / scoreMetrics (a
+                        whole-car objective scored with optcore softCost; evaluate, compare and sweep take `objective`),
                         PARAMETERS / TESTS / describeModel, GUIDANCE (how the settings behave, each checked in study.test.js;
                         also the MCP instructions)
   optimizer.js          the optimizer as the app runs it, for the Optimize tab and the optimize tool: OPT (engine/optcore
@@ -110,6 +112,7 @@ src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), basel
                         one column per tick off the render; a column reruns only when its profile or the test inputs change
 src/state/live.js       started by main.jsx: sends the car on screen (PUT /api/current, 0.5 s after a change), refreshes
                         the profiles on the server's events, applies a link's ?show= / ?compare= then drops them
+src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
 src/state/overlay.js    the profile shown on the pages (`baja-overlay-v1`), picked with Show on the pages in the Profiles
                         menu or a Compare page column:
                         useOverlayCar (its car, built once per profile version and test inputs). Suspension: each axle's
@@ -181,12 +184,14 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (a saved car beside the current one, differences both ways, picks kept), overlay (a profile compared on both pages' charts, kept across a reload, stopped), profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 server/api.js           /api: GET /health, /profiles, /study, GET /events (server-sent `profiles` after any profile change),
                         GET / PUT /current (the car on screen, sent by the browser), JSON 404 and error handler
+server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
+                        objectives table (db.js migration 3); a change sends the `objectives` event
 server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen (memory
                         only, the last browser to send wins), shared by /api and /mcp
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
@@ -194,7 +199,8 @@ server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep
                         a sweep's `after` changes are made at every point. POST /optimize runs optimizeCar in a worker
                         thread (server/optimize-worker.js, 30 s limit). studyHandlers is shared with MCP
 server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
-                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle on studyHandlers, and
+                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, list_objectives,
+                        save_objective (only with the user's weights) on studyHandlers, and
                         propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
                         a car may be "current" (the screen's). INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs

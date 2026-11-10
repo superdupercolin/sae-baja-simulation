@@ -91,6 +91,9 @@ axle design puts it on the car's tires. **Profiles** in the navbar save the whol
 front and rear designs, and the drivetrain with its engine curve. Profiles are saved on the server, so the whole team
 sees them. Load one (the previous setup can be put back), or download it as a file. Simulation test inputs and optimizer settings are not part of a profile.
 
+Once the team has saved an objective (what a car should do, with weights; see "Working with an AI agent"), the
+Compare page's **Score against** gives every car a score and lists the limits it breaks.
+
 **Compare** puts up to six cars side by side for design trade-offs: saved profiles and the setup on screen, all run
 through the same models and tests (the suspension sims' test inputs and the drivetrain's event runs). Each number shows
 its difference from the baseline car you choose, the best of each row is marked, and the design checks pass, warn or
@@ -244,6 +247,7 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |
 | `sweep_setting` | One setting (or a test input) through up to 25 values, everything else held, with the metrics you ask for; `after` changes (such as `fitTieRod`) are made at every point |
 | `optimize_axle` | Runs the app's own hardpoint optimizer on one axle with the targets and variables the agent picks (from the Optimize tab's defaults); returns each target before and after, any hard limit still broken, and the points moved; can save the result as a proposal |
+| `list_objectives`, `save_objective` | The team's objectives: what a whole car should do, as weighted terms over the metrics (the optimizer's cost formula). `evaluate_car`, `compare_cars` and `sweep_setting` take `objective` and give each car a score and the limits it breaks. An agent saves one only with the goals and weights you give it |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
 A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes and when you
