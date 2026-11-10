@@ -70,6 +70,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
                         runs, ~0.1 s), COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
                         (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain).
+                        Rates: wheel rate and ride frequency per axle (simcore axleModel), roll gradient and front
+                        share of load transfer (simcore corner).
                         Groups include Geometry detail (geo-*: engine/optcore metrics per axle, with each axle's Optimize
                         tab default in the about text) and per-stage gear margins. Each row also says what it is (`about`) and where
                         it is calculated (`source`), which /api/study/model hands to agents
@@ -88,6 +90,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         the defaults), runPlan / runBudget, finishRun (a result rounded, shock refit, model built, moves),
                         optimizeDesign (a whole run at once), optSettings (a request's preset / variables / targets),
                         describeOptimizer (cost, presets, variables, targets for describe_model)
+  gearSizing.js         sizeCarGears: the Size gears search (engine/drivetrain sizeGears) on a car, each candidate as
+                        drive.settings changes judged on the whole car (landing included), optional minLanding;
+                        SIZING_LIMITS (the form's and the tool's target ranges)
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
                         hardpoint CSV
@@ -176,6 +181,7 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
                         study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
+                        size-gears.test.js: the sizing tool's candidates hold their targets, filters, refusals, route, MCP;
                         mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
@@ -195,6 +201,7 @@ server/api.js           /api: GET /health, /profiles, /study, GET /events (serve
                         GET / PUT /current (the car on screen, sent by the browser), JSON 404 and error handler
 server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
                         objectives table (db.js migration 3); a change sends the `objectives` event
+server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with the MCP tool size_gears
 server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen (memory
                         only, the last browser to send wins), shared by /api and /mcp
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
@@ -202,7 +209,7 @@ server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep
                         a sweep's `after` changes are made at every point. POST /optimize runs optimizeCar in a worker
                         thread (server/optimize-worker.js, 30 s limit). studyHandlers is shared with MCP
 server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
-                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, list_objectives,
+                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, size_gears, list_objectives,
                         save_objective (only with the user's weights) on studyHandlers, and
                         propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
                         a car may be "current" (the screen's). INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
