@@ -67,12 +67,34 @@ export function landingCheck(c, box, drop, driveAxle) {
   return { load, torque, ratio: torque / box.torque, stages: backdriven(c, box, torque) };
 }
 
+// Pitch radii of the CVT belt on its two pulleys at a ratio, in center distances: an open belt of constant length,
+// { primary (on the engine), secondary (on the gearbox input), lean }. secondary / primary is the ratio; lean (rad)
+// is the angle of the belt's straight runs to the line of centers, positive when the secondary is the larger.
+// The proportions are schematic, not a real CVT's: at 1:1 both radii are CVT_EVEN of the center distance, so the
+// two never add up to more than twice that and the pulleys can't touch.
+export const CVT_EVEN = 0.3;
+const beltLength = (r, ratio) => {
+  const lean = Math.asin(r * (ratio - 1));
+  return 2 * Math.cos(lean) + Math.PI * r * (1 + ratio) + 2 * lean * r * (ratio - 1);
+};
+export function beltRadii(ratio) {
+  // the belt gets longer with the primary radius at a fixed ratio, so bisect for the 1:1 length
+  const length = beltLength(CVT_EVEN, 1);
+  let lo = 0, hi = 2 * CVT_EVEN / (1 + ratio);
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (beltLength(mid, ratio) < length) lo = mid; else hi = mid; }
+  const primary = (lo + hi) / 2;
+  return { primary, secondary: primary * ratio, lean: Math.asin(primary * (ratio - 1)) };
+}
+// Outer radii (center distances) of the two pulleys drawn for a ratio range: the largest the belt gets on each (the primary in the
+// highest ratio, the secondary in the lowest) plus a rim.
+const CVT_RIM = 0.045;
+export const sheaveRadii = (low, high) => ({ primary: beltRadii(high).primary + CVT_RIM, secondary: beltRadii(low).secondary + CVT_RIM });
 // Playback: one step of the clock. pb: { t, playing, speed }; stops at the end of the run.
 export function advance(pb, dt, end) {
   const t = pb.t + dt * pb.speed;
   return t >= end ? { ...pb, t: end, playing: false } : { ...pb, t };
 }
-// The run's rows at a time (s), linearly between samples: for the playback readout.
+// The run's row at a time (s), speed and distance linearly between samples: for the playback readout.
 export function rowAt(run, t) {
   const rows = run?.rows;
   if (!rows?.length) return null;

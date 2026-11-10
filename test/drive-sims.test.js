@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acceleration, backdriven, defaults as design, defaultCurve, gearbox, steepestGrade } from '../src/engine/drivetrain.js';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
-import { advance, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
+import { advance, beltRadii, CVT_EVEN, sheaveRadii, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
 import { buildModel } from '../src/lib/geometry.js';
 import { runSims } from '../src/lib/sims.js';
 import { vehicleDriveInputs } from '../src/lib/vehicle.js';
@@ -86,6 +86,32 @@ test('playback clock and readout', () => {
   assert.equal(rowAt(run, -1), run.rows[0]);
   assert.equal(rowAt(run, 5), run.rows[2]);
   assert.equal(rowAt({ error: 'x' }, 1), null);
+});
+
+test('CVT drawing: one belt length at every ratio, and pulleys that hold it without touching', () => {
+  // an open belt between two circles one center distance apart: two straight runs and the two wraps
+  const length = ({ primary: a, secondary: b }) => {
+    const lean = Math.asin(b - a);
+    return 2 * Math.sqrt(1 - (b - a) ** 2) + a * (Math.PI - 2 * lean) + b * (Math.PI + 2 * lean);
+  };
+  const even = beltRadii(1);
+  assert.ok(Math.abs(even.primary - CVT_EVEN) < 1e-12 && Math.abs(even.secondary - CVT_EVEN) < 1e-12 && even.lean === 0);
+  for (const ratio of [0.4, 0.9, 1.5, 3, 5]) {
+    const belt = beltRadii(ratio);
+    assert.ok(Math.abs(belt.secondary / belt.primary - ratio) < 1e-12, `ratio ${ratio}`);
+    assert.ok(Math.abs(length(belt) - length(even)) < 1e-12, `belt length at ${ratio}`);
+    assert.ok(Math.abs(Math.sin(belt.lean) - (belt.secondary - belt.primary)) < 1e-12);
+  }
+  // shifting out moves the belt out on the engine's pulley and in on the gearbox's
+  assert.ok(beltRadii(0.9).primary > beltRadii(3).primary && beltRadii(0.9).secondary < beltRadii(3).secondary);
+  // the pulleys are drawn bigger than the belt ever gets, and stay apart at the widest range Settings allows
+  const sheave = sheaveRadii(c.low, c.high);
+  for (const p of runDriveSims(c, defaultCurve, DRIVE_SIM_DEF).accel.rows) {
+    const belt = beltRadii(p.cvt);
+    assert.ok(belt.primary < sheave.primary && belt.secondary < sheave.secondary);
+  }
+  const widest = sheaveRadii(5, 0.4);
+  assert.ok(widest.primary + widest.secondary < 1);
 });
 
 // The dock's store, without starting animation timers.

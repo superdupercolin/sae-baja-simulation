@@ -1,6 +1,6 @@
 // Drivetrain simulations and the dock: the same bottom bar as the suspension page picks the acceleration run or the
 // hill climb and plays it as a cursor on the four Simulations charts; test inputs are in the Settings drawer's Sims
-// tab; the design summary carries the event times and the landing check.
+// tab; the design summary carries the event times and the landing check. The shaft layout's CVT belt follows the same clock.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
 
@@ -57,6 +57,11 @@ test('acceleration run: four charts, event times on the chart and in the design 
   await expect(clock).toHaveText(held);
   await dock(page).getByRole('button', { name: 'Back to the start', exact: true }).click();
   await expect(clock).toHaveText('0.00 s');
+  // the shaft layout's CVT is in its lowest ratio at the start
+  const layout = page.getByRole('img', { name: /^Drivetrain layout/ });
+  const belt = () => layout.locator('.drive-context-belt').getAttribute('d');
+  await expect(layout.getByText('CVT 3.00:1', { exact: true })).toBeVisible();
+  const atStart = await belt();
   // dragging on a chart scrubs the same clock
   await distance(page).scrollIntoViewIfNeeded();
   const box = await distance(page).boundingBox();
@@ -64,6 +69,15 @@ test('acceleration run: four charts, event times on the chart and in the design 
   await page.mouse.down();
   await page.mouse.up();
   await expect(clock).not.toHaveText('0.00 s');
+  // part way through the run the CVT has shifted, and its belt has moved
+  await expect(layout.getByText('CVT 3.00:1', { exact: true })).toHaveCount(0);
+  await expect(layout.getByText(/^CVT \d\.\d\d:1$/)).toBeVisible();
+  const partWay = await belt();
+  expect(partWay).not.toBe(atStart);
+  // at the end of the run it is shifted out
+  await dock(page).locator('.dock__playback input[type=range]').press('End');
+  await expect(layout.getByText('CVT 0.90:1', { exact: true })).toBeVisible();
+  expect(await belt()).not.toBe(partWay);
   errors.check();
 });
 

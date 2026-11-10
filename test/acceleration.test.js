@@ -143,3 +143,17 @@ test('back-driven gearbox: the engine\'s own output torque gives the same tooth 
  const twice=backdriven(c,box,2*box.torque);
  assert.ok(Math.abs(twice[0].safety*2-back[0].safety)<1e-12);
 });
+test('CVT phases of a run: slipping, lowest ratio, shifting, shifted out, in that order',()=>{
+ const c=defaults,run=acceleration(c,defaultCurve,{duration:12});
+ const order=run.rows.map(p=>p.phase).filter((p,i,all)=>p!==all[i-1]);
+ assert.deepEqual(order,['slip','low','shift','high']);
+ for(const p of run.rows){
+  if(p.phase==='slip')assert.ok(p.cvt===c.low&&p.rpm===c.engagement);
+  if(p.phase==='low')assert.ok(p.cvt===c.low&&p.rpm>=c.engagement&&p.rpm<=c.shift+1e-9);
+  if(p.phase==='shift')assert.ok(p.cvt<c.low&&p.cvt>c.high&&Math.abs(p.rpm-c.shift)<1e-6);
+  if(p.phase==='high')assert.ok(p.cvt===c.high&&p.rpm>=c.shift-1e-6);
+ }
+ // the ratio only ever falls as the car gains speed
+ assert.ok(run.rows.every((p,i,all)=>!i||p.cvt<=all[i-1].cvt));
+ assert.equal(operatingPoint({...c,cvt:false},defaultCurve,gearbox(c,defaultCurve),10).phase,'fixed');
+});

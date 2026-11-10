@@ -1,12 +1,15 @@
 import { useMemo, useRef } from 'react';
 import { useElementWidth } from '../../hooks/useElementWidth.js';
+import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
 
 // The gearbox seen from the side, shafts into the page, laid out along one line: (engine, CVT,) the gear stages, (the
 // driven wheel). Gear pitch circles share one millimeter scale; the engine, CVT and wheel are schematic and sized to
-// the gears. Text and strokes keep one screen size whatever the gears' size (k: millimeters per screen pixel, set on
+// the gears. The CVT is its two pulleys (fixed outlines) and the belt at the pitch radii of one ratio (lib/driveSims
+// beltRadii): `ratio` is the ratio to draw, a run's at the playback time, and the lowest ratio without one. Text and strokes keep one screen size whatever the gears' size (k: millimeters per screen pixel, set on
 // the svg as --k for the stylesheet). Labels sit in rows above and below the drawing, pushed apart so none overlap,
 // with a leader to their circle; stage center distances get their own row under everything.
 const PAD = 6, MAX_H = 440, FONT = 12, CHAR = 6.6, GAP = 10;
+const CVT_CENTER = 1.05; // CVT center distance over the largest gear radius
 const f = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '–');
 
 // Spread labels ({x, w}) along a row so neighbors keep GAP pixels apart, inside lo..hi where they fit.
@@ -20,8 +23,15 @@ function spread(items, lo, hi, k) {
   return row;
 }
 
-// Everything in millimeters, for a given scale k.
-function layout(box, c, context, k) {
+// A closed belt around a pulley of radius a at x0 and one of radius b at x1; lean: beltRadii's.
+function beltPath(x0, x1, a, b, lean) {
+  const sin = Math.sin(lean), cos = Math.cos(lean);
+  const p = (x, r, s) => `${x - r * sin} ${s * r * cos}`;
+  return `M${p(x0, a, -1)} L${p(x1, b, -1)} A${b} ${b} 0 ${lean > 0 ? 1 : 0} 1 ${p(x1, b, 1)} L${p(x0, a, 1)} A${a} ${a} 0 ${lean < 0 ? 1 : 0} 1 ${p(x0, a, -1)} Z`;
+}
+
+// Everything in millimeters, for a given scale k. live: the CVT's label is one ratio, not the range.
+function layout(box, c, context, k, live) {
   const gears = box.gears, pos = [0];
   gears.forEach(g => pos.push(pos.at(-1) + g.center));
   const R = Math.max(...gears.map(g => Math.max(g.outerP, g.outerG) / 2));
@@ -30,7 +40,7 @@ function layout(box, c, context, k) {
   let x1 = Math.max(...gears.flatMap((g, i) => [pos[i] + g.outerP / 2, pos[i + 1] + g.outerG / 2]));
   const below = [], above = [];
   const tw = text => text.length * CHAR * k;
-  const label = (row, text, x, y) => row.push({ text, x, w: tw(text), ty: y });
+  const label = (row, text, x, y, key) => row.push({ text, x, w: tw(text), ty: y, key });
   gears.forEach((g, i) => {
     const row = i % 2 ? below : above, s = i % 2 ? 1 : -1;
     label(row, `${g.p}T, Ø${f(g.dp, 0)}`, pos[i], s * g.dp / 2);
@@ -41,10 +51,13 @@ function layout(box, c, context, k) {
     const pinion = gears[0].dp / 2, out = pos.at(-1), outR = gears.at(-1).dg / 2;
     const rw = R, xw = x1 + gap * 1.5 + rw;
     if (c.cvt) {
-      const rd = 0.5 * R, re = 0.34 * R, xd = x0 - gap - rd, xe = xd - rd - gap * 1.4 - re;
-      ctx = { cvt: true, xd, rd, xe, re, link: [xd + rd, -pinion] };
+      // pulleys big enough for the belt anywhere in the ratio range, one center distance apart
+      const center = CVT_CENTER * R, sheave = sheaveRadii(c.low, c.high);
+      const rd = sheave.secondary * center, re = sheave.primary * center, xd = x0 - gap - rd, xe = xd - center;
+      ctx = { cvt: true, xd, rd, xe, re, center, link: [xd + rd, -pinion] };
       label(below, 'Engine', xe, re);
-      label(below, `CVT ${f(c.low, 2)}–${f(c.high, 2)}:1`, xd, rd);
+      // a live ratio is always this wide, so the labels hold still while it changes
+      label(below, live ? `CVT ${f(c.low, 2)}:1` : `CVT ${f(c.low, 2)}–${f(c.high, 2)}:1`, xd, rd, 'cvt');
       x0 = xe - re;
     } else {
       const w = 0.9 * R, h = 0.6 * R, xe = x0 - gap * 1.5 - w / 2;
@@ -69,19 +82,21 @@ function layout(box, c, context, k) {
   return { gears, pos, ctx, above, below, dims, yA, yB, yD, vb: [lo, vy0, hi - lo, vy1 - vy0] };
 }
 
-export function GearDiagram({ box, c, showDrivetrain = false }) {
+export function GearDiagram({ box, c, showDrivetrain = false, ratio }) {
   const ref = useRef(null);
   const width = useElementWidth(ref) || 600;
+  const live = Number.isFinite(ratio);
   const { L, k } = useMemo(() => {
     // the scale that fills the width; if that is taller than MAX_H, the scale that fits the height instead
     let k = 1, L = null;
     for (let i = 0; i < 3; i++) {
-      L = layout(box, c, showDrivetrain, k);
+      L = layout(box, c, showDrivetrain, k, live);
       k = Math.max(L.vb[2] / width, L.vb[3] / MAX_H);
     }
-    return { L: layout(box, c, showDrivetrain, k), k };
-  }, [box, c, showDrivetrain, width]);
+    return { L: layout(box, c, showDrivetrain, k, live), k };
+  }, [box, c, showDrivetrain, width, live]);
   const { gears, pos, ctx } = L;
+  const belt = ctx?.cvt ? beltRadii(live ? ratio : c.low) : null;
   const leader = (l, s) => {
     const y0 = s < 0 ? L.yA + 4 * k : L.yB - FONT * k, y1 = l.ty + s * 3 * k;
     return Math.abs(y1 - y0) > 4 * k ? <line className="drive-leader" x1={l.lx} y1={y0} x2={l.x} y2={y1} /> : null;
@@ -91,9 +106,9 @@ export function GearDiagram({ box, c, showDrivetrain = false }) {
     {ctx && <g className="drive-context">
       <path className="drive-connection" d={`M${ctx.link[0]} 0 H${ctx.link[1]} M${ctx.out[0]} 0 H${ctx.out[1]}`} />
       {ctx.cvt ? <>
-        <path className="drive-context-belt" d={`M${ctx.xe} ${-ctx.re} L${ctx.xd} ${-ctx.rd} A${ctx.rd} ${ctx.rd} 0 0 1 ${ctx.xd} ${ctx.rd} L${ctx.xe} ${ctx.re} A${ctx.re} ${ctx.re} 0 0 1 ${ctx.xe} ${-ctx.re} Z`} />
         <circle className="drive-context-pulley" cx={ctx.xe} cy="0" r={ctx.re} />
         <circle className="drive-context-pulley" cx={ctx.xd} cy="0" r={ctx.rd} />
+        <path className="drive-context-belt" d={beltPath(ctx.xe, ctx.xd, belt.primary * ctx.center, belt.secondary * ctx.center, belt.lean)} />
         <circle className="drive-hub" cx={ctx.xe} cy="0" r={3 * k} /><circle className="drive-hub" cx={ctx.xd} cy="0" r={3 * k} />
       </> : <rect className="drive-context-engine" x={ctx.xe - ctx.w / 2} y={-ctx.h / 2} width={ctx.w} height={ctx.h} rx={ctx.h * 0.15} />}
       <g className="drive-context-wheel" transform={`translate(${ctx.xw} 0)`}>
@@ -111,7 +126,7 @@ export function GearDiagram({ box, c, showDrivetrain = false }) {
       <path className="drive-dim" d={`M${pos[i]} ${L.yD - 4 * k} v${8 * k} M${pos[i]} ${L.yD} H${pos[i + 1]} M${pos[i + 1]} ${L.yD - 4 * k} v${8 * k}`} />
     </g>)}
     {L.above.map(l => <g key={`a${l.text}${l.x}`}>{leader(l, -1)}<text x={l.lx} y={L.yA} textAnchor="middle">{l.text}</text></g>)}
-    {L.below.map(l => <g key={`b${l.text}${l.x}`}>{leader(l, 1)}<text x={l.lx} y={L.yB} textAnchor="middle">{l.text}</text></g>)}
+    {L.below.map(l => <g key={`b${l.text}${l.x}`}>{leader(l, 1)}<text x={l.lx} y={L.yB} textAnchor="middle">{live && l.key === 'cvt' ? `CVT ${f(ratio, 2)}:1` : l.text}</text></g>)}
     {L.dims.map(l => <text key={`d${l.a}`} x={l.lx} y={L.yD + 15 * k} textAnchor="middle">{l.text}</text>)}
   </svg>;
 }
