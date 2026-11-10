@@ -109,7 +109,7 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
   };
 
   const compareOptions = [
-    ['', 'Nothing'], ['default', 'Default design'],
+    ['', base && base.profile ? `Compared profile: ${base.label}` : 'Nothing'], ['default', 'Default design'],
     ...(optBase ? [['optimizer', 'Before last optimizer run']] : []),
     ...library.filter((d) => d.ax === ax).map((d) => [d.id, d.name]),
   ];

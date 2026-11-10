@@ -23,7 +23,7 @@ const VEH = [
 const TIRE = { tireDia: ['Tire diameter', 'in'], tireW: ['Tire width', 'in'], rimDia: ['Rim diameter', 'in'], rollFactor: ['Rolling diameter factor', ''] };
 const DESIGN = [
   ['staticCamber', 'Static camber (negative = top in)', '°'], ['staticToe', 'Static toe (positive = toe-in)', '°'],
-  ['sagTarget', 'Sag the air pressure is set for', '%'], ['shock.ext', 'Shock extended length', 'in'], ['shock.stroke', 'Shock stroke', 'in'],
+  ['sagTarget', 'Sag target of the Design tab\'s Fit shock tool, which moves the upper shock eye to give it; changing it alone changes nothing (sag comes from the geometry)', '%'], ['shock.ext', 'Shock extended length', 'in'], ['shock.stroke', 'Shock stroke', 'in'],
   ['prog', 'Air spring progression', ''], ['zetaC', 'Compression damping ratio', ''], ['zetaR', 'Rebound damping ratio', ''],
 ];
 const DRIVE = [

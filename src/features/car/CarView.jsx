@@ -12,6 +12,8 @@ import { renderScene } from '../../lib/draw/scene3d.js';
 import { drawSideView } from '../../lib/draw/sideView.js';
 import { fmt } from '../../lib/format.js';
 import { fracForTravel } from '../../lib/geometry.js';
+import { Legend } from '../../components/ui/display.jsx';
+import { useBaseline } from '../../hooks/useBaseline.js';
 import { useStore } from '../../state/store.js';
 
 const VIEWS = [
@@ -33,16 +35,21 @@ export function CarView({ cur, ra, viewControls }) {
   const axisView = carView === 'axis';
 
   const frame = usePlaybackFrame();
+  // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
+  // during playback)
+  const baseF = useBaseline('front'), baseR = useBaseline('rear');
+  const bases = [baseF, baseR].filter(Boolean);
+  const ghosts = [baseR && { ax: 'rear', g: baseR.g, M: baseR.M, xo: 0 }, baseF && { ax: 'front', g: baseF.g, M: baseF.M, xo: baseF.wb ?? veh.wb }].filter(Boolean);
 
   const sceneRef = useCanvas((cv) => {
     const item = (ax, c, xo) => ({ ax, g: geo[ax], M: models[ax], cur: c, xo });
     const ratio = Math.min(0.56, 360 / Math.max(1, cv.clientWidth));
     if (frame) {
-      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, hud: frame.hud, zoom: carZoom });
+      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, hud: frame.hud, zoom: carZoom, ghosts });
     } else {
-      renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, ratio, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom });
+      renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, ratio, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom, ghosts });
     }
-  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView]);
+  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView, baseF, baseR]);
   useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10, view: carZoom, onZoom: setCarZoom });
   // buttons zoom about the canvas center
   const zoomBy = (factor) => { const cv = sceneRef.current; setCarZoom(zoomAbout(carZoom, factor, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };
@@ -73,7 +80,10 @@ export function CarView({ cur, ra, viewControls }) {
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis.'}
     >
-      <div className="geometry-toolbar"><Segmented label="View" options={VIEWS} value={carView} onChange={setCarView} /></div>
+      <div className="geometry-toolbar">
+        <Segmented label="View" options={VIEWS} value={carView} onChange={setCarView} />
+        {bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: new Set(bases.map((b) => b.label)).size === 1 ? `Compared: ${bases[0].label}` : 'Compared designs' }]} />}
+      </div>
       <div className="viewport viewport--fill" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" />
         <div className="viewport__tools glass" role="group" aria-label="Zoom">

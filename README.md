@@ -98,7 +98,7 @@ fail per car. Rows cover the car, suspension geometry, the drop and cornering si
 launch force, 100 and 150 ft times, steepest grade, gear and landing margins) and the checks.
 
 To see a change against a saved car on the pages themselves, press **Compare** beside it in the Profiles menu: it is
-drawn dashed in the geometry drawing and travel curves, and dotted on the simulation charts and the drivetrain's force,
+drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 
 The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside

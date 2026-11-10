@@ -1,8 +1,8 @@
 // The design each axle is drawn against as a dashed ghost. A previewed optimizer result comes first; then the
 // Compare menu's choice: a saved design, the built-in default or the layout before the last optimizer run; then the
 // profile shown on the charts (state/overlay), on its own tires.
-// Returns { g, M, label, candidate, profile } or null; `candidate` is true for an optimizer result, `profile` for the
-// shown profile. A compared design is drawn on the car's current tires (saved designs have none of their own).
+// Returns { g, M, label, candidate, profile, wb } or null; `candidate` is true for an optimizer result, `profile` for the
+// shown profile (wb: its wheelbase; otherwise the car's). A compared design is drawn on the car's current tires (saved designs have none of their own).
 import { useMemo } from 'react';
 import { DEFAULTS } from '../lib/constants.js';
 import { buildModel, fitTires, groundDesign } from '../lib/geometry.js';
@@ -14,7 +14,7 @@ export function baselineSource(s, ax) {
   if (cand) return { g: cand.g, M: cand.M, label: 'Optimizer result', candidate: true };
   const c = s.compare[ax];
   const o = s.overlay;
-  if (!c) return o && !o.error ? { g: o.geo[ax], M: o.models[ax], label: o.name, profile: true } : null;
+  if (!c) return o && !o.error ? { g: o.geo[ax], M: o.models[ax], label: o.name, profile: true, wb: o.veh.wb } : null;
   if (c === 'default') return { g: DEFAULTS[ax], label: 'Default design' };
   if (c === 'optimizer') return s.optBase[ax] ? { g: s.optBase[ax], label: 'Before optimizer' } : null;
   const d = s.library.find((x) => x.id === c && x.ax === ax);
@@ -23,7 +23,7 @@ export function baselineSource(s, ax) {
 
 const build = (src, tires) => {
   if (!src) return null;
-  if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate, profile: !!src.profile };
+  if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate, profile: !!src.profile, wb: src.wb };
   try {
     const g = fitTires(JSON.parse(JSON.stringify(src.g)), tires);
     groundDesign(g);

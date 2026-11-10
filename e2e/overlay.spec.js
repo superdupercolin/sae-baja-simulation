@@ -1,5 +1,5 @@
-// A profile compared on the charts: picked in the Profiles menu, drawn dotted (dashed in the travel curves) beside the
-// car on screen on both pages, kept across a reload, and gone when comparing stops. Specs share one profiles
+// A profile compared on the charts: picked in the Profiles menu, drawn dotted (dashed in the travel curves, the 3D car
+// and the drawing) beside the car on screen on both pages, kept across a reload, and gone when comparing stops. Specs share one profiles
 // database, so this one uses its own name.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
@@ -38,6 +38,12 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
 
   const legend = `Compared: ${name}`;
   await expect(page.locator('#sec-travel').getByText(legend)).toBeVisible();
+  // the 3D car draws it dashed, and the 2D drawing's Compare with menu names it
+  const geo = page.locator('#sec-geo');
+  await expect(geo.getByText(legend)).toBeVisible();
+  await geo.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(geo.getByLabel('Compare with').locator('option:checked')).toHaveText(`Compared profile: ${name}`);
+  await geo.getByRole('button', { name: 'Whole car', exact: true }).click();
   const sims = page.locator('#sec-sims');
   await expect(sims.getByText(legend)).toBeVisible();
   await expect(dotted(sims).first()).toBeAttached();

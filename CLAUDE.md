@@ -99,7 +99,7 @@ src/state/compare.js    Compare page: the cars picked (`baja-compare-v1`), basel
                         one column per tick off the render; a column reruns only when its profile or the test inputs change
 src/state/overlay.js    the profile compared on the charts (`baja-overlay-v1`), picked with Compare in the Profiles menu:
                         useOverlayCar (its car, built once per profile version and test inputs). Suspension: each axle's
-                        compared design unless the Geometry Compare menu or an optimizer result picks another, and dotted
+                        compared design (2D drawing, dashed in the 3D car view on its own wheelbase, travel curves) unless the Geometry Compare menu or an optimizer result picks another, and dotted
                         lines on the simulation charts. Drivetrain: DriveWorkspace `compared` (its performance and runs),
                         dotted on force, CVT ratio, engine, reduction sweep and simulation charts (DrivePlots comparedSeries)
 src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model, on the car's tires; else the compared profile's, on its own), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
