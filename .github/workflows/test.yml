@@ -1,6 +1,6 @@
-# Runs every test on pull requests and on pushes to main, and again on Windows for pull requests. To block merging until
-# they pass, add a branch rule in GitHub (Settings > Rules or Branches) that requires the "test" and "windows" checks
-# (enforced on private repos on paid plans only).
+# Runs every test on pull requests and on pushes to main, and again on Windows for pull requests. The "main pr" ruleset
+# (Settings > Rules) requires a pull request for main and the "test", "windows" and "docker" checks to pass, with no
+# bypass. Renaming a job here means updating the ruleset, or no pull request can merge.
 name: test
 on:
   pull_request:
