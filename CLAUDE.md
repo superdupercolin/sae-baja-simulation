@@ -39,7 +39,8 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 The rear can also be a **trailing arm with two lateral links** (engine/trailingArm, docs/trailing-arm-plan.md), for a
 layout trade-off: a saved car (profile) with one is compared, simulated and studied like any other, by agents too, but
 the pages can't load or edit one yet (store `assertAppDesign`; load_car refuses it). Compared, it is drawn dashed in
-the 3D car and in Geometry's 2D front and side views (lib/suspensionModel modelMembers); its points aren't in the
+the 3D car (heavier, the arm filled, so it reads through the car's own A-arm) and in Geometry's 2D front and side
+views (lib/suspensionModel modelMembers); the 3D car leaves out an axle the compared car shares (lib/designs sameGeometry); its points aren't in the
 hardpoint table's differences.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.

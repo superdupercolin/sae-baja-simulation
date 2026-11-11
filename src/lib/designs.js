@@ -79,6 +79,9 @@ export function uniqueName(list, ax, name) {
   return `${name} ${i}`;
 }
 
+// Whether two designs have the same layout and points (wheel center included), within `min` in every axis.
+export const sameGeometry = (a, b, min = 0.005) => architectureOf(a) === architectureOf(b) && pointMoves(a, b, min).length === 0;
+
 // Points that differ between two designs: [{ key, d: [dx, dy, dz] }] with d = to − from, in table order
 // (wheel center last). Moves under `min` in every axis are left out.
 export function pointMoves(from, to, min = 0.005) {

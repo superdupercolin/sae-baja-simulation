@@ -107,8 +107,13 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     const s0 = gh.M.sw0.s0;
     [s0, mirrorState(s0)].forEach((st) => {
       const s = { wc: T(st.wc) };
-      // a trailing arm: its arm, lateral links and shock (lib/suspensionModel modelMembers), each a polyline
-      if (gh.M.arch === 'trailing-links') modelMembers(gh.M, st).forEach(({ points }) => points.slice(1).forEach((p, i) => addLine(T(points[i]), T(p), col, wd, 50, DASH)));
+      // a trailing arm: a different layout, so drawn to be seen through the car's own: the arm filled, its members
+      // (lib/suspensionModel modelMembers) heavier, and its joints marked
+      if (gh.M.arch === 'trailing-links') {
+        addPoly([st.pivot, st.link1O, st.wc, st.link2O].map(T), alpha(C[gh.ax], 0.22), null, 0, 50);
+        modelMembers(gh.M, st).forEach(({ points }) => points.slice(1).forEach((p, i) => addLine(T(points[i]), T(p), col, 3, 50, DASH)));
+        [st.pivot, st.link1I, st.link2I, st.link1O, st.link2O, st.shkU].forEach((p) => addDot(T(p), 3.5, col));
+      }
       else {
         ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'shkL', 'shkU'].forEach((k) => { s[k] = T(st[k]); });
         [['lcaF', 'lbj'], ['lcaR', 'lbj'], ['ucaF', 'ubj'], ['ucaR', 'ubj'], ['lbj', 'ubj'], ['tri', 'tro'], ['shkL', 'shkU']]
