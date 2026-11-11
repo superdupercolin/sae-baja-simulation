@@ -62,7 +62,7 @@ async function scenario(page, name, fraction) {
 {
   const page = await open('simulation', 1440, 1000);
   await scenario(page, 'Drop', 0.38);
-  await shoot(page, 'sims.png', '#sec-sims', 110);
+  await shoot(page, 'sims.png', '#sec-sims');
 }
 
 // The top of the drivetrain page.

@@ -51,14 +51,17 @@ Drop's landing shock); a plot a test doesn't model (engine speed at rest, brakin
 distance) is empty with a line saying why, at a drawn plot's height. The CVT belt follows any test with a ratio, else
 it is drawn at its launch ratio; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary (#sim-landing, for old links and agents, still opens Simulation on Drop). Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
-selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
+selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation. Its navbar's
+second row links to its sections (SimulationPage SIM_SECTIONS: #sec-vehicle, #sec-sims, #drive-sims, #sec-loads), as
+the design pages' do, so the page title sits at the same height on every page.
 The eight plots (Suspension response, then Speed and powertrain) are one size (tiles as tall as a DRIVE_H plot's;
 SIM_PLOT_MIN is their least height) and follow the same column rules. With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the
-animated views in a left column (`.simulation-side`) and the charts in the right one (`.simulation-main`) share one grid
+animated views in a left column (`.simulation-side`) and the charts in the right one (`.simulation-main`), two equal
+columns 28 px apart as on Suspension and Drivetrain (the car where Geometry and the gearbox are), share one grid
 of rows (`.simulation-columns`; every level down to the tiles is a subgrid, so `#drive-sims` drops its size
 containment there): plots two to a row, Whole car spans the first three rows of plots and Powertrain the last (its
-GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 228 to 310 px), so on
-a 32-inch monitor every row is in view above the dock. Past 3362 px of page (a 2000 px chart column) plots are four to a
+GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 220 to 310 px), so on
+a 32-inch monitor every row is in view above the dock. Past 3628 px of page (an 1800 px chart column) plots are four to a
 row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
 row. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
 `display: contents` and the sections stack.
@@ -421,7 +424,7 @@ the charts against wheel travel in both sections share one crosshair) → geomet
 Wide screens (layout.css, workspace container): 1800+ puts the travel curves beside geometry as a 2x2 and Ride and
 roll in a row of four under both. That first row is Drivetrain's frame (two equal columns 28 px apart, as tall as
 Performance's two rows of chart tiles: `--geo-view-h` 702 px), so a page change between them keeps the layout in place;
-e2e/layout checks the match. Each value has
+Simulation's columns are the same. e2e/layout checks the match. Each value has
 one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
 store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
 edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only
