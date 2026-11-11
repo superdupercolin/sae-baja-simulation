@@ -28,6 +28,8 @@ export const checkLimit = (g, M) => {
 // One fault in words, e.g. "in droop the links run out of reach before the shock is fully extended"
 export const limitText = ({ end, why }) => {
   const full = end === 'bump' ? 'fully compressed' : 'fully extended';
+  const reasons = { 'search-bound': 'the configured travel search ends', singular: 'the linkage loses an independent constraint', 'travel-turning-point': 'wheel height reaches a turning point', 'branch-lost': 'the solver cannot continue the same assembly branch', nonconvergent: 'the solver cannot converge', unreachable: 'the wheel cannot reach the requested height', 'wheel-orientation': 'the tire contact point becomes undefined' };
+  if (reasons[why]) return `in ${end} ${reasons[why]} before the shock is ${full}`;
   return why === 'geometry'
     ? `in ${end} the links run out of reach before the shock is ${full}`
     : `in ${end} the shock is never ${full}, however far the arm swings`;

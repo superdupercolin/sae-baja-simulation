@@ -1,6 +1,8 @@
 // Pure geometry helpers and the per-axle kinematic model built on the Kin engine.
 import K from '../engine/kin.js';
 import { D2R, R2D, TIRE_KEYS } from './constants.js';
+import { architectureOf, pointKeys } from './suspensionArchitecture.js';
+import { angleAtTravel, prepareModel, ridePose, solveModelFraction, solveModelTravel } from './suspensionModel.js';
 
 export const mir = (p) => [p[0], -p[1], p[2]];
 
@@ -19,7 +21,8 @@ function viewBounds(g, pts) {
     tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach((c) => { yMax = Math.max(yMax, Math.abs(c[0])); zMax = Math.max(zMax, c[1]); zMin = Math.min(zMin, c[1]); });
     zMin = Math.min(zMin, s.cp[2]);
   });
-  zMax = Math.max(zMax, g.pts.shkU[2], g.pts.ucaF[2], g.pts.ucaR[2]);
+  if (architectureOf(g) === 'trailing-links') zMax = Math.max(zMax, ...Object.values(g.pts).map((p) => p[2]));
+  else zMax = Math.max(zMax, g.pts.shkU[2], g.pts.ucaF[2], g.pts.ucaR[2]);
   return { yMax: yMax + 1.5, zMin: zMin - 1.5, zMax: zMax + 1.5 };
 }
 
@@ -50,6 +53,15 @@ function frontIC(s) {
 }
 
 export function mirrorState(s) {
+  if (s.arch === 'trailing-links') {
+    const o = { ...s };
+    for (const key of ['pivot', 'link1I', 'link1O', 'link2I', 'link2O', 'wc', 'shkL', 'shkU', 'cp', 'axis']) o[key] = mir(s[key]);
+    o.links = s.links.map((l) => ({ inner: mir(l.inner), outer: mir(l.outer) }));
+    // Angular velocity is an axial vector under reflection, unlike position and linear velocity.
+    o.omega = [-s.omega[0], s.omega[1], -s.omega[2]];
+    o.rotation = [s.rotation[0], -s.rotation[1], s.rotation[2], -s.rotation[3]];
+    return o;
+  }
   const o = {};
   for (const k of ['lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU', 'cp', 'lcaF', 'lcaR', 'ucaF', 'ucaR']) o[k] = mir(s[k]);
   o.axis = [s.axis[0], -s.axis[1], s.axis[2]];
@@ -59,6 +71,22 @@ export function mirrorState(s) {
 
 // Front-view roll center from the left and (mirrored) right corner states.
 export function rollCenter(L, R) {
+  if (L.arch === 'trailing-links' || R.arch === 'trailing-links') {
+    if (L.arch !== R.arch) return null;
+    const line = (s) => {
+      const v = K.cross(s.omega, K.sub(s.cp, s.pivot));
+      if (Math.hypot(v[1], v[2]) < 1e-9) return null;
+      const p = [s.cp[1], s.cp[2]], q = [p[0] + v[2], p[1] - v[1]];
+      const ic = Math.abs(s.omega[0]) > 1e-9 ? [p[0] - v[2] / s.omega[0], p[1] + v[1] / s.omega[0]] : null;
+      return { p, q, ic };
+    };
+    const a = line(L), b = line(R);
+    if (!a || !b) return null;
+    let rc = intersect2(a.p, a.q, b.p, b.q);
+    // Coincident horizontal lines (the pure transverse-axis case) use the axle midpoint convention.
+    if (!rc && Math.abs(a.q[1] - a.p[1]) < 1e-9 && Math.abs(b.q[1] - b.p[1]) < 1e-9 && Math.abs(a.p[1] - b.p[1]) < 1e-9) rc = [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2];
+    return { icL: a.ic, icR: b.ic, rc };
+  }
   const icL = frontIC(L), icR = frontIC(R);
   if (!icL || !icR) return null;
   return { icL, icR, rc: intersect2([L.cp[1], L.cp[2]], icL, [R.cp[1], R.cp[2]], icR) };
@@ -99,8 +127,7 @@ export function fitShock(g) {
 
 // Kinematic sweep and view bounds for one design. Throws if the linkage does not assemble.
 export function buildModel(g, rack = 0) {
-  const S = K.prepare(g);
-  const sw = K.sweep(S, rack, 121);
+  const model = prepareModel(g, rack), { sw } = model;
   if (!sw.pts.length) throw new Error('the linkage does not assemble');
   let tMin = Infinity, tMax = -Infinity;
   sw.pts.forEach((p) => {
@@ -108,49 +135,43 @@ export function buildModel(g, rack = 0) {
     const rc = rollCenter(p, mirrorState(p));
     p.rch = rc && rc.rc ? rc.rc[1] : NaN;
     p.halfTrack = halfTrackChange({ sw }, p);
-    p.caster = kingpinFacts(p.lbj, p.ubj, p.cp).caster;
+    p.caster = model.arch === 'aarm' ? kingpinFacts(p.lbj, p.ubj, p.cp).caster : null;
   });
   // Sims and loads always run with the wheels straight.
-  const sw0 = rack ? K.sweep(S, 0, 121) : sw;
-  return { S, sw, sw0, toeRange: tMax - tMin, bounds: viewBounds(g, sw.pts) };
+  return { ...model, toeRange: tMax - tMin, bounds: viewBounds(g, sw.pts) };
 }
 
 export function staticFrac(M) {
+  if (M.arch === 'trailing-links') return fracForTravel(M, 0);
   const lim = M.sw.lim, span = lim.bump.theta - lim.droop.theta;
   return span > 1e-9 ? -lim.droop.theta / span : 0.5;
 }
-const thetaFromF = (M, f) => M.sw.lim.droop.theta + (M.sw.lim.bump.theta - M.sw.lim.droop.theta) * f;
 export function fFromTheta(M, th) {
+  if (M.arch === 'trailing-links') throw new Error('Trailing-arm motion is parameterized by wheel travel, not A-arm theta.');
   const lim = M.sw.lim, span = lim.bump.theta - lim.droop.theta;
   return span > 1e-9 ? (th - lim.droop.theta) / span : 0.5;
 }
 
 // Arm angle that gives wheel travel t on a sweep (clamped to its ends).
 export function thetaAt(sw, t) {
-  const p = sw.pts;
-  if (t <= p[0].travel) return p[0].theta;
-  if (t >= p[p.length - 1].travel) return p[p.length - 1].theta;
-  for (let i = 1; i < p.length; i++) {
-    if (p[i].travel >= t) { const a = p[i - 1], b = p[i], u = (t - a.travel) / (b.travel - a.travel); return a.theta + u * (b.theta - a.theta); }
-  }
-  return 0;
+  if (sw.s0.arch === 'trailing-links') throw new Error('Trailing-arm motion has no A-arm theta.');
+  return angleAtTravel(sw, t);
 }
 
-export const fracForTravel = (M, t) => Math.max(0, Math.min(1, fFromTheta(M, thetaAt(M.sw, t))));
+export const fracForTravel = (M, t) => Math.max(0, Math.min(1, M.arch === 'trailing-links'
+  ? (t - M.sw.pts[0].travel) / (M.sw.pts.at(-1).travel - M.sw.pts[0].travel)
+  : fFromTheta(M, thetaAt(M.sw, t))));
 
 // Left and right corner states at slider position f. In roll mode the right wheel moves opposite the left.
 export function currentState(M, f, rack, mode) {
-  const th = thetaFromF(M, f), z0 = M.sw.s0.wc[2];
-  const L = K.solve(M.S, th, rack); L.travel = L.wc[2] - z0;
-  const thR = mode === 'roll' ? thetaAt(M.sw, -L.travel) : th;
-  const Rraw = K.solve(M.S, thR, -rack); Rraw.travel = Rraw.wc[2] - z0;
+  const L = solveModelFraction(M, f, rack);
+  const Rraw = mode === 'roll' ? solveModelTravel(M, -L.travel, { rack: -rack, clamp: true, display: true }) : solveModelFraction(M, f, -rack);
   return { L, R: mirrorState(Rraw), Rraw };
 }
 
 // Corner states for given left/right travel on the straight-ahead sweep (sim playback).
 export function stateAtTravel(M, sL, sR) {
-  const L = K.solve(M.S, thetaAt(M.sw0, sL), 0), Rr = K.solve(M.S, thetaAt(M.sw0, sR), 0);
-  L.travel = sL; Rr.travel = sR;
+  const L = solveModelTravel(M, sL, { clamp: true }), Rr = solveModelTravel(M, sR, { clamp: true });
   return { L, R: mirrorState(Rr), Rraw: Rr };
 }
 
@@ -160,7 +181,7 @@ export const rcOf = (cur) => {
   return r && r.rc ? r.rc : null;
 };
 
-export const seriesOf = (M, key) => M.sw.pts.filter((p) => isFinite(p[key])).map((p) => [p.travel, p[key]]);
+export const seriesOf = (M, key) => M.sw.pts.filter((p) => Number.isFinite(p[key])).map((p) => [p.travel, p[key]]);
 
 export const wheelTravel = (M) => M.sw.pts[M.sw.pts.length - 1].travel - M.sw.pts[0].travel;
 
@@ -210,6 +231,7 @@ export function halfTrackSpan(M) {
 // The points that can be lowest: the frame pivots where they are, the ball joints at full bump. [[key, z]].
 const clearancePoints = (g, sb) => {
   const P = g.pts;
+  if (architectureOf(g) === 'trailing-links') return [['pivot', P.pivot[2]], ['link1I', P.link1I[2]], ['link2I', P.link2I[2]], ['link1O', sb.link1O[2]], ['link2O', sb.link2O[2]], ['shkL', sb.shkL[2]]];
   return [['lcaF', P.lcaF[2]], ['lcaR', P.lcaR[2]], ['ucaF', P.ucaF[2]], ['ucaR', P.ucaR[2]], ['lbj', sb.lbj[2]], ['ubj', sb.ubj[2]]];
 };
 export const bumpClearance = (g, sb) => Math.min(...clearancePoints(g, sb).map((p) => p[1])) - sb.cp[2];
@@ -217,7 +239,7 @@ export const bumpClearance = (g, sb) => Math.min(...clearancePoints(g, sb).map((
 export const bumpClearancePoint = (g, sb) => clearancePoints(g, sb).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 
 export function axleWidth(g, M) {
-  const s = K.solve(M.S, 0, 0);
+  const s = M.sw0.s0;
   let m = 0;
   tireRect(s.wc, s.axis, g.tireDia, g.tireW).forEach((c) => { m = Math.max(m, c[0]); });
   return 2 * m;
@@ -262,6 +284,10 @@ export function heightsForRollAxis(slope, arm, veh) {
 
 // Ride-height numbers for the hardpoint editor (inches and degrees).
 export function rideFacts(g, M) {
+  if (M.arch === 'trailing-links') return { track: 2 * M.sw0.s0.cp[1],
+    armLen: K.len(K.sub(g.wc, g.pts.pivot)), link1Len: M.S.lengths[0], link2Len: M.S.lengths[1],
+    shockRide: M.S.shockStatic, shockMin: g.shock.ext - g.shock.stroke, sag: strokeUsedPct(g, M.S.shockStatic), toeRange: M.toeRange,
+    kpi: null, caster: null, scrub: null, trail: null, steerArm: null };
   const P = g.pts, s = K.solve(M.S, 0, 0), S = M.S;
   const kp = K.sub(P.ubj, P.lbj);
   const u = K.norm(kp), v = K.sub(P.tro, P.lbj);
@@ -301,6 +327,7 @@ export function tieRodSearch(g, ths, rack = 0) {
 
 // Inner tie rod end for the least bump steer over a model's travel (17 positions, droop to bump).
 export function bestInnerTieRod(g, M, rack) {
+  if (architectureOf(g) !== 'aarm') throw new Error('A linked trailing arm has no separate toe link to fit.');
   const lim = M.sw.lim;
   const ths = Array.from({ length: 17 }, (_, i) => lim.droop.theta + (lim.bump.theta - lim.droop.theta) * i / 16);
   return tieRodSearch(g, ths, rack).tri;
@@ -308,6 +335,7 @@ export function bestInnerTieRod(g, M, rack) {
 
 // Moves the shock's lower eye onto the chosen arm, then refits the upper eye. Mutates g.
 export function moveLowerEye(g, arm) {
+  if (architectureOf(g) !== 'aarm') throw new Error('The trailing-arm shock eye is fixed to its rigid arm.');
   const P = g.pts;
   g.shockOn = arm;
   const a = arm === 'upper' ? [P.ucaF, P.ucaR, P.ubj, 0.62, 0.8] : [P.lcaF, P.lcaR, P.lbj, 0.55, 0.6];
@@ -326,11 +354,11 @@ export function sweepCsv(M) {
 // ---------- design editing helpers ----------
 
 // Every point of a design that sits on the car (the hardpoints plus the wheel center), as [key, xyz].
-export const designPoints = (g) => [...Object.entries(g.pts), ['wc', g.wc]];
+export const designPoints = (g) => [...pointKeys(g).map((key) => [key, g.pts[key]]), ['wc', g.wc]];
 
 // Height of the contact patch at ride height. The origin is the ground, so this should be 0.
 export function groundGap(g) {
-  const S = K.prepare(g), s = K.solve(S, 0, 0);
+  const s = ridePose(g);
   return s ? s.cp[2] : 0;
 }
 

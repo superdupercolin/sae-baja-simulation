@@ -10,6 +10,7 @@ import { runSims, scenarioLoad, scenarioLoadRanges } from './sims.js';
 import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
+import { assertAppDesign, assertDesignAxle } from './suspensionArchitecture.js';
 
 // The point that sets the clearance, by name; an arm's two pivots at one height are named together.
 const clearanceLabel = (ax, g, key) => {
@@ -23,9 +24,13 @@ const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when 
 // tires and grounded, its model, and the sims under the test inputs. { veh, geo, models, sims } or { error } if a
 // design doesn't assemble (sims may itself be { error }). Shared by the comparison and the charts' compared car.
 // runs: false leaves out the full-throttle runs and powertrain plots; responses: the response tests to run (runSims).
-export function buildCar(profile, sim, driveInputs, { runs = true, responses } = {}) {
+export function buildCar(profile, sim, driveInputs, { runs = true, responses, experimental = false } = {}) {
   const veh = profile.vehicle, geo = {}, models = {};
   for (const ax of AXES) {
+    try {
+      assertDesignAxle(profile.designs[ax], ax);
+      if (!experimental) assertAppDesign(profile.designs[ax], ax);
+    } catch (e) { return { error: e.message }; }
     const g = fitTires(JSON.parse(JSON.stringify(profile.designs[ax])), veh.tires[ax]);
     groundDesign(g);
     try { models[ax] = buildModel(g, 0); } catch (e) { return { error: `The ${ax} design does not assemble: ${e.message}` }; }

@@ -3,12 +3,14 @@
 import K from '../engine/kin.js';
 import Sim from '../engine/simcore.js';
 import LoadsEngine from '../engine/loads.js';
+import { solveLoads as trailingLoads } from '../engine/trailingArm.js';
+import { solveModelTravel } from './suspensionModel.js';
 import { AXES, GFT, MPH, SIM_DEF } from './constants.js';
 import { brakeLevel } from '../engine/response.js';
 import { runDriveSims, DRIVE_SIM_DEF, landingCheck, powertrainTraces } from './driveSims.js';
 import { gearbox } from '../engine/drivetrain.js';
 import { pack, scenarioResults } from './scenarioResults.js';
-import { lerpArr, mirrorState, rollCenter, stateAtTravel, thetaAt } from './geometry.js';
+import { lerpArr, mirrorState, rollCenter, stateAtTravel } from './geometry.js';
 
 const LOADS = LoadsEngine.create(K);
 export const G_IN = Sim.G;
@@ -21,6 +23,7 @@ export const cornerWeight = (ax, veh) => (ax === 'front' ? veh.weight * veh.fpct
 // One axle's spring and damper model (engine/simcore axleModel) for design g with kinematic model M on vehicle veh;
 // null if the unsprung weight leaves no sprung weight on the corner.
 export function axleModelOf(ax, g, M, veh) {
+  if (M.arch === 'trailing-links' && M.sw0.pts.some((p) => !Number.isFinite(p.mr) || p.mr <= 1e-6)) throw new Error('The trailing-arm spring model requires positive shock compression throughout bump travel.');
   const tab = M.sw0.pts.filter((p) => isFinite(p.mr)).map((p) => ({ s: p.travel, L: p.shockLen, mr: p.mr, camber: p.camber, toe: p.toe }));
   const wu = ax === 'front' ? veh.wuF : veh.wuR;
   const Wc = cornerWeight(ax, veh);
@@ -59,7 +62,8 @@ export function wheelRateSeries(A) {
 // responses: the response tests to run (lib/scenarioResults RESPONSE_KINDS, all by default); without drive the
 // full-throttle runs and powertrain plots are left out.
 export function runSims(geo, models, veh, sp, drive, { responses } = {}) {
-  const ax = axleModels(geo, models, veh);
+  let ax;
+  try { ax = axleModels(geo, models, veh); } catch (e) { return { error: e.message }; }
   if (!ax) return { error: 'Unsprung weight is more than the corner load. Check the weights.' };
   const vv = { W: veh.weight, fpct: veh.fpct, wb: veh.wb, cgh: veh.cgh };
   const Wu = { front: veh.wuF, rear: veh.wuR };
@@ -67,14 +71,16 @@ export function runSims(geo, models, veh, sp, drive, { responses } = {}) {
 
   const rcAtSim = (axn, so, si) => {
     const M = models[axn];
-    const L = K.solve(M.S, thetaAt(M.sw0, so), 0), Rr = K.solve(M.S, thetaAt(M.sw0, si), 0);
-    if (!L || !Rr) return 0;
+    const L = solveModelTravel(M, so, { clamp: true }), Rr = solveModelTravel(M, si, { clamp: true });
     const R = mirrorState(Rr), r = rollCenter(L, R);
-    return r && r.rc ? r.rc[1] - (L.cp[2] + R.cp[2]) / 2 : 0;
+    if (!r?.rc || !r.rc.every(Number.isFinite)) throw new Error(`The ${axn} roll center is undefined at this wheel travel.`);
+    return r.rc[1] - (L.cp[2] + R.cp[2]) / 2;
   };
   const track = { front: 2 * models.front.sw0.s0.cp[1], rear: 2 * models.rear.sw0.s0.cp[1] };
   const speeds = Array.from({ length: 41 }, (_, i) => sp.V * i / 40);
-  const corner = Sim.corner(vv, ax, { ays: speeds.map((x) => latG(x, sp.R)), Wu, track, tireR: (geo.front.tireDia + geo.rear.tireDia) / 4 }, rcAtSim);
+  let corner;
+  try { corner = Sim.corner(vv, ax, { ays: speeds.map((x) => latG(x, sp.R)), Wu, track, tireR: (geo.front.tireDia + geo.rear.tireDia) / 4 }, rcAtSim); }
+  catch (e) { return { error: e.message }; }
   corner.rows.forEach((row, i) => { row.v = speeds[i]; });
 
   const res = { ax, drop, corner, Wu };
@@ -94,6 +100,7 @@ export function runSims(geo, models, veh, sp, drive, { responses } = {}) {
 }
 
 export function memberName(ax, key, L) {
+  if (L.arch === 'trailing-links') return { shock: 'Shock', pivot: 'Trailing arm, chassis joint', link1: 'Lateral link 1', link2: 'Lateral link 2' }[key];
   return {
     shock: 'Shock', legF: `${L.twoName} arm, front leg`, legR: `${L.twoName} arm, rear leg`, twoBJ: `${L.twoName} ball joint`, rigBJ: `${L.rigName} ball joint`,
     pivF: `${L.rigName} arm, front pivot`, pivR: `${L.rigName} arm, rear pivot`, tie: ax === 'front' ? 'Tie rod' : 'Toe link',
@@ -155,8 +162,19 @@ function loadSampler(kind, sims, geo, models, sp, axle) {
     const total = times ? lerpArr(times, forces, t) / 4.4482216152605 : 0;
     const normal = drivenLoad.reduce((sum, k) => sum + at(r.tireLoad[k]), 0);
     const F = [normal > 0 && total ? total * fz / normal : -fz * brake, -fz * ay, fz];
-    const s = K.solve(models[axle].S, thetaAt(models[axle].sw0, at(r.wheelTravel[k])), 0);
+    const M = models[axle], s = solveModelTravel(M, at(r.wheelTravel[k]), { clamp: true });
     const Wu = sims.Wu[axle];
+    if (M.arch === 'trailing-links') {
+      // Explicit prototype convention: chassis-mounted differential / plunging shafts, outboard brakes.
+      // Drive force acts at the hub; lateral/vertical and outboard braking forces at the contact patch.
+      const driving = !!(normal > 0 && total);
+      const forces = [{ at: s.cp, force: [driving ? 0 : F[0], F[1], F[2]] }, { at: s.wc, force: [driving ? F[0] : 0, 0, -Wu] }];
+      const load = trailingLoads(M.S, s.travel, { forces });
+      if (!load.ok) return { F, s, Wu, L: null, error: load.message };
+      const to = { pivot: s.pivot, link1: s.link1I, link2: s.link2I, shock: s.shkU };
+      const members = load.members.map((m) => ({ ...m, from: m.at, to: to[m.key], at: to[m.key], vec: K.mul(m.vec, -1) }));
+      return { F, s, Wu, L: { arch: M.arch, members, shock: load.shockCompression } };
+    }
     return { F, s, Wu, L: s ? LOADS.linkLoads(s, geo[axle], F, Wu) : null };
   };
 }
