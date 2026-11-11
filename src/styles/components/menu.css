@@ -1,0 +1,53 @@
+/* ---- popover menus (Designs, Profiles): saved-menu is a title row, what is on screen (name, update, save as new),
+   the saved items one to a row (Load, then icon actions: a row never wraps), and the last action's message ---- */
+.menu {
+  position: fixed; inset: auto; margin: 0; z-index: 100;
+  width: min(420px, calc(100vw - 24px)); max-height: min(72vh, 640px); overflow: auto;
+  padding: var(--space-7); border-radius: var(--radius-2xl); color: var(--ink); font: 400 var(--fs-ui)/1.4 var(--body);
+}
+.saved-menu { display: none; --saved-gap: 12px; }
+.saved-menu:popover-open { display: flex; flex-direction: column; gap: var(--saved-gap); }
+.saved-menu__head { display: flex; align-items: center; gap: var(--space-4); min-height: var(--ctl-h-sm); }
+.saved-menu__title { font: 600 var(--fs-title)/1.2 var(--display); }
+.saved-menu__tools { display: flex; gap: var(--space-1); margin-left: auto; }
+.saved-menu__label { display: block; font-size: var(--fs-small); color: var(--muted); }
+.saved-menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.saved-menu__actions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.saved-menu__actions .btn:not(.btn--icon) { margin-right: var(--space-2); }
+.saved-menu__actions .btn:last-child { margin-right: 0; }
+/* what is on screen: a card of its own, the one place that saves */
+.saved-menu__now {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-5) var(--space-4); flex: none;
+  padding: var(--space-5) var(--space-6) var(--space-6); border: 1px solid var(--glass-border); border-radius: var(--card-r); background: var(--glass-fill);
+}
+.saved-menu__current { min-width: 0; }
+.saved-menu__current .saved-menu__label { display: flex; align-items: center; gap: var(--space-5); }
+.saved-menu__current b { display: block; font: 600 var(--fs-title)/1.3 var(--display); }
+.saved-menu__state { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-d); font-weight: 500; }
+.saved-menu__state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.saved-menu__save { grid-column: 1 / -1; display: flex; gap: var(--space-4); }
+.saved-menu__save .ctl-wrap { flex: 1; }
+.saved-menu__compared { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-4); min-width: 0; margin-bottom: -4px; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.saved-menu__compared .saved-menu__label { flex: none; }
+.saved-menu__compared b { flex: 1; min-width: 0; font-size: var(--fs-ui); }
+.saved-menu__compared .legend__dash { flex: none; }
+/* the saved items: the list scrolls, the rest of the panel stays put */
+.saved-menu__list { flex: 0 1 auto; min-height: 72px; overflow-y: auto; margin: -4px 0; padding: 0; list-style: none; }
+.saved-menu__list li { display: flex; align-items: center; gap: var(--space-5); padding: 7px 0; }
+.saved-menu__list li + li { border-top: 1px solid var(--line); }
+.saved-menu__list li.is-current .saved-menu__name b { color: var(--gold-d); }
+.saved-menu__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.saved-menu__meta { display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.saved-menu__meta time { overflow: hidden; text-overflow: ellipsis; }
+.saved-menu__tag { flex: none; padding: 0 var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold-d); font: 600 var(--fs-caption)/17px var(--body); }
+/* an agent's reasoning: one line, the rest on hover (and in full in Compare) */
+.saved-menu__note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--ink-2); }
+.saved-menu__list .btn[aria-pressed=true], .saved-menu__list .btn[aria-pressed=true]:not(.btn--primary):hover { background: color-mix(in srgb, var(--gold) 18%, transparent); border-color: var(--gold); color: var(--gold-d); }
+.saved-menu__empty, .saved-menu__notice { margin: 0; font-size: var(--fs-ui); color: var(--muted); }
+.saved-menu__empty { padding: var(--space-7) 0; text-align: center; }
+.saved-menu__notice { padding: var(--space-4) var(--space-5); border: 1px solid var(--rule); border-radius: var(--radius-md); color: var(--ink-2); }
+.saved-menu__exports { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+.saved-menu__foot { display: flex; align-items: center; gap: var(--space-5); flex: none; }
+.saved-menu__foot .msg { flex: 1; margin: 0; }
+/* nothing to say: no gap left for the footer (it stays in the page, as a live region) */
+.saved-menu__foot:has(.msg:empty):not(:has(.btn)) { margin-top: calc(-1 * var(--saved-gap)); }

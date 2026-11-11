@@ -1,0 +1,28 @@
+/* ---- floating dock: wheel motion / sim playback controls ---- */
+.dock {
+  position: fixed; z-index: 30; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--space-5);
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
+  padding: var(--space-4);
+  border-radius: var(--tile-r);
+}
+.dock:has(.dock__playback) { width: min(1040px, calc(100vw - 24px)); }
+.dock__actions { display: flex; align-items: center; gap: var(--space-4); flex-shrink: 0; }
+.dock__scenarios { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.dock__playback { flex: 1 1 320px; display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding-left: var(--space-5); border-left: 1px solid var(--glass-border); }
+.dock__playback .seg { flex-wrap: nowrap; flex-shrink: 0; }
+.dock__playback .seg button { padding-inline: 7px; }
+.dock__range { flex: 1 1 120px; min-width: 100px; }
+.dock__playback output { min-width: 62px; font: 500 var(--fs-ui) var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) {
+  .dock { left: 12px; right: 12px; bottom: 12px; transform: none; max-width: none; flex-wrap: wrap; justify-content: space-between; }
+  .dock:has(.dock__playback) { width: auto; }
+  .dock__scenarios { flex: 1 1 100%; min-width: 0; }
+  .dock__scenarios button { flex: 1; padding-inline: 7px; }
+  .dock__actions { margin-left: auto; }
+  .dock__playback { flex-basis: 100%; padding-left: 0; border-left: 0; gap: var(--space-3); }
+  .dock__range { min-width: 50px; }
+  .dock__playback output { min-width: 50px; }
+  .simulation-page:has(.dock__playback) { padding-bottom: 190px; }
+}

@@ -1,6 +1,6 @@
 // Side view of the whole car: wheels, roll centers, roll axis, CG and its moment arm. Front on the left.
 import { fmt } from '../format.js';
-import { FONT, alpha, cgSymbol, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, cgSymbol, fitCanvas, ground, pen } from './canvas.js';
 import { drawDriver, drawCGLabel } from './driver.js';
 
 export function drawSideView(cv, { ra, veh, geo, cur, C, driver }) {
@@ -25,7 +25,7 @@ export function drawSideView(cv, { ra, veh, geo, cur, C, driver }) {
     ctx.beginPath(); ctx.arc(c[0], c[1], geo[ax].rimDia / 2 * sc, 0, 7); ctx.strokeStyle = alpha(C.tire, 0.3); ctx.lineWidth = 1; ctx.stroke();
     dot(c, 2.5, C[ax]);
   });
-  ctx.font = FONT; ctx.textBaseline = 'top'; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center';
+  ctx.font = font(C); ctx.textBaseline = 'top'; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center';
   const fa = S(veh.wb, 0), ra0 = S(0, 0);
   ctx.fillText('Front axle', fa[0], fa[1] + 10); ctx.fillText('Rear axle', ra0[0], ra0[1] + 10);
   ctx.fillStyle = C.muted; ctx.fillText(`${fmt(veh.wb, 1)} in wheelbase`, (fa[0] + ra0[0]) / 2, fa[1] + 10);

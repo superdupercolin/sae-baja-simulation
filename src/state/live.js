@@ -42,7 +42,7 @@ export function applyLink() {
 }
 
 // What an agent points at (show_on_screen focus): the element with data-focus="<id>" (a chart, lib/focus, or a Compare
-// row) is scrolled into view and pulses gold (.is-focus, components.css) until the user does something (a click, a key,
+// row) is scrolled into view and pulses gold (.is-focus, components/agent.css) until the user does something (a click, a key,
 // the wheel, a touch) or the agent points at something else, so someone looking away still finds it. One at a time. It
 // waits for the element, up to 2 s, as a page change slides the new page in first.
 let focused = null;

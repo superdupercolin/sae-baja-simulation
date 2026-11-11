@@ -4,7 +4,7 @@ import { FRONT_HANDLES, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { mir, rollCenter, tireRect } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
-import { FONT, FONT_BOLD, alpha, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
 
 export function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
   const comp = g.shock.ext - g.shock.stroke, bodyLen = Math.max(1, comp - 1.4);
@@ -84,7 +84,7 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
           ctx.beginPath(); ctx.moveTo(p[0] - 7, p[1]); ctx.lineTo(p[0] + 7, p[1]); ctx.moveTo(p[0], p[1] - 7); ctx.lineTo(p[0], p[1] + 7);
           ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
           dot(p, 3.5, C.axle);
-          ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText('RC ' + fmt(rc.rc[1], 1) + ' in', p[0] + 10, p[1] - 8);
         }
       }
@@ -135,7 +135,7 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
       if (strong && i === 0) {
         const q = pointIn({ ...g.pts, wc: g.wc }, key); // design coordinates
         const txt = `Y ${fmt(q[1], 2)}  Z ${fmt(q[2], 2)}`;
-        ctx.font = FONT; const tw = ctx.measureText(txt).width;
+        ctx.font = font(C); const tw = ctx.measureText(txt).width;
         const lx = Math.min(p[0] + 12, w - tw - 10), ly = Math.max(p[1] - 22, 4);
         ctx.fillStyle = alpha(C.surface, 0.92); ctx.fillRect(lx - 4, ly - 2, tw + 8, 18);
         ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(txt, lx, ly + 1);
@@ -147,12 +147,12 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
   if (sel) ring(handleFor(sel), true);
 
   // labels and scale bar
-  ctx.font = FONT_BOLD(12); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
+  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
   ctx.textAlign = 'right'; ctx.fillText('Left', w - 8, 8);
   ctx.textAlign = 'left'; ctx.fillText('Right', 8, 8);
   const sb0 = [8, h - 10], sb1 = [8 + 12 * sc, h - 10];
   line(sb0, sb1, C['ink-2'], 1.5); line([sb0[0], sb0[1] - 4], [sb0[0], sb0[1] + 2], C['ink-2'], 1.5); line([sb1[0], sb1[1] - 4], [sb1[0], sb1[1] + 2], C['ink-2'], 1.5);
-  ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   ctx.fillText('12 in', sb1[0] + 6, h - 4);
   return xf;
 }

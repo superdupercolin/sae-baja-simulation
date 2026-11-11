@@ -1,6 +1,7 @@
 // Selectors for state derived from the store on every render (cheap: a few linkage solves).
 import { useMemo } from 'react';
-import { useStore } from '../state/store.js';
+import { AXES } from '../lib/constants.js';
+import { OPT, optContext, useStore } from '../state/store.js';
 import { currentState, rideState, rollAxis } from '../lib/geometry.js';
 import { playbackFrame } from '../lib/sims.js';
 
@@ -39,4 +40,23 @@ export function useRideRollAxis() {
   const models = useStore((s) => s.models);
   const veh = useStore((s) => s.veh);
   return useMemo(() => rollAxis(rideState(models.front), rideState(models.rear), veh), [models, veh]);
+}
+
+// The optimizer's metrics (engine/optcore: every target's value) of one axle's design at ride height, wheels straight.
+export function useOptMetrics(ax) {
+  const g = useStore((s) => s.geo[ax]);
+  const veh = useStore((s) => s.veh);
+  const sim = useStore((s) => s.sim);
+  return useMemo(() => OPT.metrics(g, optContext(ax, veh, sim)), [g, ax, veh, sim]);
+}
+
+// Roll center heights at ride height for both axles, wheels straight: the car-level roll axis comes from these
+export function useRideRollCenters() {
+  const geo = useStore((s) => s.geo);
+  const veh = useStore((s) => s.veh);
+  const sim = useStore((s) => s.sim);
+  return useMemo(() => Object.fromEntries(AXES.map((a) => {
+    const m = OPT.metrics(geo[a], optContext(a, veh, sim));
+    return [a, m ? m.rch : NaN];
+  })), [geo, veh, sim]);
 }

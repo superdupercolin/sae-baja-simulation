@@ -1,6 +1,6 @@
 // Display components: status icon, swatch, legend, note and message text, disclosure, stat tile.
 
-const cx = (...c) => c.filter(Boolean).join(' ');
+import { cx } from '../../lib/format.js';
 const STATUS = { good: ['✓', 'OK'], warn: ['!', 'check'], crit: ['×', 'problem'] };
 
 // Round good / warn / crit marker. Pass label to override the accessible name.

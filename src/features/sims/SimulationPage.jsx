@@ -7,11 +7,10 @@ import { useStore } from '../../state/store.js';
 import { CarView } from '../car/CarView.jsx';
 import { MotionDock } from '../car/MotionDock.jsx';
 import { DriveSimulations } from '../drivetrain/DriveSims.jsx';
-import { LiveGearDiagram } from '../drivetrain/Drivetrain.jsx';
+import { LiveGearDiagram } from '../drivetrain/LiveGearDiagram.jsx';
 import { useDrive } from '../drivetrain/DriveWorkspace.jsx';
 import { LinkLoads } from '../loads/LinkLoads.jsx';
 import { Simulations } from './Simulations.jsx';
-import './simulation.css';
 
 // The page's sections, as the navbar's second row links to them (as on Suspension and Drivetrain, so the page title
 // and the first row sit at the same height on every design page and on this one).

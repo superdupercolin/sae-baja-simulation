@@ -3,6 +3,7 @@
 // the drawing scrolls into view here.
 import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { NumberInput } from '../../components/ui/fields.jsx';
+import { Table } from '../../components/ui/Table.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
 import { PARTS, SHORT_LABEL } from '../../lib/constants.js';
 import { overlaps } from '../../lib/editPoints.js';
@@ -53,7 +54,7 @@ export function HardpointTable({ ax }) {
 
   return (
       <div className="hp-panel" ref={body}>
-        <table className="table table--inputs hp-table">
+        <Table wrap={false} variant="inputs" className="hp-table">
           <thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
           <tbody>
             {PARTS(ax).map((part) => (
@@ -85,7 +86,7 @@ export function HardpointTable({ ax }) {
               </Fragment>
             ))}
           </tbody>
-        </table>
+        </Table>
         <dl className="kv hp-panel__facts">
           {[
             ['Track', `${fmt(F.track, 2)} in`], ['Kingpin inclination', `${fmt(F.kpi, 1)}°`], ['Caster', `${fmt(F.caster, 1)}°`],

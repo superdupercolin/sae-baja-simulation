@@ -1,7 +1,30 @@
-/* Global stylesheet: tokens first, then element defaults, layout and components. KaTeX: the math on the
-   Assumptions page (features/notes Tex). */
+/* Global stylesheet. Tokens first (every color, size, space and radius), then element defaults, the page layout,
+   one file per component (styles/components), and the styles of one page or drawer (styles/pages). A page file may
+   override a component in its own context; a component file never names a page. KaTeX: the math on the Assumptions
+   page (features/notes Tex). */
 @import "katex/dist/katex.min.css";
 @import "./tokens.css";
 @import "./base.css";
 @import "./layout.css";
-@import "./components.css";
+
+@import "./components/glass.css";
+@import "./components/info.css";
+@import "./components/button.css";
+@import "./components/segmented.css";
+@import "./components/fields.css";
+@import "./components/disclosure.css";
+@import "./components/display.css";
+@import "./components/table.css";
+@import "./components/chart.css";
+@import "./components/dock.css";
+@import "./components/viewport.css";
+@import "./components/menu.css";
+@import "./components/agent.css";
+
+@import "./pages/settings-drawer.css";
+@import "./pages/geometry.css";
+@import "./pages/optimizer.css";
+@import "./pages/assumptions.css";
+@import "./pages/compare.css";
+@import "./pages/drivetrain.css";
+@import "./pages/simulation.css";

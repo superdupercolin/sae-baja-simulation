@@ -22,37 +22,37 @@
   .vehicle-drawer.glass { background: var(--backdrop), var(--bg); }
   .vehicle-drawer .setting-group { background: var(--surface); }
 }
-.vehicle-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 10px 18px; }
-.vehicle-drawer__title { display: flex; align-items: center; gap: 8px; }
-.vehicle-drawer__title h2 { font-size: 21px; }
-.vehicle-drawer__sections { padding: 0 14px 12px; border-bottom: 1px solid var(--setting-rule); }
+.vehicle-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-6) var(--space-5) var(--space-9); }
+.vehicle-drawer__title { display: flex; align-items: center; gap: var(--space-4); }
+.vehicle-drawer__title h2 { font-size: var(--fs-heading); }
+.vehicle-drawer__sections { padding: 0 var(--space-7) var(--space-6); border-bottom: 1px solid var(--setting-rule); }
 .vehicle-drawer__sections .seg { display: flex; flex-wrap: nowrap; }
-.vehicle-drawer__sections .seg button { flex: 1; padding: 0 6px; }
-.vehicle-drawer__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.vehicle-drawer__sections .seg button { flex: 1; padding: 0 var(--space-3); }
+.vehicle-drawer__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-7); display: flex; flex-direction: column; gap: var(--space-6); }
 .vehicle-drawer__foot { display: flex; justify-content: flex-end; }
 /* a tab's own footer under the scrolling body (the optimizer's status and run / apply / discard) */
-.vehicle-drawer__actions { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--setting-rule); }
+.vehicle-drawer__actions { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6) var(--space-7) var(--space-7); border-top: 1px solid var(--setting-rule); }
 .vehicle-drawer__actions .msg { margin: 0; }
 
 /* one group of settings: a tile (same recipe as .tile, without its own blur: the panel already blurs) */
 .vehicle-drawer .setting-group {
-  gap: 6px; padding: 14px 16px 16px;
+  gap: var(--space-3); padding: var(--space-7) var(--space-8) var(--space-8);
   background: linear-gradient(180deg, var(--glass-sheen), transparent 40%), var(--tile-tint);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-edge), var(--tile-shadow);
 }
-.setting-group__head { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-bottom: 2px; }
-.setting-group__head h3 { display: flex; align-items: center; font: 600 18px/1.2 var(--display); letter-spacing: .005em; }
-.setting-group__head .swatch { width: 12px; height: 4px; margin-right: 8px; }
-.setting-group__tag { margin-left: auto; font: 500 12px var(--body); color: var(--ink-2); text-align: right; }
+.setting-group__head { display: flex; align-items: center; gap: var(--space-4); min-height: 26px; margin-bottom: var(--space-1); }
+.setting-group__head h3 { display: flex; align-items: center; font: 600 var(--fs-title)/1.2 var(--display); letter-spacing: .005em; }
+.setting-group__head .swatch { width: 12px; height: 4px; margin-right: var(--space-4); }
+.setting-group__tag { margin-left: auto; font: 500 var(--fs-small) var(--body); color: var(--ink-2); text-align: right; }
 /* the scenario picked in the motion dock */
 .vehicle-drawer .setting-group--current { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold), var(--tile-shadow); }
-.setting-group .switch { flex-direction: row-reverse; justify-content: space-between; gap: 12px; min-height: var(--ctl-h); font: 500 13.5px/1.3 var(--body); color: var(--ink); }
+.setting-group .switch { flex-direction: row-reverse; justify-content: space-between; gap: var(--space-6); min-height: var(--ctl-h); font: 500 var(--fs-ui)/1.3 var(--body); color: var(--ink); }
 /* derived values: read-only rows under a rule, so they don't read as inputs or as help text */
-.setting-group .kv { grid-template-columns: minmax(0, 1fr); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--setting-rule); }
+.setting-group .kv { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--setting-rule); }
 .setting-group .kv > div { border-bottom: 0; }
-.setting-group__warn { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.setting-group__warn .status { flex: none; margin: 2px 0 0; }
+.setting-group__warn { display: flex; align-items: flex-start; gap: var(--space-4); margin: var(--space-2) 0 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-2); }
+.setting-group__warn .status { flex: none; margin: var(--space-1) 0 0; }
 
 
 /* wide windows: the page makes room for the drawer, and the motion dock centers on the page, not the window */

@@ -29,7 +29,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   dotted on every chart and drawing, so the drawer stays open across pages, beside them. Opening Settings closes it
   and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
   page compare) opens it over the page in use and the address goes back to that page's. It is wider than Settings
-  (`--compare-w` in layout.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
+  (`--compare-w` in styles/pages/compare.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
   label is one line beside both cars' values. A text value wraps inside its own column.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer,
@@ -144,7 +144,8 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
 
 src/lib/                pure functions on top of the engines (no React, no DOM except draw/):
   constants.js          shock presets, default designs, vehicle/sim defaults and limits, camera presets, storage keys
-  format.js             fmt (true minus, fixed decimals), ticks, clone/clamp, localStorage helpers
+  format.js             fmt (true minus, fixed decimals), fixed (plain toFixed, em dash), ticks, clone/clamp, cx (class
+                        names), plural, localStorage helpers
   vehicle.js            readVehicle (the vehicle from its save and the older keys), rollingDiameter, vehicleDriveInputs
                         (what the drivetrain takes from the vehicle)
   driveSettings.js      the saved drivetrain design: readDriveSettings, validCurve / readCurve, storage keys
@@ -268,7 +269,8 @@ src/state/overlay.js    the car compared with the car on screen (`baja-overlay-v
                         compared design (2D drawing, dashed in the 3D car view on its own wheelbase, travel curves) unless the Geometry Compare menu or an optimizer result picks another, and dotted
                         lines on the simulation charts. Drivetrain: DriveWorkspace `compared` (its performance and runs),
                         dotted on force, CVT ratio, engine, reduction sweep and simulation charts (DrivePlots comparedSeries)
-src/hooks/              useCurrents/useRollAxis (derived corner states), useBaseline (the compared design and its model, on the car's tires; else the compared profile's, on its own), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
+src/hooks/              useCurrents/useRollAxis (derived corner states; useSuspension also has useOptMetrics, one
+                        axle's optimizer metrics, and useRideRollCenters), useBaseline (the compared design and its model, on the car's tires; else the compared profile's, on its own), useDriveInputs (the vehicle as the drivetrain takes it), usePalette (CSS variables, follows light/dark),
                         useCanvas (redraw on deps and resize), useOrbit (drag to orbit, tap, hover; optional zoom/pan:
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
@@ -283,7 +285,9 @@ src/components/         reusable UI, no app state:
                         paint by index.html), optional second row for the current page; every control in the bar is one height (`--ctl-h`)
   ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField, TextInput,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
-                        Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
+                        Message, Disclosure, Stat, KeyValues), Table (the one table: .table in its scrolling wrap, `variant` per
+                        style, `wrap={false}` inside a panel; Group and Remark rows), CompareTable (front vs rear readout
+                        Table: Row, Txt)
   charts/Chart.jsx      the one line chart (SVG), one plot per tile: series, marks, reference lines, bands, drag-to-scrub, a
                         playback cursor. Hover (or focus + arrow keys) reads every series as a chip in the strip above the plot
                         and x as a chip on the axis, never over the data; hoverX / onHoverX link the crosshair across tiles
@@ -296,16 +300,17 @@ src/components/         reusable UI, no app state:
 
 src/features/           one folder per page section: car (CarView, Readouts, MotionDock),
                         geometry (DesignView; DesignPanel = the Settings Design tab: HardpointTable,
-                        DesignSettings (ShockFields, TuningFields, AlignmentFields), DesignsMenu; Optimizer = the
-                        Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
+                        DesignSettings (ShockFields, TuningFields, AlignmentFields), DesignsMenu; optimizer/ = the
+                        Settings Optimize tab: OptimizerPanel, a file per card (ResultCard, MoveCard, TargetsCard,
+                        RollAxisCard), its words in text.js, usePlan, and the footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`). Its panel and Designs' (geometry
-                        DesignsMenu) are one layout (`.saved-menu`, components.css): a title row (the explanation behind
+                        DesignsMenu) are one layout (`.saved-menu`, styles/components/menu.css): a title row (the explanation behind
                         an "i", Open file), a card for what is on screen (name, Unsaved changes, Update, download, save
                         under a new name, what it is compared with), the saved items one to a row (name gives way with
                         an ellipsis; Load, then icon buttons: compare, download, delete, never wrapping; e2e/profiles
                         checks a phone), and the last action's message (a load keeps Undo load beside it)
-src/features/compare/   Compare drawer (CompareDrawer; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
+src/features/compare/   Compare drawer (CompareDrawer, with Cars and ResultsTable; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
                         and focus with VehicleSetup): Cars (the car on screen and the compared car side by side in one card, their rows
                         lined up by a subgrid, one above the other under 420 px of card; each with the line it is
                         drawn in, its name, where it came from and its worst check; the compared car is picked from a
@@ -337,9 +342,13 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         tile in screen pixels (text one size). Gear sizing sensitivity is one plot: each stage's module
                         (solid) and face width (dashed) scaled 0.5–2× from this design, against the 1× allowable line, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
-src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
-                        components.css; index.css imports them in that order, after KaTeX's stylesheet (the math on
-                        the Assumptions page)
+src/styles/             global CSS only (no CSS modules, no stylesheet imported by a component): index.css imports, after
+                        KaTeX's stylesheet (the math on the Assumptions page), tokens.css (every color, type size
+                        --fs-*, space --space-N = N × 2 px, radius --radius-*, shadow), base.css, layout.css (page,
+                        navbar, sections, bento, tiles, wide-screen rules, page transitions), components/ (one file per
+                        component: glass, info, button, segmented, fields, disclosure, display, table, chart, dock,
+                        viewport, menu, agent) and pages/ (one file per page or drawer: settings-drawer, geometry,
+                        optimizer, assumptions, compare, drivetrain, simulation), in that order
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 scripts/verify.mjs      the merge gate (the pre-push hook, npm run verify): see Verification so far
 scripts/pr-description.mjs  the pull request description check (npm run pr:check, the "description" check): see Pull requests
@@ -389,7 +398,7 @@ src/lib/focus.js        what an agent can point at (show_on_screen focus): FOCUS
                         section (the element carries data-focus="<id>"; a chart added to Simulation or Drivetrain gets an
                         entry, e2e/screen checks each is on its page), and FOCUS_ROWS, the Compare drawer's rows by metric
                         id (each <tr data-focus>). state/live focusOn scrolls it into view and pulses it gold (.is-focus,
-                        components.css; held still with reduced motion) until the user clicks, types, scrolls or touches,
+                        styles/components/agent.css; held still with reduced motion) until the user clicks, types, scrolls or touches,
                         or the agent points at something else: one at a time. Every page's charts: Suspension's travel curves
                         (TRAVEL_FOCUS by CURVES key) and Geometry views (an entry's `edit` sets the whole car or one axle's
                         2D drawing first), Simulation's and Drivetrain's
@@ -481,7 +490,10 @@ Conventions: components read the store with narrow selectors (`useStore((s) => s
 `useStore.getState()`; heavy work stays in the store or `src/lib`, never in render. Number inputs keep what the user is
 typing and only take store changes while unfocused; `onCommit` may return an error string to show as the browser's
 validation bubble. Their arrows step to multiples of `step` from zero (the input is `step="any"`, so typed values
-are never flagged off-step). New styling goes in the global stylesheets, as a component class or a token, not inline.
+are never flagged off-step). New styling goes in the global stylesheets, as a component class or a token, not inline: a
+reusable control's rules in styles/components/<name>.css, a page's in styles/pages/<page>.css; sizes, spacing, radii
+and colors from tokens.css (a literal only for a one-off optical nudge). Canvas and SVG drawings take their font from
+the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, weight)`), never a hard-coded size.
 
 ## Things that must stay true
 

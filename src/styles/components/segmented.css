@@ -1,0 +1,12 @@
+/* ---- segmented selector ---- */
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); padding: 3px; border-radius: var(--ctl-r); background: var(--line); }
+.seg button {
+  height: 28px; padding: 0 var(--space-6); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink-2);
+  font: 600 var(--fs-ui) var(--body); white-space: nowrap; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] {
+  background: var(--sheet); color: var(--ink);
+  box-shadow: var(--shadow-raised), 0 0 0 1px var(--rule);
+}

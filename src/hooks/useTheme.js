@@ -1,4 +1,5 @@
-// Canvas and SVG colors come from the CSS custom properties, so drawings follow light and dark mode.
+// Canvas and SVG colors and type come from the CSS custom properties (styles/tokens.css), so drawings follow light and
+// dark mode and the type scale.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'gold'];
@@ -12,14 +13,19 @@ if (typeof window !== 'undefined') {
 }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
 
+// the type sizes drawings use, in px (C.fs.small), and the body family (C.family): lib/draw/canvas font()
+const SIZES = ['caption', 'small'];
+
 function readPalette() {
   const cs = getComputedStyle(document.documentElement);
   const o = {};
   NAMES.forEach((n) => { o[n] = cs.getPropertyValue('--' + n).trim(); });
+  o.family = cs.getPropertyValue('--body').trim();
+  o.fs = Object.fromEntries(SIZES.map((n) => [n, parseFloat(cs.getPropertyValue('--fs-' + n))]));
   return o;
 }
 
-// Palette object; `axle` is the given axle's data color.
+// Palette object; `axle` is the given axle's data color, `fs` and `family` the type (readPalette).
 export function usePalette(ax = 'front') {
   const v = useSyncExternalStore(subscribe, () => version);
   return useMemo(() => { const C = readPalette(); C.axle = C[ax]; return C; }, [v, ax]); // eslint-disable-line react-hooks/exhaustive-deps -- v changes when the theme does: read the CSS again

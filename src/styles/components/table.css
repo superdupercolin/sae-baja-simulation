@@ -1,0 +1,68 @@
+/* ---- tables ---- */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-text); }
+.table th, .table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.table thead th { font: 600 var(--fs-small) var(--body); color: var(--ink-2); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--axis); }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table__label { color: var(--ink-2); }
+.table__text { font-size: var(--fs-ui); color: var(--ink-2); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .is-off td { opacity: .5; }
+/* flush tiles: line the first and last columns up with the tile padding */
+.tile--flush .table th:first-child, .tile--flush .table td:first-child { padding-left: var(--tile-pad); }
+.tile--flush .table th:last-child, .tile--flush .table td:last-child { padding-right: var(--tile-pad); }
+
+/* readout: label column, then numbers */
+.table--readout { table-layout: fixed; }
+.table__value-col { width: 30%; }
+.table--readout thead th { text-align: right; }
+.table--readout thead th:first-child { text-align: left; }
+.table--readout th[scope=row] { font-weight: 400; color: var(--ink-2); text-align: left; }
+.table--readout td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table__group th { padding-top: var(--space-8); font: 600 var(--fs-ui) var(--body); color: var(--ink); text-align: left; border-bottom: 1px solid var(--rule); }
+.table tbody tr:first-child.table__group th { padding-top: var(--space-4); }
+.table--readout .table__remark td { padding-top: var(--space-1); font-weight: 400; font-size: var(--fs-ui); color: var(--ink-2); text-align: left; white-space: normal; }
+
+/* compact: optimizer tables with inline inputs */
+.table--compact { font-size: var(--fs-ui); }
+.table--compact th, .table--compact td { padding: var(--space-2) var(--space-3); vertical-align: middle; }
+.table--compact thead th { font-size: var(--fs-small); }
+.table--compact .table__label { min-width: 120px; }
+
+/* inputs: hardpoint table */
+.table--inputs td { padding: 3px var(--space-2); }
+.table--inputs .table__label { min-width: 170px; }
+.table--inputs .ctl--solo { width: 100%; }
+
+/* numeric: sweep table */
+.table--numeric th, .table--numeric td { text-align: right; }
+.table--numeric td { font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
+
+/* link loads: numbered, clickable rows */
+/* number column: the 20px badge plus a 10px gap before the label (border-box, so the width includes the padding) */
+.table--loads th.n, .table--loads td.n { width: 38px; padding-right: var(--space-5); text-align: center; }
+.tile--flush .table--loads th.n, .tile--flush .table--loads td.n { width: calc(var(--tile-pad) + 30px); }
+.table--loads thead th:nth-child(2) { text-align: left; }
+.table--loads td { min-width: 56px; }
+.table--loads tbody tr { cursor: pointer; }
+.table--loads tbody tr:hover > *, .table--loads tbody tr.is-active > * { background: var(--field); }
+.table--loads .is-tire > * { border-bottom: 1px solid var(--axis); }
+.table--loads .is-max { font-weight: 700; }
+.table--loads .load-range { display: block; margin-top: var(--space-1); color: var(--muted); font-size: var(--fs-caption); font-weight: 400; white-space: nowrap; }
+.badge {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--field); border: 1px solid var(--axis);
+  font: 600 var(--fs-caption) var(--body); color: var(--ink);
+}
+.is-active .badge { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+
+@container (max-width: 520px) {
+  .hide-narrow { display: none; }
+  .table--readout { font-size: var(--fs-ui); }
+  .table--readout th, .table--readout td { padding: 5px var(--space-2); }
+  .table--loads td { min-width: 0; font-size: var(--fs-small); padding: 5px var(--space-1); }
+  .table--loads .load-range { white-space: normal; }
+  .table--loads th[scope=row] { font-size: var(--fs-small); white-space: normal; }
+  .table--compact th, .table--compact td { padding: var(--space-2) 3px; }
+  .table--compact .ctl-wrap--sm { width: 80px; }
+}
