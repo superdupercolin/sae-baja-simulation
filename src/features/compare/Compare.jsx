@@ -19,6 +19,7 @@ import { useCompareDrawer } from '../../state/settingsDrawer.js';
 import { useDrawer } from '../../hooks/useDrawer.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useOverlay, useOverlayEntry } from '../../state/overlay.js';
+import { PREVIEW_ID, usePreview } from '../../state/preview.js';
 import { useProfiles } from '../../state/profiles.js';
 import { useStore } from '../../state/store.js';
 
@@ -50,12 +51,15 @@ function Cars({ columns }) {
   const results = useCompare((s) => s.results);
   const pickId = useId();
   const [onScreen, other] = columns;
+  const entry = useOverlayEntry();
+  // the agent's car, while it shows one: a choice here even while hidden
+  const preview = usePreview((s) => (s.preview && s.preview.profile ? s.preview : null));
   // the car on screen: the profile last saved or loaded, and whether it has changed since (as the Profiles menu says)
   const from = list.find((p) => p.id === loadedId);
   const changed = useMemo(() => !!from && !sameProfile(from.profile, onScreen.profile), [from, onScreen.profile]);
-  const chosen = list.find((p) => p.id === id);
+  const chosen = entry && entry.preview ? entry : list.find((p) => p.id === id);
   const state = (c) => { const m = c && results[c.sig]; return m && !m.error ? overallState(m) : null; };
-  const options = [['', 'Nothing'], ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
+  const options = [['', 'Nothing'], ...(preview ? [[PREVIEW_ID, `${preview.label} (agent, not saved)`]] : []), ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
   return (
     <div className="compare-picker">
       {/* each car is four rows (role, name, about, checks) that line up across the two when they sit side by side */}
@@ -74,14 +78,15 @@ function Cars({ columns }) {
               still the control that is clicked, focused and read out */}
           <span className="ctl-wrap ctl-wrap--select compare-car__pick">
             <span className="compare-car__picked" aria-hidden="true">{chosen ? chosen.name : 'Nothing'}</span>
-            <select className="ctl" id={pickId} value={chosen ? chosen.id : ''} onChange={(e) => useOverlay.getState().show(e.target.value || null)}>
+            <select className="ctl" id={pickId} value={chosen ? chosen.id : ''} onChange={(e) => (e.target.value === PREVIEW_ID ? usePreview.getState().setHidden(false) : useOverlay.getState().show(e.target.value || null))}>
               {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </span>
           <div className="compare-car__about">
             {chosen && (
               <p className="compare-car__meta">
-                {chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}
+                {chosen.preview ? <span className="compare-car__tag">Agent, not saved</span>
+                  : <>{chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}</>}
               </p>
             )}
             {chosen && chosen.note && <blockquote className="compare-car__note">{chosen.note}</blockquote>}
@@ -203,9 +208,9 @@ const HINT = 'The car on screen against one saved car (or an agent\'s proposal);
 
 // The navbar's Compare button: opens or closes the drawer. While a car is compared, its dashed line shows on the button.
 export function CompareButton() {
-  const open = useCompareDrawer((s) => s.open), comparing = useOverlay((s) => !!s.id);
+  const open = useCompareDrawer((s) => s.open), comparing = !!useOverlayEntry();
   return (
-    <Button size="sm" className="compare-button" aria-expanded={open} aria-controls="compare-drawer" title={comparing ? 'Compare: a saved car is drawn dashed beside the car on screen' : undefined}
+    <Button size="sm" className="compare-button" aria-expanded={open} aria-controls="compare-drawer" title={comparing ? 'Compare: another car is drawn dashed beside the car on screen' : undefined}
       onClick={() => useCompareDrawer.getState().setOpen(!open)}>
       {comparing && <i className="legend__dash" aria-hidden="true" />}Compare
     </Button>

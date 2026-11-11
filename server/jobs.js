@@ -19,7 +19,7 @@ export function createJobs(store = {}, events = null) {
   const persist = (j) => { try { if (store.putJob) store.putJob({ id: j.id, kind: j.kind, status: j.status, request: j.request, result: j.result, error: j.error, at: j.at, finishedAt: j.finishedAt }); } catch { /* closed */ } };
   if (store.interruptJobs && !interrupted.has(store)) { interrupted.add(store); store.interruptJobs(); }
   const running = () => [...jobs.values()].filter((j) => j.status === 'running').length;
-  const view = (j) => j && (({ worker, cancel, input, onDone, ...rest }) => rest)(j);
+  const view = (j) => j && (({ worker, cancel, input, onDone, onProgress, ...rest }) => rest)(j);
 
   const end = (j, status, patch = {}) => {
     if (j.status !== 'running' && j.status !== 'queued') return;
@@ -35,8 +35,10 @@ export function createJobs(store = {}, events = null) {
     const w = new Worker(new URL('./car-optimize-worker.js', import.meta.url), { workerData: { ...j.input, cancel: j.cancel } });
     j.worker = w;
     w.on('message', (m) => {
-      if (m.progress) j.progress = m.progress;
-      else if (m.result) end(j, j.cancelled ? 'cancelled' : 'done', { result: m.result, progress: { ...j.progress, done: true, evals: m.result.evals, seconds: m.result.seconds } });
+      if (m.progress) {
+        j.progress = m.progress;
+        if (j.onProgress) { try { j.onProgress(j, m.best || null); } catch (e) { console.error(e); } }
+      } else if (m.result) end(j, j.cancelled ? 'cancelled' : 'done', { result: m.result, progress: { ...j.progress, done: true, evals: m.result.evals, seconds: m.result.seconds } });
       else if (m.error) end(j, 'failed', { error: m.error });
     });
     w.on('error', (e) => end(j, 'failed', { error: e.message }));
@@ -48,10 +50,11 @@ export function createJobs(store = {}, events = null) {
 
   return {
     // input goes to the worker (checked by the caller first); request is what to show of it; onDone(job) may return
-    // fields to add once it finishes (e.g. a proposal). Throws when the queue is full.
-    start: ({ kind, input, request, onDone }) => {
+    // fields to add once it finishes (e.g. a proposal); onProgress(job, best) hears each progress report (best: the
+    // best car so far when the worker sends it). Throws when the queue is full.
+    start: ({ kind, input, request, onDone, onProgress }) => {
       if (queue.length >= MAX_QUEUED) throw Object.assign(new Error(`${MAX_QUEUED} jobs are already waiting: cancel one (cancel_job) or wait.`), { status: 429, expose: true });
-      const j = { id: randomUUID(), kind, status: 'queued', request, input, onDone, at: Date.now(), progress: null, result: null, error: null, cancel: new SharedArrayBuffer(4) };
+      const j = { id: randomUUID(), kind, status: 'queued', request, input, onDone, onProgress, at: Date.now(), progress: null, result: null, error: null, cancel: new SharedArrayBuffer(4) };
       jobs.set(j.id, j);
       queue.push(j);
       persist(j);
@@ -65,9 +68,11 @@ export function createJobs(store = {}, events = null) {
       return [...mine, ...kept].sort((a, b) => b.at - a.at).slice(0, 20).map(({ result, ...rest }) => ({ ...rest, ...(result ? { improved: result.improved, score: result.score } : {}) }));
     },
     // Stops a job: a queued one at once, a running one at its next step (its best car so far becomes the result).
-    cancel: (id) => {
+    // by: who stopped it ('agent' or 'user', on the user's screen).
+    cancel: (id, by = 'agent') => {
       const j = jobs.get(id);
       if (!j) return null;
+      if (j.status === 'queued' || j.status === 'running') j.cancelledBy = by;
       if (j.status === 'queued') { queue.splice(queue.indexOf(j), 1); end(j, 'cancelled', { error: 'Cancelled before it started.' }); }
       else if (j.status === 'running') { j.cancelled = true; Atomics.store(new Int32Array(j.cancel), 0, 1); }
       return view(j);

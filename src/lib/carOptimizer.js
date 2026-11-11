@@ -164,13 +164,23 @@ export function carOptimizer(profile, tests, { objective, variables, checks = 'p
   if (!start) throw new Error('The car as given does not build (a design does not assemble, or the weights don\'t add up).');
   const t0 = Date.now();
   let stopped = null, finished = null;
+  const bestU = () => (search.best ? search.best.u : search.nm ? search.nm.best().x : new Array(n).fill(0));
 
   const run = {
     vars, evals: () => evals,
-    // progress: { done, evals, seconds, best: { score, broken } }
+    // progress: { done, evals, seconds, start: { score, broken } (the car as given), best: { score, broken } }
     progress: () => {
-      const b = search.best ? evaluate(search.best.u) : evaluate(search.nm ? search.nm.best().x : new Array(n).fill(0));
-      return { done: Boolean(finished), evals, seconds: +((Date.now() - t0) / 1000).toFixed(1), best: b ? { score: +b.sc.score.toFixed(4), broken: b.broken } : null };
+      const b = evaluate(bestU());
+      return { done: Boolean(finished), evals, seconds: +((Date.now() - t0) / 1000).toFixed(1),
+        start: { score: +start.sc.score.toFixed(4), broken: start.broken }, best: b ? { score: +b.sc.score.toFixed(4), broken: b.broken } : null };
+    },
+    // The best car so far, to show while the search runs: { key (the same while it is the same car), profile }, or null
+    // (no better car yet, or it doesn't build). Not rounded or tie-rod fitted as the result is.
+    best: () => {
+      const u = bestU().map((x) => Math.max(-1, Math.min(1, x)));
+      if (u.every((x) => x === 0)) return null;
+      const p = carAt(profile, vars, u);
+      return p ? { key: u.map((x) => x.toFixed(4)).join(','), profile: p } : null;
     },
     tick: (ms) => {
       const end = Date.now() + ms;

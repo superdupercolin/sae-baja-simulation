@@ -440,13 +440,22 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .saved-menu .msg { margin: 0; }
 .saved-menu__offline { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-2); }
 
-/* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
-.agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));
+/* ---- what agents put over every page (features/agent), below the navbar: the agent's preview, then a request to
+   load a car (until answered), one above the other ---- */
+.agent-banners { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.agent-banners:empty { display: none; }
+.agent-request { pointer-events: auto;
   display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
 /* beside an open drawer, not under it: centered on the page that is left, as the dock is */
 @media (min-width: 1100px) {
-  :root:has(.vehicle-workspace--open) .agent-request { left: calc(50% - var(--drawer-w, 420px) / 2); width: min(520px, calc(100vw - var(--drawer-w, 420px) - 24px)); }
+  :root:has(.vehicle-workspace--open) .agent-banners { left: calc(50% - var(--drawer-w, 420px) / 2); width: min(520px, calc(100vw - var(--drawer-w, 420px) - 24px)); }
 }
+/* the preview stays up while the user watches the pages under it, so it is compact */
+.agent-preview { gap: 6px; padding: 10px 14px; }
+.agent-preview__note { -webkit-line-clamp: 2; }
+.agent-preview__progress { font-size: 13px; font-variant-numeric: tabular-nums; }
+.agent-preview__drawn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .agent-request p { margin: 0; }
 .agent-request__title { font-size: 15px; }
 .agent-request__title b { font: 600 15px var(--display); }

@@ -2,11 +2,14 @@
 // test inputs, so agents run the user's own targets under the user's own test conditions) as it changes, and again when the
 // page gets focus or comes into view, so "current" (for agents) is the car on the page in use, refreshes the profile list when the server says the profiles changed (an agent's proposal shows
 // up at once), applies a link's ?show= and ?compare= when the page opens, applies the view changes agents push
-// (applyShow), and fetches agents' load requests for the banner (state/agent). Started once, from main.jsx.
+// (applyShow), fetches agents' load requests for the banner (state/agent) and follows the agent's preview car
+// (state/preview). Each time the event stream (re)connects it fetches all of these, so nothing missed while the server
+// was away (a restart, a rebuilt container) stays missing. Started once, from main.jsx.
 import { useCompare } from './compare.js';
 import { useDriveStore } from './drive.js';
 import { useDriveSims } from './driveSims.js';
 import { useAgent } from './agent.js';
+import { usePreview } from './preview.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
@@ -79,7 +82,13 @@ export function startLive() {
     events.addEventListener('objectives', () => useObjectives.getState().refresh());
     events.addEventListener('show', (e) => { try { applyShow(JSON.parse(e.data)); } catch { /* not a view */ } });
     events.addEventListener('request', () => useAgent.getState().refresh());
-    useAgent.getState().refresh();
+    events.addEventListener('preview', (e) => { try { usePreview.getState().take(JSON.parse(e.data)); } catch { /* not a preview */ } });
+    // on connecting, and again after the stream drops and comes back: whatever changed meanwhile
+    events.addEventListener('open', () => {
+      useAgent.getState().refresh();
+      usePreview.getState().refresh();
+      if (useProfiles.getState().list.length || useOverlay.getState().id) useProfiles.getState().refresh();
+    });
   }
   if (useOverlay.getState().id) useProfiles.getState().refresh();
 }

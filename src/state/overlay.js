@@ -3,6 +3,8 @@
 // inputs, by the same code that builds a Compare column (lib/compare buildCar), and every chart reads that.
 // On the suspension page it is the compared design of each axle unless the Geometry Compare menu or an optimizer
 // result picks another (hooks/useBaseline), and dotted lines on the simulation charts.
+// While an agent shows a car (state/preview), that car takes the saved one's place until the user hides it or picks a
+// car here.
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { buildCar } from '../lib/compare.js';
@@ -10,18 +12,23 @@ import { loadJSON, saveJSON } from '../lib/format.js';
 import { useProfiles } from './profiles.js';
 import { useDriveSims } from './driveSims.js';
 import { useStore } from './store.js';
+import { previewEntry, usePreview } from './preview.js';
 
 const KEY = 'baja-overlay-v1';
 
 export const useOverlay = create((set) => ({
   id: (() => { const v = loadJSON(KEY, null); return typeof v === 'string' ? v : null; })(), // a saved profile's id
-  show: (id) => { set({ id: id || null }); saveJSON(KEY, id || null); },
+  // a saved car (or none) in place of the agent's preview too
+  show: (id) => { set({ id: id || null }); saveJSON(KEY, id || null); usePreview.getState().setHidden(true); },
 }));
 
-// The saved profile shown, or null (none picked, deleted, or the list not fetched yet).
+// The car compared: the agent's preview while it has a car and isn't hidden, else the saved profile picked, or null
+// (none picked, deleted, or the list not fetched yet).
 export function useOverlayEntry() {
   const id = useOverlay((s) => s.id);
-  return useProfiles((s) => (id ? s.list.find((p) => p.id === id) || null : null));
+  const preview = usePreview((s) => (s.hidden ? null : previewEntry(s.preview)));
+  const saved = useProfiles((s) => (id ? s.list.find((p) => p.id === id) || null : null));
+  return preview || saved;
 }
 
 // The last car built, shared by every component that shows it, so it is built once per profile version and inputs.
