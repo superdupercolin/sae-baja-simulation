@@ -85,13 +85,34 @@ for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
 
 test('suspension page shows every section and the default results', async ({ page }) => {
   await open(page);
-  for (const id of ['sec-travel', 'sec-geo']) await expect(page.locator(`#${id}`)).toBeVisible();
+  for (const id of ['sec-travel', 'sec-ride', 'sec-geo']) await expect(page.locator(`#${id}`)).toBeVisible();
   await expect(page.locator('#sec-loads')).toHaveCount(0); // link loads are on Simulation only
   // Default design numbers from CLAUDE.md, as the readouts show them.
   const row = (name) => page.locator('#sec-geo tr', { hasText: name });
   await expect(row('Width (in), 64 max')).toContainText('62.4');
   await expect(row('Total wheel travel (in)')).toContainText('10.3');
   await expect(row('Total wheel travel (in)')).toContainText('11.8');
+});
+
+// Travel curves (2 × 2) beside Geometry on wide screens, the same height, with Ride and roll's row of four under both;
+// narrower, the sections stack: Travel curves, Ride and roll, Geometry.
+test('the suspension page\'s curves: beside Geometry and in a row under it on wide screens, stacked otherwise', async ({ page }) => {
+  await open(page);
+  const box = (id) => page.locator(`#${id}`).boundingBox();
+  const [travel, ride, geo] = [await box('sec-travel'), await box('sec-ride'), await box('sec-geo')];
+  const tiles = await page.locator('#sec-ride .curve-tile').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(tiles).toHaveLength(4);
+  if (page.viewportSize().width >= 1800) {
+    expect(travel.x).toBeGreaterThan(geo.x + geo.width - 1);
+    expect(Math.abs(travel.height - geo.height)).toBeLessThanOrEqual(1);
+    expect(ride.y).toBeGreaterThan(geo.y + geo.height - 1);
+    expect(Math.abs(ride.x - geo.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(ride.x + ride.width - (travel.x + travel.width))).toBeLessThanOrEqual(1);
+    expect(new Set(tiles).size, 'one row of four').toBe(1);
+  } else {
+    expect(ride.y).toBeGreaterThan(travel.y + travel.height - 1);
+    expect(geo.y).toBeGreaterThan(ride.y + ride.height - 1);
+  }
 });
 
 for (const hash of ['simulation']) {

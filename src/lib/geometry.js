@@ -107,6 +107,8 @@ export function buildModel(g, rack = 0) {
     tMin = Math.min(tMin, p.toe); tMax = Math.max(tMax, p.toe);
     const rc = rollCenter(p, mirrorState(p));
     p.rch = rc && rc.rc ? rc.rc[1] : NaN;
+    p.halfTrack = halfTrackChange({ sw }, p);
+    p.caster = kingpinFacts(p.lbj, p.ubj, p.cp).caster;
   });
   // Sims and loads always run with the wheels straight.
   const sw0 = rack ? K.sweep(S, 0, 121) : sw;
@@ -173,6 +175,28 @@ export const strokeUsedPct = (g, shockLen) => (g.shock.ext - shockLen) / g.shock
 
 // Sideways move of the left contact patch from ride height (in, + = outboard) in corner state s.
 export const halfTrackChange = (M, s) => s.cp[1] - M.sw.s0.cp[1];
+
+// Camber in pure body roll. The body rolls phi (deg, + = leaning toward the left wheel, which is then the outside
+// wheel of the turn) about the axle's centerline on the ground, with no heave: the left wheel moves (t/2)·tan(phi)
+// into bump and the right as far into droop (t the ride-height track). The left wheel's camber to the ground is its
+// camber to the body plus the roll (the same sum engine/simcore corner makes for the outside and inside wheels).
+const rideHalfTrack = (M) => M.sw.s0.cp[1];
+export function rollCamber(M, phi) {
+  const c = interp(seriesOf(M, 'camber'), rideHalfTrack(M) * Math.tan(phi * D2R));
+  return c === null ? null : c + phi;
+}
+// The most roll (deg) with both wheels inside their travel: the smaller of the bump and droop ends.
+export function rollLimit(M) {
+  const p = M.sw.pts, s = Math.min(p[p.length - 1].travel, -p[0].travel);
+  return s > 0 ? Math.atan(s / rideHalfTrack(M)) * R2D : 0;
+}
+// rollCamber from full roll one way to full roll the other: [[phi, camber]].
+export function rollCamberSeries(M, n = 61) {
+  const lim = rollLimit(M);
+  return Array.from({ length: n }, (_, i) => -lim + 2 * lim * i / (n - 1)).map((phi) => [phi, rollCamber(M, phi)]).filter((p) => p[1] !== null);
+}
+// The body roll (deg) of a left / right pair of wheel travels, as rollCamber takes it.
+export const rollOf = (M, sL, sR) => Math.atan((sL - sR) / (2 * rideHalfTrack(M))) * R2D;
 
 // Sideways move of the contact patch between its extremes over the whole travel, wheels straight (in).
 export function halfTrackSpan(M) {

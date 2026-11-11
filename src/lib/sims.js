@@ -18,17 +18,39 @@ export const mphAt = (g, R) => Math.sqrt(Math.max(0, g) * GFT * R) / MPH;
 
 export const cornerWeight = (ax, veh) => (ax === 'front' ? veh.weight * veh.fpct / 100 : veh.weight * (1 - veh.fpct / 100)) / 2;
 
+// One axle's spring and damper model (engine/simcore axleModel) for design g with kinematic model M on vehicle veh;
+// null if the unsprung weight leaves no sprung weight on the corner.
+export function axleModelOf(ax, g, M, veh) {
+  const tab = M.sw0.pts.filter((p) => isFinite(p.mr)).map((p) => ({ s: p.travel, L: p.shockLen, mr: p.mr, camber: p.camber, toe: p.toe }));
+  const wu = ax === 'front' ? veh.wuF : veh.wuR;
+  const Wc = cornerWeight(ax, veh);
+  if (Wc - wu <= 1) return null;
+  return Sim.axleModel({ tab, ext: g.shock.ext, stroke: g.shock.stroke, sprungCorner: Wc - wu, prog: g.prog, zetaC: g.zetaC, zetaR: g.zetaR });
+}
+
 function axleModels(geo, models, veh) {
   const out = {};
   for (const ax of AXES) {
-    const g = geo[ax], sw = models[ax].sw0;
-    const tab = sw.pts.filter((p) => isFinite(p.mr)).map((p) => ({ s: p.travel, L: p.shockLen, mr: p.mr, camber: p.camber, toe: p.toe }));
-    const wu = ax === 'front' ? veh.wuF : veh.wuR;
-    const Wc = cornerWeight(ax, veh);
-    if (Wc - wu <= 1) return null;
-    out[ax] = Sim.axleModel({ tab, ext: g.shock.ext, stroke: g.shock.stroke, sprungCorner: Wc - wu, prog: g.prog, zetaC: g.zetaC, zetaR: g.zetaR });
+    out[ax] = axleModelOf(ax, geo[ax], models[ax], veh);
+    if (!out[ax]) return null;
   }
   return out;
+}
+
+// Wheel rate through the travel, wheels straight: [[wheel travel (in), rate (lb/in)]], the slope of the corner's
+// spring force at the wheel (axle model A's wheelSpring: the air spring through the motion ratio): at each point of
+// the sweep, the slope of the parabola through it and its neighbors (the first and last three at the ends). Damping
+// and the tire are left out. At ride height it is A.kw.
+export function wheelRateSeries(A) {
+  const s = A.o.tab.map((r) => r.s), F = s.map((x) => A.wheelSpring(x)), n = s.length;
+  if (n < 3) return [];
+  return s.map((x, i) => {
+    const j = Math.min(Math.max(i, 1), n - 2), [x0, x1, x2] = [s[j - 1], s[j], s[j + 1]];
+    const k = F[j - 1] * (2 * x - x1 - x2) / ((x0 - x1) * (x0 - x2))
+      + F[j] * (2 * x - x0 - x2) / ((x1 - x0) * (x1 - x2))
+      + F[j + 1] * (2 * x - x0 - x1) / ((x2 - x0) * (x2 - x1));
+    return [x, k];
+  });
 }
 
 // Runs every sim once for the designs, the vehicle (store `veh`) and the scenario test inputs (store `sim`).

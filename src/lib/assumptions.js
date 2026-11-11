@@ -127,6 +127,18 @@ export const REFERENCE = [
         home: 'src/lib/geometry.js#strokeUsedPct',
       },
       {
+        name: 'Half-track change',
+        tex: T`\Delta y_{cp}(s) = y_{cp}(s) - y_{cp}(0)`,
+        where: T`The contact patch's sideways move from ride height, + outboard (tire scrub).`,
+        home: 'src/lib/geometry.js#halfTrackChange',
+      },
+      {
+        name: 'Camber in roll',
+        tex: T`\gamma_g(\phi) = \gamma(s) + \phi \qquad s = \tfrac{t}{2}\tan\phi \qquad |s| \le \min(s_{\text{bump}},\, s_{\text{droop}})`,
+        where: T`The left wheel's camber to the ground as the body rolls $\phi$ toward it about the axle's centerline on the ground, with no heave: it moves $s$ into bump and the right wheel as far into droop. $t$ is the ride-height track. Negative $\phi$ is the inside wheel.`,
+        home: 'src/lib/geometry.js#rollCamber',
+      },
+      {
         name: 'Bump steer',
         tex: T`\Delta\delta = \max_s\,\delta(s) - \min_s\,\delta(s)`,
         where: 'The toe swing over the whole travel with the rack held still.',
@@ -142,7 +154,7 @@ export const REFERENCE = [
     assumes: [
       'Links are rigid and every joint is an ideal spherical joint.',
       'Front steering is a rack that moves the inner tie rod ends sideways. The rear uses a fixed toe link.',
-      'On the travel curves both wheels move together.',
+      'On the travel curves both wheels move together, except camber in roll, where they move opposite as the body rolls about the axle\'s centerline (no heave, tires rigid).',
       'The contact patch is the lowest point of the tire\'s circle in the wheel plane.',
     ],
     omits: [
@@ -243,6 +255,12 @@ export const REFERENCE = [
         tex: T`F_w(s) = F_{\text{shock}}\,MR(s) \qquad k_w = \left.\frac{dF_w}{ds}\right|_{s=0} \qquad f = \frac{1}{2\pi}\sqrt{\frac{k_w\,g}{W_{sc}}}`,
         where: T`$F_w$ is the force at the wheel. The wheel rate $k_w$ is taken at ride height.`,
         home: 'src/engine/simcore.js#axleModel',
+      },
+      {
+        name: 'Wheel rate through travel',
+        tex: T`k_w(s_i) = \frac{d}{ds}\,P_i(s)\Big|_{s_i} \qquad P_i \text{ through } \big(s_j,\,F_w(s_j)\big),\ j = i-1,\,i,\,i+1`,
+        where: T`The Ride and roll wheel rate: at each position of the sweep, the slope of the parabola $P_i$ through $F_w$ there and at its neighbors (the first or last three at the ends). Damping and the tire are left out.`,
+        home: 'src/lib/sims.js#wheelRateSeries',
       },
       {
         name: 'Damping coefficients',

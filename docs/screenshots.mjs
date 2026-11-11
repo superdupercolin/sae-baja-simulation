@@ -40,9 +40,9 @@ async function scenario(page, name, fraction) {
   await dock.locator('input[type=range]').fill(String(Math.round(fraction * 1000)));
 }
 
-// The suspension design page.
+// The suspension design page, wide enough for Geometry beside the travel curves and Ride and roll under both.
 {
-  const page = await open('suspension', 1440, 1190);
+  const page = await open('suspension', 1900, 1240);
   await shoot(page, 'suspension.png');
 }
 

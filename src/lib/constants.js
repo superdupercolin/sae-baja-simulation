@@ -107,12 +107,19 @@ export const OPT_DEF = {
 // Camera presets for the whole-car 3D view, in degrees.
 export const CAMS = { iso: { yaw: -38, pitch: 24 }, front: { yaw: 0, pitch: 4 }, side: { yaw: -90, pitch: 4 }, top: { yaw: 0, pitch: 89 } };
 
-// Travel-curve metrics.
+// Travel-curve plots, in the order of their tiles: group 'travel' (the wheel's alignment, the Travel curves section)
+// and 'ride' (Ride and roll). Each is against wheel travel (in) from the kinematic sweep's points (its key), except
+// src 'rate' (lib/sims wheelRateSeries, the spring through the motion ratio) and src 'roll' (lib/geometry
+// rollCamberSeries, against body roll in deg).
 export const CURVES = [
-  { key: 'camber', title: 'Camber', unit: 'deg, top in is −', short: '°', minSpan: 4, dec: 2, sign: true, sfx: '°', zero: true },
-  { key: 'toe', title: 'Toe', unit: 'deg, toe-in is +', short: '°', minSpan: 1, dec: 2, sign: true, sfx: '°', zero: true },
-  { key: 'mr', title: 'Motion ratio', unit: 'shock ÷ wheel', yUnit: 'ratio', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
-  { key: 'rch', title: 'Roll center', unit: 'in above ground', short: 'in', minSpan: 4, dec: 1, sign: false, sfx: ' in' },
+  { key: 'camber', group: 'travel', title: 'Camber', unit: 'deg, top in is −', short: '°', minSpan: 4, dec: 2, sign: true, sfx: '°', zero: true },
+  { key: 'toe', group: 'travel', title: 'Toe', unit: 'deg, toe-in is +', short: '°', minSpan: 1, dec: 2, sign: true, sfx: '°', zero: true },
+  { key: 'halfTrack', group: 'travel', title: 'Half-track change', unit: 'in, outboard is +', short: 'in', minSpan: 0.5, dec: 2, sign: true, sfx: ' in', zero: true },
+  { key: 'caster', group: 'travel', title: 'Caster', unit: 'deg, top rearward is +', short: '°', minSpan: 2, dec: 2, sign: true, sfx: '°' },
+  { key: 'mr', group: 'ride', title: 'Motion ratio', unit: 'shock ÷ wheel', yUnit: 'ratio', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
+  { key: 'rate', group: 'ride', src: 'rate', title: 'Wheel rate', unit: 'lb/in, spring at the wheel', yUnit: 'lb/in', short: 'lb/in', minSpan: 20, dec: 0, sign: false, sfx: ' lb/in', zero: true },
+  { key: 'rch', group: 'ride', title: 'Roll center', unit: 'in above ground', short: 'in', minSpan: 4, dec: 1, sign: false, sfx: ' in' },
+  { key: 'rollCamber', group: 'ride', src: 'roll', title: 'Camber in roll', unit: 'deg to the ground, top in is −', short: '°', minSpan: 4, dec: 2, sign: true, sfx: '°', zero: true },
 ];
 
 // localStorage keys (kept from the single-file version so saved designs carry over).

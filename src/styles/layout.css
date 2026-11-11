@@ -285,7 +285,8 @@
   #sec-loads .bento > .span-6 { grid-column: span 3; }
 }
 
-/* The suspension page: geometry beside the travel curves (link loads are on Simulation). */
+/* The suspension page: geometry beside the travel curves (2 × 2), Ride and roll's four curves in a row under both
+   (link loads are on Simulation). */
 @container workspace (min-width: 1800px) {
   .suspension-page .page__body {
     display: grid;
@@ -299,6 +300,7 @@
   .suspension-page #sec-geo { grid-column: 1; grid-row: 2; }
   .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }
   .suspension-page #sec-travel > .bento > .curve-tile { grid-column: span 6; }
+  .suspension-page #sec-ride { grid-column: 1 / -1; grid-row: 3; }
   .suspension-page .page__body > .section > .section__head { min-height: 32px; }
   .suspension-page .page__body > .section > .bento { flex: 1 1 auto; align-content: stretch; }
   .suspension-page .geo-main { align-content: start; }

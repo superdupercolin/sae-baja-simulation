@@ -6,7 +6,7 @@ travel, whether the car survives a drop or a hard corner, and what load each lin
 
 Everything is computed in the browser. There is no account and no database.
 
-![The suspension design page: travel curves, the whole car in 3D and the design summary](docs/images/suspension.png)
+![The suspension design page: the whole car in 3D, the design summary, travel curves, and ride and roll curves](docs/images/suspension.png)
 
 ## Contents
 
@@ -56,7 +56,8 @@ Front and rear are independent designs. Only the left corner is solved; the righ
 
 | Section | What it shows |
 | --- | --- |
-| Travel curves | Camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
+| Travel curves | Camber, toe, half-track change and caster from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
+| Ride and roll | Motion ratio, wheel rate and roll center from full droop to full bump, and camber to the ground as the body rolls, with the Corner test's roll angle marked. |
 | Geometry | The whole car in 3D, or one axle as a 2D front or side drawing whose points can be dragged, nudged or typed. Undo and redo, saved designs, and a dashed ghost of a compared design. |
 | Design summary | Pass, warn or fail for overall width (64 in rule), sag and what limits travel, then wheel travel, ground clearance at full bump, half-track change and the roll axis. |
 
@@ -113,7 +114,7 @@ warn or fail per car. Rows cover the car, suspension geometry, rates, the simula
 margins, and the checks.
 
 Picking the car to compare (in the Compare drawer, or **Compare** beside it in the Profiles menu, which opens the drawer) also draws it on the pages themselves: it is
-drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
+drawn dashed in the 3D car view, the geometry drawing and the travel and ride curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 
 The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
