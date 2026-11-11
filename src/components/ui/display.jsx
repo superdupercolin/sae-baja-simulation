@@ -19,7 +19,7 @@ export function Legend({ items, label = 'Legend', small }) {
   return (
     <div className={cx('legend', small && 'legend--sm')} aria-label={label}>
       {items.map((it) => (
-        <span className="legend__item" key={it.label}>
+        <span className="legend__item" key={it.label} title={it.title}>
           <i className={`legend__${it.kind}`} style={!it.color ? undefined : it.kind === 'dash' || it.kind === 'dots' ? { borderTopColor: it.color } : { background: it.color, height: it.weight }} />
           {it.label}
         </span>

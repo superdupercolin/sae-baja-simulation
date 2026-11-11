@@ -25,7 +25,7 @@ test('the agent points the page at its proposal, then the user loads it from the
   expect(shown.pages).toBeGreaterThan(0);
   await expect(page).toHaveURL(/#compare$/);
   await tool(request, 'show_on_screen', { page: 'suspension', section: 'sec-sims', show: p.id, scenario: 'drop' });
-  await expect(page.locator('#sec-sims').getByText(`Compared: ${p.name}`)).toBeVisible();
+  await expect(page.locator('#sec-sims').getByTitle(p.name, { exact: true })).toBeVisible();
 
   const r = await tool(request, 'load_car', { id: p.id });
   const banner = page.getByRole('region', { name: 'An agent\'s request' });

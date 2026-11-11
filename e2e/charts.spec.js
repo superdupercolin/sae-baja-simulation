@@ -99,3 +99,48 @@ test('drivetrain: sections side by side are the same height', async ({ page }) =
     }
   }).toPass({ timeout: 5000 });
 });
+
+// Where one chart's axis titles sit: the y title on its side, its gap to the widest y label, the x title's gap to the x
+// labels, and how far each title is off the plot's center.
+const axisPlace = (el) => {
+  const box = (n) => n.getBoundingClientRect();
+  const mid = (b) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+  const [yEl, xEl] = el.querySelectorAll('.chart__axis-title');
+  const [y, x] = [box(yEl), box(xEl)];
+  const xTitleY = +xEl.getAttribute('y');
+  const texts = [...el.querySelectorAll('text')];
+  const yTicks = texts.filter((t) => t.getAttribute('text-anchor') === 'end' && +t.getAttribute('y') !== xTitleY - 18).map(box);
+  const xTicks = texts.filter((t) => +t.getAttribute('y') === xTitleY - 18).map(box); // Chart: B + 16, B + 34
+  const grid = box(el.querySelector('line')); // a y grid line: the plot's width
+  const plotMid = (box(el).top + 26 + box(el).bottom - 40) / 2; // layoutChart HEAD, FOOT
+  return { upright: /rotate\(-90\)/.test(yEl.getAttribute('transform')), yGap: Math.min(...yTicks.map((t) => t.left)) - y.right, xGap: x.top - Math.max(...xTicks.map((t) => t.bottom)),
+    y: Math.abs(mid(y)[1] - plotMid), x: Math.abs(mid(x)[0] - (grid.left + grid.right) / 2) };
+};
+
+test('every chart names its axes: the y unit on its side at the left, the x quantity and unit, both centered on the plot', async ({ page }) => {
+  const errors = watchErrors(page);
+  const titles = (section) => page.locator(`${section} .chart__axis-title`).allTextContents();
+  await open(page, 'suspension');
+  await expect(page.locator('#sec-travel .chart__axis-title')).toHaveCount(8);
+  expect(await titles('#sec-travel')).toEqual(['deg', 'Wheel travel (in)', 'deg', 'Wheel travel (in)', 'ratio', 'Wheel travel (in)', 'in', 'Wheel travel (in)']);
+  // the last x tick is a plain number: the unit is in the axis title
+  await expect(page.locator('#sec-travel .chart__svg').first().locator('text', { hasText: /\d in$/ })).toHaveCount(0);
+  await open(page, 'simulation');
+  await expect(page.locator('#sec-sims .chart__axis-title')).toHaveCount(8);
+  expect(await titles('#sec-sims')).toEqual(['deg', 'Time (s)', 'lb', 'Time (s)', 'in', 'Time (s)', 'g', 'Time (s)']);
+  // on every chart the y title is as close to its labels as the x title is to its own, never over them
+  for (const name of ['suspension', 'simulation', 'drivetrain']) {
+    await open(page, name);
+    const charts = page.locator('.chart__svg');
+    await expect(charts.first()).toBeVisible();
+    for (const place of await charts.evaluateAll((els, fn) => els.map(new Function(`return ${fn}`)()), axisPlace.toString())) {
+      const what = `${name}: ${JSON.stringify(place)}`;
+      expect(place.upright, what).toBe(true);
+      expect(place.yGap, what).toBeGreaterThanOrEqual(2);
+      expect(Math.abs(place.yGap - place.xGap), what).toBeLessThan(3);
+      expect(place.y, what).toBeLessThan(1);
+      expect(place.x, what).toBeLessThan(1);
+    }
+  }
+  errors.check();
+});

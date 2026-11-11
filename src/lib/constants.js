@@ -111,7 +111,7 @@ export const CAMS = { iso: { yaw: -38, pitch: 24 }, front: { yaw: 0, pitch: 4 },
 export const CURVES = [
   { key: 'camber', title: 'Camber', unit: 'deg, top in is −', short: '°', minSpan: 4, dec: 2, sign: true, sfx: '°', zero: true },
   { key: 'toe', title: 'Toe', unit: 'deg, toe-in is +', short: '°', minSpan: 1, dec: 2, sign: true, sfx: '°', zero: true },
-  { key: 'mr', title: 'Motion ratio', unit: 'shock ÷ wheel', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
+  { key: 'mr', title: 'Motion ratio', unit: 'shock ÷ wheel', yUnit: 'ratio', short: '', minSpan: 0.2, dec: 3, sign: false, sfx: '' },
   { key: 'rch', title: 'Roll center', unit: 'in above ground', short: 'in', minSpan: 4, dec: 1, sign: false, sfx: ' in' },
 ];
 

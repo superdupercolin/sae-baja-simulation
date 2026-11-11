@@ -49,7 +49,7 @@ test('the car on screen against a saved car: differences, the charts follow, kep
 
   // the same choice draws it on the charts
   await open(page, 'suspension');
-  await expect(page.locator('#sec-travel').getByText(`Compared: ${name}`)).toBeVisible();
+  await expect(page.locator('#sec-travel').getByTitle(name, { exact: true })).toBeVisible();
 
   await page.goto('/#compare');
   await expect(page.getByLabel('Compared with', { exact: true })).toHaveValue(/.+/);

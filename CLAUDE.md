@@ -192,6 +192,9 @@ src/components/         reusable UI, no app state:
   charts/Chart.jsx      the one line chart (SVG), one plot per tile: series, marks, reference lines, bands, drag-to-scrub, a
                         playback cursor. Hover (or focus + arrow keys) reads every series as a chip in the strip above the plot
                         and x as a chip on the axis, never over the data; hoverX / onHoverX link the crosshair across tiles
+                        Axis titles: the y unit turned on its side, beside the tick labels (the margin fits the widest) and centered on the plot
+                        (plot.yUnit or the series' units); the x quantity and unit centered under the plot (xLabel, xUnit: "Time (s)"). A compared car's legend
+                        key says Comparison, with its name as the tooltip
 
 src/features/           one folder per page section: car (CarView, Readouts, MotionDock),
                         geometry (DesignView; DesignPanel = the Settings Design tab: HardpointTable,

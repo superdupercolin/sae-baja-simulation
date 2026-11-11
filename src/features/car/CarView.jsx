@@ -82,7 +82,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     >
       <div className="geometry-toolbar">
         <Segmented label="View" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />
-        {bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: new Set(bases.map((b) => b.label)).size === 1 ? `Compared: ${bases[0].label}` : 'Compared designs' }]} />}
+        {bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />}
       </div>
       <div className="viewport viewport--fill" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" />

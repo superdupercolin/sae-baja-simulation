@@ -23,7 +23,7 @@ export function DiameterSweep({ c, curve }) {
     ];
   }, [c, curve]);
   return <>
-    <DrivePlots plots={plots} xUnit="in" xFmt={inText} fixedX={RANGE} />
+    <DrivePlots plots={plots} xLabel="Loaded rolling diameter" xUnit="in" xFmt={inText} fixedX={RANGE} />
     {!c.cvt && <p className="drive-provenance">Launch force is unavailable in fixed-gear mode without a clutch model.</p>}
   </>;
 }
