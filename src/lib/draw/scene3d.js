@@ -2,7 +2,7 @@
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
-import { FONT, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
+import { font, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverStyle, drawCGLabel } from './driver.js';
 
 // items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts }
@@ -165,9 +165,9 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pc[0], pc[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1; ctx.stroke();
     if (!opts.driver) {
       cgSymbol(ctx, pc, 6.5, C);
-      ctx.font = FONT; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+      ctx.font = font(C); ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
     }
-    ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = font(C); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = C['ink-2']; ctx.fillText('roll axis', pB[0] + 6, pB[1]);
   }
   if (opts.driver) {
@@ -181,7 +181,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     const dd = [r1[0] - r0[0], -(r1[1] - r0[1])], n = Math.hypot(dd[0], dd[1]);
     const e = [o[0] + dd[0] / (n || 1) * L3 * Math.min(1, n), o[1] + dd[1] / (n || 1) * L3 * Math.min(1, n)];
     ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(e[0], e[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.font = FONT_PX(11); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(C, 'caption'); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   };
   tri([1, 0, 0], 'X'); tri([0, 1, 0], 'Y'); tri([0, 0, 1], 'Z');

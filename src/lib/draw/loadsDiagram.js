@@ -2,7 +2,7 @@
 import K from '../../engine/kin.js';
 import { fmt } from '../format.js';
 import { memberName } from '../sims.js';
-import { FONT_BOLD, FONT_PX, alpha, fitCanvas } from './canvas.js';
+import { font, alpha, fitCanvas } from './canvas.js';
 
 // c: one load case { F, s, L }; active: highlighted member key or null. Returns badge positions for hit testing.
 export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
@@ -73,7 +73,7 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
     const r = raw(K.add(ctr, v)), d = [r[0], -r[1]], n = Math.hypot(d[0], d[1]) || 1, len = TL * Math.min(1, n);
     const e = [TO[0] + d[0] / n * len, TO[1] + d[1] / n * len];
     ctx.beginPath(); ctx.moveTo(TO[0], TO[1]); ctx.lineTo(e[0], e[1]); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.font = FONT_BOLD(11); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(C, 'caption', 600); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + d[0] / n * 9, e[1] + d[1] / n * 9);
   });
   ctx.beginPath(); ctx.arc(TO[0], TO[1], 2.5, 0, 7); ctx.fillStyle = C.muted; ctx.fill();
@@ -84,7 +84,7 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
     let y = q[1] + dy;
     for (let t = 0; t < 4 && badges.some((b) => Math.hypot(b.x - x, b.y - y) < 21); t++) y += 21;
     ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fillStyle = on ? C.ink : C.surface; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = on ? C.ink : C.axis; ctx.stroke();
-    ctx.font = FONT_BOLD(11); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? C.surface : C.ink; ctx.fillText(label, x, y + 0.5);
+    ctx.font = font(C, 'caption', 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? C.surface : C.ink; ctx.fillText(label, x, y + 0.5);
     badges.push({ key, x, y });
   };
   L.members.forEach((m, i) => {
@@ -106,9 +106,9 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
       const pt = active === 'tire' ? s.cp : at, q = Pp(pt);
       const sub = `Fx ${fmt(vec[0], 0, true)}, Fy ${fmt(vec[1], 0, true)}, Fz ${fmt(vec[2], 0, true)} lb`;
       const loc = `at x ${fmt(pt[0], 1)}, y ${fmt(pt[1], 1)}, z ${fmt(pt[2], 1)} in`;
-      ctx.font = FONT_BOLD(12.5);
+      ctx.font = font(C, 'small', 600);
       const w1 = ctx.measureText(text).width;
-      ctx.font = FONT_PX(12);
+      ctx.font = font(C);
       const tw = Math.max(w1, ctx.measureText(sub).width, ctx.measureText(loc).width) + 16, th = 54;
       let bx = q[0] + 14, by = q[1] - th - 8;
       if (bx + tw > w - 4) bx = q[0] - tw - 14;
@@ -116,8 +116,8 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
       bx = Math.max(4, bx);
       ctx.fillStyle = C.surface; ctx.strokeStyle = C.axis; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 6) : ctx.rect(bx, by, tw, th); ctx.fill(); ctx.stroke();
-      ctx.font = FONT_BOLD(12.5); ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(text, bx + 8, by + 5);
-      ctx.font = FONT_PX(12); ctx.fillStyle = C['ink-2']; ctx.fillText(sub, bx + 8, by + 21); ctx.fillStyle = C.muted; ctx.fillText(loc, bx + 8, by + 36);
+      ctx.font = font(C, 'small', 600); ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(text, bx + 8, by + 5);
+      ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.fillText(sub, bx + 8, by + 21); ctx.fillStyle = C.muted; ctx.fillText(loc, bx + 8, by + 36);
     }
   }
   return badges;

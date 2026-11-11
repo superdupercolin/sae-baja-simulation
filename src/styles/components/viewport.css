@@ -2,7 +2,7 @@
 .viewport { position: relative; }
 .viewport__tools {
   position: absolute; bottom: 8px; left: 8px;
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 3px; border-radius: 10px;
+  display: flex; flex-direction: column; gap: var(--space-1);
+  padding: 3px; border-radius: var(--radius-lg);
 }
 .viewport__tools .btn:disabled { opacity: .35; background: transparent; border-color: transparent; }

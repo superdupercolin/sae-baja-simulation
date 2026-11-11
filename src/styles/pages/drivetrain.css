@@ -1,23 +1,22 @@
 /* Drivetrain uses the same drawer, cards and readout language as suspension. */
-.drive-page { --page-gap: 24px; display: flex; flex-direction: column; gap: var(--page-gap); container: drivetrain / inline-size;
-  --shaft-cvt: #159c82; --shaft-intermediate: #a875df; } /* bottom padding: .page leaves room for the dock */
-.drive-layout { display: grid; gap: 28px; align-items: start; }
+.drive-page { --page-gap: 24px; display: flex; flex-direction: column; gap: var(--page-gap); container: drivetrain / inline-size; } /* bottom padding: .page leaves room for the dock */
+.drive-layout { display: grid; gap: var(--space-14); align-items: start; }
 .drive-layout > .section { min-width: 0; }
-.drive-provenance { font-size: 12px; color: var(--ink-2); }
-.drive-page .tile p { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
-.drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: var(--tile-r); font-size: 13px; border: 1px solid var(--gold); }
+.drive-provenance { font-size: var(--fs-small); color: var(--ink-2); }
+.drive-page .tile p { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
+.drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-8); border-radius: var(--tile-r); font-size: var(--fs-ui); border: 1px solid var(--gold); }
 .drive-page .bento > * { grid-column: span 12; }
 .drive-page .drive-gear-grid { align-items: stretch; }
 #drive-gears { container: gearbox / inline-size; }
 .drive-gear-view .tile__head { flex-wrap: wrap; }
-.drive-gear-view .switch { font-size: 12px; white-space: nowrap; }
+.drive-gear-view .switch { font-size: var(--fs-small); white-space: nowrap; }
 /* Shaft layout (GearDiagram): drawn in millimeters, --k millimeters per screen pixel keeps text and strokes one size */
 .drive-gear-svg { display: block; width: 100%; height: auto; max-height: 440px; margin: auto; color: var(--ink); }
 /* GearDiagram fit: the box takes the height its tile is given (a stretched grid row) and the drawing is scaled to fit
    it, centered. On its own (a tile with nothing beside it) the box keeps about the drawing's own proportions. */
 .drive-gear-fit { position: relative; flex: 1 1 auto; min-height: 0; aspect-ratio: 5 / 2; }
 .drive-gear-fit > .drive-gear-svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
-.drive-gear-svg text { fill: var(--ink-2); font-family: var(--body); font-size: calc(12px * var(--k)); font-variant-numeric: tabular-nums; }
+.drive-gear-svg text { fill: var(--ink-2); font-family: var(--body); font-size: calc(var(--fs-small) * var(--k)); font-variant-numeric: tabular-nums; }
 .drive-gear { fill: none; stroke: currentColor; stroke-width: calc(2px * var(--k)); }
 .drive-gear--behind { stroke-dasharray: calc(5px * var(--k)) calc(3px * var(--k)); }
 .drive-hub { fill: currentColor; }
@@ -29,36 +28,36 @@
 .drive-context-belt { fill: none; stroke: var(--gold); stroke-width: calc(3px * var(--k)); stroke-linejoin: round; }
 .drive-tire { fill: none; stroke: var(--ink-2); }
 .drive-rim { fill: var(--field); stroke: currentColor; stroke-width: calc(1.5px * var(--k)); }
-.drive-check { display: inline-flex; align-items: center; gap: 6px; }
+.drive-check { display: inline-flex; align-items: center; gap: var(--space-3); }
 .drive-readouts .table--readout td { white-space: normal; }
 .drive-stage-0 { color: var(--front); }
 .drive-stage-1 { color: var(--rear); }
 .drive-diagram { width: 100%; max-height: 360px; min-height: 180px; color: var(--ink); }
-.drive-diagram text { fill: var(--ink-2); font-family: var(--body); font-size: 12px; }
-.drive-tooth-loads { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: 16px; min-width: 0; }
+.drive-diagram text { fill: var(--ink-2); font-family: var(--body); font-size: var(--fs-small); }
+.drive-tooth-loads { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: var(--space-8); min-width: 0; }
 .drive-tooth-loads > .tile { grid-column: 1; }
 /* the tooth is drawn to its box (ToothLoads), which takes the rest of the tile however the row is stretched */
 .drive-loads { position: relative; flex: 1 1 0; min-height: 160px; color: var(--ink); }
 .drive-loads > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.drive-loads text { fill: var(--ink-2); font-family: var(--body); font-size: 13px; }
-.drive-legend { display: flex; flex-wrap: wrap; align-content: center; gap: 6px 16px; font-size: 12px; color: var(--ink-2); }
-.drive-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.drive-loads text { fill: var(--ink-2); font-family: var(--body); font-size: var(--fs-ui); }
+.drive-legend { display: flex; flex-wrap: wrap; align-content: center; gap: var(--space-3) var(--space-8); font-size: var(--fs-small); color: var(--ink-2); }
+.drive-legend span { display: inline-flex; gap: var(--space-3); align-items: center; }
 .drive-legend .chart__key { width: 18px; }
 .drive-chart-tile .drive-legend { min-height: 20px; }
 .drive-chart-tile > .drive-provenance { margin-top: auto; }
 /* stacked plots on one x (DrivePlots): each takes an equal share of a stretched tile */
-.drive-plots { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.drive-plot { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.drive-plot__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.drive-plot__title { font-size: 13px; font-weight: 600; }
-.drive-shafts { display: flex; flex-wrap: wrap; gap: 8px; }
+.drive-plots { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-7); min-width: 0; }
+.drive-plot { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.drive-plot__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-8); }
+.drive-plot__title { font-size: var(--fs-ui); font-weight: 600; }
+.drive-shafts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .drive-shafts button[aria-pressed="true"] { border-color: var(--gold); background: var(--field); box-shadow: inset 0 -2px var(--gold); }
 .drive-shafts button[aria-pressed="false"] { opacity: .55; }
-.drive-settings { display: flex; flex-direction: column; gap: 12px; }
+.drive-settings { display: flex; flex-direction: column; gap: var(--space-6); }
 .drive-settings .kv { font-variant-numeric: tabular-nums; }
 .drive-settings .kv dd { white-space: normal; }
-.drive-settings label { font-size: 13px; }
-.drive-curve-input { width: 100%; resize: vertical; padding: 10px; background: var(--field); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--ctl-r); font: 13px/1.6 var(--mono); }
+.drive-settings label { font-size: var(--fs-ui); }
+.drive-curve-input { width: 100%; resize: vertical; padding: var(--space-5); background: var(--field); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--ctl-r); font: var(--fs-ui)/1.6 var(--mono); }
 
 /* Section containers respond to their own width, including the open drawer. */
 .drive-chart-grid, .drive-trade-grid { container: drive-charts / inline-size; }
@@ -84,7 +83,7 @@
 /* Two columns: sections side by side are the same height. The shorter one's tiles stretch and their charts fill them. */
 @container workspace (min-width: 1800px) {
   .drive-page { --page-max: 2800px; }
-  .drive-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
+  .drive-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-14); align-items: stretch; }
   .drive-layout > #drive-sims { grid-column: 1 / -1; }
   .drive-layout > .section > .section__head { min-height: 32px; }
   .drive-layout > .section > .bento { flex: 1 1 auto; align-content: stretch; }

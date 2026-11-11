@@ -1,18 +1,18 @@
 /* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
 .agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));
-  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+  display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-7) var(--space-8); border-radius: var(--radius-2xl); box-shadow: var(--shadow-pop); }
 /* beside an open drawer, not under it: centered on the page that is left, as the dock is */
 @media (min-width: 1100px) {
   :root:has(.vehicle-workspace--open) .agent-request { left: calc(50% - var(--drawer-w, 420px) / 2); width: min(520px, calc(100vw - var(--drawer-w, 420px) - 24px)); }
 }
 .agent-request p { margin: 0; }
-.agent-request__title { font-size: 15px; }
-.agent-request__title b { font: 600 15px var(--display); }
-.agent-request__note { font-size: 13px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.agent-request__changes { margin: 0; padding-left: 18px; font-size: 13px; font-variant-numeric: tabular-nums; max-height: 9.5em; overflow-y: auto; }
-.agent-request__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.agent-request__title { font-size: var(--fs-body); }
+.agent-request__title b { font: 600 var(--fs-body) var(--display); }
+.agent-request__note { font-size: var(--fs-ui); color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.agent-request__changes { margin: 0; padding-left: var(--space-9); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; max-height: 9.5em; overflow-y: auto; }
+.agent-request__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: flex-end; }
 .agent-request__actions .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
-.agent-request__msg { font-size: 13px; }
+.agent-request__msg { font-size: var(--fs-ui); }
 
 /* ---- an agent designing on the screen (features/agent AgentWorking): a gold border pulses round the window and a
    pill above the dock says what it is doing, until it hands back or the user takes over ---- */
@@ -21,14 +21,14 @@
   animation: agent-working 2s ease-in-out infinite; }
 @keyframes agent-working { 50% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 0 6px transparent; } }
 .agent-working__pill { position: fixed; z-index: 71; left: 50%; bottom: calc(var(--dock-h, 0px) + 16px); transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 14px; border-radius: 999px;
-  font-size: 13px; white-space: nowrap;
+  display: flex; align-items: center; gap: var(--space-5); max-width: calc(100vw - 24px); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-7); border-radius: var(--radius-pill);
+  font-size: var(--fs-ui); white-space: nowrap;
   /* its own gold ring pulses with the window's border, so it stands out from the glass bars round it */
-  border: 2px solid var(--gold); box-shadow: 0 0 0 0 transparent, 0 8px 24px rgba(0, 0, 0, 0.16);
+  border: 2px solid var(--gold); box-shadow: 0 0 0 0 transparent, var(--shadow-float);
   animation: agent-pill 2s ease-in-out infinite; }
 @keyframes agent-pill {
-  0%, 100% { border-color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent), 0 8px 24px rgba(0, 0, 0, 0.16); }
-  50% { border-color: color-mix(in srgb, var(--gold) 40%, transparent); box-shadow: 0 0 0 0 transparent, 0 8px 24px rgba(0, 0, 0, 0.16); }
+  0%, 100% { border-color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent), var(--shadow-float); }
+  50% { border-color: color-mix(in srgb, var(--gold) 40%, transparent); box-shadow: 0 0 0 0 transparent, var(--shadow-float); }
 }
 @media (min-width: 1100px) {
   :root:has(.vehicle-workspace--open) .agent-working__pill { left: calc(50% - var(--drawer-w, 420px) / 2); max-width: calc(100vw - var(--drawer-w, 420px) - 24px); }
@@ -37,7 +37,7 @@
 @keyframes agent-dot { 50% { opacity: 0.25; } }
 .agent-working__what { overflow: hidden; text-overflow: ellipsis; }
 .agent-working__what b { font-weight: 600; }
-.agent-working__search { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.agent-working__search { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--ink-2); }
 .agent-working__score { font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) { .agent-working__search { display: none; } }
 @media (prefers-reduced-motion: reduce) { .agent-working, .agent-working__dot, .agent-working__pill { animation: none; } }

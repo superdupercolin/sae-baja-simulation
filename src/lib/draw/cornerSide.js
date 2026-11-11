@@ -2,7 +2,7 @@
 // view hides: fore-aft (X) positions, arm sweep, caster and the tie rod's height along the car.
 import { SIDE_HANDLES, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
-import { FONT, FONT_BOLD, alpha, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
 import { drawShock2D } from './frontView.js';
 
 // View bounds of one design at ride height (X range and Z top), with room for the tire.
@@ -77,7 +77,7 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
     ctx.strokeStyle = strong ? C.gold : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
     if (!strong) return;
     const q = pointIn({ ...g.pts, wc: g.wc }, key), txt = `X ${fmt(q[0], 2)}  Z ${fmt(q[2], 2)}`;
-    ctx.font = FONT; const tw = ctx.measureText(txt).width;
+    ctx.font = font(C); const tw = ctx.measureText(txt).width;
     const lx = Math.min(p[0] + 12, w - tw - 10), ly = Math.max(p[1] - 22, 4);
     ctx.fillStyle = alpha(C.surface, 0.92); ctx.fillRect(lx - 4, ly - 2, tw + 8, 18);
     ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(txt, lx, ly + 1);
@@ -86,12 +86,12 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
   if (hover && !overlaps(hover, sel)) SIDE_HANDLES.filter((k) => overlaps(k, hover)).forEach((k) => ring(k, false));
   if (sel) SIDE_HANDLES.filter((k) => overlaps(k, sel)).forEach((k) => ring(k, true));
 
-  ctx.font = FONT_BOLD(12); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
+  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
   ctx.textAlign = 'left'; ctx.fillText('Front', 8, 8);
   ctx.textAlign = 'right'; ctx.fillText('Rear', w - 8, 8);
   const sb0 = [8, h - 6], sb1 = [8 + 6 * sc, h - 6];
   line(sb0, sb1, C['ink-2'], 1.5);
-  ctx.font = FONT; ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   ctx.fillText('6 in', sb1[0] + 6, h - 1);
   return xf;
 }

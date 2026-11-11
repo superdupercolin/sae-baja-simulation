@@ -1,8 +1,7 @@
 // Shared canvas helpers: sizing for device pixel ratio, colors and primitives.
 
-export const FONT = '12px "IBM Plex Sans", system-ui, sans-serif';
-export const FONT_BOLD = (px) => `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`;
-export const FONT_PX = (px) => `${px}px "IBM Plex Sans", system-ui, sans-serif`;
+// A canvas font from the type tokens the palette carries (hooks/useTheme): size 'small' (labels) or 'caption'.
+export const font = (C, size = 'small', weight = 400) => `${weight} ${C.fs[size]}px ${C.family}`;
 
 // Sizes the canvas to its CSS width and a height of width × ratio (taller on narrow screens). A canvas the stylesheet
 // positions absolutely (in a .viewport--fill box, wide screens) takes the box's height instead, so the tile sets it.
