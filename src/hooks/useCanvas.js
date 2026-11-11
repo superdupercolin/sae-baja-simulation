@@ -8,7 +8,7 @@ export function useCanvas(draw, deps) {
   const { width, height } = useElementSize(ref);
   useLayoutEffect(() => {
     if (ref.current && width > 0) draw(ref.current);
-  }, [width, height, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [width, height, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps -- the caller lists what draw reads
   return ref;
 }
 
@@ -29,7 +29,7 @@ export function zoomAbout(view, f, mx, my, w, h) {
 //   scroll wheel or pinch: zoom at the pointer; shift-drag or two-finger drag: pan; double-click: reset.
 export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, view, onZoom } = {}) {
   const st = useRef({});
-  Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom });
+  useLayoutEffect(() => { Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom }); });
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return undefined;

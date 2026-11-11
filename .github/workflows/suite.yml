@@ -1,4 +1,4 @@
-# Every test on one operating system, as parallel jobs: the unit tests, and the end-to-end tests in four parts (a
+# Every test on one operating system, as parallel jobs: lint and the unit tests, and the end-to-end tests in four parts (a
 # hosted runner runs them one at a time, so one job took 6.5 minutes). Called by test.yml for Linux and for Windows.
 #
 # The parts are split by Playwright project, not with --shard alone: `screen` depends on the other projects, which
@@ -39,6 +39,9 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      - name: Lint
+        if: ${{ !matrix.e2e }}
+        run: npm run lint
       - name: Unit and integration tests
         if: ${{ !matrix.e2e }}
         run: npm test

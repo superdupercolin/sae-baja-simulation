@@ -54,7 +54,7 @@ export function apiRouter(store) {
   });
   api.use((req, res) => res.status(404).json({ error: 'not found' }));
   // anything thrown in a route
-  api.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  api.use((err, req, res, next) => { // eslint-disable-line no-unused-vars -- Express knows an error handler by its four arguments
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request is not valid JSON.' });
     if (!err.expose) console.error(err);
     res.status(err.status || 500).json({ error: err.expose ? err.message : 'Server error.' });

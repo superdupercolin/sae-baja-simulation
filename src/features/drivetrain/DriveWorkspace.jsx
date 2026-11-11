@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { performance, sizeGears, sizingDefaults } from '../../engine/drivetrain.js';
 import { landingCheck } from '../../lib/driveSims.js';
 import { useStore } from '../../state/store.js';
@@ -29,6 +29,14 @@ export function DriveWorkspace({ children }) {
   const vehicle = useDriveInputs();
   const base = useMemo(() => ({ ...settings, ...vehicle }), [settings, vehicle]);
   const signature = JSON.stringify([base, curve, target]);
+  // when the inputs change, a candidate picked for the old ones is dropped, and a curve put in place elsewhere (a
+  // profile) shows in the curve editor
+  const [seen, setSeen] = useState({ signature, curve });
+  if (seen.signature !== signature || seen.curve !== curve) {
+    setSeen({ signature, curve });
+    if (seen.signature !== signature) setSelected(null);
+    if (seen.curve !== curve) { setText(curveText(curve)); setError(''); }
+  }
   const stale = !!search && search.signature !== signature;
   const preview = !stale && search?.result.candidates.find(candidate => candidate.key === selected);
   const c = useMemo(() => preview ? { ...base, ...readDriveSettings(preview.design) } : base, [base, preview]);
@@ -44,9 +52,6 @@ export function DriveWorkspace({ children }) {
     const { c: oc, curve: ocurve } = overlay.drive;
     return { name: overlay.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: overlay.sims.powertrain, suspension: overlay.sims.suspension };
   }, [overlay]);
-  useEffect(() => setSelected(null), [signature]);
-  // a curve put in place elsewhere (a profile) shows in the curve editor
-  useEffect(() => { setText(curveText(curve)); setError(''); }, [curve]);
 
   const update = (name, value) => {
     useDriveStore.getState().setDrive(name, value);

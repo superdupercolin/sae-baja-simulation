@@ -139,14 +139,14 @@ export const OPS = {
     const { g, dz } = grounded(p, ax);
     const out = OPT.applyVars(g, [{ ...v, range: Math.abs(c.by) }], [Math.sign(c.by)]);
     if (!out) throw new Error(`variable ${c.id} by ${c.by}: the shock can't reach its lower eye there.`);
-    try { buildModel(out, 0); } catch (e) { throw new Error(`variable ${c.id} by ${c.by}: the ${ax} design does not assemble: ${e.message}`); }
+    try { buildModel(out, 0); } catch (e) { throw new Error(`variable ${c.id} by ${c.by}: the ${ax} design does not assemble: ${e.message}`, { cause: e }); }
     p.designs[ax] = ungrounded(out, dz);
   },
   fitTieRod: (p, ax) => {
     const g = fitTires(structuredClone(p.designs[ax]), p.vehicle.tires[ax]);
     groundDesign(g);
     let M;
-    try { M = buildModel(g, 0); } catch (e) { throw new Error(`fitTieRod: the ${ax} design does not assemble: ${e.message}`); }
+    try { M = buildModel(g, 0); } catch (e) { throw new Error(`fitTieRod: the ${ax} design does not assemble: ${e.message}`, { cause: e }); }
     const tri = bestInnerTieRod(g, M, 0);
     // the search works on the grounded design; the profile's design may sit higher or lower by a constant
     const dz = g.pts.lbj[2] - p.designs[ax].pts.lbj[2];
