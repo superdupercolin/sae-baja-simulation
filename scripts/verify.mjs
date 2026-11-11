@@ -68,10 +68,10 @@ function treeFor(sha, remote) {
   const main = (tryGit('symbolic-ref', '-q', '--short', `refs/remotes/${remote}/HEAD`) || `${remote}/main`).replace(`${remote}/`, '');
   spawnSync('git', ['fetch', '-q', remote, main], { stdio: 'ignore', timeout: 30_000 });   // offline: main as last fetched
   const base = tryGit('rev-parse', '-q', '--verify', `refs/remotes/${remote}/${main}`);
-  if (!base || spawnSync('git', ['merge-base', '--is-ancestor', base, sha]).status === 0) return { tree: head, what: 'as it is' };
+  if (!base || spawnSync('git', ['merge-base', '--is-ancestor', base, sha]).status === 0) return { tree: head, what: base ? `up to date with ${remote}/${main}` : 'on its own' };
   const merged = spawnSync('git', ['merge-tree', '--write-tree', sha, base], { encoding: 'utf8' });
   if (merged.status === 0) return { tree: merged.stdout.trim().split('\n')[0], what: `merged with ${remote}/${main}` };
-  return { tree: head, what: `as it is: it conflicts with ${remote}/${main}, or this git can't merge without a checkout`, conflict: merged.status === 1 };
+  return { tree: head, what: `on its own: it conflicts with ${remote}/${main}, or this git can't merge without a checkout` };
 }
 
 const commonDir = () => path.resolve(git('rev-parse', '--git-common-dir'));
@@ -154,7 +154,7 @@ async function verifyCommit(sha, remote, label) {
   const { tree, what } = treeFor(sha, remote);
   say(`${sha.slice(0, 8)}${label ? ` (${label})` : ''}, ${what}`);
   const passed = await verifyTree(tree);
-  return passed && `${passed} pass on this machine, ${what.split(':')[0]}`.slice(0, 140);
+  return passed && `${passed} pass, ${what.split(':')[0]}`.slice(0, 140);
 }
 
 // ---- the check on GitHub ----
