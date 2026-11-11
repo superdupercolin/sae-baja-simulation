@@ -1,6 +1,7 @@
 // Profile storage: one SQLite file (node:sqlite, built into Node; no native module to build). Each profile is a row
 // holding the profile as JSON text, with a version number that goes up on every change so two people editing the same
-// profile can't silently overwrite each other (an update must name the version it started from).
+// profile can't silently overwrite each other (an update must name the version it started from). It also keeps the
+// team's objectives and the last car a page had on screen (server/live), so agents can use it with no page open.
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 
@@ -23,6 +24,25 @@ const MIGRATIONS = [
      objective TEXT NOT NULL CHECK (json_valid(objective)),
      note TEXT NOT NULL DEFAULT '',
      updated_at INTEGER NOT NULL
+   ) STRICT`,
+  // the car on screen (one row): the last page to send it wins; with its Optimize settings and test inputs
+  `CREATE TABLE current_car (
+     id INTEGER PRIMARY KEY CHECK (id = 1),
+     profile TEXT NOT NULL CHECK (json_valid(profile)),
+     opt TEXT CHECK (opt IS NULL OR json_valid(opt)),
+     tests TEXT CHECK (tests IS NULL OR json_valid(tests)),
+     updated_at INTEGER NOT NULL
+   ) STRICT`,
+  // background jobs (server/jobs.js: the whole-car optimizer): kept so a finished result outlives a restart
+  `CREATE TABLE jobs (
+     id TEXT PRIMARY KEY,
+     kind TEXT NOT NULL,
+     status TEXT NOT NULL,
+     request TEXT NOT NULL CHECK (json_valid(request)),
+     result TEXT CHECK (result IS NULL OR json_valid(result)),
+     error TEXT,
+     created_at INTEGER NOT NULL,
+     finished_at INTEGER
    ) STRICT`,
 ];
 
@@ -48,7 +68,17 @@ export function openProfiles(file) {
     objective: db.prepare('SELECT * FROM objectives WHERE name = ?'),
     putObjective: db.prepare('INSERT INTO objectives (name, objective, note, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET objective = excluded.objective, note = excluded.note, updated_at = excluded.updated_at'),
     removeObjective: db.prepare('DELETE FROM objectives WHERE name = ?'),
+    current: db.prepare('SELECT * FROM current_car WHERE id = 1'),
+    job: db.prepare('SELECT * FROM jobs WHERE id = ?'),
+    jobs: db.prepare('SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?'),
+    putJob: db.prepare('INSERT INTO jobs (id, kind, status, request, result, error, created_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, result = excluded.result, error = excluded.error, finished_at = excluded.finished_at'),
+    // jobs that were running when the server stopped never finish
+    interrupted: db.prepare("UPDATE jobs SET status = 'failed', error = 'The server stopped before the job finished.', finished_at = ? WHERE status IN ('queued', 'running')"),
+    pruneJobs: db.prepare('DELETE FROM jobs WHERE id NOT IN (SELECT id FROM jobs ORDER BY created_at DESC LIMIT 200)'),
+    putCurrent: db.prepare('INSERT INTO current_car (id, profile, opt, tests, updated_at) VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET profile = excluded.profile, opt = excluded.opt, tests = excluded.tests, updated_at = excluded.updated_at'),
   };
+  const json = (t) => (t == null ? null : JSON.parse(t));
+  const jobRow = (r) => r && { id: r.id, kind: r.kind, status: r.status, request: json(r.request), result: json(r.result), error: r.error, at: r.created_at, finishedAt: r.finished_at };
   const objective = (r) => r && { name: r.name, objective: JSON.parse(r.objective), note: r.note, at: r.updated_at };
   return {
     list: () => q.list.all().map(entry),
@@ -74,6 +104,19 @@ export function openProfiles(file) {
     objective: (name) => objective(q.objective.get(name)),
     putObjective: (name, value, note = '') => { q.putObjective.run(name, JSON.stringify(value), note, Date.now()); return objective(q.objective.get(name)); },
     removeObjective: (name) => q.removeObjective.run(name).changes > 0,
+    // the car on screen, as the last page sent it (server/live checks it): { profile, opt, tests, at } or null
+    current: () => { const r = q.current.get(); return r ? { profile: json(r.profile), opt: json(r.opt), tests: json(r.tests), at: r.updated_at } : null; },
+    putCurrent: ({ profile, opt = null, tests = null, at = Date.now() }) => {
+      q.putCurrent.run(JSON.stringify(profile), opt == null ? null : JSON.stringify(opt), tests == null ? null : JSON.stringify(tests), at);
+    },
+    // background jobs: { id, kind, status, request, result, error, at, finishedAt }; the newest 200 are kept
+    job: (id) => jobRow(q.job.get(id)),
+    jobs: (limit = 20) => q.jobs.all(limit).map(jobRow),
+    putJob: (j) => {
+      q.putJob.run(j.id, j.kind, j.status, JSON.stringify(j.request), j.result == null ? null : JSON.stringify(j.result), j.error ?? null, j.at, j.finishedAt ?? null);
+      q.pruneJobs.run();
+    },
+    interruptJobs: () => q.interrupted.run(Date.now()).changes,
     close: () => db.close(),
   };
 }

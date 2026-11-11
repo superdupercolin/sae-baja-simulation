@@ -1,18 +1,27 @@
-// The page's live link with its server (server/live.js): it sends the car on screen (and its Optimize tab settings, so
-// agents can run the user's own targets) as it changes, and again when the
+// The page's live link with its server (server/live.js): it sends the car on screen (with its Optimize tab settings and
+// test inputs, so agents run the user's own targets under the user's own test conditions) as it changes, and again when the
 // page gets focus or comes into view, so "current" (for agents) is the car on the page in use, refreshes the profile list when the server says the profiles changed (an agent's proposal shows
 // up at once), applies a link's ?show= and ?compare= when the page opens, applies the view changes agents push
 // (applyShow), and fetches agents' load requests for the banner (state/agent). Started once, from main.jsx.
 import { useCompare } from './compare.js';
 import { useDriveStore } from './drive.js';
+import { useDriveSims } from './driveSims.js';
 import { useAgent } from './agent.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
+import { TEST_KEYS } from '../lib/evaluate.js';
 import { optSaved } from '../lib/optimizer.js';
 import { useStore } from './store.js';
 
 const SEND_AFTER = 500; // ms after the last change
+
+// The test inputs the page runs its sims with (the suspension tests in the store, the drivetrain ones in state/driveSims),
+// as /api/study takes them.
+const testInputs = () => {
+  const all = { ...useStore.getState().sim, ...useDriveSims.getState().inputs };
+  return Object.fromEntries(TEST_KEYS.filter((k) => Number.isFinite(all[k])).map((k) => [k, all[k]]));
+};
 
 // ?show=<id> or ?compare=current,<id> compares that saved car with the car on screen, on the Compare panel and every
 // chart. Then the address loses them, so a reload or a shared link of the page doesn't repeat them.
@@ -45,18 +54,19 @@ export function applyShow(v) {
 
 export function startLive() {
   applyLink();
-  // the car on screen, whenever the vehicle, a design or the drivetrain changes (and once now)
+  // the car on screen, whenever the vehicle, a design, the drivetrain or a test input changes (and once now)
   let timer = 0, last = '';
   const send = () => {
     timer = 0;
-    const body = JSON.stringify({ profile: currentProfile(), opt: optSaved(useStore.getState().opt) });
+    const body = JSON.stringify({ profile: currentProfile(), opt: optSaved(useStore.getState().opt), tests: testInputs() });
     if (body === last) return;
     last = body;
     fetch('/api/current', { method: 'PUT', headers: { 'content-type': 'application/json' }, body }).catch(() => { last = ''; });
   };
   const soon = () => { clearTimeout(timer); timer = setTimeout(send, SEND_AFTER); };
-  useStore.subscribe((s, prev) => { if (s.veh !== prev.veh || s.geo !== prev.geo || s.opt !== prev.opt) soon(); });
+  useStore.subscribe((s, prev) => { if (s.veh !== prev.veh || s.geo !== prev.geo || s.opt !== prev.opt || s.sim !== prev.sim) soon(); });
   useDriveStore.subscribe(soon);
+  useDriveSims.subscribe(soon);
   soon();
   // the page in use is the one whose car counts: send it again (even unchanged) when it gets focus or comes into view
   const again = () => { last = ''; soon(); };

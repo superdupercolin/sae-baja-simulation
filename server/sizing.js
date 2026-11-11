@@ -1,11 +1,10 @@
 // /api/study/size-gears: the drivetrain page's Size gears search on a car, each candidate judged on the whole car
 // (lib/gearSizing sizeCarGears). The MCP tool size_gears (server/mcp.js) calls the same handler.
-//   POST / { car, changes?, tests?, target?, minLanding?, metrics? }
-//        -> { name, target, nominal, demand, reason?, candidates: [{ key, changes, status, statusBy, metrics, volume }] }
-// A car is resolved as /api/study does (server/study.js). A bad request is a 400 saying what is wrong; an unknown
+//   POST / { car, changes?, tests?, testBase?, target?, minLanding?, metrics? }
+//        -> { name, testsFrom, target, nominal, demand, reason?, candidates: [{ key, changes, status, statusBy, metrics, volume }] }
+// A car and its test inputs are resolved as /api/study does (server/study.js). A bad request is a 400 saying what is wrong; an unknown
 // profile id a 404. The search takes under a second, so it runs in the request.
 import express from 'express';
-import { readTests } from '../src/lib/evaluate.js';
 import { sizeCarGears } from '../src/lib/gearSizing.js';
 import { studyHandlers } from './study.js';
 
@@ -16,10 +15,9 @@ export function sizingHandler(live, h = studyHandlers(live)) {
   return (b) => {
     b = b && typeof b === 'object' ? b : {};
     const { name, profile } = h.profile(b.car, b.changes);
-    let tests;
-    try { tests = readTests(b.tests); } catch (e) { throw bad(e.message); }
+    const { t, from } = h.tests(b);
     try {
-      return { name, ...sizeCarGears(profile, tests, { target: b.target, minLanding: b.minLanding, metrics: b.metrics }) };
+      return { name, testsFrom: from, ...sizeCarGears(profile, t, { target: b.target, minLanding: b.minLanding, metrics: b.metrics }) };
     } catch (e) { throw bad(`Size gears: ${e.message}`); }
   };
 }

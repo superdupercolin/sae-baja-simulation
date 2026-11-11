@@ -59,3 +59,21 @@ test('a dismissed request changes nothing', async ({ page, request }) => {
   await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('600');
   errors.check();
 });
+
+test('the agent runs the user\'s own test inputs, as the page sent them', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await open(page, 'simulation');
+  await openSettings(page, 'Tests');
+  const input = drawer(page).getByLabel('Drop height', { exact: true });
+  await input.fill('3'); await input.press('Tab');
+  await expect.poll(async () => (await (await request.get('/api/current')).json()).tests?.H).toBe(3);
+  const mine = await tool(request, 'evaluate_car', { car: 'current', metrics: ['dropg'] });
+  const asked = await tool(request, 'evaluate_car', { car: 'current', metrics: ['dropg'], testBase: 'defaults', tests: { H: 3 } });
+  expect(mine.testsFrom).toBe('the user\'s test inputs');
+  expect(mine.metrics[0].value).toBe(asked.metrics[0].value);
+  // put it back for the specs after this one
+  await input.fill('2'); await input.press('Tab');
+  await expect.poll(async () => (await (await request.get('/api/current')).json()).tests?.H).toBe(2);
+  await page.keyboard.press('Escape');
+  errors.check();
+});

@@ -27,7 +27,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     assert.match(client.getInstructions(), /describe_model/);
     assert.match(client.getInstructions(), /Sag comes from the geometry/, 'the guidance is in the instructions');
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['check_request', 'compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_objectives', 'list_profiles', 'load_car', 'optimize_axle', 'propose_car', 'save_objective', 'show_on_screen', 'size_gears', 'sweep_setting']);
+    assert.deepEqual(names, ['cancel_job', 'check_job', 'check_request', 'compare_cars', 'describe_model', 'evaluate_car', 'get_profile', 'list_objectives', 'list_profiles', 'load_car', 'optimize_axle', 'optimize_car', 'propose_car', 'save_objective', 'show_on_screen', 'size_gears', 'sweep_setting']);
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
@@ -84,9 +84,31 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     const bad = await client.callTool({ name: 'save_objective', arguments: { name: 'x', objective: { terms: [{ metric: 'tire-front', kind: 'max', goal: 1, tol: 1 }] } } });
     assert.match(bad.content[0].text, /not a number/);
 
+    // the whole-car optimizer: a background job, waited on, its changes reproducing the car, a proposal when it's better
+    const roll = { terms: [{ metric: 'rollgrad', kind: 'minimize', tol: 0.5 }] };
+    const job = data(await client.callTool({ name: 'optimize_car', arguments: { objective: roll, seconds: 5, wait: 30,
+      variables: [{ path: 'designs.front.prog', min: 1, max: 3 }, { path: 'designs.rear.prog', min: 1, max: 3 }], propose: { name: 'firmer', note: 'Less roll.' } } }));
+    assert.equal(job.status, 'done');
+    assert.ok(job.result.improved && job.result.score.after < job.result.score.before);
+    assert.deepEqual(job.result.broken.after, []);
+    const re = data(await client.callTool({ name: 'evaluate_car', arguments: { changes: job.result.changes, metrics: ['rollgrad'] } }));
+    near(re.metrics[0].value, job.result.terms[0].after, 1e-4, 'its changes reproduce the car');
+    assert.equal(store.get(job.proposal.id).author, 'agent');
+    assert.equal(job.result.profile, undefined);
+    const noObjective = await client.callTool({ name: 'optimize_car', arguments: { variables: [{ axle: 'rear', id: 'lz' }] } });
+    assert.equal(noObjective.isError, true);
+    assert.match((await client.callTool({ name: 'optimize_car', arguments: { objective: roll, variables: [{ path: 'vehicle.weight' }] } })).content[0].text, /needs range/);
+    // a long one, cancelled: the best car so far is the result
+    const long = data(await client.callTool({ name: 'optimize_car', arguments: { objective: roll, seconds: 300, wait: 1, variables: [{ axle: 'front', id: 'lz' }, { axle: 'rear', id: 'lz' }, { path: 'designs.rear.prog', min: 1, max: 3 }] } }));
+    assert.equal(long.status, 'running');
+    const stopped = data(await client.callTool({ name: 'cancel_job', arguments: { id: long.id } }));
+    assert.equal(stopped.status, 'cancelled');
+    assert.equal(stopped.result.stopped, 'cancelled');
+    assert.ok(data(await client.callTool({ name: 'check_job', arguments: {} })).some((x) => x.id === long.id), 'recent jobs');
+
     // the car on screen
     const none = await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } });
-    assert.match(none.content[0].text, /No browser has the app open/);
+    assert.match(none.content[0].text, /No page has sent its car/);
     live.setCurrent(applyChanges(defaultProfile(), [{ path: 'vehicle.weight', value: 640 }]));
     assert.equal(data(await client.callTool({ name: 'evaluate_car', arguments: { car: 'current', metrics: ['weight'] } })).metrics[0].value, 640);
     assert.equal(data(await client.callTool({ name: 'get_profile', arguments: { id: 'current' } })).profile.vehicle.weight, 640, 'and the car on screen');

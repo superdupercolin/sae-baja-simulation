@@ -6,7 +6,8 @@ import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
 import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
-import { runSims, scenarioLoad } from './sims.js';
+import { runSims, scenarioLoad, scenarioLoadRanges } from './sims.js';
+import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
 
@@ -21,7 +22,8 @@ const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when 
 // One profile's car put together the way the pages put the current one together: each design on the profile's
 // tires and grounded, its model, and the sims under the test inputs. { veh, geo, models, sims } or { error } if a
 // design doesn't assemble (sims may itself be { error }). Shared by the comparison and the charts' compared car.
-export function buildCar(profile, sim, driveInputs) {
+// runs: false leaves out the full-throttle runs and powertrain plots; responses: the response tests to run (runSims).
+export function buildCar(profile, sim, driveInputs, { runs = true, responses } = {}) {
   const veh = profile.vehicle, geo = {}, models = {};
   for (const ax of AXES) {
     const g = fitTires(JSON.parse(JSON.stringify(profile.designs[ax])), veh.tires[ax]);
@@ -29,22 +31,58 @@ export function buildCar(profile, sim, driveInputs) {
     try { models[ax] = buildModel(g, 0); } catch (e) { return { error: `The ${ax} design does not assemble: ${e.message}` }; }
     geo[ax] = g;
   }
-  return { veh, geo, models, drive: driveOf(profile), sims: runSims(geo, models, veh, sim, { ...driveOf(profile), inputs: driveInputs || readDriveSimInputs(sim) }) };
+  return { veh, geo, models, drive: driveOf(profile), sims: runSims(geo, models, veh, sim, runs ? { ...driveOf(profile), inputs: driveInputs || readDriveSimInputs(sim) } : undefined, { responses }) };
 }
 
 // The drivetrain of a profile as the drivetrain page takes it: settings with the vehicle's inputs, and the curve.
 export const driveOf = (profile) => ({ c: { ...readDriveSettings(profile.drive.settings), ...vehicleDriveInputs(profile.vehicle) }, curve: profile.drive.curve });
 
+// The link-load members (engine/loads), named for any design: the "shock arm" carries the shock, the "other arm"
+// is the two-force pair of legs.
+export const LOAD_MEMBERS = [
+  ['shock', 'Shock'], ['legF', 'Other arm, front leg'], ['legR', 'Other arm, rear leg'], ['twoBJ', 'Other arm, ball joint'],
+  ['rigBJ', 'Shock arm, ball joint'], ['pivF', 'Shock arm, front pivot'], ['pivR', 'Shock arm, rear pivot'], ['tie', 'Tie rod or toe link'],
+];
+// Each member's peak load over every recorded sample of every test, per axle: { [key]: { peak (lb, the largest
+// magnitude), test (the scenario it happens in) } } (lib/sims scenarioLoadRanges, Simulation's link load table).
+function peakLoads(sims, geo, models, sim, ax) {
+  const out = Object.fromEntries(LOAD_MEMBERS.map(([k]) => [k, { peak: null, test: null }]));
+  for (const { value: kind } of SCENARIOS) {
+    const r = scenarioLoadRanges(kind, sims, geo, models, sim, ax);
+    if (!r) continue;
+    for (const [k] of LOAD_MEMBERS) {
+      const range = r.ranges[k]?.[0];
+      if (!range) continue;
+      const peak = Math.max(Math.abs(range[0]), Math.abs(range[1]));
+      if (out[k].peak === null || peak > out[k].peak) out[k] = { peak, test: kind };
+    }
+  }
+  return out;
+}
+
+// What a set of metric ids needs computed beyond the geometry, drop, corner and gear checks (always run: they are
+// cheap and every check needs them): the static response (static shock force), every test (link loads) and the
+// event runs (100 / 150 ft, steepest grade). null = everything.
+function needs(ids) {
+  if (!ids) return { responses: undefined, runs: true, events: true, loads: true };
+  const has = (re) => ids.some((id) => re.test(id));
+  const loads = has(/^load/);
+  return { loads, runs: loads, events: has(/^(t100|t150|steepest)$/), responses: loads ? undefined : has(/^shockforce-/) ? ['static'] : [] };
+}
+
 // Everything the table shows for one profile (lib/profiles format), or { error } if a design doesn't assemble.
 // sim: the suspension sims' test inputs (store `sim`). Numbers are null where a result doesn't exist.
-export function profileMetrics(profile, sim) {
-  const car = buildCar(profile, sim);
+// need: the metric ids (COMPARE_GROUPS rows) wanted, or null for all: the rest may be left out (null) to save time,
+// e.g. an optimizer whose objective needs no event times skips the full-throttle runs. What is computed is the same.
+export function profileMetrics(profile, sim, { need = null } = {}) {
+  const want = needs(need);
+  const car = buildCar(profile, sim, undefined, { runs: want.runs, responses: want.responses });
   if (car.error) return { error: car.error };
   const { veh, geo, models, sims } = car;
   const ok = !sims.error;
   const axle = Object.fromEntries(AXES.map((ax) => {
     const g = geo[ax], M = models[ax], split = travelSplit(M);
-    const shock = ok ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
+    const shock = ok && sims.scenarios.static ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
     return [ax, {
       // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
       geo: OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim })) || {},
@@ -56,6 +94,7 @@ export function profileMetrics(profile, sim) {
       clearancePoint: clearanceLabel(ax, g, bumpClearancePoint(g, M.sw0.pts.at(-1))),
       halfTrack: halfTrackSpan(M),
       shockForce: shock ? -shock.F : null, // lb, compression positive
+      loads: ok && want.loads ? peakLoads(sims, geo, models, sim, ax) : null,
       width: checkWidth(g, M), sag: checkSag(g, M), limit: checkLimit(g, M), steer: checkSteer(g, M),
       drop: ok ? checkDrop(sims, ax) : [null, 'warn'], lift: ok ? checkLift(sims, ax) : [null, 'warn'],
       shockName: g.shockId in SHOCKS && g.shockId !== 'custom' ? SHOCKS[g.shockId].label.split(',')[0] : 'Custom',
@@ -67,7 +106,7 @@ export function profileMetrics(profile, sim) {
 
   const { c, curve } = driveOf(profile);
   const perf = performance(c, curve);
-  const events = driveEvents(c, curve, sims.suspension);
+  const events = want.events ? driveEvents(c, curve, sims.suspension) : { t100: null, t150: null, steepest: null };
   const landing = ok ? landingCheck(c, perf.box, sims.drop, veh.driveAxle) : null;
   const gears = perf.box.gears, bending = Math.min(...gears.map((g) => g.safety));
   const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;
@@ -177,6 +216,16 @@ export const COMPARE_GROUPS = [
     ...[1, 2].map((n) => ({ id: `bending-${n}`, label: `Gear bending margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageBending[n - 1] ?? null, about: `Stage ${n}'s bending margin at the engine's peak torque (the weaker of its pinion and gear); none with fewer stages.`, source: 'engine/drivetrain gearbox' })),
     ...[1, 2].map((n) => ({ id: `landing-${n}`, label: `Landing shock margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageLanding?.[n - 1] ?? null, about: `Stage ${n}'s margin under the drop's landing shock.`, source: 'lib/driveSims landingCheck' })),
     { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin, about: 'Smallest gear margin when the drop\'s peak tire load back-drives the gears at the grip limit.', source: 'lib/driveSims landingCheck' },
+  ] },
+  { title: 'Link loads', rows: [
+    ...LOAD_MEMBERS.flatMap(([key, label]) => perAxle(`load-${key}`, `Peak load, ${label.toLowerCase()}`, 'lb', 0, 'lower', (a) => a.loads?.[key].peak ?? null,
+      `The largest force in this member over every recorded moment of every test (static, bump, roll, drop, corner, brake, acceleration, hill climb), as a magnitude: ${key === 'shock' || key === 'tie' || key.startsWith('leg') ? 'tension or compression along the member' : 'the joint force'}. The shock arm carries the shock; the other arm is a pair of two-force legs.`,
+      'engine/loads via lib/sims scenarioLoadRanges')),
+    ...perAxle('loadtest', 'Largest link load set by', '', undefined, null, (a) => {
+      if (!a.loads) return null;
+      const [k, v] = Object.entries(a.loads).filter(([, x]) => x.peak !== null).sort((x, y) => y[1].peak - x[1].peak)[0] || [];
+      return k ? `${LOAD_MEMBERS.find(([m]) => m === k)[1]}, ${SCENARIOS.find((x) => x.value === v.test)?.label.toLowerCase() ?? v.test}` : null;
+    }, 'The member with the largest peak load and the test it happens in.', 'engine/loads via lib/sims scenarioLoadRanges'),
   ] },
   { title: 'Checks', rows: [
     ...checkRow('width', 'Width', 'width', 'in', (v, f) => `${f(v, 1)} in`, `Overall width at ride height; fails over ${WIDTH_MAX} in (Baja SAE rule).`),

@@ -71,12 +71,12 @@ export const TESTS = [
   ...DRIVE_SIM_INPUTS.flatMap(g => g.inputs.map(([key, label, unit]) => ({ key, label, unit, default: DRIVE_SIM_DEF[key], limits: DRIVE_SIM_LIMITS[key] }))),
 ];
 
-// Test inputs from a request: the defaults, then each given value inside its limits. Throws on a bad one. Only the
-// inputs a result depends on (TESTS) may be given.
-const TEST_KEYS = TESTS.map((t) => t.key);
-export function readTests(t = {}) {
+// Test inputs from a request: the base (the defaults, or test inputs already read, e.g. the user's from the page),
+// then each given value inside its limits. Throws on a bad one. Only the inputs a result depends on (TESTS) may be given.
+export const TEST_KEYS = TESTS.map((t) => t.key);
+export function readTests(t = {}, base = null) {
   if (t === null || typeof t !== 'object') throw new Error('tests must be an object.');
-  const out = { ...SIM_DEF, ...DRIVE_SIM_DEF };
+  const out = { ...SIM_DEF, ...DRIVE_SIM_DEF, ...(base || {}) };
   for (const [k, v] of Object.entries(t)) {
     const lim = SIM_LIMITS[k] || DRIVE_SIM_LIMITS[k];
     if (!TEST_KEYS.includes(k)) throw new Error(`unknown test input "${k}" (known: ${TEST_KEYS.join(', ')}).`);
@@ -114,13 +114,13 @@ const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
 //   fitTieRod: the inner tie rod (front) or toe link (rear) end moved for the least toe swing over the travel, as the
 //   Design tab's bump steer button does (lib/geometry bestInnerTieRod), on the car as changed so far.
 // The grounded design an op works on, and how far above the profile's own coordinates it sits.
-function grounded(p, ax) {
+export function grounded(p, ax) {
   const g = fitTires(structuredClone(p.designs[ax]), p.vehicle.tires[ax]);
   groundDesign(g);
   return { g, dz: g.pts.lbj[2] - p.designs[ax].pts.lbj[2] };
 }
 // Puts a grounded design back in a profile's coordinates (all points and the wheel center down by dz).
-function ungrounded(g, dz) {
+export function ungrounded(g, dz) {
   const d = designOnly(g), down = (q) => [q[0], q[1], +(q[2] - dz).toFixed(4)];
   Object.keys(d.pts).forEach((k) => { d.pts[k] = down(d.pts[k]); });
   d.wc = down(d.wc);
@@ -449,7 +449,8 @@ export function sweepCar(profile, tests, { path, variable, by = false, after = [
 // How the settings behave, learned the hard way: for anyone (or any agent) changing a car through these studies.
 // Each is a fact of the models here, not general advice.
 export const GUIDANCE = [
-  'The car "current" is the one on the user\'s screen (the browser sends it as it changes and when the page gets focus, so with several open it is the page in use); "default" is the app\'s starting car. If there is no current car, the app isn\'t open: ask the user to open it, or use a saved profile.',
+  'The car "current" is the one on the user\'s screen (the browser sends it as it changes and when the page gets focus, so with several open it is the page in use); "default" is the app\'s starting car. The server keeps the last car sent, with the user\'s Optimize settings and test inputs, so with the app closed "current" is the car as they left it (its name says Last car on screen). Only if no page has ever sent one is there no current car: ask the user to open the app, or use a saved profile.',
+  'Test inputs (drop height, corner speed and radius, road bump, brake, run duration, hill) start from the user\'s own, as their page last sent them, so results match what they see; tests changes those, and testBase: "defaults" starts from the app\'s defaults instead (testsFrom in each result says which). With no page open they are the defaults. They apply to every car in a request, saved and default ones too.',
   'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
   'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
   'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height alone trims the slope of the toe curve but not its curvature; end the changes with { op: "fitTieRod", axle } to search its inner point in Y and Z for the least toe swing (as the Design tab does), or pass it as a sweep\'s after. Always read steer-<axle> after a geometry change.',
@@ -463,6 +464,8 @@ export const GUIDANCE = [
   'Geometry detail metrics (geo-*) give the optimizer\'s own measurements for any car: camber at bump and droop, camber gain, roll center movement, motion ratio, shock clearance to the upper arm, arm gap, kingpin, caster, scrub. Each about text gives the Optimize tab\'s default for that axle. Packaging limits (shock clearance, arm gap, ground clearance) are not design checks, so status doesn\'t show them: read them.',
   'Gear margins: bending uses peak engine torque through the CVT\'s lowest ratio and the service factor; the landing shock is the drop sim\'s peak load on both driven tires × friction × rolling radius, driven back through each stage with no service factor. Lewis bending with form factor 0.484 − 2.87 / teeth, the weaker of pinion and gear. bending-1 / -2 and landing-1 / -2 show which stage sets the margin; module1 / face1 and module2 / face2 size one stage alone.',
   'The optimizer (optimize_axle, POST /api/study/optimize) is the Optimize tab\'s own search from its defaults: preset basic moves only arm heights and width. Read its broken limits and variables at their range limits: a hard limit it can\'t meet makes it push everything (the default rear design breaks shock clearance, which only the shock preset can fix). Pick variables that can reach the goal, then compare the result with the car before.',
+  'optimize_car (POST /api/study/optimize-car) searches the whole car in the background against an objective, over at most 10 variables: optimizer variables on either axle and number settings with a range. It searches best with few: seed each axle\'s geometry with optimize_axle, then let optimize_car trade what couples them (progression, track, pivot heights front against rear, gearing). Each car costs ~30 ms, or ~0.2 s when the objective needs event times or link loads, so those runs try fewer cars. Failing design checks count as broken hard limits unless checks is "ignore". It is a local search: a result with variables atRangeLimit wants a wider range, and a different start may find another answer.',
+  'Link loads (load-<member>-<axle>) are each member\'s peak force over every recorded moment of every test, a magnitude, with loadtest-<axle> naming the largest and its test. Use them as max terms (hard for a part\'s rating) to keep a geometry change from loading a part past what it was built for.',
   'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
   'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',

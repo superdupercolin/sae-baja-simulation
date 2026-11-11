@@ -443,7 +443,7 @@ export const REFERENCE = [
     id: 'loads',
     nav: 'Link loads',
     title: 'Link loads',
-    summary: 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. The default front static shock force, 228.7 lb, agrees with a virtual-work check (228.6 lb).',
+    summary: 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. Compare and design studies read each member\'s peak over every test. The default front static shock force, 228.7 lb, agrees with a virtual-work check (228.6 lb).',
     equations: [
       {
         name: 'Tire force',
@@ -469,6 +469,12 @@ export const REFERENCE = [
         where: 'The two pivot loads follow from force and moment balance of that arm, with the load along the pivot axis split evenly.',
         home: 'src/engine/loads.js#linkLoads',
       },
+      {
+        name: 'Peak load',
+        tex: T`P_m = \max_{\text{tests}}\ \max_{t}\ \lvert F_m(t)\rvert`,
+        where: T`$F_m(t)$ is member $m$'s force at each recorded sample $t$ of a test, from the signed (min, max) range that Simulation's link load table shows. Tests are static, bump, roll, drop, corner, brake, acceleration and hill climb. Members are the shock, the other arm's front and rear legs and ball joint, the shock arm's ball joint and two pivots, and the tie rod or toe link; $F_m$ is the axial force (+ tension) for the shock, the legs and the tie rod, and the joint force's magnitude for a ball joint or pivot. The test that sets each peak is kept, and Compare shows the member with the largest peak and its test.`,
+        home: 'src/lib/compare.js#peakLoads',
+      },
     ],
     assumes: [
       'The upright and wheel are one rigid body. The arm without the shock is two two-force legs.',
@@ -479,6 +485,7 @@ export const REFERENCE = [
     omits: [
       'Stress and strength of the parts. These are joint forces for sizing them.',
       'Joint friction and compliance.',
+      'Load cycles for fatigue: a peak is one magnitude, at the recorded samples only.',
     ],
   },
   {
@@ -544,6 +551,46 @@ export const REFERENCE = [
     omits: [
       'Part strength, weight and packaging against the frame.',
       'A guarantee of the global best: a different start can end elsewhere.',
+    ],
+  },
+  {
+    id: 'caroptimizer',
+    nav: 'Whole-car optimizer',
+    title: 'Whole-car optimizer',
+    summary: 'For agents: a search over hardpoints and number settings of the whole car against a team objective, judging every candidate with the same models, simulations and checks as the Compare drawer. It is bounded multistart Nelder-Mead, like the per-axle optimizer, and runs to a time budget (120 s by default, 5 to 900 s).',
+    equations: [
+      {
+        name: 'Variables',
+        tex: T`x_k = x_k^0 + u_k\,(x_k^0 - x_k^{\min})\ \ (u_k < 0) \qquad x_k = x_k^0 + u_k\,(x_k^{\max} - x_k^0)\ \ (u_k \ge 0) \qquad \delta_k = u_k\,r_k`,
+        where: T`Every variable is scaled to $u_k \in [-1, 1]$, with $u = 0$ the car as given. A number setting $x_k$ runs from $x_k^0$ to each end of its range (the request's, cut to the setting's own limits); gear teeth and stages are rounded to whole numbers. A geometry variable (one of the per-axle optimizer's) moves its points by $\delta_k$, its range $r_k$ times $u_k$, together with that axle's others.`,
+        home: 'src/lib/carOptimizer.js#pathValue',
+      },
+      {
+        name: 'Whole-car cost',
+        tex: T`J(u) = \sum_i w_i\,e_i^{\,2} \;+\; W\sum_j h_j^{\,2} \;+\; \sum_k\Big(0.01\,u_k^{\,2} + 100\,\max(0,\ |u_k| - 1)^2\Big)`,
+        where: T`The first sum is the objective's score, as Compare's Score against gives it: each term's priority $w_i$ (1, 4 or 16) times its miss $e_i$ in tolerances, squared (the optimizer's miss). $h_j$ is how far past a hard term's limit the car is, in tolerances, with the limit aimed 10% of the tolerance inside; with checks held it is also $\max(0,\ c_j + 0.1)$ for each design check's distance $c_j$ past failing. $W$ starts at 1000 and is raised tenfold, up to $10^7$, while the best point still breaks a limit. The last sum favors the smallest change that does the job.`,
+        home: 'src/lib/carOptimizer.js#carOptimizer',
+      },
+      {
+        name: 'Check distances',
+        tex: T`c_{\text{width}} = \frac{B - ${WIDTH_MAX}}{0.25} \qquad c_{\text{sag}} = \frac{\max(-s,\ s - 100)}{5} \qquad c_{\text{steer}} = \frac{\Delta_{\text{toe}} - ${STEER_FAIL}}{0.25} \qquad c_{\text{drop}} = \frac{s_d - 100}{5} \qquad c_{\text{gear}} = \frac{${BENDING_MIN} - m_b}{0.1} \qquad c_{\text{lift}} = 1 + \frac{\max(0,\ a_t - a_{\text{lift}})}{0.05}`,
+        where: T`Positive means the check fails, in rough tolerances, from each check's own threshold. $B$ is the width over the tires (in), $s$ the sag and $s_d$ the drop's stroke used (% of stroke; at least 0.5 once the drop check fails), $\Delta_{\text{toe}}$ the toe swing (°), $m_b$ the smallest gear bending margin, and $a_t$, $a_{\text{lift}}$ the test turn's lateral g and the g at which the inside wheel lifts ($c_{\text{lift}} = -1$ with no lift). Width, sag, bump steer, drop and lift are per axle.`,
+        home: 'src/lib/carOptimizer.js#checkExcess',
+      },
+    ],
+    assumes: [
+      'Each candidate goes through the same models as Compare (lib/compare profileMetrics), limited to what the objective needs: geometry, drop, cornering and gear checks always; every test\'s run when it names a link load; the full-throttle runs when it names an event time or the steepest grade.',
+      'Geometry variables are those of the per-axle optimizer, applied per axle as the Optimize tab applies them. At every candidate the tie rod (front) or toe link (rear) is placed for about zero bump steer and the shock\'s upper eye refit to hold sag; the result has its points rounded to 0.01 in, the shock refit, and the tie rod or toe link inner end fitted by grid search for the least toe swing.',
+      'Checks held (checks "pass", the default) makes every failing design check a broken limit. The travel limit and landing shock checks only warn, so they are never held.',
+      'The search restarts from its best point while that helps, then starts new runs from random points or near the best one. It settles after 4 runs in a row find nothing better, or stops with its best so far when the time budget runs out.',
+      'At the end, any variable whose move barely helps is put back (smallest move first) if that raises the cost by no more than 0.01%.',
+      'A result is kept only if it is better than the car as given: fewer broken limits, or as many and a lower score. Otherwise the car comes back unchanged.',
+    ],
+    omits: [
+      'A guarantee of the global best: it is a local search, and a different seed or start can end elsewhere.',
+      'Exact check margins: the check distances are scaled by rough tolerances to steer the search, not to rank how badly two cars fail.',
+      'The per-axle optimizer\'s own geometry targets (camber gain, roll center, packaging): they count only if the objective names their Geometry detail metrics.',
+      'Part strength, weight and packaging against the frame, as in the per-axle optimizer.',
     ],
   },
   {

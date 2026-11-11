@@ -95,6 +95,36 @@ test('profiles: the database file keeps them across a restart', async () => {
   store.close();
 });
 
+test('live: the car on screen, its Optimize settings and test inputs are kept across a restart, with no page open', async () => {
+  const file = path.join(dir, 'current.db');
+  let store = openProfiles(file), served = await serve(store);
+  const heavy = { ...profile, vehicle: { ...VEH_DEF, weight: 640 } }, opt = { rear: { t: { clearance: { on: true, goal: 2.2 } } } };
+  assert.equal((await served.call('PUT', '/current', { profile: heavy, opt, tests: { H: 3 } })).status, 200);
+  await served.close(); store.close();
+
+  store = openProfiles(file); served = await serve(store);
+  try {
+    const c = (await served.call('GET', '/current')).body;
+    assert.deepEqual([c.profile.vehicle.weight, c.opt, c.tests.H], [640, opt, 3]);
+    const e = await served.call('POST', '/study/evaluate', { car: 'current', metrics: ['weight'] });
+    assert.deepEqual([e.body.name, e.body.metrics[0].value, e.body.testsFrom], ['Last car on screen', 640, 'the user\'s test inputs']);
+  } finally { await served.close(); store.close(); }
+
+  // a kept car whose test inputs no longer read keeps the car; one that isn't a profile is dropped
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(file);
+  db.prepare('UPDATE current_car SET tests = ?').run(JSON.stringify({ H: 99 }));
+  db.close();
+  store = openProfiles(file); served = await serve(store);
+  try { const c = (await served.call('GET', '/current')).body; assert.deepEqual([c.profile.vehicle.weight, c.tests], [640, null]); }
+  finally { await served.close(); store.close(); }
+  const db2 = new DatabaseSync(file);
+  db2.prepare('UPDATE current_car SET profile = ?').run(JSON.stringify({ vehicle: {} }));
+  db2.close();
+  store = openProfiles(file); served = await serve(store);
+  try { assert.equal((await served.call('GET', '/current')).status, 404); } finally { await served.close(); store.close(); }
+});
+
 test('profiles: a database from before notes gains them, and its profiles keep working', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const file = path.join(dir, 'v1.db');
@@ -132,5 +162,22 @@ test('live: an event after each profile change, and the car on screen for "curre
     assert.equal((await call('GET', '/current')).body.profile.vehicle.weight, 650);
     const e = await call('POST', '/study/evaluate', { car: 'current', metrics: ['weight'] });
     assert.equal(e.body.metrics[0].value, 650);
+    assert.equal(e.body.testsFrom, 'the defaults', 'no test inputs sent: the defaults');
+    assert.equal((await call('POST', '/study/evaluate', { car: 'default', metrics: ['weight'], testBase: 'mine' })).status, 404);
+
+    // the page's test inputs: the base of every request (any car), unless testBase is "defaults"
+    assert.match((await call('PUT', '/current', { profile: heavy, tests: { H: 99 } })).body.error, /test inputs are not valid: test input H/);
+    assert.equal((await call('PUT', '/current', { profile: heavy, tests: { H: 3, R: 40 } })).status, 200);
+    assert.deepEqual([(await call('GET', '/current')).body.tests.H, (await call('GET', '/current')).body.tests.V], [3, 20], 'the rest filled in');
+    const drop = (b) => call('POST', '/study/evaluate', { car: 'default', metrics: ['dropg'], ...b }).then((r) => r.body);
+    const [mine, defaults, changed, ref] = await Promise.all([drop({}), drop({ testBase: 'defaults' }), drop({ tests: { H: 2 } }), drop({ testBase: 'defaults', tests: { H: 3 } })]);
+    assert.equal(mine.testsFrom, 'the user\'s test inputs');
+    assert.equal(defaults.testsFrom, 'the defaults');
+    assert.equal(mine.metrics[0].value, ref.metrics[0].value, 'a 3 ft drop, as on the page');
+    assert.equal(changed.metrics[0].value, defaults.metrics[0].value, 'tests change the user\'s own');
+    assert.ok(mine.metrics[0].value > defaults.metrics[0].value);
+    const size = await call('POST', '/study/size-gears', { car: 'default', metrics: ['landing'] });
+    assert.equal(size.body.testsFrom, 'the user\'s test inputs');
+    assert.match((await call('POST', '/study/evaluate', { testBase: 'theirs' })).body.error, /testBase must be/);
   } finally { await close(); store.close(); }
 });
