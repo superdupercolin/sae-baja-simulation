@@ -10,6 +10,7 @@ import { useDriveStore } from './drive.js';
 import { useDriveSims } from './driveSims.js';
 import { useAgent } from './agent.js';
 import { usePreview } from './preview.js';
+import { useWorking } from './working.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
@@ -41,22 +42,28 @@ export function applyLink() {
 }
 
 // What an agent points at (show_on_screen focus): the element with data-focus="<id>" (a chart, lib/focus, or a Compare
-// row) is scrolled into view and pulses gold for a moment (.is-focus, components.css). It waits for the element, up to
-// 2 s, as a page change slides the new page in first.
-const PULSE_MS = 2600;
-const pulses = new WeakMap();
+// row) is scrolled into view and pulses gold (.is-focus, components.css) until the user does something (a click, a key,
+// the wheel, a touch) or the agent points at something else, so someone looking away still finds it. One at a time. It
+// waits for the element, up to 2 s, as a page change slides the new page in first.
+let focused = null;
+const USER = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+const unfocus = () => {
+  if (focused) focused.classList.remove('is-focus');
+  focused = null;
+  for (const t of USER) window.removeEventListener(t, unfocus, true);
+};
 export function focusOn(id, delay = 0) {
   const sel = `[data-focus="${CSS.escape(id)}"]`, until = performance.now() + delay + 2000;
   const look = () => {
     const el = document.querySelector(sel);
     if (!el) { if (performance.now() < until) requestAnimationFrame(look); return; }
+    unfocus();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-    el.classList.remove('is-focus');
-    void el.offsetWidth; // restart the pulse if it is still on
+    void el.offsetWidth; // the pulse starts over
     el.classList.add('is-focus');
-    clearTimeout(pulses.get(el));
-    pulses.set(el, setTimeout(() => el.classList.remove('is-focus'), PULSE_MS));
+    focused = el;
+    for (const t of USER) window.addEventListener(t, unfocus, { capture: true, passive: true });
   };
   setTimeout(() => requestAnimationFrame(look), delay);
 }
@@ -113,10 +120,12 @@ export function startLive() {
     events.addEventListener('show', (e) => { try { applyShow(JSON.parse(e.data)); } catch { /* not a view */ } });
     events.addEventListener('request', () => useAgent.getState().refresh());
     events.addEventListener('preview', (e) => { try { usePreview.getState().take(JSON.parse(e.data)); } catch { /* not a preview */ } });
+    events.addEventListener('agent', (e) => { try { useWorking.getState().take(JSON.parse(e.data)); } catch { /* not a note */ } });
     // on connecting, and again after the stream drops and comes back: whatever changed meanwhile
     events.addEventListener('open', () => {
       useAgent.getState().refresh();
       usePreview.getState().refresh();
+      useWorking.getState().refresh();
       if (useProfiles.getState().list.length || useOverlay.getState().id) useProfiles.getState().refresh();
     });
   }

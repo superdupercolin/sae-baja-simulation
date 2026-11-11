@@ -29,6 +29,7 @@ How to work:
 - Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
+- When you design on the user's screen while they watch, say so: show_on_screen working "<what you are doing>" puts a pulsing border and that note on their screen so they keep hands off; working false when you hand back. If show_on_screen answers tookOver, the user has taken the screen back: stop and ask them.
 - show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); focus pulses the one chart or Compare row you are talking about, so when you say "the front wheel travel in the drop", show it (focus sim-wheel-travel, scenario drop). load_car asks them to load a design, which only their click does; check_request says what they chose.
 - A car you put on the user's screen is saved: propose_car, then show_on_screen show with its id. Then say in the chat that you saved it, its name, and what it changes and costs (with numbers): the chat is where you explain, the screen only draws the car. Only save cars you show, not every one you evaluate.
 - When the user wants to watch you work, optimize_car and optimize_axle with show draw the search's best car beside theirs as it goes; when it ends, a better car is saved as a proposal (propose's name and note, else label and note) and shown in its place. Tell them its name in the chat. They can stop a search from the navbar (check_job then says so); its best car so far is still saved and shown.
@@ -84,7 +85,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.6.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.7.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
@@ -272,13 +273,22 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       objective: z.string().nullable().optional().describe('The team objective the Compare panel scores against, or null'),
       scenario: z.string().optional().describe('A vehicle scenario: static, heave, roll, drop, corner, brake, accel or hill. Opens Simulation.'),
       play: z.boolean().optional().describe('Play the scenario'),
+      working: z.union([z.string().min(1).max(80), z.literal(false)]).optional().describe('Tell the user you are designing on their screen, so they keep hands off: a short note of what you are doing (e.g. "narrowing the track, then winning back travel"), shown with a pulsing border until you send false, or 90 s after your last call. Send it when you start a piece of work they will watch, update the note as you go, and false when you hand back. If they take over, the next show_on_screen says tookOver: stop and ask them.'),
       focus: z.string().optional().describe(`Point at one thing: its page opens, it scrolls into view and a gold outline pulses round it for a couple of seconds. A chart: ${FOCUS.map((f) => `${f.id} (${f.label})`).join('; ')}. Or a metric id from describe_model: its row in the Compare drawer, which opens. With a scenario, the Simulation charts show that test.`),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, (v) => run(() => {
+  }, ({ working, ...v }) => run(() => {
+    // the user took the screen back since the agent last said it was working: it hears that first
+    const took = live.tookOver();
+    const told = took ? { tookOver: { at: new Date(took.at).toISOString(), while: took.note, next: 'The user took over the screen: stop and ask them how to go on before you show or change anything else.' } } : {};
+    const work = working !== undefined ? { working: live.setWork(working) } : {};
+    if (!Object.values(v).some((x) => x !== undefined)) {
+      if (working === undefined) readView(v, store); // nothing asked for: says so
+      return { pages: live.pages(), ...work, ...told };
+    }
     const view = readView(v, store);
     const pages = live.show(view);
-    return { pages, view, ...(pages ? {} : { note: 'No page is open, so nothing changed. Ask the user to open the app.' }) };
+    return { pages, view, ...work, ...told, ...(pages ? {} : { note: 'No page is open, so nothing changed. Ask the user to open the app.' }) };
   }));
   server.registerTool('load_car', {
     title: 'Ask the user to load a car',
@@ -331,6 +341,7 @@ export function mcpRouter(x) {
   const r = express.Router();
   r.use(localhostHostValidation(), localOrigin, express.json({ limit: '1mb' }));
   r.post('/', async (req, res) => {
+    live.touchAgent(); // an agent at work: its note on the screen stays up
     const server = mcpServer(live, h, `${req.protocol}://${req.headers.host}`);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { transport.close(); server.close(); });

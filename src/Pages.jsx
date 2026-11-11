@@ -10,7 +10,6 @@ import Drivetrain, { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain
 import { DriveWorkspace } from './features/drivetrain/DriveWorkspace.jsx';
 import { Notes, ReferenceNav, REFERENCE_SECTIONS } from './features/notes/Notes.jsx';
 import { CompareButton, CompareDrawer } from './features/compare/Compare.jsx';
-import { AgentSearch } from './features/agent/AgentSearch.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
@@ -69,6 +68,6 @@ export default function Pages() {
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
     { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><AgentSearch /><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'assumptions' ? <ReferenceNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
+  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'assumptions' ? <ReferenceNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
   return <DriveWorkspace>{content}</DriveWorkspace>;
 }

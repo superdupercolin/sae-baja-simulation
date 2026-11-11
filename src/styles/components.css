@@ -459,19 +459,41 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .agent-request__actions .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
 .agent-request__msg { font-size: 13px; }
 
-/* ---- a search an agent shows (features/agent AgentSearch): in the navbar's tools while it runs, one control high ---- */
-.agent-search { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ctl-h); font-size: 13px; white-space: nowrap; color: var(--ink-2); }
-.agent-search b { font-weight: 600; color: var(--ink); }
-.agent-search__score { font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .agent-search__what, .agent-search__score { display: none; } }
+/* ---- an agent designing on the screen (features/agent AgentWorking): a gold border pulses round the window and a
+   pill above the dock says what it is doing, until it hands back or the user takes over ---- */
+.agent-working { position: fixed; inset: 0; z-index: 70; pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 28px color-mix(in srgb, var(--gold) 40%, transparent);
+  animation: agent-working 2s ease-in-out infinite; }
+@keyframes agent-working { 50% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 0 6px transparent; } }
+.agent-working__pill { position: fixed; z-index: 71; left: 50%; bottom: calc(var(--dock-h, 0px) + 16px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 14px; border-radius: 999px;
+  font-size: 13px; white-space: nowrap;
+  /* its own gold ring pulses with the window's border, so it stands out from the glass bars round it */
+  border: 2px solid var(--gold); box-shadow: 0 0 0 0 transparent, 0 8px 24px rgba(0, 0, 0, 0.16);
+  animation: agent-pill 2s ease-in-out infinite; }
+@keyframes agent-pill {
+  0%, 100% { border-color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent), 0 8px 24px rgba(0, 0, 0, 0.16); }
+  50% { border-color: color-mix(in srgb, var(--gold) 40%, transparent); box-shadow: 0 0 0 0 transparent, 0 8px 24px rgba(0, 0, 0, 0.16); }
+}
+@media (min-width: 1100px) {
+  :root:has(.vehicle-workspace--open) .agent-working__pill { left: calc(50% - var(--drawer-w, 420px) / 2); max-width: calc(100vw - var(--drawer-w, 420px) - 24px); }
+}
+.agent-working__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: agent-dot 1.2s ease-in-out infinite; }
+@keyframes agent-dot { 50% { opacity: 0.25; } }
+.agent-working__what { overflow: hidden; text-overflow: ellipsis; }
+.agent-working__what b { font-weight: 600; }
+.agent-working__search { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.agent-working__score { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .agent-working__search { display: none; } }
+@media (prefers-reduced-motion: reduce) { .agent-working, .agent-working__dot, .agent-working__pill { animation: none; } }
 
-/* ---- what an agent points at (state/live focusOn, show_on_screen focus): a gold outline that pulses three times
-   and goes; a Compare row pulses its cells. Reduced motion: the outline holds still for the same time ---- */
-.is-focus { outline: 2px solid var(--gold); outline-offset: 4px; animation: focus-pulse 0.8s ease-in-out 3 forwards; }
+/* ---- what an agent points at (state/live focusOn, show_on_screen focus): a gold outline that pulses until the user
+   does something; a Compare row pulses its cells. Reduced motion: the outline holds still ---- */
+.is-focus { outline: 2px solid var(--gold); outline-offset: 4px; animation: focus-pulse 1.6s ease-in-out infinite; }
 tr.is-focus { outline: none; animation: none; }
-tr.is-focus > * { animation: focus-row 0.8s ease-in-out 3 forwards; }
-@keyframes focus-pulse { 0%, 100% { outline-color: transparent; } 50% { outline-color: var(--gold); } }
-@keyframes focus-row { 0%, 100% { background-color: transparent; } 50% { background-color: color-mix(in srgb, var(--gold) 22%, transparent); } }
+tr.is-focus > * { animation: focus-row 1.6s ease-in-out infinite; }
+@keyframes focus-pulse { 0%, 100% { outline-color: color-mix(in srgb, var(--gold) 30%, transparent); } 50% { outline-color: var(--gold); } }
+@keyframes focus-row { 0%, 100% { background-color: color-mix(in srgb, var(--gold) 6%, transparent); } 50% { background-color: color-mix(in srgb, var(--gold) 24%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .is-focus { animation: none; }
   tr.is-focus > * { animation: none; background-color: color-mix(in srgb, var(--gold) 18%, transparent); }

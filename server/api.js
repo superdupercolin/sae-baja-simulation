@@ -6,6 +6,8 @@
 //                 `preview` (a search shown on the pages: its new state, or null when it ends)
 //   GET /preview  the agent's preview (server/live): a search shown on the pages, with its best car so far, or null
 //   POST /preview/stop     the user stops that search (its best car so far is the result, saved and shown)
+//   GET /agent    what an agent says it is doing on the screen ({ note, at, until }) or null; event `agent` on a change
+//   POST /agent/stop       the user takes over: the agent's work ends and a search shown on the pages stops
 //   GET /requests, POST /requests/:id { decision: loaded | dismissed }   agents' load requests and the user's answer
 //   /objectives   the team's objectives (server/objectives.js)
 //   GET /current  the car on screen in the page that last sent it, kept in the database ({ profile, opt, tests, at }) | 404
@@ -35,6 +37,7 @@ export function apiRouter(store) {
     const sendShow = (view) => res.write(`event: show\ndata: ${JSON.stringify(view)}\n\n`);
     const sendReq = () => res.write('event: request\ndata: {}\n\n');
     const sendPreview = (p) => res.write(`event: preview\ndata: ${JSON.stringify(p)}\n\n`);
+    const sendAgent = (w) => res.write(`event: agent\ndata: ${JSON.stringify(w)}\n\n`);
     const end = () => res.end();
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     live.events.on('profiles', send);
@@ -42,8 +45,9 @@ export function apiRouter(store) {
     live.events.on('show', sendShow);
     live.events.on('request', sendReq);
     live.events.on('preview', sendPreview);
+    live.events.on('agent', sendAgent);
     live.events.once('shutdown', end);
-    req.on('close', () => { clearInterval(ping); live.events.off('profiles', send); live.events.off('objectives', sendObj); live.events.off('show', sendShow); live.events.off('request', sendReq); live.events.off('preview', sendPreview); live.events.off('shutdown', end); });
+    req.on('close', () => { clearInterval(ping); live.events.off('profiles', send); live.events.off('objectives', sendObj); live.events.off('show', sendShow); live.events.off('request', sendReq); live.events.off('preview', sendPreview); live.events.off('agent', sendAgent); live.events.off('shutdown', end); });
   });
   api.get('/requests', (req, res) => res.json(live.requests()));
   api.post('/requests/:id', express.json(), (req, res) => {
@@ -54,6 +58,8 @@ export function apiRouter(store) {
     return r.error ? res.status(409).json(r) : res.json(r);
   });
   api.get('/preview', (req, res) => res.json(live.preview()));
+  api.get('/agent', (req, res) => res.json(live.work()));
+  api.post('/agent/stop', (req, res) => { const t = live.takeOver(); return t ? res.json(t) : res.status(404).json({ error: 'No agent is working on the screen.' }); });
   api.post('/preview/stop', (req, res) => {
     const p = live.preview();
     if (!p || !p.jobId) return res.status(404).json({ error: 'No search is shown.' });

@@ -79,23 +79,25 @@ test('the agent runs the user\'s own test inputs, as the page sent them', async 
   errors.check();
 });
 
-test('the agent shows its search: in the navbar while it runs, its best car drawn, stopped there and saved', async ({ page, request }) => {
+test('the agent shows its search: the screen says it is designing, its best car drawn, taken over and saved', async ({ page, request }) => {
   const errors = watchErrors(page);
   await open(page, 'suspension');
   await expect.poll(async () => (await request.get('/api/current')).status()).toBe(200);
   const label = unique('less roll');
   const job = await tool(request, 'optimize_car', { objective: { terms: [{ metric: 'rollgrad', kind: 'minimize', tol: 0.5 }] }, seconds: 300, wait: 0, show: true, label,
     variables: [{ axle: 'front', id: 'lz' }, { axle: 'rear', id: 'lz' }, { path: 'designs.rear.prog', min: 1, max: 3 }] });
-  const search = page.getByRole('status', { name: 'Agent search' });
-  await expect(search).toContainText(`Searching: ${label}`);
+  const search = page.getByRole('status', { name: 'Agent designing' });
+  await expect(search).toContainText(`Searching ${label}`);
+  await expect(page.locator('.agent-working')).toHaveCount(1); // the border
   await expect(search).toContainText(/[\d.]+ → [\d.]+/);
   // its best car is the compared car while it runs
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   const compare = page.getByRole('dialog', { name: 'Compare', exact: true });
   await expect(compare.getByLabel('Compared with')).toHaveValue('agent-preview');
   await expect(compare).toContainText('Agent search, running');
-  await search.getByRole('button', { name: 'Stop' }).click();
+  await search.getByRole('button', { name: 'Take over' }).click();
   await expect(search).toHaveCount(0);
+  await expect(page.locator('.agent-working')).toHaveCount(0);
   const stopped = await tool(request, 'check_job', { id: job.id, wait: 10 });
   expect(stopped.status).toBe('cancelled');
   expect(stopped.cancelledBy).toBe('user');
@@ -116,7 +118,10 @@ test('the agent points at one chart or one Compare row: it opens there and pulse
   const chart = page.locator('[data-focus="sim-wheel-travel"]');
   await expect(chart).toHaveClass(/is-focus/);
   await expect(chart).toBeInViewport();
-  await expect(chart).not.toHaveClass(/is-focus/, { timeout: 5000 }); // and stops
+  await page.waitForTimeout(3000);
+  await expect(chart).toHaveClass(/is-focus/); // still on for someone who looked away
+  await page.mouse.click(5, 300); // until the user does something
+  await expect(chart).not.toHaveClass(/is-focus/);
   // a metric id: its row in the Compare drawer
   await tool(request, 'show_on_screen', { focus: 'rollgrad' });
   await expect(page.getByRole('dialog', { name: 'Compare', exact: true })).toBeVisible();
@@ -136,5 +141,28 @@ test('every chart an agent can point at is on its page', async ({ page, request 
     await tool(request, 'show_on_screen', { focus: f.id });
     await expect(page.locator(`[data-focus="${f.id}"]`), f.id).toHaveClass(/is-focus/);
   }
+  errors.check();
+});
+
+test('the agent says it is designing: a border and its note until it hands back, or the user takes over', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await open(page, 'suspension');
+  const pill = page.getByRole('status', { name: 'Agent designing' });
+  const r = await tool(request, 'show_on_screen', { working: 'narrowing the track' });
+  expect(r.working.note).toBe('narrowing the track');
+  await expect(pill).toContainText('Agent designing: narrowing the track');
+  await expect(page.locator('.agent-working')).toHaveCount(1);
+  // a new note as it goes; false hands back
+  await tool(request, 'show_on_screen', { working: 'winning back travel', focus: 'travel-motion-ratio' });
+  await expect(pill).toContainText('winning back travel');
+  await tool(request, 'show_on_screen', { working: false });
+  await expect(pill).toHaveCount(0);
+  await expect(page.locator('.agent-working')).toHaveCount(0);
+  // the user takes over, and the agent hears it the next time it shows anything
+  await tool(request, 'show_on_screen', { working: 'trying stiffer springs' });
+  await pill.getByRole('button', { name: 'Take over' }).click();
+  await expect(pill).toHaveCount(0);
+  const next = await tool(request, 'show_on_screen', { page: 'simulation' });
+  expect(next.tookOver.while).toBe('trying stiffer springs');
   errors.check();
 });

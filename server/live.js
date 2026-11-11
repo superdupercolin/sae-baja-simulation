@@ -8,12 +8,14 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { readTests } from '../src/lib/evaluate.js';
 import { createJobs } from './jobs.js';
+
+export const AGENT_IDLE = 90_000; // ms after an agent's last call that its work on the screen ends by itself
 import { readProfile, uniqueProfileName } from '../src/lib/profiles.js';
 
 // live: { store (the profiles store, sending 'profiles' after each change), events, current() / setCurrent(profile, opt, tests),
 //   pages() (open pages listening), show(view), requestLoad(...) / requests() / request(id) / decide(id, decision),
 //   jobs (server/jobs.js), preview() / setPreview(p) / updatePreview(key, patch) / clearPreview(key?), propose(name, note,
-//   profile) }.
+//   profile), work() / setWork(note | false) / touchAgent() / takeOver() / tookOver() }.
 // Takes a store from server/db.js openProfiles, or something already live.
 export function asLive(x) {
   if (x && x.events) return x;
@@ -43,6 +45,21 @@ export function asLive(x) {
   // profile? (null until there is a car), version (up by one each time the car changes), progress? ({ evals, seconds,
   // start: { score, broken }, best }), at }
   let preview = null, version = 0;
+  // What an agent says it is doing on the user's screen (show_on_screen working), so the user keeps hands off while it
+  // designs: { note, at, until } or null. It lasts AGENT_IDLE past the agent's last call to /mcp (touchAgent), so an
+  // agent that stops answering doesn't leave it up. The user can take over (POST /api/agent/stop): it ends, a search shown
+  // on the pages stops, and the agent hears it from show_on_screen (tookOver).
+  let work = null, workTimer = null, tookOver = null;
+  const sendWork = () => events.emit('agent', work);
+  const expireWork = () => {
+    clearTimeout(workTimer);
+    if (!work) return;
+    const left = work.until - Date.now();
+    if (left <= 0) { work = null; sendWork(); return; }
+    workTimer = setTimeout(expireWork, left + 50);
+    workTimer.unref?.();
+  };
+  events.once('shutdown', () => clearTimeout(workTimer));
   const setPreview = (p, carChanged = false) => {
     preview = p ? { profile: null, ...p, version: carChanged ? ++version : (p.version ?? version), at: Date.now() } : null;
     events.emit('preview', preview);
@@ -96,6 +113,36 @@ export function asLive(x) {
       if (showing) setPreview(null);
       return saved ? { id: saved.id, name: saved.name } : null;
     },
+    work: () => work,
+    // the agent starts (a note: what it is doing) or ends (false) its work on the screen
+    setWork: (note) => {
+      const now = Date.now();
+      work = note ? { note: String(note), at: work ? work.at : now, until: now + AGENT_IDLE } : null;
+      if (note) tookOver = null;
+      sendWork();
+      expireWork();
+      return work;
+    },
+    // any call from an agent: its work on the screen goes on (the pages hear the new end time at most every 10 s)
+    touchAgent: () => {
+      if (!work) return;
+      const until = Date.now() + AGENT_IDLE, sent = work.until;
+      work = { ...work, until };
+      if (until - sent > 10_000) sendWork();
+      expireWork();
+    },
+    // the user takes the screen back: the agent's work ends and a search shown on the pages stops
+    takeOver: () => {
+      const was = work, search = preview && preview.jobId;
+      if (!was && !search) return null;
+      tookOver = { at: Date.now(), note: was ? was.note : preview.label };
+      work = null;
+      sendWork();
+      expireWork();
+      if (search) live.jobs.cancel(search, 'user');
+      return tookOver;
+    },
+    tookOver: () => tookOver,
     // Saves a car as an agent's proposal: a new profile "Proposal: <name>", with the note, author agent.
     propose: (name, note, profile) => store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), `Proposal: ${String(name).trim()}`),
       profile, { note: String(note || '').trim(), author: 'agent' }),
