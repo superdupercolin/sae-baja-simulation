@@ -278,3 +278,23 @@
   .compare-table th[scope=row], .compare-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   .compare__group { position: sticky; left: var(--tile-pad); }
 }
+
+/* ---- page transitions (Pages turnPage): a page change slides the page a little toward the page it goes to and
+   cross-fades (the same easing on both, so the backdrop keeps its brightness). The navbar, motion dock and Settings
+   drawer have names of their own, so they stay in place; the dock rises in and sinks out with Simulation. ---- */
+.navbar-wrap { view-transition-name: navbar; }
+.dock { view-transition-name: dock; }
+.vehicle-drawer { view-transition-name: settings; }
+:root[data-page-turn]::view-transition-old(root),
+:root[data-page-turn]::view-transition-new(root) { animation: 220ms cubic-bezier(.2, 0, 0, 1) both page-fade-out; }
+:root[data-page-turn]::view-transition-new(root) { animation-name: page-fade-in; }
+:root[data-page-turn="forward"] { --page-turn-out: -28px; --page-turn-in: 28px; }
+:root[data-page-turn="back"] { --page-turn-out: 28px; --page-turn-in: -28px; }
+@keyframes page-fade-out { to { opacity: 0; transform: translateX(var(--page-turn-out)); } }
+@keyframes page-fade-in { from { opacity: 0; transform: translateX(var(--page-turn-in)); } }
+::view-transition-group(navbar) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+::view-transition-old(dock):only-child { animation: 160ms ease-in both dock-sink; }
+::view-transition-new(dock):only-child { animation: 220ms cubic-bezier(.2, 0, 0, 1) both dock-rise; }
+@keyframes dock-sink { to { opacity: 0; transform: translateY(24px); } }
+@keyframes dock-rise { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
