@@ -13,6 +13,17 @@ import { LinkLoads } from '../loads/LinkLoads.jsx';
 import { Simulations } from './Simulations.jsx';
 import './simulation.css';
 
+// The page's sections, as the navbar's second row links to them (as on Suspension and Drivetrain, so the page title
+// and the first row sit at the same height on every design page and on this one).
+export const SIM_SECTIONS = [['sec-vehicle', 'Vehicle response'], ['sec-sims', 'Suspension response'], ['drive-sims', 'Speed and powertrain'], ['sec-loads', 'Link loads']];
+
+// Second row of the navbar on this page: links to its sections.
+export function SimulationNav() {
+  return <nav className="subnav subnav__links" aria-label="Simulation sections">
+    {SIM_SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
+  </nav>;
+}
+
 export function SimulationPage() {
   const scenario = useStore(s => s.scenario);
   const sims = useStore(s => s.sims);
@@ -29,7 +40,7 @@ export function SimulationPage() {
     {/* on a wide screen the two columns share one grid of rows (simulation.css): the car beside the first three rows of
         charts, the powertrain beside the last */}
     <div className="simulation-columns">
-    <div className="simulation-side"><Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
+    <div className="simulation-side"><Section id="sec-vehicle" title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />
         <PowertrainView c={c} curve={curve} shifting={shifting} />

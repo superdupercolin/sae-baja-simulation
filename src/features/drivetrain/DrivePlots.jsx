@@ -6,7 +6,7 @@ import { Chart } from '../../components/charts/Chart.jsx';
 export const DRIVE_H = 170, DRIVE_STACK_H = 120;
 // The Simulation page's eight plots: their least height, for a wide window's rows, which are sized to the window
 // (features/sims/simulation.css). Their tiles are otherwise as tall as a DRIVE_H plot's, and the plots fill them.
-export const SIM_PLOT_MIN = 88;
+export const SIM_PLOT_MIN = 80;
 
 // Series keys, drawn like the chart's own hover keys (solid or dashed). A compared profile's lines (see compared)
 // get one dotted key, Comparison, with the profile's name as its tooltip.

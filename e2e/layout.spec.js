@@ -115,20 +115,40 @@ test('the suspension page\'s curves: beside Geometry and in a row under it on wi
   }
 });
 
-// On wide screens Suspension's first row is Drivetrain's frame (two equal columns, the same gap and height), so a
-// page change between them keeps the layout in place.
-test('Suspension\'s first row is laid out as Drivetrain\'s on wide screens', async ({ page }) => {
+// On wide screens Suspension's and Simulation's first rows are Drivetrain's frame (two equal columns, the same gap; on
+// Suspension the same height too), and every page title sits at the same height under the two-row navbar, so a page
+// change between them keeps the layout in place.
+test('Suspension and Simulation are laid out in Drivetrain\'s frame on wide screens', async ({ page }) => {
   test.skip(page.viewportSize().width < 1800, 'the pages stack their sections');
   const row = async (hash, ids) => {
     await open(page, hash);
-    return Promise.all(ids.map((id) => page.locator(`#${id}`).boundingBox()));
+    const all = ['.page__head', ...ids.map((id) => `#${id}`)].map((s) => page.locator(s).first());
+    for (const el of all) await expect(el).toBeVisible(); // past the page transition
+    return Promise.all(all.map((el) => el.boundingBox()));
   };
-  const [geo, travel] = await row('suspension', ['sec-geo', 'sec-travel']);
-  const [gears, performance] = await row('drivetrain', ['drive-gears', 'drive-performance']);
-  for (const [s, d, name] of [[geo, gears, 'left'], [travel, performance, 'right']]) {
-    for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(s[k] - d[k]), `${name} column ${k}`).toBeLessThanOrEqual(1);
+  const [driveHead, gears, performance] = await row('drivetrain', ['drive-gears', 'drive-performance']);
+  for (const [hash, ids, keys] of [
+    ['suspension', ['sec-geo', 'sec-travel'], ['x', 'y', 'width', 'height']],
+    ['simulation', ['sec-vehicle', 'sec-sims'], ['x', 'y', 'width']],
+  ]) {
+    const [head, left, right] = await row(hash, ids);
+    expect(Math.abs(head.y - driveHead.y), `${hash} title`).toBeLessThanOrEqual(1);
+    for (const [s, d, name] of [[left, gears, 'left'], [right, performance, 'right']]) {
+      for (const k of keys) expect(Math.abs(s[k] - d[k]), `${hash} ${name} column ${k}`).toBeLessThanOrEqual(1);
+    }
   }
-  expect(Math.abs(geo.width - travel.width), 'a 50 / 50 split').toBeLessThanOrEqual(1);
+});
+
+// Simulation's navbar row links to its sections, as the design pages' do.
+test('Simulation\'s section links open its sections', async ({ page }) => {
+  test.skip(page.viewportSize().width <= 760, 'phones have no section row');
+  await open(page, 'simulation');
+  const nav = page.getByRole('navigation', { name: 'Simulation sections' });
+  await expect(nav.getByRole('link')).toHaveText(['Vehicle response', 'Suspension response', 'Speed and powertrain', 'Link loads']);
+  await nav.getByRole('link', { name: 'Link loads' }).click();
+  await expect(page).toHaveURL(/#sec-loads$/);
+  await expect(page.locator('#sec-loads .section__head')).toBeInViewport();
+  await expect(page.locator('.simulation-page')).toBeVisible();
 });
 
 for (const hash of ['simulation']) {

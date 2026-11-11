@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import App, { SuspensionNav } from './App.jsx';
 import { Navbar } from './components/layout/Navbar.jsx';
 import { VehicleSetup } from './features/vehicle/VehicleSetup.jsx';
-import { SimulationPage } from './features/sims/SimulationPage.jsx';
+import { SIM_SECTIONS, SimulationNav, SimulationPage } from './features/sims/SimulationPage.jsx';
 import { useStore } from './state/store.js';
 import { useCompareDrawer, useSettingsDrawer } from './state/settingsDrawer.js';
 import Drivetrain, { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/Drivetrain.jsx';
@@ -13,7 +13,7 @@ import { CompareButton, CompareDrawer } from './features/compare/Compare.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
-const pageOf = (hash) => (['#simulation', '#sec-sims', '#drive-sims', '#sim-landing', '#sec-loads'].includes(hash) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' || REFERENCE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'assumptions' : 'suspension');
+const pageOf = (hash) => (['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' || REFERENCE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'assumptions' : 'suspension');
 
 // #compare (an old Compare page link, a proposal's link, an agent's show_on_screen) opens the Compare drawer over the
 // page in use, and the address goes back to that page's. Returns whether it did.
@@ -68,6 +68,6 @@ export default function Pages() {
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
     { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'assumptions' ? <ReferenceNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
+  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'assumptions' ? <ReferenceNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
   return <DriveWorkspace>{content}</DriveWorkspace>;
 }
