@@ -13,6 +13,7 @@ import { renderScene } from '../../lib/draw/scene3d.js';
 import { drawSideView } from '../../lib/draw/sideView.js';
 import { fmt } from '../../lib/format.js';
 import { fracForTravel } from '../../lib/geometry.js';
+import { sameGeometry } from '../../lib/designs.js';
 import { Legend } from '../../components/ui/display.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
 import { useStore } from '../../state/store.js';
@@ -44,7 +45,9 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   // during playback)
   const baseF = useBaseline('front'), baseR = useBaseline('rear');
   const bases = [baseF, baseR].filter(Boolean);
-  const ghosts = [baseR && { ax: 'rear', g: baseR.g, M: baseR.M, xo: 0 }, baseF && { ax: 'front', g: baseF.g, M: baseF.M, xo: baseF.wb ?? veh.wb }].filter(Boolean);
+  // an axle the compared car shares with this one (same layout and points) has nothing to show: it is left out
+  const differs = (base, ax) => base && !sameGeometry(base.g, geo[ax]);
+  const ghosts = [differs(baseR, 'rear') && { ax: 'rear', g: baseR.g, M: baseR.M, xo: 0 }, differs(baseF, 'front') && { ax: 'front', g: baseF.g, M: baseF.M, xo: baseF.wb ?? veh.wb }].filter(Boolean);
 
   const sceneRef = useCanvas((cv) => {
     const item = (ax, c, xo) => ({ ax, g: geo[ax], M: models[ax], cur: c, xo });

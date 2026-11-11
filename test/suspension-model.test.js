@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import K from '../src/engine/kin.js';
 import * as Trailing from '../src/engine/trailingArm.js';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
-import { designFile, designOnly, maxMove, pointMoves, readDesign } from '../src/lib/designs.js';
+import { designFile, designOnly, maxMove, pointMoves, readDesign, sameGeometry } from '../src/lib/designs.js';
 import { profileFile, readProfile, sameProfile } from '../src/lib/profiles.js';
 import { architectureOf, pointKeys } from '../src/lib/suspensionArchitecture.js';
 import { modelMembers, solveModelFraction, solveModelTravel } from '../src/lib/suspensionModel.js';
@@ -55,6 +55,14 @@ test('design formats: reject unsupported versions, malformed trailing geometry, 
   assert.throws(() => readDesign(bad, DEFAULTS.rear), /link1O/);
   const missing = structuredClone(file); delete missing.design.wc;
   assert.throws(() => readDesign(missing, DEFAULTS.rear), /wheel center/);
+});
+
+test('same geometry: a design matches itself and a copy, not a moved point or another layout', () => {
+  assert.ok(sameGeometry(DEFAULTS.rear, structuredClone(DEFAULTS.rear)));
+  assert.ok(sameGeometry(trailingDesign, structuredClone(trailingDesign)));
+  const moved = structuredClone(DEFAULTS.rear); moved.pts.lbj[2] += 0.1;
+  assert.equal(sameGeometry(DEFAULTS.rear, moved), false);
+  assert.equal(sameGeometry(DEFAULTS.rear, trailingDesign), false);
 });
 
 test('design formats: cross-architecture point moves are explicitly incomparable', () => {
