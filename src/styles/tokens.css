@@ -2,11 +2,12 @@
    A telemetry screen for a Baja suspension lead: dark first, like a data logger's display, with a light mode built
    from the same steps. Neutrals are one cool chromoly-slate hue (OKLCH h 245) from page to ink; the chrome stays
    quiet so color means data. One accent, violet like the heat tint beside a weld, marks what you act on (primary
-   actions, focus, selection, the playback cursor, the shock in drawings). Data colors are validated for color-blind readers on both tiles (the dataviz skill's checks): front
-   blue and rear magenta, tension blue and compression red, the shaft plot's teal and ochre between them; status
-   green / amber / red always comes with its icon and label. Barlow Semi Condensed for headings, IBM Plex Sans for
-   everything else. Sentence case everywhere. The app opens dark unless the user picks light or the system's
-   setting (hooks/useTheme, index.html). */
+   actions, focus, selection, the playback cursor, the shock in drawings). Data colors are validated for color-blind
+   readers on both tiles (the dataviz skill's checks): front blue and rear lime, tension blue and compression red, the
+   shaft plot's amber and rose between them. Status green / amber / red always comes with its icon and label; the
+   rear's lime sits near the pass green, which only the status badge uses, never a line. Barlow Semi Condensed for
+   headings, IBM Plex Sans for everything else. Sentence case everywhere. The app opens dark unless the user picks
+   light or the system's setting (hooks/useTheme, index.html). */
 :root {
   /* surfaces and ink */
   --paper: #eef2f5; --sheet: #ffffff; --ink: #19232c; --ink-2: #4f5b65; --muted: #6b7680;
@@ -14,10 +15,10 @@
   /* accent */
   --accent: #6741ca; --accent-d: #5530b4; --on-accent: #ffffff;   /* violet: weld heat tint on chromoly */
   /* data */
-  --front: #156cdd; --rear: #bf1172; --shock: var(--accent); --shaft: #8c9399; --tire: #262f36;
+  --front: #156cdd; --rear: #578c19; --shock: var(--accent); --shaft: #8c9399; --tire: #262f36;
   --ten: #156cdd; --com: #d02c2a;
   --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
-  --shaft-cvt: #05a883; --shaft-intermediate: #8e6c02;   /* the drivetrain's shaft plots */
+  --shaft-cvt: #864f04; --shaft-intermediate: #bd5b7d;   /* the drivetrain's shaft plots */
   /* roles */
   --bg: var(--paper); --surface: var(--sheet);
   --field: color-mix(in srgb, var(--bg) 60%, var(--surface));
@@ -102,9 +103,9 @@
     --paper: #0e151b; --sheet: #171f26; --ink: #e9edf2; --ink-2: #aeb9c2; --muted: #818c96;
     --rule: #2e373e; --line: #252c33; --axis: #3c454d; --frame: #545c63;
     --accent: #a991f9; --accent-d: #c3b3fb; --on-accent: #0e151b;
-    --front: #3f93f7; --rear: #df468f; --shaft: #7a8187; --tire: #c2c8cd;
+    --front: #3f93f7; --rear: #79a431; --shaft: #7a8187; --tire: #c2c8cd;
     --ten: #3f93f7; --com: #e95048;
-    --shaft-cvt: #047f62; --shaft-intermediate: #a87f04;
+    --shaft-cvt: #a0600b; --shaft-intermediate: #ce6a8c;
     --tile-shadow: none;
     --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
     --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
@@ -122,9 +123,9 @@
   --paper: #0e151b; --sheet: #171f26; --ink: #e9edf2; --ink-2: #aeb9c2; --muted: #818c96;
   --rule: #2e373e; --line: #252c33; --axis: #3c454d; --frame: #545c63;
   --accent: #a991f9; --accent-d: #c3b3fb; --on-accent: #0e151b;
-  --front: #3f93f7; --rear: #df468f; --shaft: #7a8187; --tire: #c2c8cd;
+  --front: #3f93f7; --rear: #79a431; --shaft: #7a8187; --tire: #c2c8cd;
   --ten: #3f93f7; --com: #e95048;
-  --shaft-cvt: #047f62; --shaft-intermediate: #a87f04;
+  --shaft-cvt: #a0600b; --shaft-intermediate: #ce6a8c;
   --tile-shadow: none;
   --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
   --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
