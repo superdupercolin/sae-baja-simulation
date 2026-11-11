@@ -362,12 +362,12 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .dock {
   position: fixed; z-index: 30; left: 50%; bottom: 16px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px;
+  flex-wrap: wrap;
   max-width: calc(100vw - 24px);
   padding: 8px;
   border-radius: var(--tile-r);
 }
 .dock:has(.dock__playback) { width: min(1040px, calc(100vw - 24px)); }
-.dock { flex-wrap: wrap; }
 .dock__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .dock__scenarios { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .dock__playback { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--glass-border); }

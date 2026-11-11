@@ -347,7 +347,6 @@
    inside its own column. */
 .vehicle-drawer .compare-results { padding-left: 0; padding-right: 0; padding-bottom: 0; container: compare-results / inline-size; }
 .compare-results .setting-group__head { padding: 0 16px; }
-.compare-results .table-wrap { margin: 0; }
 /* (the last column is wider by its extra padding, so both cars' columns hold the same) */
 .compare-table thead th:not(:first-child) { width: 124px; }
 .compare-table thead th:last-child { width: 132px; }
@@ -361,7 +360,7 @@
    so the wrap can't clip, and needn't: the table never scrolls sideways here. A collapsed table's borders don't travel
    with a stuck cell, so its rule is a shadow. (.table thead th, in components.css, loads later and keeps headers on
    one line) */
-.compare-results .table-wrap { overflow: visible; }
+.compare-results .table-wrap { margin: 0; overflow: visible; }
 .table.compare-table thead th {
   position: sticky; top: -14px; z-index: 1; white-space: normal; vertical-align: bottom;
   background: var(--surface); border-bottom-color: transparent; box-shadow: inset 0 -1px 0 var(--axis);
@@ -379,6 +378,7 @@
 /* ---- page transitions (Pages turnPage): a page change slides the page a little toward the page it goes to and
    cross-fades (the same easing on both, so the backdrop keeps its brightness). The navbar, motion dock and Settings
    drawer have names of their own, so they stay in place; the dock rises in and sinks out with Simulation. ---- */
+/* stylelint-disable-next-line no-duplicate-selectors -- kept with the other transition names, not in the navbar's rule */
 .navbar-wrap { view-transition-name: navbar; }
 .dock { view-transition-name: dock; }
 .vehicle-drawer { view-transition-name: settings; }
