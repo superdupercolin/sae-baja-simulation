@@ -26,6 +26,7 @@
 .drive-rim { fill: var(--field); stroke: currentColor; stroke-width: calc(1.5px * var(--k)); }
 .drive-check { display: inline-flex; align-items: center; gap: 6px; }
 .drive-readouts .table--readout td { white-space: normal; }
+.drive-landing-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px var(--tile-pad); }
 .drive-architecture { margin-top: auto; padding-bottom: 8px; }
 .drive-architecture__head { display: flex; align-items: center; gap: 8px; padding: 16px var(--tile-pad) 8px; border-top: 1px solid var(--rule); }
 .drive-architecture__head h4 { font-size: 13px; font-weight: 600; }
