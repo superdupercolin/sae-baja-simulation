@@ -16,6 +16,7 @@
     "test": "node --test",
     "test:e2e": "playwright test",
     "verify": "node scripts/verify.mjs",
+    "pr:check": "node scripts/pr-description.mjs",
     "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath || git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\""
   },
   "dependencies": {
