@@ -237,10 +237,11 @@
 @container monitor-section (min-width: 1040px) {
   #sec-loads .bento > .span-6 { grid-column: span 6; }
 }
-/* Room for all four link-load tiles in one row (front diagram and table, then rear): each table needs about 470 px for its
-   member names and (min, max) ranges on one line (measured: a 1940 px section, which on Simulation spans the whole
-   page under both columns, i.e. a 2000 px window). Below this the two axles stack as rows of two. */
-@container monitor-section (min-width: 1940px) {
+/* Room for all four link-load tiles in one row (front diagram and table, then rear) at the tables' full size: under
+   520 px a table turns compact and its (min, max) ranges may wrap, depending on the platform's text rendering. This is
+   a 2190 px section, which on Simulation spans the whole page under both columns (a 2250 px window), and leaves the
+   tightest range about 8 px to spare on macOS (Linux draws it 2-3 px wider). Below this the axles stack as rows of two. */
+@container monitor-section (min-width: 2190px) {
   #sec-loads .bento > .span-6 { grid-column: span 3; }
 }
 

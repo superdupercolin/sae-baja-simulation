@@ -18,7 +18,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
 - **Link loads** – forces at every joint of the front and rear left corners for the selected test, each with a 3D force diagram;
   hovering a member or orbiting picks it out on both. Rows of front then rear (diagram, table); at 1800+ px the section
-  spans the page under both Simulation columns, one row of four from a 1940 px section (a 2000 px window).
+  spans the page under both Simulation columns, one row of four from a 2190 px section (a 2250 px window: tables at full size, every range on one line).
 - **Compare** – the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference
   from the car on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car
   dashed and dotted on every chart and drawing.

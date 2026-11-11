@@ -129,7 +129,7 @@ test('simulation uses the whole of a large monitor, with the car pinned beside t
 });
 
 test('link loads show front and rear together: rows of two, one row of four on the widest screens', async ({ page }) => {
-  for (const [width, perRow] of [[390, 1], [1440, 2], [1900, 2], [2000, 4], [3840, 4]]) {
+  for (const [width, perRow] of [[390, 1], [1440, 2], [1900, 2], [2100, 2], [2250, 4], [3840, 4]]) {
     await page.setViewportSize({ width, height: 1100 });
     await open(page, 'simulation');
     const tiles = page.locator('#sec-loads .bento > .tile');
@@ -147,8 +147,11 @@ test('link loads show front and rear together: rows of two, one row of four on t
         const section = await page.locator('#sec-loads').boundingBox(), main = await page.locator('.simulation-main').boundingBox();
         expect(section.width).toBeGreaterThan(width - 80);
         expect(section.y).toBeGreaterThan(main.y + main.height - 1);
-        const wrapped = await page.locator('#sec-loads .load-range').evaluateAll((all) => all.filter((r) => r.getBoundingClientRect().height > 20).length);
+        const ranges = page.locator('#sec-loads .load-range');
+        const wrapped = await ranges.evaluateAll((all) => all.filter((r) => r.getBoundingClientRect().height > 20).length);
         expect(wrapped, `ranges wrapped at ${width} px`).toBe(0);
+        const spilled = await ranges.evaluateAll((all) => all.filter((r) => r.scrollWidth > r.clientWidth).length);
+        expect(spilled, `ranges spill out of their cells at ${width} px`).toBe(0);
       }
       if (width >= 1900) {
         // the pinned car stops above the link loads, never over them
