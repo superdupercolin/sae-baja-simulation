@@ -14,6 +14,19 @@
 .agent-request__actions .btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent-d); }
 .agent-request__msg { font-size: var(--fs-ui); }
 
+/* ---- a car an agent loaded without asking (features/agent AgentLoaded): a modal over the page until OK or Undo load ---- */
+.agent-loaded { width: min(560px, calc(100vw - 24px)); max-height: min(80vh, 720px); padding: var(--space-8) var(--space-9);
+  border: 1px solid var(--line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-pop); color: var(--ink);
+  flex-direction: column; gap: var(--space-4); overflow: hidden; }
+.agent-loaded[open] { display: flex; }
+.agent-loaded::backdrop { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(2px); }
+.agent-loaded p { margin: 0; }
+.agent-loaded__notice { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--fs-ui); font-weight: 600; color: var(--accent-d); }
+.agent-loaded__notice::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.agent-loaded__title { margin: 0; font: 600 var(--fs-title) var(--display); }
+.agent-loaded__note { font-size: var(--fs-ui); color: var(--ink-2); max-height: 8.5em; overflow-y: auto; }
+.agent-loaded__changes { max-height: none; flex: 1 1 auto; min-height: 0; }
+
 /* ---- an agent designing on the screen (features/agent AgentWorking): an accent border pulses round the window and a
    pill above the dock says what it is doing, until it hands back or the user takes over ---- */
 .agent-working { position: fixed; inset: 0; z-index: 70; pointer-events: none;

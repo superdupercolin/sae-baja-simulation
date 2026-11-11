@@ -306,7 +306,9 @@ src/state/live.js       started by main.jsx: sends the car on screen with its Op
                         and follows the agent's preview; each time the event stream (re)connects it fetches requests,
                         the preview and the profiles again, so nothing sent while the server was away is missed
 src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
-                        the pages, Load (the profiles store's load, so it can be put back) or Dismiss
+                        the pages, Load (the profiles store's load, so it can be put back) or Dismiss. A forced request
+                        (load_car force) is loaded by every page open when it was made, once per tab (sessionStorage), and
+                        AgentLoaded then says so in a modal: the car, the agent's note, what changed, Undo load and OK
 src/state/preview.js    a search an agent shows on the pages (server/live's preview), from the `preview` events: while it
                         runs, its best car so far (not saved) is the compared car unless the user picks another (state/overlay
                         useOverlayEntry, id PREVIEW_ID: every chart, and the Compare drawer, which lists it as "(agent
@@ -449,7 +451,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a forced one loads at once, its modal says what changed and Undo load puts it back; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
                         taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), rebuild (a page reloads onto a rebuilt app when it comes back into use, and only then), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
                         without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height, wheel travel and tire load headers give each axle's limits and flag a lifting wheel). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
@@ -507,8 +509,9 @@ server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) f
                         and note, else label and note), shown in its place. A car an agent shows is always saved:
                         propose_car, then show_on_screen show, then it says so in the chat;
                         a car may be "current" (the screen's). show_on_screen pushes a view change to every open page
-                        (never the car); load_car asks the user to load a saved car (banner; only their click loads it);
-                        check_request reads their answer. INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
+                        (never the car); load_car asks the user to load a saved car (banner; only their click loads it), or with
+                        force (only when the user asked the agent to load cars for them) every open page loads it at once and
+                        shows what was loaded (waits up to 5 s for a page to answer); check_request reads their answer. INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
 server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): profiles (profile as JSON text,

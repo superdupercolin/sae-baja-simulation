@@ -83,7 +83,8 @@ export function asLive(x) {
     // A view change for every open page (state/live applyShow): what's shown, never the car itself.
     show: (view) => { events.emit('show', view); return events.listenerCount('show'); },
     // An agent's request to load a saved profile in place of the car on screen: shown to the user, who loads or
-    // dismisses it. Kept in memory: { id, profileId, name, note, summary, status: pending | loaded | dismissed, at, decidedAt }.
+    // dismisses it, or with force, loaded by every open page at once. Kept in memory: { id, profileId, name, note,
+    // summary, force?, status: pending | loaded | dismissed, at, decidedAt }.
     requestLoad: (r) => {
       const req = { ...r, id: randomUUID(), status: 'pending', at: Date.now() };
       requests.set(req.id, req);
@@ -93,6 +94,14 @@ export function asLive(x) {
     },
     requests: () => [...requests.values()].sort((a, b) => b.at - a.at),
     request: (id) => requests.get(id) || null,
+    // The request once it is answered, or as it is after ms.
+    awaitRequest: (id, ms) => new Promise((resolve) => {
+      const done = () => { const r = requests.get(id); if (!r || r.status !== 'pending') finish(); };
+      const finish = () => { clearTimeout(timer); events.off('request', done); resolve(requests.get(id) || null); };
+      const timer = setTimeout(finish, ms);
+      events.on('request', done);
+      done();
+    }),
     preview: () => preview,
     // a new preview in place of the one shown (a new search)
     setPreview: (p) => { const { version: _, ...rest } = p; return setPreview(rest, Boolean(p.profile)); },

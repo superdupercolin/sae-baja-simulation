@@ -1,6 +1,8 @@
 // An agent's request to load a car, over every page: what it is, why (the agent's note) and exactly what would change,
 // with Compare (look first: the Compare panel and dashed on the charts, beside the car on screen), Load and Dismiss. Nothing changes without a
-// click here. Mounted once, from main.jsx; requests come from state/agent.
+// click here. A forced load (load_car force) has already happened: AgentLoaded says so in a modal, with what changed
+// and Undo load. Both mounted once, from main.jsx; requests come from state/agent.
+import { useLayoutEffect, useRef } from 'react';
 import { Button } from '../../components/ui/Button.jsx';
 import { HARDPOINTS, NAME } from '../../lib/constants.js';
 import { PARAMETERS } from '../../lib/evaluate.js';
@@ -15,13 +17,40 @@ const delta = (d) => d.map((v, i) => (Math.abs(v) >= 0.005 ? `${'XYZ'[i]} ${fmt(
 const setting = (path) => PARAMETERS.find((p) => p.path === path)?.label || path;
 const value = (v) => (typeof v !== 'number' ? (v === null ? '—' : String(v)) : Number.isInteger(v) ? String(v) : fmt(v, Math.abs(v) < 10 ? 3 : 2));
 
-// The change summary as lines a person reads.
+// The change summary as lines a person reads. The frame's nodes and tubes are compared one list entry at a time, so
+// their changes read as one line; its tube sizes (frame.types) are settings like any other.
+const layout = (path) => /^frame\.(nodes|members)\b/.test(path);
 export function changeLines(s) {
   return [
     ...s.moved.map((m) => `${pointName(m.axle, m.key)}: ${delta(m.d)} in`),
-    ...s.settings.map((x) => `${setting(x.path)}: ${value(x.from)} → ${value(x.to)}`),
+    ...s.settings.filter((x) => !layout(x.path)).map((x) => `${setting(x.path)}: ${value(x.from)} → ${value(x.to)}`),
+    ...(s.settings.some((x) => layout(x.path)) ? ['The frame\'s tubes and nodes'] : []),
     ...(s.curve ? ['The engine torque curve'] : []),
   ];
+}
+
+// A car an agent loaded on the screen without asking first (the user had asked it to): a modal that says so, the car's
+// name and the agent's note, everything that changed, and Undo load (the profiles store's restoreBefore).
+export function AgentLoaded() {
+  const req = useAgent((s) => s.loaded);
+  const ref = useRef(null);
+  useLayoutEffect(() => { const d = ref.current; if (req && d && !d.open) d.showModal(); }, [req]);
+  if (!req) return null;
+  const lines = changeLines(req.summary);
+  const a = useAgent.getState();
+  return (
+    <dialog ref={ref} className="agent-loaded glass glass--strong" aria-labelledby="agent-loaded-title" onClose={() => a.closeLoaded()}>
+      <p className="agent-loaded__notice">Loaded on your screen by an agent</p>
+      <h2 id="agent-loaded-title" className="agent-loaded__title">{req.name}</h2>
+      {req.note && <p className="agent-loaded__note">{req.note}</p>}
+      <p className="saved-menu__label">What changed</p>
+      <ul className="agent-request__changes agent-loaded__changes">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <div className="agent-request__actions">
+        <Button size="sm" onClick={() => a.undoLoaded()}>Undo load</Button>
+        <Button size="sm" variant="primary" autoFocus onClick={() => ref.current?.close()}>OK</Button>
+      </div>
+    </dialog>
+  );
 }
 
 export function AgentRequests() {

@@ -84,6 +84,18 @@ test('an agent shows things on the open pages, and asks the user to load a car, 
     assert.equal((await call('check_request', { id: r.requestId })).status, 'loaded');
     assert.equal((await post(r.requestId, 'dismissed')).status, 409, 'answered once');
     assert.equal((await post('nope', 'loaded')).status, 404);
+
+    // forced: the open page loads it as it arrives (here, answering as the page does), and the agent hears so
+    const heavier = store.create('Proposal: heavier', applyChanges(base, [{ path: 'vehicle.weight', value: 640 }]), { author: 'agent' });
+    const forced = call('load_car', { id: heavier.id, force: true });
+    let req;
+    while (!(req = (await (await fetch(`${url}/api/requests`)).json()).find((x) => x.profileId === heavier.id))) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(req.force, true);
+    assert.equal(req.status, 'pending');
+    assert.equal((await post(req.id, 'loaded')).status, 200);
+    const f = await forced;
+    assert.deepEqual([f.status, f.forced, f.requestId], ['loaded', true, req.id]);
+    assert.match(f.next, /Tell the user in the chat/);
   } finally {
     ac.abort();
     await client.close();
