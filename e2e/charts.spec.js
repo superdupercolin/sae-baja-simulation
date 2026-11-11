@@ -10,20 +10,23 @@ async function hoverFirst(page, section) {
   await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.5);
 }
 
-for (const [section, series] of [['#sec-travel', 2], ['#sec-sims', 4]]) {
-  test(`${section} hover shows value chips on all four charts, clear of the plots`, async ({ page }) => {
+// [section, series per chart, charts, charts sharing the crosshair]: in Ride and roll, camber in roll is against body
+// roll, so it keeps its own crosshair
+for (const [section, series, count, linked] of [['#sec-travel', 2, 4, 4], ['#sec-ride', 2, 4, 3], ['#sec-sims', 4, 4, 4]]) {
+  test(`${section} hover shows value chips on every chart sharing the crosshair, clear of the plots`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, section === '#sec-sims' ? 'simulation' : 'suspension');
     const charts = page.locator(`${section} .chart`);
-    await expect(charts).toHaveCount(4);
+    await expect(charts).toHaveCount(count);
     await expect(page.locator('.chart__chip')).toHaveCount(0);
     await hoverFirst(page, section);
-    // each chart: one value chip and one x chip
-    await expect(page.locator(`${section} .chart__chip`)).toHaveCount(8);
+    // each linked chart: one value chip and one x chip
+    await expect(page.locator(`${section} .chart__chip`)).toHaveCount(2 * linked);
     await expect(charts.first().locator('.chart__val')).toHaveCount(series);
     await expect(charts.first().locator('.chart__chip--x')).toHaveText(/\d (in|s)$/);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < count; i++) {
       const chart = charts.nth(i);
+      if (!(await chart.locator('.chart__chip').count())) continue;
       // the plot area is between the top grid strip and the x axis line: find it from the crosshair line
       const cross = await chart.locator('svg > g + g > line').first().boundingBox();
       const val = await chart.locator('.chart__chip:not(.chart__chip--x)').boundingBox();
@@ -134,7 +137,8 @@ test('every chart names its axes: the y unit on its side at the left, the x quan
   const titles = (section) => page.locator(`${section} .chart__axis-title`).allTextContents();
   await open(page, 'suspension');
   await expect(page.locator('#sec-travel .chart__axis-title')).toHaveCount(8);
-  expect(await titles('#sec-travel')).toEqual(['deg', 'Wheel travel (in)', 'deg', 'Wheel travel (in)', 'ratio', 'Wheel travel (in)', 'in', 'Wheel travel (in)']);
+  expect(await titles('#sec-travel')).toEqual(['deg', 'Wheel travel (in)', 'deg', 'Wheel travel (in)', 'in', 'Wheel travel (in)', 'deg', 'Wheel travel (in)']);
+  expect(await titles('#sec-ride')).toEqual(['ratio', 'Wheel travel (in)', 'lb/in', 'Wheel travel (in)', 'in', 'Wheel travel (in)', 'deg', 'Body roll (deg)']);
   // the last x tick is a plain number: the unit is in the axis title
   await expect(page.locator('#sec-travel .chart__svg').first().locator('text', { hasText: /\d in$/ })).toHaveCount(0);
   await open(page, 'simulation');

@@ -12,9 +12,9 @@ import { checkLimit, checkSag, limitFaults, limitText } from '../src/lib/checks.
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import {
   axleWidth, buildModel, bumpClearance, fitShock, groundDesign, halfTrackSpan, interp, kingpinFacts, mirrorState, rideFacts, rideState, rollAxis,
-  rollAxisFromHeights, rollCenter, seriesOf, tieRodSearch, tireRect, travelSplit, wheelTravel,
+  rollAxisFromHeights, rollCamber, rollCamberSeries, rollCenter, rollLimit, rollOf, seriesOf, thetaAt, tieRodSearch, tireRect, travelSplit, wheelTravel,
 } from '../src/lib/geometry.js';
-import { cornerWeight, runSims, scenarioLoad } from '../src/lib/sims.js';
+import { cornerWeight, runSims, scenarioLoad, wheelRateSeries } from '../src/lib/sims.js';
 
 const clone = (o) => structuredClone(o);
 const near = (actual, expected, tol, what) => assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} is not within ${tol} of ${expected}`);
@@ -188,5 +188,64 @@ test('travel limit: a shock longer than the linkage can follow is reported by en
     assert.ok(['droop', 'bump'].includes(f.end) && ['geometry', 'angle'].includes(f.why), JSON.stringify(f));
     assert.equal(M.sw.lim[f.end].limited, f.why);
     assert.match(limitText(f), new RegExp(`^in ${f.end} `));
+  }
+});
+
+test('wheel rate: the curve integrates back to the wheel force and starts from the ride-height rate', () => {
+  for (const ax of AX) {
+    const A = sims.ax[ax], rate = wheelRateSeries(A);
+    // at ride height it is the rate the ride frequency and damping use
+    near(interp(rate, 0), A.kw, 0.02 * A.kw, `${ax} rate at ride height`);
+    // the force change from ride height to each end is the area under the rate curve (trapezoids)
+    const area = (from, to) => {
+      let sum = 0;
+      for (let i = 1; i < rate.length; i++) {
+        const a = Math.max(from, rate[i - 1][0]), b = Math.min(to, rate[i][0]);
+        if (b > a) sum += (b - a) * (interp(rate, a) + interp(rate, b)) / 2;
+      }
+      return sum;
+    };
+    for (const end of [rate[0][0], rate[rate.length - 1][0]]) {
+      const df = A.wheelSpring(end) - A.wheelSpring(0), lo = Math.min(0, end), hi = Math.max(0, end);
+      near(Math.sign(end) * area(lo, hi), df, 0.02 * Math.abs(df) + 0.5, `${ax} force change to ${end.toFixed(2)} in`);
+    }
+    // a progressive air spring: stiffer at full bump than at ride height
+    assert.ok(rate[rate.length - 1][1] > A.kw, `${ax} rate rises toward full bump`);
+  }
+});
+
+test('camber in roll: adding the roll angle matches tilting the wheel\'s spin axis with the body', () => {
+  for (const ax of AX) {
+    const M = models[ax], ht = M.sw.s0.cp[1], lim = rollLimit(M);
+    assert.ok(lim > 2, `${ax} rolls a few degrees before a wheel runs out of travel`);
+    near(rollCamber(M, 0), M.sw.s0.camber, 0.01, `${ax} camber at no roll`);
+    for (const phi of [-lim * 0.9, -2, 1, 3, lim * 0.9]) {
+      // the left corner at its travel in the body's frame, then the body (and the wheel) turned phi about X
+      const s = K.solve(M.S, thetaAt(M.sw, ht * Math.tan(phi * K.D2R)), 0);
+      const a = K.norm(s.axis), r = phi * K.D2R;
+      const az = -a[1] * Math.sin(r) + a[2] * Math.cos(r);
+      near(rollCamber(M, phi), -Math.asin(az) * K.R2D, 0.03, `${ax} camber to the ground at ${phi.toFixed(2)}° roll`);
+    }
+    // the series spans full roll both ways, and the roll of a pair of opposite travels reads back
+    const pts = rollCamberSeries(M);
+    near(pts[0][0], -lim, 1e-9, `${ax} series start`);
+    near(pts[pts.length - 1][0], lim, 1e-9, `${ax} series end`);
+    near(rollOf(M, ht * Math.tan(2 * K.D2R), -ht * Math.tan(2 * K.D2R)), 2, 1e-9, `${ax} roll of opposite travels`);
+  }
+});
+
+test('half-track change and caster through travel agree with the ride-height values and the mirrored corner', () => {
+  for (const ax of AX) {
+    const M = models[ax], F = rideFacts(geo[ax], M), t0 = M.sw.s0.cp[1];
+    const ht = seriesOf(M, 'halfTrack').map((p) => p[1]);
+    near(interp(seriesOf(M, 'halfTrack'), 0), 0, 1e-3, `${ax} half-track change at ride height`);
+    near(Math.max(...ht) - Math.min(...ht), halfTrackSpan(M), 0.01, `${ax} half-track span`);
+    near(interp(seriesOf(M, 'caster'), 0), F.caster, 0.01, `${ax} caster at ride height`);
+    for (const p of M.sw.pts) {
+      // half the track between the left corner and its mirror, from ride height
+      near(p.halfTrack, (p.cp[1] - mirrorState(p).cp[1]) / 2 - t0, 1e-9, `${ax} half-track at ${p.travel.toFixed(2)} in`);
+      // caster: the side-view lean of the ball joint line, top rearward +
+      near(p.caster, Math.atan2(p.lbj[0] - p.ubj[0], p.ubj[2] - p.lbj[2]) * K.R2D, 1e-9, `${ax} caster at ${p.travel.toFixed(2)} in`);
+    }
   }
 });

@@ -15,7 +15,10 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   Suspension Settings tabs: Design | Optimize | Vehicle (car, unsprung, tires, traction, road) | Sims (scenario test inputs).
   Drivetrain has Design | Size gears | Vehicle | Sims (run duration, hill grade / length / entry speed, and the
   suspension drop height for the landing check); Assumptions shows only Vehicle.
-- **Travel curves** – camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid.
+- **Travel curves** – the wheel's alignment from full droop to full bump: camber, toe, half-track change and caster, front and rear
+  overlaid. **Ride and roll** – motion ratio, wheel rate (lib/sims wheelRateSeries: the air spring through the motion
+  ratio) and roll center through travel, and camber against body roll (lib/geometry rollCamber: pure roll about the axle
+  centerline, no heave; the Corner test's roll angle marked). lib/constants CURVES lists the eight plots and their section.
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
 - **Link loads** – forces at every joint of the front and rear left corners for the selected test, each with a 3D force diagram;
   hovering a member or orbiting picks it out on both. Rows of front then rear (diagram, table); at 1800+ px the section
@@ -325,7 +328,7 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
                         designs and files; optimizer.test.js: result preview, apply / discard, stale results
 e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e): layout
-                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, and so does the Compare drawer over each, sections and
+                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, the suspension curves beside / under Geometry or stacked, and so does the Compare drawer over each, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
@@ -394,8 +397,10 @@ The drivetrain page has the same dock (features/drivetrain DriveDock on the shar
 the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
 Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
-compared design dashed; the bump steer band on toe) → geometry (whole car or 2D, Readouts beside). Wide screens (layout.css, workspace container):
-1800+ puts the travel curves beside geometry as a 2x2. Each value has
+compared design dashed; the bump steer band on toe) → ride and roll (the same, camber in roll's dots in roll mode only;
+the charts against wheel travel in both sections share one crosshair) → geometry (whole car or 2D, Readouts beside).
+Wide screens (layout.css, workspace container): 1800+ puts the travel curves beside geometry as a 2x2 and Ride and
+roll in a row of four under both. Each value has
 one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
 store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
 edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only
