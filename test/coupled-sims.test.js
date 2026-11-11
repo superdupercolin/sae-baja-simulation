@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { buildCar, driveOf } from '../src/lib/compare.js';
 import { readProfile } from '../src/lib/profiles.js';
-import { acceleration, defaults, defaultCurve, roadLoad } from '../src/engine/drivetrain.js';
+import { acceleration, defaults, defaultCurve, gearbox, operatingPoint, roadLoad } from '../src/engine/drivetrain.js';
 import { scenarioLoad } from '../src/lib/sims.js';
 
 const profile = readProfile({ vehicle: VEH_DEF, designs: DEFAULTS, drive: { settings: defaults, curve: defaultCurve } });
@@ -83,4 +83,40 @@ test('study histories include synchronized powertrain channels and accept hill t
   assert.ok(history.powertrain.feet.at(-1) >= 100);
   const invalid = structuredClone(profile); invalid.drive.settings.cvt = false;
   assert.match(scenarioHistory(invalid, SIM_DEF, 'accel').error, /CVT/);
+});
+
+test('every test has powertrain plots on its own clock: held speeds, the corner\'s friction circle, braking to a stop, the landing shock', () => {
+  const p = car.sims.powertrain, s = car.sims.scenarios, LBF = 4.4482216152605;
+  for (const kind of ['static', 'heave', 'roll', 'corner', 'brake', 'drop', 'accel', 'hill']) {
+    assert.ok(p[kind]?.rows?.length, kind);
+    assert.deepEqual(p[kind].rows.map(r => r.time), s[kind].t, `${kind} on the scenario's clock`);
+  }
+  assert.equal(p.accel, car.sims.runs.accel, 'the full-throttle runs are their own');
+  const rear = (r, i) => (r.tireLoad.rl[i] + r.tireLoad.rr[i]) * LBF;
+  // at rest: no speed, no force, the grip of the driven tires at ride height, no engine speed
+  p.static.rows.forEach((r, i) => { assert.equal(r.mph, 0); assert.equal(r.force, 0); assert.equal(r.rpm, null); near(r.grip, c.mu * rear(s.static, i), 1e-7, 'static grip'); });
+  // held speed: road load, the shift law's engine speed and ratio, grip from the bump's tire loads
+  const held = operatingPoint(c, curve, gearbox(c, curve), SIM_DEF.roadSpeed);
+  p.heave.rows.forEach((r, i) => {
+    near(r.force, roadLoad(c, SIM_DEF.roadSpeed * .44704), 1e-9, 'road load');
+    assert.equal(r.rpm, held.rpm); assert.equal(r.cvt, held.cvt);
+    near(r.grip, c.mu * rear(s.heave, i), 1e-7, 'bump grip');
+  });
+  near(p.heave.final.feet, SIM_DEF.roadSpeed * 5280 / 3600 * p.heave.final.time, 1e-6, 'distance at a held speed');
+  assert.ok(Math.min(...p.heave.rows.map(r => r.grip)) < .6 * p.static.rows[0].grip, 'the bump unloads the driven tires');
+  // corner: grip shrinks with lateral g by the friction circle, to nothing past μ
+  car.sims.corner.rows.forEach((row, i) => near(p.corner.rows[i].grip, rear(s.corner, i) * Math.sqrt(Math.max(0, c.mu ** 2 - row.ay ** 2)), 1e-7, 'friction circle'));
+  near(p.corner.rows[0].grip, p.static.rows[0].grip, 1e-3, 'at rest the corner has all its grip');
+  if (car.sims.corner.rows.at(-1).ay > c.mu) assert.ok(p.corner.spin, 'past μ the tires can\'t hold speed');
+  // brake: the speed falls at the braking g until the car stops; force is braking at all four tires
+  const b = p.brake, stopAt = b.stop.time;
+  assert.equal(b.rows[0].mph, SIM_DEF.brakeSpeed);
+  assert.ok(b.rows.filter(r => r.time >= stopAt).every(r => r.mph === 0 && r.force === 0));
+  near(b.stop.feet, b.rows.at(-1).feet, 1e-9, 'no distance after the stop');
+  // v0² = 2 a d once the braking is held: the distance agrees with constant deceleration from the speed at full braking
+  const full = b.rows.find(r => r.time >= .3 + SIM_DEF.brakeRise), v = full.mph * .44704, a = SIM_DEF.brake * 9.80665;
+  near(b.stop.feet - full.feet, v * v / (2 * a) / .3048, .5, 'stopping distance at full braking');
+  // drop: the landing shock is μ × the driven tires' load, and its peak is the gearbox landing check's
+  assert.ok(p.drop.rows.every(r => r.mph === null && r.rpm === null && r.grip === null));
+  near(Math.max(...p.drop.rows.map(r => r.force)), c.mu * car.sims.landing.load, 1e-6, 'landing peak');
 });

@@ -224,8 +224,10 @@ export function scenarioHistory(profile, tests, kind, samples = 60) {
   const r = car.sims.scenarios[kind];
   if (!r) return { error: car.sims.runs?.[kind]?.error || 'Scenario response unavailable.' };
   const n = r.t.length, step = Math.max(1, Math.ceil(n / samples));
-  const run = car.sims.runs?.[kind];
-  const powertrain = run && Object.fromEntries(['mph', 'feet', 'rpm', 'cvt', 'force', 'grip', 'accel'].map(k => [k, run.rows.map(row => row[k])]));
+  // the test's powertrain (lib/sims powertrain), each channel it models
+  const run = car.sims.powertrain?.[kind];
+  const powertrain = run?.rows && Object.fromEntries(['mph', 'feet', 'rpm', 'cvt', 'force', 'grip', 'accel']
+    .filter(k => run.rows.every(row => Number.isFinite(row[k]))).map(k => [k, run.rows.map(row => row[k])]));
   // evenly spaced samples, plus every series' highest and lowest sample, so thinning never hides a peak
   const series = [...Object.values(powertrain || {}), r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k]))];
   const ext = (arr, sign) => arr.reduce((b, v, i) => (sign * v > sign * arr[b] ? i : b), 0);

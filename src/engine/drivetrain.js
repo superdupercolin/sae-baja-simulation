@@ -42,6 +42,9 @@ export function gearbox(c,curve,stages=c.stages) {
   return {ratio,gears,torque,efficiency:c.mesh**stages*(c.cvt?c.efficiency:1)};
 }
 // Torque (N·m) on the output shaft when the driven tires slip under a vertical load (N): grip × load × rolling radius.
+// Longitudinal force (N) the tires can still take while each also carries lateral g (its load × lateral g sideways):
+// the friction circle, load × √(μ² − a_y²), never below 0. load in N.
+export const cornerGrip=(mu,load,lateral=0)=>load*Math.sqrt(Math.max(0,mu*mu-lateral*lateral));
 export const gripTorque=(c,load)=>c.mu*load*c.diameter*INCH/2;
 // Each stage's tooth load and bending margin when a torque (N·m) on the output shaft drives the gearbox backwards.
 // It passes up through every mesh with no losses, so upstream stages see the most they could. The margin is the

@@ -18,7 +18,8 @@ export function SimulationPage() {
   const sims = useStore(s => s.sims);
   const cur = useCurrents(), ra = useRollAxis(cur);
   const { base: c, curve } = useDrive();
-  const powered = scenario === 'accel' || scenario === 'hill';
+  // a test with a CVT ratio over time (the full-throttle runs and the held speeds) moves the belt; the rest show launch
+  const shifting = useStore(s => s.sims.powertrain?.[s.scenario]?.final?.cvt != null);
   // A deep link from the gearbox's landing check opens that test.
   useEffect(() => {
     if (location.hash === '#sim-landing') useStore.getState().setMotion('drop');
@@ -31,11 +32,11 @@ export function SimulationPage() {
     <div className="simulation-side"><Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />
-        <PowertrainView c={c} curve={curve} powered={powered} />
+        <PowertrainView c={c} curve={curve} shifting={shifting} />
       </Bento>
     </Section></div>
     <div className="simulation-main">
-    {/* every test has a suspension response, so it comes first; the powertrain plots are empty outside the powered runs */}
+    {/* every test has a suspension response, so it comes first; then its powertrain (a plot it doesn't model is empty) */}
     {sims.scenarios?.[scenario] && <Simulations />}
     <DriveSimulations />
     {sims.error && <Note>{sims.error}</Note>}
@@ -48,9 +49,9 @@ export function SimulationPage() {
 }
 
 // Use the applied design; a candidate preview on Drivetrain never changes a test.
-// Always shown, so the layout doesn't change with the test; a test that doesn't drive the wheels leaves the CVT at its
-// launch ratio.
-function PowertrainView({ c, curve, powered }) {
+// Always shown, so the layout doesn't change with the test; a test with no CVT ratio (at rest, braking, a drop) leaves
+// the CVT at its launch ratio.
+function PowertrainView({ c, curve, shifting }) {
   const box = useMemo(() => gearbox(c, curve), [c, curve]);
-  return <Tile title="Powertrain" unit={powered ? undefined : 'Launch ratio'} span={4} hint="In Acceleration and Hill climb the CVT belt position follows the run at the playback time; other tests don't drive the wheels and show it at its launch ratio. Gears are to scale; engine, pulleys, connections and wheel are schematic."><LiveGearDiagram box={box} c={c} showDrivetrain fit /></Tile>;
+  return <Tile title="Powertrain" unit={shifting ? undefined : 'Launch ratio'} span={4} hint="The CVT belt position follows the test at the playback time: the full-throttle run in Acceleration and Hill climb, the shift law at the test speed in Bump, Roll and Corner. Static, Brake and Drop have no ratio to follow and show it at its launch ratio. Gears are to scale; engine, pulleys, connections and wheel are schematic."><LiveGearDiagram box={box} c={c} showDrivetrain fit /></Tile>;
 }

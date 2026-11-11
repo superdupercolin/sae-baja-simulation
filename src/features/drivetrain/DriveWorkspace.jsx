@@ -42,7 +42,7 @@ export function DriveWorkspace({ children }) {
   const compared = useMemo(() => {
     if (!overlay || overlay.error) return null;
     const { c: oc, curve: ocurve } = overlay.drive;
-    return { name: overlay.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: overlay.sims.runs, suspension: overlay.sims.suspension };
+    return { name: overlay.name, c: oc, curve: ocurve, result: performance(oc, ocurve), sims: overlay.sims.powertrain, suspension: overlay.sims.suspension };
   }, [overlay]);
   useEffect(() => setSelected(null), [signature]);
   // a curve put in place elsewhere (a profile) shows in the curve editor

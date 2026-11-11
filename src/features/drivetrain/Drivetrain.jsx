@@ -105,7 +105,7 @@ export default function Drivetrain() {
 // in a test without one (always one ratio, so the drawing keeps its size from test to test).
 export function LiveGearDiagram(props) {
   const t = useStore(s => s.pb.t);
-  const run = useStore(s => s.sims.runs?.[s.scenario]);
+  const run = useStore(s => s.sims.powertrain?.[s.scenario]);
   return <GearDiagram {...props} ratio={rowAt(run, t)?.cvt ?? props.c.low} />;
 }
 

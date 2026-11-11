@@ -27,5 +27,5 @@ export const SCENARIO_INPUTS = [
   { id: 'drop', title: 'Drop', for: ['drop'], inputs: [['H', 'Drop height', 'ft', 0.5], ['pitch0', 'Nose-up pitch', '°', 0.5]] },
   { id: 'road', title: 'Bump and roll', for: ['heave', 'roll'], inputs: [['roadHeight', 'Road height', 'in', 0.25], ['roadDuration', 'Bump duration', 's', 0.1], ['roadSpeed', 'Speed', 'mph', 1]] },
   { id: 'corner', title: 'Corner', for: ['corner'], inputs: [['R', 'Turn radius', 'ft', 5], ['V', 'Final speed', 'mph', 1]] },
-  { id: 'brake', title: 'Brake', for: ['brake'], inputs: [['brake', 'Braking', 'g', 0.05], ['brakeRise', 'Apply over', 's', 0.1]] },
+  { id: 'brake', title: 'Brake', for: ['brake'], inputs: [['brakeSpeed', 'Initial speed', 'mph', 1], ['brake', 'Braking', 'g', 0.05], ['brakeRise', 'Apply over', 's', 0.1]] },
 ];

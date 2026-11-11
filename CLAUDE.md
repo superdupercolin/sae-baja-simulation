@@ -29,7 +29,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   label is one line beside both cars' values. A text value wraps inside its own column.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine
-  and CVT, acceleration, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
+  and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
@@ -40,8 +40,12 @@ The main pages are Suspension (design), Drivetrain (design), Simulation (tests) 
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
-(no tile or section appears or disappears with the test): outside Acceleration and Hill climb the powertrain is drawn at
-its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary (#sim-landing, for old links and agents, still opens Simulation on Drop). Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
+(no tile or section appears or disappears with the test): every test has powertrain plots (`sims.powertrain`: the
+full-throttle runs, and lib/driveSims `powertrainTraces` for the rest: Static at rest, Bump and Roll at the road speed,
+Corner over its speed sweep with the friction circle's grip left for drive, Brake from its initial speed to a stop,
+Drop's landing shock); a plot a test doesn't model (engine speed at rest, braking or in a drop; a drop's speed and
+distance) is empty with a line saying why, at a drawn plot's height. The CVT belt follows any test with a ratio, else
+it is drawn at its launch ratio; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary (#sim-landing, for old links and agents, still opens Simulation on Drop). Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 The eight plots (Suspension response, then Speed and powertrain) are one size (tiles as tall as a DRIVE_H plot's;
@@ -56,7 +60,8 @@ row. The page title (above) and link loads (underneath) span both columns. Below
 `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
-landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
+powertrain, landing, suspension, ax, drop, corner }` result (`runs`: accel and hill only, which link loads read;
+`powertrain`: every test's powertrain plots). The vehicle store computes this once per change and subscribes to
 changes in the saved drivetrain and drivetrain test inputs. `state/driveSims` now holds test inputs only;
 `state/store` owns all scenario selection and playback. There is no separate DriveDock.
 
@@ -121,7 +126,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         (what the drivetrain takes from the vehicle)
   driveSettings.js      the saved drivetrain design: readDriveSettings, validCurve / readCurve, storage keys
   driveSims.js          the drivetrain page's simulations: DRIVE_SCENARIOS and their test inputs (defaults, limits,
-                        `baja-drivetrain-sims-v1`), runDriveSims (both runs), driveEvents (100 / 150 ft times and
+                        `baja-drivetrain-sims-v1`), runDriveSims (both runs), powertrainTraces (the other tests'
+                        powertrain plots, POWERTRAIN_HINT; corner grip is engine/drivetrain cornerGrip), driveEvents (100 / 150 ft times and
                         steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
                         peak tire load back through the gears), playback clock (advance, rowAt), the shaft layout's
                         CVT belt (beltRadii: one belt length at every ratio, schematic proportions; sheaveRadii)
