@@ -16,6 +16,7 @@ export { OPT, activeVars, canChange, initOpt, optContext };
 import { useDriveStore } from './drive.js';
 import { useDriveSims } from './driveSims.js';
 import { readVehicle, vehicleDriveInputs } from '../lib/vehicle.js';
+import { assertAppDesign } from '../lib/suspensionArchitecture.js';
 
 
 const simulate = (geo, models, veh, sim) => {
@@ -41,6 +42,7 @@ function initialDesigns(tires) {
   const old = loadJSON(STORE_KEYS.sim, null) || {};
   const carry = valid && AXES.some((ax) => !Number.isFinite(saved[ax].prog));
   for (const geo of valid ? [saved, clone(DEFAULTS)] : [clone(DEFAULTS)]) {
+    try { AXES.forEach((ax) => assertAppDesign(geo[ax], ax)); } catch { continue; }
     // designs saved before tire changes moved the car could have the tire off the ground
     AXES.forEach((ax) => {
       fitTires(geo[ax], tires[ax]);
@@ -105,6 +107,7 @@ export const useStore = create((set, get) => {
   // Puts a whole design in place (no history), on the vehicle's tires. Returns { ok, error }.
   const applyGeo = (ax, g, { resetF = false, sims = true } = {}) => {
     const s = get();
+    try { assertAppDesign(g, ax); } catch (e) { return { ok: false, error: e.message }; }
     fitTires(g, s.veh.tires[ax]);
     let M;
     try { M = buildModel(g, ax === 'front' ? s.rack : 0); } catch (e) { return { ok: false, error: e.message }; }
@@ -125,6 +128,7 @@ export const useStore = create((set, get) => {
   const editGeo = (ax, mutate, { resetF = false, tag = null, merge, sims = true } = {}) => {
     const s = get(), before = s.geo[ax], g = clone(before);
     if (mutate(g) === false) return { ok: false };
+    try { assertAppDesign(g, ax); } catch (e) { return { ok: false, error: e.message }; }
     fitTires(g, s.veh.tires[ax]);
     if (sameDesign(g, before)) return { ok: true };
     const r = applyGeo(ax, g, { resetF, sims });
@@ -273,6 +277,7 @@ export const useStore = create((set, get) => {
     loadDesign: (id) => {
       const s = get(), d = s.library.find((x) => x.id === id);
       if (!d) return 'That design is gone.';
+      try { assertAppDesign(d.g, d.ax); } catch (e) { return `Could not load: ${e.message}`; }
       // onto this car's tires, then grounded: the design may have been drawn on other tires
       const g = fitTires(fillTuning(clone(d.g), s.geo[d.ax]), s.veh.tires[d.ax]);
       groundDesign(g);
@@ -289,15 +294,21 @@ export const useStore = create((set, get) => {
         compare: Object.fromEntries(AXES.map((a) => [a, st.compare[a] === id ? null : st.compare[a]])),
       }));
     },
-    setCompare: (ax, v) => set((s) => ({ compare: { ...s.compare, [ax]: v || null } })),
+    setCompare: (ax, v) => {
+      const d = get().library.find((entry) => entry.id === v);
+      try { if (d) assertAppDesign(d.g, ax); } catch (e) { return { ok: false, error: e.message }; }
+      set((s) => ({ compare: { ...s.compare, [ax]: v || null } }));
+      return { ok: true };
+    },
     // Loads a design file (or pasted JSON) into one axle. Returns a message.
     importDesign: (ax, text, fileName = '') => {
       try {
         let o;
         try { o = JSON.parse(text); } catch { throw new Error('the file is not valid JSON.'); }
         const g = readDesign(o, get().geo[ax]);
+        assertAppDesign(g, ax);
         groundDesign(g);
-        const r = editGeo(ax, (gg) => { Object.assign(gg, g); }, { resetF: true, tag: 'import' });
+        const r = editGeo(ax, (gg) => { Object.keys(gg).forEach((k) => delete gg[k]); Object.assign(gg, g); }, { resetF: true, tag: 'import' });
         if (!r.ok) throw new Error(r.error || 'the linkage does not assemble.');
         set((st) => ({ loaded: { ...st.loaded, [ax]: null } }));
         const fa = fileAxle(o), name = (o && o.name) || fileName;
@@ -351,6 +362,7 @@ export const useStore = create((set, get) => {
     // axle, tag `profile`). Nothing changes if either design fails to assemble. Returns { ok, error }.
     loadCar: (veh, designs) => {
       const gs = {};
+      try { AXES.forEach((ax) => assertAppDesign(designs[ax], ax)); } catch (e) { return { ok: false, error: e.message }; }
       for (const ax of AXES) {
         const g = fitTires(fillTuning(clone(designs[ax]), DEFAULTS[ax]), veh.tires[ax]);
         groundDesign(g);

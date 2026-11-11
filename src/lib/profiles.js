@@ -7,7 +7,8 @@
 // car), and the saved-design library.
 // A saved profile: { id, name, at, version, profile }, kept by the server (server/db.js, /api/profiles).
 import { AXES, DEFAULTS } from './constants.js';
-import { designOnly, readDesign } from './designs.js';
+import { checkFileVersion, designOnly, readDesign } from './designs.js';
+import { architectureOf, assertAppDesign, assertDesignAxle } from './suspensionArchitecture.js';
 import { readCurve, readDriveSettings, validCurve } from './driveSettings.js';
 import { readVehicle } from './vehicle.js';
 
@@ -26,8 +27,9 @@ export const sameProfile = (a, b) => canon(a) === canon(b);
 
 // A profile from parsed JSON (a profile file or a saved entry). Missing or bad vehicle and drivetrain values take
 // their defaults; a design must have its hardpoints. Throws with a readable message.
-export function readProfile(o) {
+export function readProfile(o, { experimental = false } = {}) {
   if (!o || typeof o !== 'object') throw new Error('this is not a profile file.');
+  if (o.profile || o.app) checkFileVersion(o);
   const src = o.profile && typeof o.profile === 'object' ? o.profile : o;
   if (!src.designs || typeof src.designs !== 'object') {
     throw new Error(o.app === 'baja-suspension' ? 'this is a single-axle design file. Open it from the Designs menu in Geometry.' : 'it has no designs.');
@@ -35,14 +37,19 @@ export function readProfile(o) {
   if (!src.vehicle || typeof src.vehicle !== 'object') throw new Error('it has no vehicle.');
   const designs = {};
   for (const ax of AXES) {
-    try { designs[ax] = designOnly(readDesign(src.designs[ax], DEFAULTS[ax])); } catch (e) { throw new Error(`the ${ax} design: ${e.message}`, { cause: e }); }
+    try {
+      designs[ax] = designOnly(readDesign(src.designs[ax], DEFAULTS[ax]));
+      assertDesignAxle(designs[ax], ax);
+      if (!experimental) assertAppDesign(designs[ax], ax);
+    } catch (e) { throw new Error(`the ${ax} design: ${e.message}`, { cause: e }); }
   }
+  if (o.profile && AXES.some((ax) => architectureOf(designs[ax]) !== 'aarm') && o.version !== 2) throw new Error('A trailing-arm profile file requires version 2.');
   const drive = src.drive && typeof src.drive === 'object' ? src.drive : {};
   if (drive.curve !== undefined && !validCurve(drive.curve)) throw new Error('the engine curve needs at least two rows of increasing RPM and positive torque.');
   return { vehicle: readVehicle(src.vehicle), designs, drive: { settings: readDriveSettings(drive.settings), curve: readCurve(drive.curve) } };
 }
 
-export const profileFile = (name, profile) => JSON.stringify({ app: APP, kind: 'profile', version: 1, name, profile }, null, 1);
+export const profileFile = (name, profile) => JSON.stringify({ app: APP, kind: 'profile', version: AXES.some((ax) => architectureOf(profile.designs[ax]) !== 'aarm') ? 2 : 1, name, profile }, null, 1);
 
 // One saved profile from the server, read the way the browser reads any profile; null if it doesn't read.
 export function readProfileEntry(p) {

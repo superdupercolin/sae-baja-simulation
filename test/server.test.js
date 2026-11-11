@@ -10,8 +10,26 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
 import { defaults as drive, defaultCurve } from '../src/engine/drivetrain.js';
+import { trailingDesign } from './fixtures/trailing-arm.js';
 
 const profile = { vehicle: VEH_DEF, designs: { front: DEFAULTS.front, rear: DEFAULTS.rear }, drive: { settings: drive, curve: defaultCurve } };
+
+test('profiles: experimental trailing-arm data cannot create or overwrite shared profiles', async () => {
+  const store = openProfiles(':memory:'), { call, close } = await serve(store);
+  try {
+    const created = await call('POST', '/profiles', { name: 'Keep this car', profile });
+    assert.equal(created.status, 201);
+    const experimental = { ...profile, designs: { ...profile.designs, rear: trailingDesign } };
+    const rejected = await call('POST', '/profiles', { name: 'Prototype', profile: experimental });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.body.error, /not yet by the live editor or shared profiles/);
+    const overwritten = await call('PUT', `/profiles/${created.body.id}`, { version: created.body.version, profile: experimental });
+    assert.equal(overwritten.status, 400);
+    const after = await call('GET', `/profiles/${created.body.id}`);
+    assert.deepEqual(after.body, created.body);
+    assert.equal((await call('GET', '/profiles')).body.length, 1);
+  } finally { await close(); store.close(); }
+});
 
 // An API server on a free port over `store`; returns { call, close }.
 async function serve(store) {
