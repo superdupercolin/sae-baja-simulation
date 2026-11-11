@@ -15,6 +15,7 @@ import { useDrive } from './DriveWorkspace.jsx';
 
 const xFmt = (t) => `${fmt(t, 2)} s`;
 const LIMIT = { grip: 'the driven tires run out of grip', engine: 'the engine can\'t put enough force on the tires' };
+const NO_RUN = { error: 'Vehicle response unavailable. Check the suspension and vehicle settings.' };
 const METRICS = [
   { key: 'mph', title: 'Speed', unit: 'mph', dec: 1, sfx: ' mph', minSpan: 5 },
   { key: 'feet', title: 'Distance', unit: 'ft', dec: 0, sfx: ' ft', minSpan: 20 },
@@ -63,7 +64,7 @@ export function DriveSimulations() {
   const all = useStore(s => s.sims.powertrain);
   const landing = useStore(s => s.sims.landing);
   const powered = DRIVE_SCENARIOS.some((s) => s.value === scenario);
-  const run = all?.[scenario] || { error: 'Vehicle response unavailable. Check the suspension and vehicle settings.' };
+  const run = all?.[scenario] || NO_RUN;
   const view = viewOf(scenario);
   const name = SCENARIOS.find((s) => s.value === scenario)?.label;
   const [hoverX, setHoverX] = useState(null); // one crosshair across the four charts

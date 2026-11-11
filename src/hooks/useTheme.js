@@ -22,7 +22,7 @@ function readPalette() {
 // Palette object; `axle` is the given axle's data color.
 export function usePalette(ax = 'front') {
   const v = useSyncExternalStore(subscribe, () => version);
-  return useMemo(() => { const C = readPalette(); C.axle = C[ax]; return C; }, [v, ax]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => { const C = readPalette(); C.axle = C[ax]; return C; }, [v, ax]); // eslint-disable-line react-hooks/exhaustive-deps -- v changes when the theme does: read the CSS again
 }
 
 // Light / dark / follow the system. Saved in localStorage; index.html applies it before first paint.

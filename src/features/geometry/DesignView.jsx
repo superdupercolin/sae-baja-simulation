@@ -132,7 +132,7 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
       <div className="viewport viewport--fill">
       <canvas
         ref={ref}
-        className={['drawing', 'drawing--edit', hover && !drag.current ? 'is-grab' : ''].join(' ')}
+        className={['drawing', 'drawing--edit', hover ? 'is-grab' : ''].join(' ')}
         tabIndex={0}
         role="application"
         aria-roledescription="design drawing"

@@ -1,5 +1,7 @@
 #!/bin/sh
-# Before every commit: the unit and integration tests (a few seconds). Skip once with `git commit --no-verify`.
+# Before every commit: lint and the unit and integration tests (a few seconds). Skip once with `git commit --no-verify`.
 # npm install turns the hooks on (package.json prepare).
+echo "pre-commit: npm run lint"
+npm run lint --silent || { echo "pre-commit: lint failed, commit stopped (git commit --no-verify to skip)."; exit 1; }
 echo "pre-commit: npm test"
 npm test --silent || { echo "pre-commit: tests failed, commit stopped (git commit --no-verify to skip)."; exit 1; }

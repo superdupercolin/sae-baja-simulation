@@ -1,7 +1,6 @@
 // Pure geometry helpers and the per-axle kinematic model built on the Kin engine.
 import K from '../engine/kin.js';
 import { D2R, R2D, TIRE_KEYS } from './constants.js';
-import { fmt } from './format.js';
 
 export const mir = (p) => [p[0], -p[1], p[2]];
 

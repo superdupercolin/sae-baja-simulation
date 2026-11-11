@@ -44,7 +44,7 @@ test('suspension tuning feeds back into grip-limited acceleration', () => {
 test('driven-axle selection uses the correct dynamic loads and longitudinal force balances', () => {
   for (const axle of ['front', 'rear', 'all']) {
     const p = structuredClone(profile); p.vehicle.driveAxle = axle; p.vehicle.mu = .25;
-    const { c, curve } = driveOf(p);
+    const { c } = driveOf(p);
     const built = buildCar(p, SIM_DEF), run = built.sims.runs.accel;
     const wheels = axle === 'all' ? ['fl', 'fr', 'rl', 'rr'] : axle === 'front' ? ['fl', 'fr'] : ['rl', 'rr'];
     const r = run.rows[100], response = built.sims.scenarios.accel;

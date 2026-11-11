@@ -10,7 +10,7 @@
 //
 // What is tested is a tree, never the working files: the commit merged with the remote's main (what the pull
 // request would merge; the commit alone when it already holds main, or conflicts with it), exported to a temporary
-// folder. There: the unit tests, the end-to-end tests on a free port, and the Docker image built and answering
+// folder. There: lint, the unit tests, the end-to-end tests on a free port, and the Docker image built and answering
 // /api/health when Docker is running. A tree that passed is remembered (.git/verified-trees), so pushing it again,
 // or a commit with the same content, runs nothing.
 //
@@ -136,12 +136,13 @@ async function verifyTree(tree) {
     if (!await dependencies(tree, dir)) return null;
     // the image builds while the tests run; the two test suites take turns (both use every core)
     const image = dockerImage(dir, tree);
-    const tests = (async () => await step('unit tests', () => run('npm test --silent', { cwd: dir }))
+    const tests = (async () => await step('lint', () => run('npm run lint --silent', { cwd: dir }))
+      && await step('unit tests', () => run('npm test --silent', { cwd: dir }))
       && await step('end-to-end tests', async () => run('npx playwright test --reporter=line', { cwd: dir, env: { E2E_PORT: String(await freePort()) }, minutes: 15 })))();
     const [imageOk, testsOk] = await Promise.all([image, tests]);
     if (imageOk === null) say('Docker is not running: the image was not built (the run on main after the merge builds it)');
     if (!testsOk || imageOk === false) return null;
-    const what = imageOk ? 'unit, end-to-end and Docker image' : 'unit and end-to-end (Docker not running)';
+    const what = imageOk ? 'lint, unit, end-to-end and Docker image' : 'lint, unit and end-to-end (Docker not running)';
     fs.appendFileSync(cacheFile(), `${tree}\t${what}\t${new Date().toLocaleString('sv').slice(0, 16)}\n`);
     return what;
   } finally {

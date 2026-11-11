@@ -35,7 +35,7 @@ export function readProfile(o) {
   if (!src.vehicle || typeof src.vehicle !== 'object') throw new Error('it has no vehicle.');
   const designs = {};
   for (const ax of AXES) {
-    try { designs[ax] = designOnly(readDesign(src.designs[ax], DEFAULTS[ax])); } catch (e) { throw new Error(`the ${ax} design: ${e.message}`); }
+    try { designs[ax] = designOnly(readDesign(src.designs[ax], DEFAULTS[ax])); } catch (e) { throw new Error(`the ${ax} design: ${e.message}`, { cause: e }); }
   }
   const drive = src.drive && typeof src.drive === 'object' ? src.drive : {};
   if (drive.curve !== undefined && !validCurve(drive.curve)) throw new Error('the engine curve needs at least two rows of increasing RPM and positive torque.');

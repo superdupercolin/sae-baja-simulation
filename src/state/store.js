@@ -2,13 +2,12 @@
 // Heavy derived data (kinematic sweeps, sims, link loads) is recomputed here when its inputs change,
 // so components only read it. Animation loops (play, sim playback, optimizer) also live here.
 import { create } from 'zustand';
-import K from '../engine/kin.js';
-import { AXES, CAMS, D2R, DEFAULTS, DRIVE_AXLES, LEGACY_VEHICLE_KEYS, OPT_DEF, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, TIRE_LIMITS, TUNING_LIMITS, VEH_LIMITS } from '../lib/constants.js';
-import { designFile, designOnly, fillTuning, newId, pointMoves, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
+import { AXES, CAMS, D2R, DEFAULTS, DRIVE_AXLES, LEGACY_VEHICLE_KEYS, SHOCKS, SIM_DEF, SIM_LIMITS, STORE_KEYS, TIRE_LIMITS, TUNING_LIMITS, VEH_LIMITS } from '../lib/constants.js';
+import { designFile, designOnly, fillTuning, newId, readDesign, uniqueName, fileAxle } from '../lib/designs.js';
 import { clamp, clone, fmt, loadJSON, saveJSON } from '../lib/format.js';
-import { bestInnerTieRod, buildModel, bumpClearance, fitShock, fitTires, fracForTravel, groundDesign, kingpinFacts, mirrorState, moveLowerEye, rollCenter, staticFrac, tieRodSearch, tireRect } from '../lib/geometry.js';
+import { bestInnerTieRod, buildModel, fitShock, fitTires, fracForTravel, groundDesign, moveLowerEye, staticFrac } from '../lib/geometry.js';
 import { emptyHistory, pushHistory, redoHistory, undoHistory } from '../lib/history.js';
-import { cornerWeight, playbackRange, runSims } from '../lib/sims.js';
+import { playbackRange, runSims } from '../lib/sims.js';
 import { SCENARIOS } from '../lib/scenarios.js';
 import { OPT, activeVars, canChange, finishRun, initOpt, optContext, optSaved, runBudget, runPlan } from '../lib/optimizer.js';
 

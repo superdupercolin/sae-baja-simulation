@@ -91,9 +91,9 @@ export function GearDiagram({ box, c, showDrivetrain = false, ratio, fit = false
   const live = Number.isFinite(ratio);
   const { L, k } = useMemo(() => {
     // the scale that fills the width; if that is taller than maxH, the scale that fits the height instead
-    let k = 1, L = null;
+    let k = 1;
     for (let i = 0; i < 3; i++) {
-      L = layout(box, c, showDrivetrain, k, live);
+      const L = layout(box, c, showDrivetrain, k, live);
       k = Math.max(L.vb[2] / width, L.vb[3] / maxH);
     }
     return { L: layout(box, c, showDrivetrain, k, live), k };

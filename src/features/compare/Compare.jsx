@@ -234,7 +234,7 @@ function CompareBody() {
   // fetch the saved profiles; then work out each column that isn't known yet
   useEffect(() => { useProfiles.getState().refresh(); useObjectives.getState().refresh(); }, []);
   const sigs = columns.map((c) => c.sig).join();
-  useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps -- the signatures stand for the columns
   return (
     <div className="vehicle-drawer__body">
       <section className="card setting-group">
