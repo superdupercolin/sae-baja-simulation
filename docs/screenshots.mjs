@@ -42,7 +42,7 @@ async function scenario(page, name, fraction) {
 
 // The suspension design page, wide enough for Geometry beside the travel curves and Ride and roll under both.
 {
-  const page = await open('suspension', 1900, 1240);
+  const page = await open('suspension', 1900, 1340);
   await shoot(page, 'suspension.png');
 }
 

@@ -115,6 +115,22 @@ test('the suspension page\'s curves: beside Geometry and in a row under it on wi
   }
 });
 
+// On wide screens Suspension's first row is Drivetrain's frame (two equal columns, the same gap and height), so a
+// page change between them keeps the layout in place.
+test('Suspension\'s first row is laid out as Drivetrain\'s on wide screens', async ({ page }) => {
+  test.skip(page.viewportSize().width < 1800, 'the pages stack their sections');
+  const row = async (hash, ids) => {
+    await open(page, hash);
+    return Promise.all(ids.map((id) => page.locator(`#${id}`).boundingBox()));
+  };
+  const [geo, travel] = await row('suspension', ['sec-geo', 'sec-travel']);
+  const [gears, performance] = await row('drivetrain', ['drive-gears', 'drive-performance']);
+  for (const [s, d, name] of [[geo, gears, 'left'], [travel, performance, 'right']]) {
+    for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(s[k] - d[k]), `${name} column ${k}`).toBeLessThanOrEqual(1);
+  }
+  expect(Math.abs(geo.width - travel.width), 'a 50 / 50 split').toBeLessThanOrEqual(1);
+});
+
 for (const hash of ['simulation']) {
   test(`the ${hash} page's dock stays inside the window`, async ({ page }) => {
     await open(page, hash);
