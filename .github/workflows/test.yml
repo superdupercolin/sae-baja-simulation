@@ -1,47 +1,31 @@
-# Runs every test on pull requests and on pushes to main, and again on Windows for pull requests. The "main pr" ruleset
-# (Settings > Rules) requires a pull request for main and the "test", "windows" and "docker" checks to pass, with no
-# bypass. Renaming one of those three jobs here means updating the ruleset, or no pull request can merge.
+# The backstop: every test again on GitHub after each merge into main, on Linux and on Windows, plus the Docker image.
+# Nothing here gates a pull request. The gate is run on the author's machine: the pre-push hook (scripts/verify.mjs)
+# tests what the pull request would put on main and records a "local" check on the commit, and the "main pr" ruleset
+# (Settings > Rules) requires a pull request and that one check, with no bypass. Renaming the check in verify.mjs
+# means updating the ruleset, or no pull request can merge.
 #
-# The tests themselves are suite.yml's parallel jobs ("linux / unit", "win / e2e desktop 1 of 3", ...). "test" and
-# "windows" only report whether every part passed, so the ruleset's names stay as they are however the parts are split.
+# So a failure here means main is broken: something the machine that pushed couldn't see (Windows, a skipped Docker
+# build) or two pull requests that only fail together. "Run workflow" on the Actions page runs it on any branch.
+#
+# The tests themselves are suite.yml's parallel jobs ("linux / unit", "win / e2e desktop 1 of 3", ...).
 name: test
 on:
-  pull_request:
   push:
     branches: [main]
-# a newer push to a pull request stops the run for the older one
+  workflow_dispatch:
+# one run at a time per branch; when merges come faster than runs, the ones still waiting give way to the newest
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   linux:
     uses: ./.github/workflows/suite.yml
     with:
       os: ubuntu-latest
   win:
-    # the same tests on Windows (cmd.exe and PowerShell, CRLF-minded Git), on pull requests only: Windows minutes count
-    # double on private repos, and main only changes through pull requests
-    if: github.event_name == 'pull_request'
+    # cmd.exe and PowerShell, CRLF-minded Git: the one platform no Mac or Linux machine can check before merging
     uses: ./.github/workflows/suite.yml
     with:
       os: windows-latest
-  # always(): a job that is skipped because a part failed would count as a passed check
-  test:
-    needs: linux
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Every Linux part passed
-        run: test "${{ needs.linux.result }}" = success
-  windows:
-    needs: win
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Every Windows part passed
-        run: test "${{ needs.win.result }}" = success
   docker:
     # the image builds and serves the app and the API
     runs-on: ubuntu-latest

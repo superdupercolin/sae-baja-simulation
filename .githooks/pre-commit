@@ -1,5 +1,5 @@
 #!/bin/sh
 # Before every commit: the unit and integration tests (a few seconds). Skip once with `git commit --no-verify`.
-# Turn on once per clone: git config core.hooksPath .githooks
+# npm install turns the hooks on (package.json prepare).
 echo "pre-commit: npm test"
 npm test --silent || { echo "pre-commit: tests failed, commit stopped (git commit --no-verify to skip)."; exit 1; }

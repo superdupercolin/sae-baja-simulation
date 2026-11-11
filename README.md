@@ -36,15 +36,16 @@ npm run dev        # http://localhost:3000 with hot reload
 | `npm run dev` | Express with Vite as middleware on one port. nodemon restarts the server when server code changes. |
 | `npm test` | Unit and integration tests (`node --test`, a few seconds). |
 | `npm run test:e2e` | End-to-end tests in Chromium against a production build on port 4173. |
+| `npm run verify` | The merge gate by hand: every test on the current commit as it would merge into `main` (see Testing). |
 | `npm run build` | Vite build into `dist/`. |
 | `npm start` | Serves `dist/` in production mode. Set `PORT` to change the port (default 3000). |
 
-Once per clone, install the test browser and turn on the git hooks (unit tests before each commit, end-to-end tests
-before each push):
+`npm install` turns on the git hooks in `.githooks/`: the unit tests before each commit, and the merge gate before
+each push. Once per machine, install the test browser and sign in the GitHub CLI, which records the gate's result:
 
 ```sh
 npx playwright install chromium
-git config core.hooksPath .githooks
+gh auth login
 ```
 
 ## What it does
@@ -216,7 +217,24 @@ The physics tests check each calculation against an independent method rather th
 
 A 2 ft drop peaks near 5.0 g, and a 30 ft radius at 20 mph gives 0.89 g and 3.0° of roll.
 
-GitHub Actions (`.github/workflows/test.yml`) runs both suites on every pull request and on pushes to `main`, as parallel jobs (`suite.yml`: the unit tests, and the end-to-end tests in four parts).
+### The merge gate runs on your machine
+
+A pull request merges into `main` on one check, `local`, and your own machine records it. GitHub does not test pull
+requests.
+
+- **On `git push`:** the pre-push hook (`scripts/verify.mjs`) takes the commit being pushed, merges it with `main` as
+  the pull request would, and exports that to a temporary folder, so uncommitted work is never what gets tested. There
+  it runs the unit tests, the end-to-end tests, and builds the Docker image and checks it answers (skipped with a note
+  when Docker isn't running). All of it takes about 80 seconds. If anything fails, the push stops.
+- **The check:** once the push lands, the `local` check appears on the commit. Content that has already passed is
+  remembered, so pushing it again runs nothing.
+- **A commit without the check** (pushed with `--no-verify`, or made on GitHub, such as with "Update branch") can't
+  merge until someone checks it out and runs `npm run verify`.
+- **After the merge:** GitHub Actions (`.github/workflows/test.yml`) runs everything again on `main`, on Linux and
+  Windows, as parallel jobs (`suite.yml`). Nobody waits for it. A failure there means `main` is broken by something
+  your machine couldn't see: Windows, a skipped Docker build, or two pull requests that only fail together.
+
+The `local` check is recorded by whoever pushes, so it is as trustworthy as the people with push access.
 
 ## Contributing
 
