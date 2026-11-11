@@ -41,6 +41,21 @@ test('the car on screen against a saved car: differences, the charts follow, kep
   const picked = d.locator('.compare-car__picked');
   await expect(picked).toHaveText(name);
   expect(await picked.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height > 30), "the picked car's whole name shows, wrapped").toBe(true);
+  // the drawer is wide enough here for the two cars side by side, every row label on one line and every value inside
+  // its own column (a text value wraps there); the header names the columns by role and stays put while the rows scroll
+  const cars = await d.locator('.compare-car').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+  expect(cars[1][1], 'the compared car sits beside the car on screen').toBe(cars[0][1]);
+  expect(cars[1][0]).toBeGreaterThan(cars[0][0]);
+  const wrapped = await results.locator('tbody th[scope=row]').evaluateAll((ths) => ths.filter((th) => {
+    const r = document.createRange();
+    r.selectNodeContents(th);
+    return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1;
+  }).map((th) => th.textContent));
+  expect(wrapped, 'row labels on one line').toEqual([]);
+  expect(await results.locator('td, th').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)), 'nothing spills into the next column').toEqual([]);
+  await expect(results.locator('thead th')).toHaveText(['Result', /Car on screen$/, new RegExp(`Compared car: ${name}$`)]);
+  await row('Time to 150 ft (s)').scrollIntoViewIfNeeded();
+  await expect(results.locator('thead th').last()).toBeInViewport();
   // the car on screen first, then the saved car: 40 lb heavier, and slower to 150 ft
   await expect(row('Weight with driver (lb)').locator('td')).toHaveText(['560 (best)', /^600\s*\+40$/]);
   await expect(row('Weight with driver (lb)').locator('td').first()).toHaveClass(/is-best/);

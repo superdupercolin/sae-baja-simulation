@@ -24,7 +24,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car dashed and
   dotted on every chart and drawing, so the drawer stays open across pages, beside them. Opening Settings closes it
   and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
-  page compare) opens it over the page in use and the address goes back to that page's.
+  page compare) opens it over the page in use and the address goes back to that page's. It is wider than Settings
+  (`--compare-w` in layout.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
+  label is one line beside both cars' values. A text value wraps inside its own column.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine
   and CVT, acceleration, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
@@ -228,10 +230,12 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
 src/features/compare/   Compare drawer (CompareDrawer; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
-                        and focus with VehicleSetup): Cars (the car on screen and the compared car side by side, each with the line it is
+                        and focus with VehicleSetup): Cars (the car on screen and the compared car side by side in one card, their rows
+                        lined up by a subgrid, one above the other under 420 px of card; each with the line it is
                         drawn in, its name, where it came from and its worst check; the compared car is picked from a
                         dropdown of saved cars, an agent proposal shows its note; Score against under them) and
-                        Results (two columns, differences from the car on screen, fitted to the drawer's width)
+                        Results (two columns named by role, the compared car's name in the Cars card above;
+                        differences from the car on screen; the header stays in view while the rows scroll)
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
