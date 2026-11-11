@@ -12,6 +12,10 @@
 .drive-gear-view .switch { font-size: 12px; white-space: nowrap; }
 /* Shaft layout (GearDiagram): drawn in millimeters, --k millimeters per screen pixel keeps text and strokes one size */
 .drive-gear-svg { display: block; width: 100%; height: auto; max-height: 440px; margin: auto; color: var(--ink); }
+/* GearDiagram fit: the box takes the height its tile is given (a stretched grid row) and the drawing is scaled to fit
+   it, centered. On its own (a tile with nothing beside it) the box keeps about the drawing's own proportions. */
+.drive-gear-fit { position: relative; flex: 1 1 auto; min-height: 0; aspect-ratio: 5 / 2; }
+.drive-gear-fit > .drive-gear-svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
 .drive-gear-svg text { fill: var(--ink-2); font-family: var(--body); font-size: calc(12px * var(--k)); font-variant-numeric: tabular-nums; }
 .drive-gear { fill: none; stroke: currentColor; stroke-width: calc(2px * var(--k)); }
 .drive-gear--behind { stroke-dasharray: calc(5px * var(--k)) calc(3px * var(--k)); }
