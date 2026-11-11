@@ -125,11 +125,16 @@ test('the agent points at one chart or one Compare row: it opens there and pulse
   errors.check();
 });
 
-test('every chart an agent can point at is on its page', async ({ page }) => {
+test('every chart an agent can point at is on its page', async ({ page, request }) => {
   const errors = watchErrors(page);
   for (const at of [...new Set(FOCUS.map((f) => f.page))]) {
     await open(page, at);
-    for (const f of FOCUS.filter((x) => x.page === at)) await expect(page.locator(`[data-focus="${f.id}"]`), f.id).toHaveCount(1);
+    for (const f of FOCUS.filter((x) => x.page === at && !x.edit)) await expect(page.locator(`[data-focus="${f.id}"]`), f.id).toHaveCount(1);
+  }
+  // one Geometry view at a time: pointing at it sets the view
+  for (const f of FOCUS.filter((x) => x.edit)) {
+    await tool(request, 'show_on_screen', { focus: f.id });
+    await expect(page.locator(`[data-focus="${f.id}"]`), f.id).toHaveClass(/is-focus/);
   }
   errors.check();
 });

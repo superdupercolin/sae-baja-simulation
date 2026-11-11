@@ -31,7 +31,7 @@ export function Readouts() {
   const faults = AXES.flatMap((ax) => limitFaults(models[ax]).map((f) => ({ ax, ...f })));
 
   return (
-    <Tile span={4} spanMd={12} title="Design summary" flush>
+    <Tile span={4} spanMd={12} title="Design summary" data-focus="geo-summary" flush>
       <CompareTable>
         <Group>Checks at ride height</Group>
         {check(`Width (in), ${WIDTH_MAX} max`, checkWidth, (v) => fmt(v, 1))}

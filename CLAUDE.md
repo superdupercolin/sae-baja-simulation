@@ -350,7 +350,9 @@ src/lib/focus.js        what an agent can point at (show_on_screen focus): FOCUS
                         section (the element carries data-focus="<id>"; a chart added to Simulation or Drivetrain gets an
                         entry, e2e/screen checks each is on its page), and FOCUS_ROWS, the Compare drawer's rows by metric
                         id (each <tr data-focus>). state/live focusOn scrolls it into view and pulses it gold (.is-focus,
-                        components.css; held still with reduced motion). The Suspension page's charts aren't listed yet
+                        components.css; held still with reduced motion). Every page's charts: Suspension's travel curves
+                        (TRAVEL_FOCUS by CURVES key) and Geometry views (an entry's `edit` sets the whole car or one axle's
+                        2D drawing first), Simulation's and Drivetrain's
 server/screen.js        what agents may do to the user's screen: readView (a view change, checked), loadRequest (a load
                         request with lib/evaluate carDiff's summary of what would change); for show_on_screen / load_car
 server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen with

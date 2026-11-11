@@ -15,6 +15,7 @@ import { useBaseline } from '../../hooks/useBaseline.js';
 import { useCurrents } from '../../hooks/useSuspension.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { useStore } from '../../state/store.js';
+import { TRAVEL_FOCUS } from '../../lib/focus.js';
 
 const AXES = ['front', 'rear'];
 const xFmt = (x) => `${fmt(x, 2, true)} in`;
@@ -106,7 +107,7 @@ export function TravelCurves() {
       {plots.filter((c) => c.group === group).map((c) => {
         const roll = c.src === 'roll';
         return (
-          <Tile key={c.key} span={3} spanMd={6} className="curve-tile" title={c.title} unit={c.unit} hint={HINTS[c.key]}>
+          <Tile key={c.key} span={3} spanMd={6} className="curve-tile" data-focus={TRAVEL_FOCUS[c.key]} title={c.title} unit={c.unit} hint={HINTS[c.key]}>
             <Chart
               label={roll ? 'Camber against body roll, front and rear' : `${c.title} versus wheel travel, front and rear`}
               plot={c}

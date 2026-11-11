@@ -85,7 +85,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     <Tile
       span={8}
       className="car-view"
-      data-focus={simulation ? 'sim-car' : undefined}
+      data-focus={simulation ? 'sim-car' : 'geo-car'}
       as="figure"
       title="Whole car"
       actions={<>{legend}{views}{!simulation && viewControls}</>}

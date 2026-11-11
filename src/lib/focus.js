@@ -2,10 +2,29 @@
 // drawer, by its metric id (lib/compare COMPARE_GROUPS). Each chart says the page it is on and its section, so pointing
 // at it opens them. The element carries data-focus="<id>" and the page marks it with a short gold pulse (state/live
 // focusOn). The server checks ids against this list (server/screen readView); a chart added to a page gets an entry.
-// The Suspension page's charts are not listed yet.
+// edit: the Geometry section's view it needs (store edit: whole car or the 2D drawing of one axle), set before it is
+// looked for.
 import { COMPARE_GROUPS } from './compare.js';
 
+// the travel curves (lib/constants CURVES), by key
+export const TRAVEL_FOCUS = {
+  camber: 'travel-camber', toe: 'travel-toe', halfTrack: 'travel-half-track', caster: 'travel-caster',
+  mr: 'travel-motion-ratio', rate: 'travel-wheel-rate', rch: 'travel-roll-center', rollCamber: 'travel-roll-camber',
+};
+
 export const FOCUS = [
+  { id: 'travel-camber', page: 'suspension', section: 'sec-travel', label: 'Travel curves: camber against wheel travel' },
+  { id: 'travel-toe', page: 'suspension', section: 'sec-travel', label: 'Travel curves: toe (bump steer) against wheel travel, with the pass band' },
+  { id: 'travel-half-track', page: 'suspension', section: 'sec-travel', label: 'Travel curves: half-track change (scrub) against wheel travel' },
+  { id: 'travel-caster', page: 'suspension', section: 'sec-travel', label: 'Travel curves: caster against wheel travel' },
+  { id: 'travel-motion-ratio', page: 'suspension', section: 'sec-travel', label: 'Travel curves: motion ratio against wheel travel' },
+  { id: 'travel-wheel-rate', page: 'suspension', section: 'sec-travel', label: 'Travel curves: wheel rate against wheel travel' },
+  { id: 'travel-roll-center', page: 'suspension', section: 'sec-travel', label: 'Travel curves: roll center height against wheel travel' },
+  { id: 'travel-roll-camber', page: 'suspension', section: 'sec-travel', label: 'Travel curves: camber in roll, against body roll (the corner test marked)' },
+  { id: 'geo-car', page: 'suspension', section: 'sec-geo', edit: { show: 'car' }, label: 'Geometry: the whole car in 3D, with the roll axis' },
+  { id: 'geo-front', page: 'suspension', section: 'sec-geo', edit: { show: '2d', ax: 'front' }, label: 'Geometry: the front suspension drawing (front and side views)' },
+  { id: 'geo-rear', page: 'suspension', section: 'sec-geo', edit: { show: '2d', ax: 'rear' }, label: 'Geometry: the rear suspension drawing (front and side views)' },
+  { id: 'geo-summary', page: 'suspension', section: 'sec-geo', label: 'Geometry: design summary (checks at ride height, travel, clearance, roll axis)' },
   { id: 'sim-car', page: 'simulation', label: 'Whole car, animated in the selected test' },
   { id: 'sim-powertrain', page: 'simulation', label: 'Powertrain: CVT belt and gears in the selected test' },
   { id: 'sim-camber', page: 'simulation', section: 'sec-sims', label: 'Suspension response: camber against time, each wheel' },

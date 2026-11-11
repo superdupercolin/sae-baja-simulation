@@ -10,7 +10,8 @@ import { openProfiles } from '../server/db.js';
 import { asLive } from '../server/live.js';
 import { mcpRouter } from '../server/mcp.js';
 import { readView } from '../server/screen.js';
-import { FOCUS, FOCUS_ROWS } from '../src/lib/focus.js';
+import { FOCUS, FOCUS_BY_ID, FOCUS_ROWS, TRAVEL_FOCUS } from '../src/lib/focus.js';
+import { CURVES } from '../src/lib/constants.js';
 import { applyChanges, carDiff, defaultProfile } from '../src/lib/evaluate.js';
 
 const base = defaultProfile();
@@ -186,6 +187,10 @@ test('focus: a chart or a Compare row, checked against the page it is on', () =>
   assert.throws(() => readView({ focus: 'drive-engine', scenario: 'drop' }, store), /on the drivetrain page, not simulation/);
   assert.throws(() => readView({ focus: 'sim-camber', page: 'suspension' }, store), /on the simulation page, not suspension/);
   assert.throws(() => readView({ focus: 'sim-camber', section: 'drive-sims' }, store), /in section sec-sims, not drive-sims/);
+  assert.deepEqual(readView({ focus: 'geo-rear' }, store), { focus: 'geo-rear' });
+  assert.throws(() => readView({ focus: 'travel-toe', page: 'simulation' }, store), /on the suspension page, not simulation/);
+  // every travel curve can be pointed at
+  assert.deepEqual(CURVES.filter((c) => !FOCUS_BY_ID[TRAVEL_FOCUS[c.key]]).map((c) => c.key), []);
   // every chart id is unique and none is also a metric id
   assert.equal(new Set(FOCUS.map((f) => f.id)).size, FOCUS.length);
   assert.deepEqual(FOCUS.filter((f) => FOCUS_ROWS.has(f.id)), []);
