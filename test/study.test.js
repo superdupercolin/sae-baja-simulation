@@ -6,8 +6,9 @@ import express from 'express';
 import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { SIM_DEF } from '../src/lib/constants.js';
-import { COMPARE_GROUPS, profileMetrics } from '../src/lib/compare.js';
-import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, scenarioHistory, sweepCar, valueAt } from '../src/lib/evaluate.js';
+import { COMPARE_GROUPS, profileMetrics, statusBy } from '../src/lib/compare.js';
+import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, scenarioHistory, scoreMetrics, sweepCar, testLimits, valueAt } from '../src/lib/evaluate.js';
+import { checkBottom, checkWheelLift, DROP_WARN } from '../src/lib/checks.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
 const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
@@ -246,6 +247,60 @@ test('clearance says which point sets it, and histories keep every peak', () => 
   assert.throws(() => scenarioHistory(base, SIM_DEF, 'jump'), /history must be one of/);
 });
 
+test('every test\'s limits: the most stroke used and the least tire load over all of them, checked, and numbers an objective can aim at', () => {
+  // the drop's own stroke used is the every-test extreme when the drop is the hardest test (the default car)
+  const m = profileMetrics(base, SIM_DEF);
+  for (const ax of ['front', 'rear']) {
+    near(m.axle[ax].env.stroke.value, m.axle[ax].drop[0], 1e-9, `${ax}: stroke used in the drop, two ways`);
+    assert.equal(m.axle[ax].env.stroke.test, 'drop');
+    assert.equal(m.axle[ax].bottom[1], 'good');
+    assert.ok(m.axle[ax].env.tire.test !== 'drop' && m.axle[ax].env.tire.value > 0, `${ax}: no wheel lifts, the drop left out`);
+  }
+  assert.deepEqual(statusBy(m), { front: 'good', rear: 'good', drivetrain: 'good' });
+  // with a small drop another test uses more stroke, and the every-test value says which
+  const small = profileMetrics(base, { ...SIM_DEF, H: 0.5, roadHeight: 6, roadDuration: 0.3 });
+  assert.notEqual(small.axle.front.env.stroke.test, 'drop');
+  assert.ok(small.axle.front.env.stroke.value > small.axle.front.drop[0]);
+  // a bigger road bump lifts the wheels: a warning on both axles; the turn's own check is unchanged
+  const bump = profileMetrics(base, { ...SIM_DEF, roadHeight: 4 });
+  for (const ax of ['front', 'rear']) {
+    assert.deepEqual([bump.axle[ax].wheelLift[0], bump.axle[ax].wheelLift[1], bump.axle[ax].env.tire.test], [0, 'warn', 'heave']);
+    assert.equal(bump.axle[ax].lift[1], 'good');
+  }
+  assert.equal(statusBy(bump).front, 'warn');
+  // thresholds: lib/checks' own
+  assert.equal(checkBottom({ stroke: { value: DROP_WARN - 1 } }, 5)[1], 'good');
+  assert.equal(checkBottom({ stroke: { value: DROP_WARN + 1 } }, 5)[1], 'warn');
+  assert.equal(checkBottom({ stroke: { value: 100.05 } }, 5)[1], 'warn', 'within 0.005 in of full stroke is not bottoming out');
+  assert.equal(checkBottom({ stroke: { value: 101 } }, 5)[1], 'crit');
+  assert.deepEqual(checkWheelLift(null), [null, null]);
+  // not run (an objective that needs no response tests): no value, and it counts for nothing
+  const quick = profileMetrics(base, SIM_DEF, { need: ['geo-camB-front'] });
+  assert.equal(quick.axle.front.env, null);
+  assert.deepEqual(quick.axle.front.bottom, [null, null]);
+  assert.deepEqual(statusBy(quick), statusBy(m));
+  // checks with a number are objective terms; the rest are still refused
+  const ob = readObjective([{ metric: 'width-front', kind: 'max', goal: 61, tol: 0.25 }, { metric: 'bottomout-rear', kind: 'max', goal: 90, tol: 2 }]);
+  const sc = scoreMetrics(m, ob);
+  near(sc.terms[0].value, m.axle.front.width[0], 1e-12, 'width as a number');
+  assert.equal(sc.terms[0].met, false);
+  assert.equal(sc.terms[1].met, true);
+  assert.throws(() => readObjective([{ metric: 'limit-front', kind: 'max', goal: 1, tol: 1 }]), /is not a number/);
+  assert.throws(() => readObjective([{ metric: 'strokemaxtest-front', kind: 'max', goal: 1, tol: 1 }]), /is not a number/);
+  const d = Object.fromEntries(describeModel().metrics.map((x) => [x.id, x.numeric]));
+  assert.deepEqual([d['width-front'], d['bottomout-rear'], d['limit-front'], d['strokemaxtest-front'], d['track-front'], d['geo-anti-rear']], [true, true, false, false, true, true]);
+  // the table of every test, and one test's curves with their stroke used, agree with the metrics
+  const L = testLimits(base, SIM_DEF);
+  assert.deepEqual(Object.keys(L.tests).sort(), ['accel', 'brake', 'corner', 'drop', 'heave', 'hill', 'roll', 'static']);
+  assert.equal(L.worst.front.stroke.value, +m.axle.front.env.stroke.value.toFixed(4));
+  assert.equal(L.worst.rear.tire.state, 'good');
+  assert.deepEqual(L.thresholds.strokeUsed, { warn: DROP_WARN, fail: 100 });
+  near(L.thresholds.fullBump.front, m.axle.front.bump, 1e-4, 'full bump travel');
+  const h = scenarioHistory(base, SIM_DEF, 'drop');
+  assert.equal(Math.max(...h.strokeUsed.fl), L.tests.drop.front.stroke.max.value, 'the peak stroke sample is kept');
+  assert.deepEqual(h.limits.front.stroke.max, L.tests.drop.front.stroke.max);
+});
+
 test('the model description: every metric says what it is and where it is calculated; tests are checked', () => {
   const d = describeModel();
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
@@ -284,6 +339,9 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     const hist = await post('/evaluate', { metrics: ['dropg'], history: 'drop' });
     assert.equal(hist.body.history.peaks.chassisLoad.value, +hist.body.metrics[0].value.toFixed(4));
     assert.match((await post('/evaluate', { history: 'jump' })).body.error, /history must be one of/);
+    const lim = await post('/evaluate', { metrics: ['bottomout-front'], limits: true });
+    assert.equal(lim.body.limits.worst.front.stroke.value, +lim.body.metrics[0].value.toFixed(4));
+    assert.match((await post('/evaluate', { limits: 'yes' })).body.error, /limits is true or false/);
     const fit = await post('/evaluate', { changes: [{ path: 'designs.rear.pts.lbj.z', by: 1 }, { op: 'fitTieRod', axle: 'rear' }], metrics: ['steer-rear'] });
     assert.deepEqual(fit.body.moved.rear.map((m) => m.key), ['lbj', 'tri']);
 

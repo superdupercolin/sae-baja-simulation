@@ -81,6 +81,16 @@
       "unit": "in",
       "value": 5.247895698480061
     },
+    "track-front": {
+      "label": "Track at ride height, front",
+      "unit": "in",
+      "value": 55.40140534805752
+    },
+    "track-rear": {
+      "label": "Track at ride height, rear",
+      "unit": "in",
+      "value": 54.40139006377184
+    },
     "clearance-front": {
       "label": "Ground clearance at full bump, front",
       "unit": "in",
@@ -266,6 +276,66 @@
       "unit": "in",
       "value": 2.7340283652192525
     },
+    "geo-trail-front": {
+      "label": "Mechanical trail, front",
+      "unit": "in",
+      "value": 0.844444444444445
+    },
+    "geo-trail-rear": {
+      "label": "Mechanical trail, rear",
+      "unit": "in",
+      "value": -0.0017514390095294415
+    },
+    "geo-anti-front": {
+      "label": "Anti-dive, front",
+      "unit": "%",
+      "value": -0.020440227457274928
+    },
+    "geo-anti-rear": {
+      "label": "Anti-squat, rear",
+      "unit": "%",
+      "value": 0.013350476627200944
+    },
+    "geo-casterChange-front": {
+      "label": "Caster change, droop to bump, front",
+      "unit": "°",
+      "value": 0.16985110768211964
+    },
+    "geo-casterChange-rear": {
+      "label": "Caster change, droop to bump, rear",
+      "unit": "°",
+      "value": 0
+    },
+    "geo-rcLat-front": {
+      "label": "Roll center shift in 2° roll, front",
+      "unit": "in",
+      "value": 0.6431200676087343
+    },
+    "geo-rcLat-rear": {
+      "label": "Roll center shift in 2° roll, rear",
+      "unit": "in",
+      "value": 1.3021773095486857
+    },
+    "geo-bjRim-front": {
+      "label": "Ball joint room inside the rim, front",
+      "unit": "in",
+      "value": 1.5511450456207525
+    },
+    "geo-bjRim-rear": {
+      "label": "Ball joint room inside the rim, rear",
+      "unit": "in",
+      "value": 1.3597785323894476
+    },
+    "geo-unused-front": {
+      "label": "Shock stroke left unused, front",
+      "unit": "in",
+      "value": 0
+    },
+    "geo-unused-rear": {
+      "label": "Shock stroke left unused, rear",
+      "unit": "in",
+      "value": 0
+    },
     "dropg": {
       "label": "Drop, peak chassis load",
       "unit": "g",
@@ -295,6 +365,46 @@
       "label": "Corner, body roll at end speed",
       "unit": "°",
       "value": 3.0220177412188187
+    },
+    "strokemax-front": {
+      "label": "Most stroke used, every test, front",
+      "unit": "%",
+      "value": 88.79811055237977
+    },
+    "strokemax-rear": {
+      "label": "Most stroke used, every test, rear",
+      "unit": "%",
+      "value": 87.5136124190973
+    },
+    "strokemaxtest-front": {
+      "label": "Most stroke used in, front",
+      "unit": "",
+      "value": "Drop, 0.16 s"
+    },
+    "strokemaxtest-rear": {
+      "label": "Most stroke used in, rear",
+      "unit": "",
+      "value": "Drop, 0.18 s"
+    },
+    "tiremin-front": {
+      "label": "Least tire load, not the drop, front",
+      "unit": "lb",
+      "value": 40.98337363007457
+    },
+    "tiremin-rear": {
+      "label": "Least tire load, not the drop, rear",
+      "unit": "lb",
+      "value": 72.79833308706442
+    },
+    "tiremintest-front": {
+      "label": "Least tire load in, front",
+      "unit": "",
+      "value": "Corner, 3.00 s"
+    },
+    "tiremintest-rear": {
+      "label": "Least tire load in, rear",
+      "unit": "",
+      "value": "Corner, 3.00 s"
     },
     "lift": {
       "label": "Corner, inside wheel lifts at",
@@ -524,6 +634,30 @@
       "label": "Drop bottom-out, rear",
       "unit": "%",
       "value": 87.5136124190973,
+      "state": "good"
+    },
+    "bottomout-front": {
+      "label": "Bottom-out, every test, front",
+      "unit": "%",
+      "value": 88.79811055237977,
+      "state": "good"
+    },
+    "bottomout-rear": {
+      "label": "Bottom-out, every test, rear",
+      "unit": "%",
+      "value": 87.5136124190973,
+      "state": "good"
+    },
+    "wheellift-front": {
+      "label": "Wheel lift, not the drop, front",
+      "unit": "lb",
+      "value": 40.98337363007457,
+      "state": "good"
+    },
+    "wheellift-rear": {
+      "label": "Wheel lift, not the drop, rear",
+      "unit": "lb",
+      "value": 72.79833308706442,
       "state": "good"
     },
     "liftcheck-front": {

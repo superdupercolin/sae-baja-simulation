@@ -101,6 +101,8 @@ function checkExcess(m, tests) {
     out.push([`steer-${ax}`, (a.steer[0] - STEER_FAIL) / 0.25]);
     if (a.drop[0] !== null) out.push([`droplimit-${ax}`, a.drop[1] === 'crit' ? Math.max(0.5, (a.drop[0] - 100) / 5) : (a.drop[0] - 100) / 5]);
     if (a.lift[0] !== null) out.push([`liftcheck-${ax}`, a.lift[0] ? 1 + Math.max(0, latG(tests.V, tests.R) - (m.liftG ?? 0)) / 0.05 : -1]);
+    // bottoming out in any test: only when the objective's metrics ran every test (profileMetrics need)
+    if (a.bottom[0] !== null) out.push([`bottomout-${ax}`, a.bottom[1] === 'crit' ? Math.max(0.5, (a.bottom[0] - 100) / 5) : (a.bottom[0] - 100) / 5]);
   }
   out.push(['gearcheck', (BENDING_MIN - m.bendingCheck[0]) / 0.1]);
   return out;
@@ -218,7 +220,7 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
   if (!p || m.error) { p = null; m = null; }
   const checkIds = (mm) => (holdChecks ? checkExcess(mm, tests).filter(([id]) => {
     const [ax] = id.split('-').slice(-1);
-    const rule = { width: 'width', sag: 'sag', steer: 'steer', droplimit: 'drop', liftcheck: 'lift' }[id.split('-')[0]];
+    const rule = { width: 'width', sag: 'sag', steer: 'steer', droplimit: 'drop', liftcheck: 'lift', bottomout: 'bottom' }[id.split('-')[0]];
     return rule ? mm.axle[ax][rule][1] === 'crit' : mm.bendingCheck[1] === 'crit';
   }).map(([id]) => id) : []);
   const brokenOf = (mm, sc) => [...new Set([...sc.broken, ...checkIds(mm)])];
@@ -227,6 +229,9 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
   let after = m ? scoreMetrics(m, ob) : null;
   const better = after && (nBroken(m, after) < nBroken(start.m, before) || (nBroken(m, after) === nBroken(start.m, before) && after.score < before.score - 1e-9));
   if (!better) { p = structuredClone(profile); m = start.m; after = before; u = u.map(() => 0); }
+  // the result's checks are reported over every test, even when the search's objective didn't need them all
+  const full = (pp, mm) => (mm.limits ? mm : profileMetrics(pp, tests));
+  const fullStart = full(profile, start.m), fullEnd = better ? full(p, m) : fullStart;
   const changes = [];
   vars.forEach((v, k) => { if (v.kind === 'path' && u[k] !== 0) { const value = valueAt(p, v.path); if (value !== v.base) changes.push({ path: v.path, value }); } });
   const moved = movedPoints(profile, p);
@@ -244,9 +249,9 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
     score: { before: r4(before.score), after: r4(after.score) },
     terms: ob.terms.map((t, i) => ({ metric: t.metric, label: t.label, unit: t.unit, kind: t.kind, goal: t.goal, tol: t.tol, priority: t.priority, hard: t.hard,
       before: r4(before.terms[i].value), after: r4(after.terms[i].value), met: after.terms[i].met })),
-    broken: { before: brokenOf(start.m, before), after: brokenOf(m, after) },
-    status: { before: overallState(start.m), after: overallState(m) },
-    statusBy: statusBy(m),
+    broken: { before: brokenOf(fullStart, before), after: brokenOf(fullEnd, after) },
+    status: { before: overallState(fullStart), after: overallState(fullEnd) },
+    statusBy: statusBy(fullEnd),
     improved: Boolean(better), evals, seconds: +seconds.toFixed(1), stopped,
   };
 }

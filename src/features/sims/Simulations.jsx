@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Chart } from '../../components/charts/Chart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { SIM_PLOT_MIN } from '../drivetrain/DrivePlots.jsx';
-import { Legend, Message, Note } from '../../components/ui/display.jsx';
+import { Legend, Message, Note, Status, Swatch } from '../../components/ui/display.jsx';
+import { checkBottom, checkWheelLift, DROP_WARN } from '../../lib/checks.js';
+import { LIFT_SKIP, scenarioLimits } from '../../lib/sims.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { fmt } from '../../lib/format.js';
 import { WHEELS } from '../../lib/scenarioResults.js';
@@ -20,6 +22,21 @@ const METRICS = [
   { key: 'chassisLoad', focus: 'sim-chassis-load', title: 'Chassis load', unit: 'g felt by the driver', short: 'g', dec: 2, sfx: ' g', minSpan: 2 },
 ];
 const NAMES = ['Front left', 'Front right', 'Rear left', 'Rear right'];
+const WHEEL_NAME = { fl: 'left', fr: 'right', rl: 'left', rr: 'right' };
+// The limit each of two charts is read against, per axle, for the test on screen: the most shock stroke used (wheel
+// travel; bottom-out past 100%) and the least tire load (0 lb: the wheel has left the ground; not judged in the drop).
+const LIMITS = {
+  wheelTravel: Object.assign((l, A) => {
+    const e = l.stroke.max;
+    return { text: `${fmt(e.value, 0)}%`, state: checkBottom({ stroke: e }, A.o.stroke)[1],
+      title: (axle) => `${axle}: most shock stroke used in this test, ${fmt(e.value, 1)}% (${WHEEL_NAME[e.wheel]} wheel, ${fmt(e.t, 2)} s). Warns over ${DROP_WARN}%, fails past 100% (bottoming out).` };
+  }, { label: 'Most stroke' }),
+  tireLoad: Object.assign((l, A, scenario) => {
+    const e = l.tire.min, judged = !LIFT_SKIP.includes(scenario);
+    return { text: `${fmt(e.value, 0)} lb`, state: judged ? checkWheelLift({ tire: e })[1] : null,
+      title: (axle) => `${axle}: least tire load in this test, ${fmt(e.value, 0)} lb (${WHEEL_NAME[e.wheel]} wheel, ${fmt(e.t, 2)} s).${judged ? ' 0 lb: the wheel has left the ground.' : ' The drop starts in the air, so lift isn\'t judged here.'}` };
+  }, { label: 'Least' }),
+};
 // the compared profile's lines (state/overlay): dotted, under the car's own, and left out of the hover readout
 const DOTS = '2 3';
 
@@ -71,9 +88,17 @@ function ResponseChart({ metric, hoverX, onHoverX }) {
     return { ...metric, zero: true, series, refs };
   }, [result, metric, C, A, other, overlay]);
   const fixedX = useMemo(() => (result ? [result.t[0], result.t.at(-1)] : undefined), [result]);
+  // this test's extremes against their limits (lib/sims scenarioLimits, lib/checks), beside the chart's title
+  const limits = useMemo(() => (result && A && LIMITS[metric.key] ? scenarioLimits({ ax: A, scenarios: { [scenario]: result } })[scenario] : null), [result, A, metric.key, scenario]);
   const scrub = t => { if (!pb.on) pbStart(scenario, false); pbSeek(t); };
   // sized like the Speed and powertrain charts (simulation.css), so the page's eight plots are one size
-  return <Tile span={6} spanMd={6} className="response-chart" data-focus={metric.focus} title={metric.title} unit={metric.unit} hint={metric.hint}>
+  const actions = limits && <span className="sim-limits"><span>{LIMITS[metric.key].label}</span>{['front', 'rear'].map((ax) => {
+    const l = LIMITS[metric.key](limits[ax], A[ax], scenario);
+    return <span key={ax} className="sim-limit" title={l.title(ax === 'front' ? 'Front' : 'Rear')}>
+      <Swatch color={ax === 'front' ? C.front : C.rear} />{l.text}{l.state && l.state !== 'good' && <Status state={l.state} size="sm" />}
+    </span>;
+  })}</span>;
+  return <Tile span={6} spanMd={6} className="response-chart" data-focus={metric.focus} title={metric.title} unit={metric.unit} hint={metric.hint} actions={actions}>
     {result ? <Chart label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fill height={SIM_PLOT_MIN}
       fixedX={fixedX} xFmt={xFmt} cursorX={pb.on ? pb.t : null} onScrub={scrub} hoverX={hoverX} onHoverX={onHoverX} />
       : <Note>Response unavailable. Check the simulation settings.</Note>}

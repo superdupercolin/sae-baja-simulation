@@ -14,8 +14,10 @@ import { SCENARIO_INPUTS, SCENARIOS } from './scenarios.js';
 import { referenceText } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
-import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
+import { bestInnerTieRod, buildModel, fitTires, groundDesign, travelSplit } from './geometry.js';
 import { readProfile } from './profiles.js';
+import { DROP_WARN } from './checks.js';
+import { scenarioLimits, strokeAt } from './sims.js';
 
 const AXIS = { x: 0, y: 1, z: 2 };
 export const MAX_SWEEP = 25;
@@ -213,8 +215,9 @@ export function movedPoints(from, to) {
 // ---- Time histories ----
 // One scenario's response over time for a car under the test inputs (lib/sims runSims scenarios, the Simulations charts'
 // own data), thinned to about `samples` points: { scenario, t, chassisLoad (g), wheelTravel / tireLoad (lb) / camber
-// (°) per wheel { fl, fr, rl, rr }, peaks (time and value of the highest of each) }, or { error }. Every series' highest
-// and lowest samples are kept.
+// (°) / strokeUsed (% of the shock's stroke) per wheel { fl, fr, rl, rr }, peaks (time and value of the highest of
+// each), limits (this test's extremes per axle, lib/sims scenarioLimits, and the thresholds they are judged against:
+// LIMIT_THRESHOLDS with each axle's full bump travel) }, or { error }. Every series' highest and lowest samples are kept.
 export const HISTORY_KINDS = SCENARIOS.map((s) => s.value);
 export function scenarioHistory(profile, tests, kind, samples = 60) {
   if (!HISTORY_KINDS.includes(kind)) throw new Error(`history must be one of ${HISTORY_KINDS.join(', ')}.`);
@@ -229,7 +232,8 @@ export function scenarioHistory(profile, tests, kind, samples = 60) {
   const powertrain = run?.rows && Object.fromEntries(['mph', 'feet', 'rpm', 'cvt', 'force', 'grip', 'accel']
     .filter(k => run.rows.every(row => Number.isFinite(row[k]))).map(k => [k, run.rows.map(row => row[k])]));
   // evenly spaced samples, plus every series' highest and lowest sample, so thinning never hides a peak
-  const series = [...Object.values(powertrain || {}), r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k]))];
+  const strokeUsed = Object.fromEntries(Object.entries(r.wheelTravel).map(([w, v]) => [w, v.map((x) => strokeAt(car.sims.ax[w[0] === 'f' ? 'front' : 'rear'], x))]));
+  const series = [...Object.values(powertrain || {}), r.chassisLoad, ...['wheelTravel', 'tireLoad', 'camber'].flatMap((k) => Object.values(r[k])), ...Object.values(strokeUsed)];
   const ext = (arr, sign) => arr.reduce((b, v, i) => (sign * v > sign * arr[b] ? i : b), 0);
   const idx = [...new Set([...Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step), n - 1, ...series.flatMap((s) => [ext(s, 1), ext(s, -1)])])].sort((a, b) => a - b);
   const pick = (arr) => idx.map((i) => +arr[i].toFixed(4));
@@ -238,8 +242,31 @@ export function scenarioHistory(profile, tests, kind, samples = 60) {
   return {
     ...(powertrain ? { powertrain: wheels(powertrain) } : {}),
     scenario: kind, t: pick(r.t), chassisLoad: pick(r.chassisLoad), wheelTravel: wheels(r.wheelTravel), tireLoad: wheels(r.tireLoad), camber: wheels(r.camber),
+    strokeUsed: wheels(strokeUsed),
     peaks: { chassisLoad: peak(r.chassisLoad), wheelTravel: Object.fromEntries(Object.entries(r.wheelTravel).map(([k, v]) => [k, peak(v)])), tireLoad: Object.fromEntries(Object.entries(r.tireLoad).map(([k, v]) => [k, peak(v)])) },
+    limits: { ...roundDeep(scenarioLimits({ ...car.sims, scenarios: { [kind]: r } })[kind]), thresholds: thresholds((ax) => travelSplit(car.models[ax]).bump) },
   };
+}
+
+// What a test's extremes are judged against (lib/checks): stroke used warns over DROP_WARN % and fails past 100 %
+// (the shock bottoms out); a tire at 0 lb has left the ground; fullBump: each axle's wheel travel from ride height to
+// full bump (in), where the wheel-travel charts draw their dashed line.
+export const LIMIT_THRESHOLDS = { strokeUsed: { warn: DROP_WARN, fail: 100 }, tireLoad: { lift: 0 } };
+const thresholds = (bump) => ({ ...LIMIT_THRESHOLDS, fullBump: Object.fromEntries(AXES.map((ax) => [ax, +bump(ax).toFixed(4)])) });
+const roundDeep = (o) => (typeof o === 'number' ? +o.toFixed(4) : Array.isArray(o) ? o.map(roundDeep) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, roundDeep(v)])) : o);
+
+// Every test's extremes for a car (evaluate's `limits`): { thresholds, tests: { [kind]: { chassisG, front, rear } }
+// (lib/sims scenarioLimits: each axle's stroke used, wheel travel, tire load and camber, min and max with the time
+// and wheel), worst: { front, rear } (the most stroke used in any test, the least tire load in any but the drop, each
+// with its test and the check it gives) }, or { error }.
+export function testLimits(profile, tests) {
+  const m = profileMetrics(profile, tests, { need: ['strokemax-front'] });
+  if (m.error) return { error: m.error };
+  if (m.simError) return { error: m.simError };
+  const worst = Object.fromEntries(AXES.map((ax) => [ax, roundDeep({
+    stroke: { ...m.axle[ax].env.stroke, state: m.axle[ax].bottom[1] }, tire: { ...m.axle[ax].env.tire, state: m.axle[ax].wheelLift[1] },
+  })]));
+  return { thresholds: thresholds((ax) => m.axle[ax].bump), worst, tests: roundDeep(m.limits) };
 }
 
 // ---- Objectives ----
@@ -255,7 +282,7 @@ export function readObjective(o) {
     const r = ROWS.find((x) => x.id === (t && t.metric));
     const at = `objective term ${i + 1}`;
     if (!r) throw new Error(`${at}: unknown metric "${t && t.metric}"; ${LISTS}.`);
-    if (r.check || !r.better && r.dec === undefined) throw new Error(`${at}: ${r.id} is not a number; use its check in checks: "pass", or a numeric metric.`);
+    if (r.check ? !r.num : !r.better && r.dec === undefined) throw new Error(`${at}: ${r.id} is not a number; use its check in checks: "pass", or a numeric metric.`);
     if (!OPT.KINDS.includes(t.kind)) throw new Error(`${at}: kind must be one of ${OPT.KINDS.join(', ')}.`);
     if (!(t.tol > 0)) throw new Error(`${at}: tol must be above 0 (the miss that costs 1 at low priority).`);
     if (t.kind !== 'minimize' && !Number.isFinite(t.goal)) throw new Error(`${at}: goal must be a number.`);
@@ -269,7 +296,7 @@ export function readObjective(o) {
 export function scoreMetrics(m, objective) {
   const ob = objective.terms ? objective : readObjective(objective);
   const terms = ob.terms.map((t) => {
-    const v = ROWS.find((x) => x.id === t.metric).get(m);
+    const v = cell(ROWS.find((x) => x.id === t.metric), m).value;
     if (typeof v !== 'number' || !Number.isFinite(v)) return { metric: t.metric, value: null, cost: 0, met: null };
     const opt = { kind: t.kind, goal: t.goal, tol: t.tol, pri: t.priority };
     return { metric: t.metric, value: v, cost: OPT.softCost(opt, v), met: OPT.met(opt, v) };
@@ -457,17 +484,19 @@ export const GUIDANCE = [
   'Air spring progression (designs.<axle>.prog) firms the end of the stroke: less drop bottom-out, a little more peak drop g and a little less body roll. Damping ratios (zetaC, zetaR) change the drop\'s response.',
   'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
   'More tire friction (vehicle.mu) lowers the landing shock margin: the grip caps the tire force that back-drives the gears on landing. A higher drop (tests.H) lowers it too.',
-  'A car\'s status is its worst check: the suspension checks of both axles and the two gear checks. Each check\'s threshold is in its metric\'s about text.',
+  'A car\'s status is its worst check: the suspension checks of both axles and the two gear checks. Each check\'s threshold is in its metric\'s about text. bottomout-<axle> (stroke used in any test: warns over 90 %, fails when the shock bottoms out) and wheellift-<axle> (least tire load in any test but the drop: warns at 0 lb) cover every test, not only the drop and the corner; strokemaxtest / tiremintest say which test and when.',
+  'Checks with a number (width, sag, steer, droplimit, bottomout, wheellift, gearcheck, landingcheck: numeric in describe_model) can be objective terms, e.g. { metric: "width-front", kind: "max", goal: 62, tol: 0.25, hard: true } to narrow the car, or { metric: "bottomout-rear", kind: "max", goal: 90, tol: 2, hard: true } to keep the rear off its bump stop in every test. optimize_car holds bottomout only when the objective names a metric that runs every test (strokemax, tiremin, bottomout, wheellift; ~0.2 s a car instead of ~30 ms); its result\'s status and broken limits are always judged over every test.',
+  'To see how close a car runs to its limits through the tests, evaluate_car with limits: true gives every test\'s extremes per axle (stroke used, wheel travel, tire load, camber; min and max with time and wheel; peak chassis g) and the thresholds; history adds one test\'s curves with strokeUsed per wheel. Point the user at it with show_on_screen focus sim-wheel-travel or sim-tire-load and that scenario.',
   'vehicle.cgh is an input: raising the car (a lower wheel center, a bigger tire) doesn\'t move it, and neither do heavier parts. Raise or add it yourself when a change would move it (about the ride height change × the sprung share for the CG).',
   'Not modelled: anti-roll bars, a tire grip limit in the suspension sims (the 30 ft / 20 mph corner is assumed reachable), damping in steady cornering (quasi-static), compliance, and a tie rod or arm hitting anything. Gears add no rotating inertia or mass to the car, so gear size never changes the drivetrain runs.',
   'Roll comes from the wheel rates (rate-<axle>), the roll centers and the roll moment arm: rollgrad is the result per g, lltd the front share of load transfer (balance). The air springs are set for the design\'s sag at ride height, so more weight raises the pressure and leaves roll unchanged. A stiffer spring means less sag: lengthen the shock at ride height (raise designs.<axle>.pts.shkU.z) or add progression; both cost bump travel and clearance at full bump.',
-  'Geometry detail metrics (geo-*) give the optimizer\'s own measurements for any car: camber at bump and droop, camber gain, roll center movement, motion ratio, shock clearance to the upper arm, arm gap, kingpin, caster, scrub. Each about text gives the Optimize tab\'s default for that axle. Packaging limits (shock clearance, arm gap, ground clearance) are not design checks, so status doesn\'t show them: read them.',
+  'Geometry detail metrics (geo-*) give the optimizer\'s own measurements for any car: camber at bump and droop, camber gain, roll center movement and sideways shift in roll, motion ratio, shock clearance to the upper arm, arm gap, ball joint room inside the rim, stroke the linkage leaves unused, kingpin, caster and its change through travel, scrub, mechanical trail, anti-dive (front) and anti-squat (rear). track-<axle> is the track at ride height. Each about text gives the Optimize tab\'s default for that axle. Packaging limits (shock clearance, arm gap, ground clearance) are not design checks, so status doesn\'t show them: read them.',
   'Gear margins: bending uses peak engine torque through the CVT\'s lowest ratio and the service factor; the landing shock is the drop sim\'s peak load on both driven tires × friction × rolling radius, driven back through each stage with no service factor. Lewis bending with form factor 0.484 − 2.87 / teeth, the weaker of pinion and gear. bending-1 / -2 and landing-1 / -2 show which stage sets the margin; module1 / face1 and module2 / face2 size one stage alone.',
   'The optimizer (optimize_axle, POST /api/study/optimize) is the Optimize tab\'s own search from its defaults: preset basic moves only arm heights and width. Read its broken limits and variables at their range limits: a hard limit it can\'t meet makes it push everything (the default rear design breaks shock clearance, which only the shock preset can fix). Pick variables that can reach the goal, then compare the result with the car before.',
   'optimize_car (POST /api/study/optimize-car) searches the whole car in the background against an objective, over at most 10 variables: optimizer variables on either axle and number settings with a range. It searches best with few: seed each axle\'s geometry with optimize_axle, then let optimize_car trade what couples them (progression, track, pivot heights front against rear, gearing). Each car costs ~30 ms, or ~0.2 s when the objective needs event times or link loads, so those runs try fewer cars. Failing design checks count as broken hard limits unless checks is "ignore". It is a local search: a result with variables atRangeLimit wants a wider range, and a different start may find another answer.',
   'Link loads (load-<member>-<axle>) are each member\'s peak force over every recorded moment of every test, a magnitude, with loadtest-<axle> naming the largest and its test. Use them as max terms (hard for a part\'s rating) to keep a geometry change from loading a part past what it was built for.',
   'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
-  'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static), evaluate_car with history.',
+  'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static, accel, hill), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
   'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it in Compare (the navbar) or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
 ];
@@ -482,7 +511,8 @@ export function describeModel() {
     cars: 'A car is "current" (on the user\'s screen), "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
     parameters: PARAMETERS,
     tests: TESTS,
-    metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check), about: r.about, source: r.source })),
+    metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check),
+      numeric: r.check ? Boolean(r.num) : Boolean(r.better || r.dec !== undefined), about: r.about, source: r.source })),
     checkStates: { good: 'pass', warn: 'warning', crit: 'fail' },
     guidance: GUIDANCE,
     optimizer: describeOptimizer(),

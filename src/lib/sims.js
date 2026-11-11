@@ -93,6 +93,49 @@ export function runSims(geo, models, veh, sp, drive, { responses } = {}) {
   return res;
 }
 
+// Shock stroke used (%) at wheel travel s on one axle's model: the compression engine/simcore axleModel xAt (past
+// full bump too, so 100+ is bottoming out) over the stroke, as the drop's xMaxPct.
+export const strokeAt = (A, s) => A.xAt(s) / A.o.stroke * 100;
+
+// Every recorded test's extremes, per axle over both its wheels: what the design must stay inside, for the checks
+// (lib/checks checkBottom, checkWheelLift), the Compare rows and agents. { [kind]: { chassisG, front, rear } }: each
+// axle { stroke, travel, tire, camber }, each { min, max } of { value, t, wheel } (stroke in %, travel in, tire load
+// lb, camber °; chassisG { max } in g). Only the tests run are listed (profileMetrics `need` may leave some out).
+export function scenarioLimits(sims) {
+  const out = {};
+  for (const [kind, r] of Object.entries(sims?.scenarios || {})) {
+    const ext = (series, wheels) => {
+      let lo = null, hi = null;
+      for (const w of wheels) series[w].forEach((v, i) => {
+        if (!lo || v < lo.value) lo = { value: v, t: r.t[i], wheel: w };
+        if (!hi || v > hi.value) hi = { value: v, t: r.t[i], wheel: w };
+      });
+      return { min: lo, max: hi };
+    };
+    const axle = (ax) => {
+      const wheels = ax === 'front' ? ['fl', 'fr'] : ['rl', 'rr'], A = sims.ax[ax];
+      const stroke = Object.fromEntries(wheels.map((w) => [w, r.wheelTravel[w].map((s) => strokeAt(A, s))]));
+      return { stroke: ext(stroke, wheels), travel: ext(r.wheelTravel, wheels), tire: ext(r.tireLoad, wheels), camber: ext(r.camber, wheels) };
+    };
+    const g = ext({ all: r.chassisLoad }, ['all']).max;
+    out[kind] = { chassisG: { max: { value: g.value, t: g.t } }, front: axle('front'), rear: axle('rear') };
+  }
+  return out;
+}
+
+// One axle's worst over every test in scenarioLimits: the most stroke used (any test) and the least tire load (every
+// test but the drop, whose wheels start in the air): { stroke, tire }, each { value, t, wheel, test }, or null.
+export const LIFT_SKIP = ['drop'];
+export function axleEnvelope(limits, ax) {
+  let stroke = null, tire = null;
+  for (const [test, l] of Object.entries(limits || {})) {
+    const s = l[ax].stroke.max, f = l[ax].tire.min;
+    if (!stroke || s.value > stroke.value) stroke = { ...s, test };
+    if (!LIFT_SKIP.includes(test) && (!tire || f.value < tire.value)) tire = { ...f, test };
+  }
+  return stroke ? { stroke, tire } : null;
+}
+
 export function memberName(ax, key, L) {
   return {
     shock: 'Shock', legF: `${L.twoName} arm, front leg`, legR: `${L.twoName} arm, rear leg`, twoBJ: `${L.twoName} ball joint`, rigBJ: `${L.rigName} ball joint`,

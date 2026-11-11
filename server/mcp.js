@@ -85,7 +85,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.7.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.8.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
@@ -116,7 +116,8 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     title: 'Evaluate a car',
     description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
     inputSchema: { car, changes, tests, testBase, metrics, objective,
-      history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, wheel travel, tire load and camber per wheel, and the powertrain channels the test models (speed, distance, engine speed, CVT ratio, tire force and grip)'),
+      history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, wheel travel, tire load, camber and shock stroke used per wheel, the powertrain channels the test models (speed, distance, engine speed, CVT ratio, tire force and grip), and the test\'s extremes per axle against their thresholds (limits)'),
+      limits: z.boolean().optional().describe('Also return every test\'s extremes (stroke used, wheel travel, tire load, camber per axle, min and max with the time and wheel; peak chassis g) against their thresholds (stroke used warns over 90 %, fails past 100 %; 0 lb tire load = the wheel lifts; each axle\'s full bump travel), and the worst of each axle with the test it happens in'),
       withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
   }, (args) => run(() => h.evaluate(args)));

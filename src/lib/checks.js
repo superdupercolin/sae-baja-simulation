@@ -9,7 +9,8 @@ export const WIDTH_MAX = 64; // in, Baja SAE overall width rule
 export const STEER_OK = 0.5;   // deg of toe swing, droop to bump, that passes the bump steer check
 export const STEER_FAIL = 1.5; // deg of toe swing that fails it
 export const SAG_OK = [18, 45]; // % of stroke used at ride height that passes the sag check
-export const DROP_WARN = 90;    // % of stroke used in the drop that warns (past full stroke fails)
+export const DROP_WARN = 90;    // % of stroke used in the drop (or any test) that warns (past full stroke fails)
+export const BOTTOM_TOL = 0.005; // in of shock compression past full stroke that counts as bottoming out
 
 export const checkWidth = (g, M) => { const W = axleWidth(g, M); return [W, W <= WIDTH_MAX ? 'good' : 'crit']; };
 export const checkSag = (g, M) => {
@@ -36,7 +37,7 @@ export const checkSteer = (g, M) => [M.toeRange, M.toeRange < STEER_OK ? 'good' 
 // Peak stroke used in the drop sim, % (null without a drop result)
 export const checkDrop = (sims, ax) => {
   const d = sims && sims.drop && sims.drop[ax];
-  return d ? [d.xMaxPct, d.overtravel > 0.005 ? 'crit' : d.xMaxPct > DROP_WARN ? 'warn' : 'good'] : [null, 'warn'];
+  return d ? [d.xMaxPct, d.overtravel > BOTTOM_TOL ? 'crit' : d.xMaxPct > DROP_WARN ? 'warn' : 'good'] : [null, 'warn'];
 };
 // Whether this axle's inside wheel lifts in the steady turn (null without a cornering result)
 export const checkLift = (sims, ax) => {
@@ -45,6 +46,18 @@ export const checkLift = (sims, ax) => {
   const lifts = c.lift[ax] !== null;
   return [lifts, lifts ? 'crit' : 'good'];
 };
+
+// The worst of every test (lib/sims axleEnvelope), [value, state]; [null, null] when the tests weren't run (a
+// profileMetrics `need` that leaves them out), so a check that wasn't made counts for nothing.
+// Most stroke used in any test, %: warns over DROP_WARN, fails when the shock bottoms out (stroke in in).
+export const checkBottom = (env, stroke) => {
+  if (!env) return [null, null];
+  const v = env.stroke.value;
+  return [v, (v - 100) / 100 * stroke > BOTTOM_TOL ? 'crit' : v > DROP_WARN ? 'warn' : 'good'];
+};
+// Least tire load in every test but the drop, lb: a tire at 0 lb has left the ground. A warning, not a failure: a
+// wheel may lift over a bump or in a launch; a lifting inside wheel in the test turn fails its own check (checkLift).
+export const checkWheelLift = (env) => (!env?.tire ? [null, null] : [env.tire.value, env.tire.value <= 0 ? 'warn' : 'good']);
 
 // Gear strength (drivetrain page, design summary): a margin is the allowable bending stress over the Lewis stress.
 // Under BENDING_MIN at the engine's peak torque fails; under it for the drop's landing shock is a warning (a rare,
