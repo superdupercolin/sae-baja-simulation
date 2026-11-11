@@ -6,8 +6,8 @@ import { useDrive } from './DriveWorkspace.jsx';
 
 const rpmText = x => `${Math.round(x)} rpm`;
 
-// Torque (N·m) and power (hp) on one scale against engine RPM: for a Baja engine both run 0 to about 20, so each reads
-// straight off the same ticks, and the hover chip gives each its unit.
+// Torque (N·m, left axis) and power (hp, right axis) against engine RPM, as on a dyno sheet: the power scale's ticks sit
+// on the torque gridlines, and the hover chip gives each its unit.
 // The compared profile's curve (DriveWorkspace `compared`) is dotted under it.
 const curveRows = (curve) => {
   const start = curve[0][0], end = curve.at(-1)[0];
@@ -22,10 +22,10 @@ export function EngineChart({ curve }) {
     const rows = curveRows(curve);
     const own = [
       { name: 'Torque (N·m)', color: 'var(--front)', sfx: ' N·m', dec: 1, pts: rows.map(r => [r[0], r[1]]) },
-      { name: 'Power (hp)', color: 'var(--rear)', sfx: ' hp', dec: 2, dash: true, pts: rows.map(r => [r[0], r[2]]) },
+      { name: 'Power (hp)', color: 'var(--rear)', sfx: ' hp', dec: 2, dash: true, right: true, pts: rows.map(r => [r[0], r[2]]) },
     ];
     const other = compared && curveRows(compared.curve);
-    return { zero: true, minSpan: 1, series: [
+    return { zero: true, minSpan: 1, right: { zero: true, minSpan: 1 }, series: [
       ...(other ? comparedSeries(compared.name, own, [{ pts: other.map(r => [r[0], r[1]]) }, { pts: other.map(r => [r[0], r[2]]) }]) : []),
       ...own,
     ] };

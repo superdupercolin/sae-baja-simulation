@@ -2,7 +2,7 @@
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
 import { BENDING_MIN, checkBending, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
-import { performance } from '../engine/drivetrain.js';
+import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
 import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
@@ -10,7 +10,6 @@ import { runSims, scenarioLoad } from './sims.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
 
-const STEEL = 7850; // kg/m³
 // The point that sets the clearance, by name; an arm's two pivots at one height are named together.
 const clearanceLabel = (ax, g, key) => {
   const pair = { lcaF: 'lcaR', lcaR: 'lcaF', ucaF: 'ucaR', ucaR: 'ucaF' }[key];
@@ -94,7 +93,7 @@ export function profileMetrics(profile, sim) {
     // gears as solid steel discs of their outside diameter (an upper bound, for comparing designs)
     gearDia: Math.max(...gears.flatMap((g) => [g.outerP, g.outerG])),
     gearSpan: gears.reduce((s, g) => s + g.center, 0),
-    gearMass: gears.reduce((s, g) => s + STEEL * Math.PI / 4 * (g.outerP ** 2 + g.outerG ** 2) * g.face * 1e-9, 0),
+    gearMass: gearMass(gears),
   };
 }
 

@@ -28,6 +28,9 @@ export function torqueAt(curve,rpm) {
   for(let i=1;i<curve.length;i++) if(rpm<=curve[i][0]) { const [a,b]=curve[i-1], [c,d]=curve[i]; return b+(d-b)*(rpm-a)/(c-a); }
   return curve.at(-1)[1];
 }
+// The gears as solid steel discs of their outside diameter and face width, kg: an upper bound, for comparing designs.
+const STEEL=7850; // kg/m³
+export const gearMass=gears=>gears.reduce((s,g)=>s+STEEL*Math.PI/4*(g.outerP**2+g.outerG**2)*g.face*1e-9,0);
 export function gearbox(c,curve,stages=c.stages) {
   let torque=Math.max(...curve.map(p=>p[1]))*(c.cvt?c.low*c.efficiency:1);
   let ratio=1;

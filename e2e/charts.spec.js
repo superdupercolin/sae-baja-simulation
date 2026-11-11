@@ -77,12 +77,24 @@ test('drivetrain: every chart is the shared chart, and stacked pairs share one c
     await page.mouse.move(2, 2);
     await expect(page.locator('.chart__chip')).toHaveCount(0);
   }
-  // torque and power share one plot; the chip gives each its unit
+  // torque and power on one plot, torque on the left axis and power on the right (as on a dyno sheet), each axis
+  // titled with its unit; the power ticks sit on the torque gridlines; the chip gives each its unit
   const engine = page.getByRole('img', { name: 'Engine torque and power versus RPM', exact: true });
   await engine.scrollIntoViewIfNeeded();
+  expect(await engine.locator('.chart__axis-title').allTextContents()).toEqual(['N·m', 'Engine speed (rpm)', 'hp']);
+  const axes = await engine.evaluate((svg) => {
+    const ys = (anchor) => [...svg.querySelectorAll(`text[text-anchor="${anchor}"][dominant-baseline="middle"]`)].map((t) => +t.getAttribute('y')).sort((a, b) => a - b);
+    const right = [...svg.querySelectorAll('.chart__axis-title')].at(-1);
+    return { left: ys('end'), right: ys('start'), turned: right.getAttribute('transform') };
+  });
+  expect(axes.right).toEqual(axes.left);
+  expect(axes.turned).toMatch(/rotate\(90\)/);
   const e = await engine.boundingBox();
   await page.mouse.move(e.x + e.width * 0.5, e.y + e.height * 0.5);
   await expect(page.locator('.chart').filter({ has: engine }).locator('.chart__chip:not(.chart__chip--x)')).toHaveText(/^[\d.]+ N·m\s*[\d.]+ hp$/);
+  // gear sizing: bending margin on the left, the gears' mass on the right
+  const sizing = page.getByRole('img', { name: 'Bending margin and gear mass', exact: true });
+  expect(await sizing.locator('.chart__axis-title').allTextContents()).toEqual(['margin', 'Size against this design (×)', 'gear mass, kg']);
   errors.check();
 });
 

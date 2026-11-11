@@ -5,6 +5,8 @@
 // fill: grow the plot to the height the chart is given (e.g. a stretched tile), never below its natural height.
 // Axis titles: the y unit reads up the left edge, centered on the plot (plot.yUnit, else the readout's units: sfx, or
 // each series' own); the x quantity and unit, "Time (s)", is centered under the tick labels (xLabel, xUnit).
+// A second y axis (plot.right, lib/chartLayout): its series' unit reads down the right edge, its ticks on the left
+// axis's gridlines; each axis title takes its line's color when it carries one line, so a line reads against its axis.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useElementSize } from '../../hooks/useElementWidth.js';
 import { usePalette } from '../../hooks/useTheme.js';
@@ -16,7 +18,16 @@ const num = { fontVariantNumeric: 'tabular-nums' };
 const has = (x) => x !== null && x !== undefined;
 // the y axis title: the plot's own, else its units as the readout shows them ('°' reads as deg)
 const unitWord = (u) => (u || '').trim().replace(/^°$/, 'deg');
-const yTitleOf = (plot) => plot.yUnit ?? [...new Set(plot.series.filter((se) => !se.base).map((se) => unitWord(se.sfx ?? plot.sfx)))].filter(Boolean).join(', ');
+const own = (plot, right) => plot.series.filter((se) => !se.base && !!(se.right && plot.right) === right);
+const unitsOf = (plot, right) => [...new Set(own(plot, right).map((se) => unitWord(se.sfx ?? plot.sfx)))].filter(Boolean).join(', ');
+const yTitleOf = (plot) => plot.yUnit ?? unitsOf(plot, false);
+const yTitleROf = (plot) => (plot.right ? plot.right.yUnit ?? unitsOf(plot, true) : '');
+// on a chart with two y axes, an axis title in the color of its one line (else the ink of any title)
+const titleColor = (plot, right) => {
+  if (!plot.right) return undefined;
+  const colors = [...new Set(own(plot, right).map((se) => se.color))];
+  return colors.length === 1 ? colors[0] : undefined;
+};
 
 export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, fill, xFmt, onScrub, cursorX, hoverX, onHoverX }) {
   const wrapRef = useRef(null);
@@ -35,7 +46,8 @@ export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, 
   const setHover = (x) => { if (!linked) setOwn(x); onHoverX?.(x); };
 
   const yTitle = useMemo(() => yTitleOf(plot), [plot]);
-  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH, yTitle: !!yTitle }, W) : null), [plot, W, height, fixedX, fillH, yTitle]);
+  const yTitleR = useMemo(() => yTitleROf(plot), [plot]);
+  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH, yTitle: !!yTitle, yTitleR: !!yTitleR }, W) : null), [plot, W, height, fixedX, fillH, yTitle, yTitleR]);
 
   const at = (e) => xAtPointer(layout, e.clientX - svgRef.current.getBoundingClientRect().left);
   const onMove = (e) => {
@@ -97,11 +109,11 @@ export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, 
           onBlur={() => setHover(null)}
           onKeyDown={onKey}
         >
-          <Plot layout={layout} C={C} xZero={xZero} xTitle={xLabel && xUnit ? `${xLabel} (${xUnit})` : xLabel || xUnit} yTitle={yTitle} />
+          <Plot layout={layout} C={C} xZero={xZero} xTitle={xLabel && xUnit ? `${xLabel} (${xUnit})` : xLabel || xUnit} yTitle={yTitle} yTitleR={yTitleR} />
           {on && (
             <g>
               <line x1={layout.X(hx)} x2={layout.X(hx)} y1={layout.T} y2={layout.B} stroke={C['ink-2']} strokeWidth="1" />
-              {read.map((se) => { const v = interp(se.pts, hx); return v !== null && isFinite(v) ? <circle key={se.name} cx={layout.X(hx)} cy={layout.Y(v)} r="4" fill={se.color} stroke={C.surface} strokeWidth="2" /> : null; })}
+              {read.map((se) => { const v = interp(se.pts, hx); return v !== null && isFinite(v) ? <circle key={se.name} cx={layout.X(hx)} cy={layout.Yof(se)(v)} r="4" fill={se.color} stroke={C.surface} strokeWidth="2" /> : null; })}
             </g>
           )}
           {has(cursorX) && cursorX >= layout.x0 && cursorX <= layout.x1 && <line x1={layout.X(cursorX)} x2={layout.X(cursorX)} y1={layout.T} y2={layout.B} stroke={C.shock} strokeWidth="2" />}
@@ -126,14 +138,17 @@ export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, 
 }
 
 // Everything that does not follow the pointer or the playback cursor: grid, axes, reference lines, bands, series, marks.
-const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle }) {
-  const { pn, L, T, B, pw, r, X, Y, y0, y1, yt, labels, xt, x0, x1, yTitleX } = layout;
+const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
+  const { pn, L, R, T, B, pw, r, X, Y, Yof, y0, y1, yt, ytr, labels, xt, x0, x1, yTitleX, yTitleXR } = layout;
   const lastTick = xt.ticks[xt.ticks.length - 1];
   return (
     <g>
       {/* the y title reads up the left edge, centered on the plot; the x title is centered under it */}
-      {yTitle && <text className="chart__axis-title" transform={`translate(${yTitleX} ${(T + B) / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle">{yTitle}</text>}
+      {yTitle && <text className="chart__axis-title" style={{ fill: titleColor(pn, false) }} transform={`translate(${yTitleX} ${(T + B) / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle">{yTitle}</text>}
+      {ytr && ytr.ticks.map((v) => <text key={`yr${v}`} x={R + 6} y={ytr.Y(v)} textAnchor="start" dominantBaseline="middle" fontSize="11" fill="var(--ink-2)" style={num}>{ytr.text(v)}</text>)}
       {xTitle && <text className="chart__axis-title" x={L + pw / 2} y={B + 34} textAnchor="middle">{xTitle}</text>}
+      {/* a second y axis: its title reads down the right edge (after the x title, so the left y and x titles come first) */}
+      {ytr && yTitleR && <text className="chart__axis-title" style={{ fill: titleColor(pn, true) }} transform={`translate(${yTitleXR} ${(T + B) / 2}) rotate(90)`} textAnchor="middle" dominantBaseline="middle">{yTitleR}</text>}
       {yt.ticks.filter((v) => v >= y0 && v <= y1).map((v) => (
         <g key={`y${v}`}>
           <line x1={L} x2={L + pw} y1={Y(v)} y2={Y(v)} stroke={Math.abs(v) < 1e-9 && pn.zero !== false ? C.axis : C.line} strokeWidth="1" />
@@ -172,13 +187,15 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle }) {
         let pen = false, n = 0, d = '';
         se.pts.forEach((p) => {
           if (!Number.isFinite(p[1])) { pen = false; return; }
-          d += (pen ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1);
+          d += (pen ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Yof(se)(p[1]).toFixed(1);
           pen = true; n++;
         });
         if (n < 2) return null;
         // a baseline (a compared design or profile) is heavier than a plain dashed series, so it reads in both themes
+        // light: a secondary line in a series' color (e.g. the right axis's cost against the left's margin), thin and faint
         const dash = se.dash || se.base;
-        return <path key={se.name} d={d} fill="none" stroke={se.color} strokeWidth={se.base ? 2.25 : dash ? 1.5 : 2} strokeDasharray={typeof se.dash === 'string' ? se.dash : dash ? '5 4' : undefined} strokeOpacity={se.base ? 0.95 : dash ? 0.8 : 1} strokeLinejoin="round" strokeLinecap="round" />;
+        const width = se.light ? 1.25 : se.base ? 2.25 : dash ? 1.5 : 2, opacity = se.light ? 0.6 : se.base ? 0.95 : dash ? 0.8 : 1;
+        return <path key={se.name} d={d} fill="none" stroke={se.color} strokeWidth={width} strokeDasharray={typeof se.dash === 'string' ? se.dash : dash ? '5 4' : undefined} strokeOpacity={opacity} strokeLinejoin="round" strokeLinecap="round" />;
       })}
       {(pn.marks || []).filter((m) => isFinite(m.y)).map((m, i) => <circle key={`m${i}`} cx={X(m.x)} cy={Y(m.y)} r="5" fill={m.color} stroke={C.surface} strokeWidth="2.5" />)}
       {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill="var(--ink-2)" style={num}>{lb.text}</text>)}

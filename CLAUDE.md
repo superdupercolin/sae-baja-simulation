@@ -105,7 +105,7 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         sprung() (sprung weight and its CG) and tireDamping(), shared with response.js
   response.js           seven-degree-of-freedom response (bump, roll, brake, static); START and brakeLevel(p, t)
   loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
-  drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), operatingPoint / performance (ideal CVT, force
+  drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), gearMass (the gears as solid steel discs), operatingPoint / performance (ideal CVT, force
                         against speed), sizeGears, shaftPoints; full-throttle runs: acceleration(c, curve, { duration,
                         grade, entry, until, splits, ratio }) is the one run model (launchState: rotating inertia,
                         load transfer onto the driven tires, grip limit solved with the acceleration) behind the
@@ -219,7 +219,10 @@ src/components/         reusable UI, no app state:
                         and x as a chip on the axis, never over the data; hoverX / onHoverX link the crosshair across tiles
                         Axis titles: the y unit turned on its side, beside the tick labels (the margin fits the widest) and centered on the plot
                         (plot.yUnit or the series' units); the x quantity and unit centered under the plot (xLabel, xUnit: "Time (s)"). A compared car's legend
-                        key says Comparison, with its name as the tooltip
+                        key says Comparison, with its name as the tooltip. A second y axis (plot.right, series right: true) is the
+                        conventional engineering chart for two measures against one x (engine torque and power, margin against
+                        its cost): its title reads down the right edge, in its line's color when it carries one, and its ticks
+                        sit on the left axis's gridlines (lib/chartLayout rightScale); light: true draws a secondary line
 
 src/features/           one folder per page section: car (CarView, Readouts, MotionDock),
                         geometry (DesignView; DesignPanel = the Settings Design tab: HardpointTable,
@@ -240,7 +243,8 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         Drivetrain shows gearbox (GearDiagram: side view along one line, labels in rows that never
                         overlap, text a fixed screen size) + per-stage readouts, four performance charts, shaft comparison and
                         tire/gear sweeps, all on charts/Chart (DriveChart: one plot; DrivePlots: plots stacked on one x
-                        with a linked crosshair; engine torque and power share one scale, never a second y axis). At
+                        with a linked crosshair); engine torque (left) and power (right) on two y axes, as on a dyno sheet,
+                        and gear sizing's bending margin (left) against the gears' mass (right, engine/drivetrain gearMass). At
                         1800+ available pixels, two columns whose side-by-side sections are the same height (charts
                         fill stretched tiles; a gearbox under 1100 px puts the summary beside the drawing and the
                         tooth loads below); smaller workspaces stack sections. Simulations (DriveSims) is the same
