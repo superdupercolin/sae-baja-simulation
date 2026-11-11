@@ -36,7 +36,7 @@ test('the car on screen against a saved car: differences, the charts follow, kep
   // name shows in its dropdown
   const onScreen = page.getByRole('region', { name: 'Car on screen' });
   await expect(onScreen).toContainText(name);
-  await expect(onScreen).toContainText('Changed since it was saved or loaded.');
+  await expect(onScreen).toContainText('Changed since saved');
   // (a select can't wrap: the name shown over it does, in the drawer's width)
   const picked = d.locator('.compare-car__picked');
   await expect(picked).toHaveText(name);
