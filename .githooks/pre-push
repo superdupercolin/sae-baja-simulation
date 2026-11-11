@@ -1,5 +1,7 @@
 #!/bin/sh
-# Before every push: the end-to-end tests in Chromium (build plus about 10 s). Skip once with `git push --no-verify`.
-# Turn on once per clone: git config core.hooksPath .githooks (and npx playwright install chromium)
-echo "pre-push: npm run test:e2e"
-npm run test:e2e --silent || { echo "pre-push: end-to-end tests failed, push stopped (git push --no-verify to skip)."; exit 1; }
+# Before every push: the merge gate (scripts/verify.mjs). Every test, on exactly what the pushed commit would put on
+# main (not on the working files), about 80 s; then the "local" check the main ruleset requires is recorded on GitHub.
+# A commit pushed with `git push --no-verify` has no check and can't merge until `npm run verify` records one.
+# npm install turns the hooks on (package.json prepare); the end-to-end tests need `npx playwright install chromium`
+# once, and recording the check needs the GitHub CLI signed in (gh auth login).
+exec node "$(dirname "$0")/../scripts/verify.mjs" --pre-push "$@"

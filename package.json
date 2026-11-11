@@ -13,7 +13,9 @@
     "start": "node server.js --production",
     "dev": "nodemon server.js",
     "test": "node --test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify": "node scripts/verify.mjs",
+    "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath || git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
