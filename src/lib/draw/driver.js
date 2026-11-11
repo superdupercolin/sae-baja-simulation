@@ -23,7 +23,7 @@ export function drawCGLabel(ctx, p, label, driver, C, w, h) {
   const width = ctx.measureText(label).width;
   const x = Math.max(6, Math.min(w - width - 6, p[0] + (driver ? 28 : -width - 28)));
   const y = Math.max(12, Math.min(h - 12, p[1] + (driver ? -28 : 28)));
-  const color = driver ? C.gold : C.ink;
+  const color = driver ? C.accent : C.ink;
   ctx.strokeStyle = color; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(driver ? x : x + width, y); ctx.stroke();
   if (driver) {

@@ -69,7 +69,7 @@
 }
 .compare-table thead .status { margin-right: var(--space-3); vertical-align: -2px; }
 .compare-table td .status { margin-left: var(--space-3); }
-.compare-table td.is-best { color: var(--gold-d); font-weight: 650; }
+.compare-table td.is-best { color: var(--accent-d); font-weight: 650; }
 .table.compare-table td.compare__text { white-space: normal; overflow-wrap: anywhere; }
 .compare__delta { display: block; font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
 .compare__pending { color: var(--muted); }

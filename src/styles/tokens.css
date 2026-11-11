@@ -1,23 +1,27 @@
 /* Design tokens.
-   A design review board for a Baja suspension lead: paper background, white drawing tiles in chromoly-slate ink,
-   Kashima gold as the only UI accent (actions, focus, shocks). Data colors are fixed and validated:
-   front blue, rear orange, tension blue, compression red. Barlow Semi Condensed for headings, IBM Plex Sans
-   for everything else. Sentence case everywhere. Light and dark mode. */
+   A telemetry screen for a Baja suspension lead: dark first, like a data logger's display, with a light mode built
+   from the same steps. Neutrals are one cool chromoly-slate hue (OKLCH h 245) from page to ink; the chrome stays
+   quiet so color means data. One accent, violet like the heat tint beside a weld, marks what you act on (primary
+   actions, focus, selection, the playback cursor, the shock in drawings). Data colors are validated for color-blind readers on both tiles (the dataviz skill's checks): front
+   blue and rear magenta, tension blue and compression red, the shaft plot's teal and ochre between them; status
+   green / amber / red always comes with its icon and label. Barlow Semi Condensed for headings, IBM Plex Sans for
+   everything else. Sentence case everywhere. The app opens dark unless the user picks light or the system's
+   setting (hooks/useTheme, index.html). */
 :root {
   /* surfaces and ink */
-  --paper: #f3f4f2; --sheet: #ffffff; --ink: #1f2a33; --ink-2: #56636c; --muted: #7a858c;
-  --rule: #d6dbde; --line: #e6e9ea; --axis: #c9cfd2; --frame: #b6bdc1;
+  --paper: #eef2f5; --sheet: #ffffff; --ink: #19232c; --ink-2: #4f5b65; --muted: #6b7680;
+  --rule: #d4dadf; --line: #e4e8ec; --axis: #c6cdd4; --frame: #adb5bd;
   /* accent */
-  --gold: #c8962e; --gold-d: #a97b1f; --on-gold: #1f2a33;
+  --accent: #6741ca; --accent-d: #5530b4; --on-accent: #ffffff;   /* violet: weld heat tint on chromoly */
   /* data */
-  --front: #2a78d6; --rear: #eb6834; --shock: #c8962e; --shaft: #8f989e; --tire: #2b3640;
-  --ten: #2a78d6; --com: #e34948;
+  --front: #156cdd; --rear: #bf1172; --shock: var(--accent); --shaft: #8c9399; --tire: #262f36;
+  --ten: #156cdd; --com: #d02c2a;
   --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
-  --shaft-cvt: #159c82; --shaft-intermediate: #a875df;   /* the drivetrain's shaft plots */
+  --shaft-cvt: #05a883; --shaft-intermediate: #8e6c02;   /* the drivetrain's shaft plots */
   /* roles */
   --bg: var(--paper); --surface: var(--sheet);
   --field: color-mix(in srgb, var(--bg) 60%, var(--surface));
-  --focus: color-mix(in srgb, var(--gold) 45%, transparent);
+  --focus: color-mix(in srgb, var(--accent) 45%, transparent);
   --axle: var(--front);
   --on-status: #fff; --on-warn: #0b0b0b;                /* text on a pass / fail badge, and on a warn badge */
 
@@ -80,57 +84,57 @@
   /* tiles are glass too, tinted more heavily than floating bars so tables and drawings keep their contrast */
   --tile-tint: color-mix(in srgb, var(--sheet) 74%, transparent);
   --tile-blur: 14px;
-  /* soft washes of the palette behind the glass, fixed to the window */
+  /* behind the glass, fixed to the window: a soft wash of the accent and the front color (the drawers use it too),
+     and on the page a faint plot grid, as on a logger's trace screen */
   --backdrop:
-    radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%),
-    radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 16%, transparent), transparent 70%),
-    radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 14%, transparent), transparent 70%);
+    radial-gradient(70vw 60vh at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(60vw 60vh at 100% 100%, color-mix(in srgb, var(--front) 9%, transparent), transparent 70%);
+  --grid-line: color-mix(in srgb, var(--ink) 5%, transparent);
+  --grid:
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #111518; --sheet: #181d21; --ink: #e7ebee; --ink-2: #aeb8bf; --muted: #86919a;
-    --rule: #2d353b; --line: #232a2f; --axis: #3a434a; --frame: #4f5960;
-    --gold: #d6a548; --gold-d: #e2b45c; --on-gold: #111518;
-    --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
-    --ten: #3987e5; --com: #e66767;
+    --paper: #0e151b; --sheet: #171f26; --ink: #e9edf2; --ink-2: #aeb9c2; --muted: #818c96;
+    --rule: #2e373e; --line: #252c33; --axis: #3c454d; --frame: #545c63;
+    --accent: #a991f9; --accent-d: #c3b3fb; --on-accent: #0e151b;
+    --front: #3f93f7; --rear: #df468f; --shaft: #7a8187; --tire: #c2c8cd;
+    --ten: #3f93f7; --com: #e95048;
+    --shaft-cvt: #047f62; --shaft-intermediate: #a87f04;
     --tile-shadow: none;
     --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
     --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
-    --glass-border: rgba(255, 255, 255, .12);
-    --glass-edge: rgba(255, 255, 255, .16);
-    --glass-sheen: rgba(255, 255, 255, .05);
+    --glass-border: rgba(255, 255, 255, .1);
+    --glass-edge: rgba(255, 255, 255, .14);
+    --glass-sheen: rgba(255, 255, 255, .04);
     --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
     --glass-fill: rgba(255, 255, 255, .07);
-    --tile-tint: color-mix(in srgb, var(--sheet) 68%, transparent);
-    --backdrop:
-      radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%),
-      radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 13%, transparent), transparent 70%),
-      radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 10%, transparent), transparent 70%);
+    --tile-tint: color-mix(in srgb, var(--sheet) 72%, transparent);
+    --grid-line: color-mix(in srgb, var(--ink) 4%, transparent);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #111518; --sheet: #181d21; --ink: #e7ebee; --ink-2: #aeb8bf; --muted: #86919a;
-  --rule: #2d353b; --line: #232a2f; --axis: #3a434a; --frame: #4f5960;
-  --gold: #d6a548; --gold-d: #e2b45c; --on-gold: #111518;
-  --front: #3987e5; --rear: #d95926; --shock: #d6a548; --shaft: #7d868d; --tire: #c7cdd1;
-  --ten: #3987e5; --com: #e66767;
+  --paper: #0e151b; --sheet: #171f26; --ink: #e9edf2; --ink-2: #aeb9c2; --muted: #818c96;
+  --rule: #2e373e; --line: #252c33; --axis: #3c454d; --frame: #545c63;
+  --accent: #a991f9; --accent-d: #c3b3fb; --on-accent: #0e151b;
+  --front: #3f93f7; --rear: #df468f; --shaft: #7a8187; --tire: #c2c8cd;
+  --ten: #3f93f7; --com: #e95048;
+  --shaft-cvt: #047f62; --shaft-intermediate: #a87f04;
   --tile-shadow: none;
   --glass-tint: color-mix(in srgb, var(--sheet) 55%, transparent);
   --glass-tint-strong: color-mix(in srgb, var(--sheet) 82%, transparent);
-  --glass-border: rgba(255, 255, 255, .12);
-  --glass-edge: rgba(255, 255, 255, .16);
-  --glass-sheen: rgba(255, 255, 255, .05);
+  --glass-border: rgba(255, 255, 255, .1);
+  --glass-edge: rgba(255, 255, 255, .14);
+  --glass-sheen: rgba(255, 255, 255, .04);
   --glass-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
   --glass-fill: rgba(255, 255, 255, .07);
-  --tile-tint: color-mix(in srgb, var(--sheet) 68%, transparent);
-  --backdrop:
-    radial-gradient(60vw 50vh at 8% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%),
-    radial-gradient(55vw 55vh at 100% 30%, color-mix(in srgb, var(--front) 13%, transparent), transparent 70%),
-    radial-gradient(60vw 50vh at 30% 100%, color-mix(in srgb, var(--rear) 10%, transparent), transparent 70%);
+  --tile-tint: color-mix(in srgb, var(--sheet) 72%, transparent);
+  --grid-line: color-mix(in srgb, var(--ink) 4%, transparent);
   color-scheme: dark;
 }
 

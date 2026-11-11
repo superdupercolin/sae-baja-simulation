@@ -2,7 +2,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  background: var(--backdrop), var(--bg);
+  background: var(--grid), var(--backdrop), var(--bg);
   background-attachment: fixed;
   color: var(--ink);
   font: var(--fs-body)/1.45 var(--body);

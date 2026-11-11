@@ -2,7 +2,7 @@
 // dark mode and the type scale.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
-const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'gold'];
+const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'accent'];
 
 let version = 0;
 const listeners = new Set();
@@ -31,10 +31,11 @@ export function usePalette(ax = 'front') {
   return useMemo(() => { const C = readPalette(); C.axle = C[ax]; return C; }, [v, ax]); // eslint-disable-line react-hooks/exhaustive-deps -- v changes when the theme does: read the CSS again
 }
 
-// Light / dark / follow the system. Saved in localStorage; index.html applies it before first paint.
+// Light / dark / follow the system; dark until the user picks (the app is designed dark first). Saved in localStorage;
+// index.html applies it before first paint.
 const THEME_KEY = 'baja-theme';
 export function useThemePreference() {
-  const [pref, setPref] = useState(() => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; } });
+  const [pref, setPref] = useState(() => { try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; } });
   useEffect(() => {
     const root = document.documentElement;
     if (pref === 'system') delete root.dataset.theme; else root.dataset.theme = pref;
