@@ -15,10 +15,10 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(page.getByRole('link', { name: 'View landing simulation' })).toHaveCount(0);
   // each tooth drawing takes its tile's width
   for (const fit of await page.locator('.drive-tooth-loads .tile').evaluateAll((ts) => ts.map((t) => t.querySelector('svg').getBoundingClientRect().width / t.clientWidth))) expect(fit).toBeGreaterThan(0.85);
-  // module and face width on one plot, no toggle
+  // module and face width on one plot, no toggle; heavy lines the margin, light ones the gears' mass
   const sizing = page.locator('.tile', { has: page.getByRole('heading', { name: 'Gear sizing sensitivity' }) });
   await expect(sizing.getByRole('group', { name: 'Gear dimension to sweep' })).toHaveCount(0);
-  await expect(sizing.locator('.drive-legend > span')).toHaveText(['Stage 1 module', 'Stage 1 face width', 'Stage 2 module', 'Stage 2 face width']);
+  await expect(sizing.locator('.drive-legend > span')).toHaveText(['Stage 1 module', 'Stage 1 face width', 'Stage 2 module', 'Stage 2 face width', 'Bending margin', 'Gear mass']);
   await expect(page.locator('.drive-tooth-loads .tile__unit').first()).toHaveText(/^\d+ MPa bending, 380 allowable$/);
   await expect(summary.getByText('Preliminary bending screen', { exact: true })).toHaveCount(0);
   await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('8.80:1 reduction');

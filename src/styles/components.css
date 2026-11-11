@@ -353,6 +353,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .chart__key { display: inline-block; flex: none; width: 14px; height: 2px; border-radius: 1px; background: currentColor; }
 .chart__key--dash { background: linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px, currentColor 9px); }
 .chart__key--dots { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+/* a line's weight in a legend: heavy (a main line) or light (Chart's light series) */
+.chart__key--heavy { height: 3px; }
+.chart__key--light { height: 1px; opacity: 0.6; }
 .chart__unit { margin-left: -5px; font-weight: 500; color: var(--ink-2); }
 
 /* ---- floating dock: wheel motion / sim playback controls ---- */

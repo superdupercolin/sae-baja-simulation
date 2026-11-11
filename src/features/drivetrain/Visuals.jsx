@@ -3,30 +3,42 @@ import { useElementSize } from '../../hooks/useElementWidth.js';
 import { ShaftChart } from './ShaftChart.jsx';
 import { Chart } from '../../components/charts/Chart.jsx';
 import { comparedSeries, DRIVE_H, DriveLegend } from './DrivePlots.jsx';
-import { gearbox, shaftPoints } from '../../engine/drivetrain.js';
+import { gearbox, gearMass, shaftPoints } from '../../engine/drivetrain.js';
 const f=(x,n=1)=>Number.isFinite(x)?x.toFixed(n):'—';
 const colors=['var(--front)','var(--rear)','var(--muted)'];
 const none=[];
 // One chart in a tile: a legend over a plot that fills the tile when its row is stretched.
 // compare: { name, series: [{ pts }] in the order of series }, the compared profile's lines (DrivePlots comparedSeries).
-// series may set their own color (else by order); reference: a y line, labelled referenceLabel.
-export function DriveChart({title,unit,yUnit,xLabel='Vehicle speed',xUnit='mph',series,reference,referenceLabel,marks=none,xRefs=none,compare}) {
+// series may set their own color (else by order); reference: a y line, labelled referenceLabel. right: a second y axis
+// (Chart plot.right) for the series marked right; weights: legend keys for line weights (DriveLegend).
+export function DriveChart({title,unit,yUnit,xLabel='Vehicle speed',xUnit='mph',series,reference,referenceLabel,marks=none,xRefs=none,compare,right,weights}) {
  const plot=useMemo(()=>{
   const own=series.map((s,i)=>({...s,color:s.color??colors[i]}));
-  return {minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,yUnit,series:[...(compare?comparedSeries(compare.name,own,compare.series):[]),...own],refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:referenceLabel,end:true}]};
- },[series,marks,xRefs,unit,yUnit,reference,referenceLabel,compare]);
- return <><DriveLegend series={plot.series}/><Chart fill height={DRIVE_H} label={title} plot={plot} xLabel={xLabel} xUnit={xUnit} xFmt={x=>`${f(x)} ${xUnit}`}/></>;
+  return {minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,yUnit,right,series:[...(compare?comparedSeries(compare.name,own,compare.series):[]),...own],refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:referenceLabel,end:true}]};
+ },[series,marks,xRefs,unit,yUnit,reference,referenceLabel,compare,right]);
+ return <><DriveLegend series={plot.series} weights={weights}/><Chart fill height={DRIVE_H} label={title} plot={plot} xLabel={xLabel} xUnit={xUnit} xFmt={x=>`${f(x)} ${xUnit}`}/></>;
 }
 // Bending margin of each stage with its module or its face width scaled from this design's, one at a time with
-// everything else held: one plot, so the two read against each other (Lewis: margin grows about with the square of the
-// module, larger teeth on a larger pitch circle, and in proportion to face width).
+// everything else held (Lewis: margin grows about with the square of the module, larger teeth on a larger pitch
+// circle, and in proportion to face width), against what it costs: the gears' mass (engine/drivetrain gearMass) on a
+// second axis, as a trade study is drawn. Heavy lines are margin (left), light lines in the same color mass (right).
 const SCALES=Array.from({length:31},(_,i)=>0.5+i*0.05);
 const DIMENSIONS=[['module','module'],['face','face width']];
+const RIGHT={yUnit:'gear mass, kg',zero:true};
+const WEIGHTS=[{label:'Bending margin'},{label:'Gear mass',light:true}];
 export function TradeCurves({c,curve,Tile}) {
- const series=useMemo(()=>[1,2].slice(0,c.stages).flatMap(n=>DIMENSIONS.map(([key,label])=>({
-  name:`Stage ${n} ${label}`,color:n===1?'var(--front)':'var(--rear)',dash:key==='face',
-  pts:SCALES.map(k=>[k,gearbox({...c,[`${key}${n}`]:c[`${key}${n}`]*k},curve).gears[n-1].safety])}))),[c,curve]);
- return <Tile span={6} title="Gear sizing sensitivity" hint="Each line scales one stage's module (solid) or face width (dashed) from this design's value, 0.5× to 2×, holding everything else. Margin is the allowable bending stress divided by the tooth's bending stress at full throttle: at 1× (the Allowable stress line) the tooth is at the allowable, below it overstressed. A bigger module raises the margin about with its square but makes the gears bigger in diameter; a wider face raises it in proportion and makes the gearbox wider. Contact fatigue is not included."><DriveChart title="Bending margin" unit="×" yUnit="margin" xLabel="Size against this design" xUnit="×" series={series} reference={1} referenceLabel="Allowable stress" xRefs={[{x:1,label:'This design'}]}/></Tile>;
+ const series=useMemo(()=>{
+  const lines=[1,2].slice(0,c.stages).flatMap(n=>DIMENSIONS.flatMap(([key,label])=>{
+   const boxes=SCALES.map(k=>[k,gearbox({...c,[`${key}${n}`]:c[`${key}${n}`]*k},curve)]);
+   const line={color:n===1?'var(--front)':'var(--rear)',dash:key==='face'};
+   return [
+    {...line,name:`Stage ${n} ${label}`,sfx:'×',dec:2,pts:boxes.map(([k,b])=>[k,b.gears[n-1].safety])},
+    {...line,name:`Stage ${n} ${label}, gear mass`,sfx:' kg',dec:1,right:true,light:true,noKey:true,pts:boxes.map(([k,b])=>[k,gearMass(b.gears)])},
+   ];
+  }));
+  return [...lines.filter(s=>!s.right),...lines.filter(s=>s.right)];
+ },[c,curve]);
+ return <Tile span={6} title="Gear sizing sensitivity" hint="Each line scales one stage's module (solid) or face width (dashed) from this design's value, 0.5× to 2×, holding everything else. Heavy lines are the bending margin (left axis): the allowable bending stress divided by the tooth's bending stress at full throttle; at 1× (the Allowable stress line) the tooth is at the allowable, below it overstressed. Light lines in the same color are what it costs, the gears' mass (right axis), each gear a solid steel disc of its outside diameter and face width: an upper bound, for comparing. A bigger module raises the margin about with its square and the mass about with its square too; a wider face raises both in proportion. Contact fatigue is not included."><DriveChart title="Bending margin and gear mass" unit="×" yUnit="margin" xLabel="Size against this design" xUnit="×" series={series} right={RIGHT} weights={WEIGHTS} reference={1} referenceLabel="Allowable stress" xRefs={[{x:1,label:'This design'}]}/></Tile>;
 }
 export function PowerFlow({c,curve,result}) {
  const [hidden,setHidden]=useState({});
