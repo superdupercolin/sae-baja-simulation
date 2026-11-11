@@ -407,7 +407,9 @@ Suspension page order: travel curves (a dot at the current position, values read
 compared design dashed; the bump steer band on toe) → ride and roll (the same, camber in roll's dots in roll mode only;
 the charts against wheel travel in both sections share one crosshair) → geometry (whole car or 2D, Readouts beside).
 Wide screens (layout.css, workspace container): 1800+ puts the travel curves beside geometry as a 2x2 and Ride and
-roll in a row of four under both. Each value has
+roll in a row of four under both. That first row is Drivetrain's frame (two equal columns 28 px apart, as tall as
+Performance's two rows of chart tiles: `--geo-view-h` 702 px), so a page change between them keeps the layout in place;
+e2e/layout checks the match. Each value has
 one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
 store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
 edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only

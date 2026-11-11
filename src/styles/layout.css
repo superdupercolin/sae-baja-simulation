@@ -286,13 +286,17 @@
 }
 
 /* The suspension page: geometry beside the travel curves (2 × 2), Ride and roll's four curves in a row under both
-   (link loads are on Simulation). */
+   (link loads are on Simulation). Its first row is laid out as Drivetrain's (drivetrain.css .drive-layout), so a page
+   change keeps the same frame: two equal columns 28 px apart, and the same height. Drivetrain's first row is set by
+   Performance, two rows of DRIVE_H chart tiles (702 px of tiles); the 3D car and the 2D drawing are that tall, and the
+   travel curves' 2 × 2 stretches to it, so their tiles are the size of Performance's (e2e/layout checks the match). */
 @container workspace (min-width: 1800px) {
   .suspension-page .page__body {
     display: grid;
-    grid-template-columns: minmax(0, 1080px) minmax(380px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: stretch;
-    --page-gap: 24px;
+    --page-gap: 28px;
+    --geo-view-h: 702px;
     gap: var(--page-gap);
   }
   .suspension-page .page__head { grid-column: 1 / -1; }
