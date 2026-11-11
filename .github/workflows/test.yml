@@ -1,61 +1,47 @@
 # Runs every test on pull requests and on pushes to main, and again on Windows for pull requests. The "main pr" ruleset
 # (Settings > Rules) requires a pull request for main and the "test", "windows" and "docker" checks to pass, with no
-# bypass. Renaming a job here means updating the ruleset, or no pull request can merge.
+# bypass. Renaming one of those three jobs here means updating the ruleset, or no pull request can merge.
+#
+# The tests themselves are suite.yml's parallel jobs ("linux / unit", "win / e2e desktop 1 of 3", ...). "test" and
+# "windows" only report whether every part passed, so the ruleset's names stay as they are however the parts are split.
 name: test
 on:
   pull_request:
   push:
     branches: [main]
+# a newer push to a pull request stops the run for the older one
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - name: Unit and integration tests
-        run: npm test
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end tests
-        run: npm run test:e2e
-      - name: Upload Playwright traces on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-results
-          path: test-results/
-          retention-days: 7
-  windows:
+  linux:
+    uses: ./.github/workflows/suite.yml
+    with:
+      os: ubuntu-latest
+  win:
     # the same tests on Windows (cmd.exe and PowerShell, CRLF-minded Git), on pull requests only: Windows minutes count
     # double on private repos, and main only changes through pull requests
     if: github.event_name == 'pull_request'
-    runs-on: windows-latest
-    timeout-minutes: 25
+    uses: ./.github/workflows/suite.yml
+    with:
+      os: windows-latest
+  # always(): a job that is skipped because a part failed would count as a passed check
+  test:
+    needs: linux
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - name: Unit and integration tests
-        run: npm test
-      - name: Install Chromium for Playwright
-        run: npx playwright install chromium
-      - name: End-to-end tests
-        run: npm run test:e2e
-      - name: Upload Playwright traces on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-results-windows
-          path: test-results/
-          retention-days: 7
+      - name: Every Linux part passed
+        run: test "${{ needs.linux.result }}" = success
+  windows:
+    needs: win
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every Windows part passed
+        run: test "${{ needs.win.result }}" = success
   docker:
     # the image builds and serves the app and the API
     runs-on: ubuntu-latest
