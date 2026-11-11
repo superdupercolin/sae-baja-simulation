@@ -106,11 +106,12 @@ export default function Drivetrain() {
   </main>;
 }
 
-// The shaft layout with its CVT at the ratio of the selected run at the dock's playback time.
+// The shaft layout with its CVT at the ratio of the selected run at the dock's playback time, or at its launch ratio
+// in a test without one (always one ratio, so the drawing keeps its size from test to test).
 export function LiveGearDiagram(props) {
   const t = useStore(s => s.pb.t);
   const run = useStore(s => s.sims.runs?.[s.scenario]);
-  return <GearDiagram {...props} ratio={rowAt(run, t)?.cvt} />;
+  return <GearDiagram {...props} ratio={rowAt(run, t)?.cvt ?? props.c.low} />;
 }
 
 // The compared profile's force and road resistance (DriveWorkspace `compared`) are dotted under the design's.

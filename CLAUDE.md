@@ -30,8 +30,10 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 
 The main pages are Suspension (design), Drivetrain (design), Simulation (tests), Compare and Assumptions.
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
-`src/features/sims/SimulationPage.jsx` renders the animated car, powertrain for powered runs, both response chart
-sections and link loads (the only place they are shown; Static is the ride-height case). The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Design pages have navbar Settings and static diagrams;
+`src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
+sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
+(no tile or section appears or disappears with the test): outside Acceleration and Hill climb the powertrain is drawn at
+its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Design pages have navbar Settings and static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
