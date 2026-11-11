@@ -1,12 +1,12 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
-import { BENDING_MIN, checkBending, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWidth, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
+import { BENDING_MIN, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
 import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
-import { runSims, scenarioLoad, scenarioLoadRanges } from './sims.js';
+import { axleEnvelope, runSims, scenarioLimits, scenarioLoad, scenarioLoadRanges } from './sims.js';
 import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
@@ -61,13 +61,15 @@ function peakLoads(sims, geo, models, sim, ax) {
 }
 
 // What a set of metric ids needs computed beyond the geometry, drop, corner and gear checks (always run: they are
-// cheap and every check needs them): the static response (static shock force), every test (link loads) and the
-// event runs (100 / 150 ft, steepest grade). null = everything.
+// cheap and every check needs them): the static response (static shock force), every test (link loads, and the
+// worst of every test: stroke used, tire load and their checks) and the event runs (100 / 150 ft, steepest grade).
+// null = everything.
+export const LIMIT_IDS = /^(strokemax|tiremin|bottomout|wheellift)/;
 function needs(ids) {
-  if (!ids) return { responses: undefined, runs: true, events: true, loads: true };
+  if (!ids) return { responses: undefined, runs: true, events: true, loads: true, limits: true };
   const has = (re) => ids.some((id) => re.test(id));
-  const loads = has(/^load/);
-  return { loads, runs: loads, events: has(/^(t100|t150|steepest)$/), responses: loads ? undefined : has(/^shockforce-/) ? ['static'] : [] };
+  const loads = has(/^load/), limits = has(LIMIT_IDS);
+  return { loads, limits, runs: loads || limits, events: has(/^(t100|t150|steepest)$/), responses: loads || limits ? undefined : has(/^shockforce-/) ? ['static'] : [] };
 }
 
 // Everything the table shows for one profile (lib/profiles format), or { error } if a design doesn't assemble.
@@ -80,8 +82,10 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
   if (car.error) return { error: car.error };
   const { veh, geo, models, sims } = car;
   const ok = !sims.error;
+  const limits = ok && want.limits ? scenarioLimits(sims) : null;
   const axle = Object.fromEntries(AXES.map((ax) => {
     const g = geo[ax], M = models[ax], split = travelSplit(M);
+    const env = limits && axleEnvelope(limits, ax);
     const shock = ok && sims.scenarios.static ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
     return [ax, {
       // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
@@ -89,7 +93,7 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
       travel: wheelTravel(M), bump: split.bump, droop: split.droop,
       // the air spring at ride height, from the sims' axle model (engine/simcore axleModel)
       rate: ok ? sims.ax[ax].kw : null, freq: ok ? sims.ax[ax].freq : null,
-      rc: rcOf(rideState(M))[1],
+      rc: rcOf(rideState(M))[1], track: 2 * M.sw0.s0.cp[1],
       clearance: bumpClearance(g, M.sw0.pts.at(-1)),
       clearancePoint: clearanceLabel(ax, g, bumpClearancePoint(g, M.sw0.pts.at(-1))),
       halfTrack: halfTrackSpan(M),
@@ -97,6 +101,8 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
       loads: ok && want.loads ? peakLoads(sims, geo, models, sim, ax) : null,
       width: checkWidth(g, M), sag: checkSag(g, M), limit: checkLimit(g, M), steer: checkSteer(g, M),
       drop: ok ? checkDrop(sims, ax) : [null, 'warn'], lift: ok ? checkLift(sims, ax) : [null, 'warn'],
+      // the worst of every test (lib/sims axleEnvelope) and its checks: null / [null, null] when the tests weren't run
+      env, bottom: checkBottom(env, g.shock.stroke), wheelLift: checkWheelLift(env),
       shockName: g.shockId in SHOCKS && g.shockId !== 'custom' ? SHOCKS[g.shockId].label.split(',')[0] : 'Custom',
       shockSize: `${g.shock.ext} × ${g.shock.stroke}`,
     }];
@@ -112,7 +118,7 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
   const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;
 
   return {
-    veh, axle,
+    veh, axle, limits,
     rollArm: ra ? ra.arm : null,
     dropG: ok ? sims.drop.nz.max : null,
     cornerG: corner ? corner.ay : null,
@@ -142,8 +148,11 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
 // calculated. Per-axle rows come in front / rear pairs.
 // about: text, or (axle) => text when it differs by axle
 const perAxle = (id, label, unit, dec, better, get, about, source) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, dec, better, get: (m) => get(m.axle[ax], m), about: typeof about === 'function' ? about(ax) : about, source }));
-const checkRow = (id, label, rule, unit, show, about) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, check: (m) => m.axle[ax][rule], show, about, source: `lib/checks check${rule[0].toUpperCase()}${rule.slice(1)}` }));
+// num: the check's value is a number (an objective may aim at it); dec its precision
+const checkRow = (id, label, rule, unit, show, about, dec) => AXES.map((ax) => ({ id: `${id}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, check: (m) => m.axle[ax][rule], show, about, source: `lib/checks check${rule[0].toUpperCase()}${rule.slice(1)}`, ...(dec !== undefined ? { num: true, dec } : {}) }));
 const INPUT = 'an input (the profile)';
+// where an extreme of every test happens, e.g. "Drop, 0.21 s"
+const envAt = (e) => (e ? `${SCENARIOS.find((x) => x.value === e.test)?.label ?? e.test}, ${e.t.toFixed(2)} s` : null);
 
 // The optimizer's measurements (engine/optcore metrics) worth comparing, per axle; each about text gives that axle's
 // Optimize tab default so a reader knows what the team aims for. better: null where it is a design choice.
@@ -160,15 +169,24 @@ const GEO = [
   ['kpi', 'Kingpin inclination', null, 'Kingpin axis lean in front view.'],
   ['caster', 'Caster', null, 'Kingpin axis lean in side view.'],
   ['scrub', 'Scrub radius', null, 'Kingpin axis to contact patch at the ground, in front view.'],
+  ['trail', 'Mechanical trail', null, 'Kingpin axis to contact patch at the ground, in side view (+ = the contact patch behind the axis).'],
+  ['anti', (ax) => (ax === 'front' ? 'Anti-dive' : 'Anti-squat'), null, (ax) => (ax === 'front'
+    ? 'Share of the braking load transfer the front linkage carries instead of the springs, from the wheel center\'s side-view path.'
+    : 'Share of the acceleration load transfer the rear linkage carries instead of the springs, from the wheel center\'s side-view path (inboard drive).')],
+  ['casterChange', 'Caster change, droop to bump', 'lower', 'How far caster changes from full droop to full bump.'],
+  ['rcLat', 'Roll center shift in 2° roll', 'lower', 'How far the roll center moves sideways when the body rolls 2°.'],
+  ['bjRim', 'Ball joint room inside the rim', 'higher', 'Smallest gap from either ball joint to the inside of the rim.'],
+  ['unused', 'Shock stroke left unused', 'lower', 'Stroke left in the shock where the linkage ends the travel first (0 when the shock ends it).'],
 ];
 const GEO_DEF = Object.fromEntries(AXES.map((ax) => [ax, Object.fromEntries(initOpt(ax, null).targets.map((t) => [t.id, t]))]));
 const defText = (t) => (!t ? '' : t.kind === 'min' ? ` Optimize tab default: at least ${t.goal}${t.unit && t.unit !== '°' ? ` ${t.unit}` : t.unit}.`
   : t.kind === 'max' ? ` Optimize tab default: at most ${t.goal}${t.unit && t.unit !== '°' ? ` ${t.unit}` : t.unit}.`
     : t.kind === 'minimize' ? ` Optimize tab default: as small as possible (within ${t.tol}).` : ` Optimize tab default goal: ${t.goal} ± ${t.tol}.`);
+const byAxle = (x, ax) => (typeof x === 'function' ? x(ax) : x);
 const GEO_ROWS = GEO.flatMap(([key, label, better, about]) => AXES.map((ax) => {
   const t = GEO_DEF[ax][key];
-  return { id: `geo-${key}-${ax}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit: t ? t.unit : '', dec: t ? t.dec : 2, better,
-    get: (m) => { const v = m.axle[ax].geo[key]; return Number.isFinite(v) ? v : null; }, about: about + defText(t), source: 'engine/optcore metrics' };
+  return { id: `geo-${key}-${ax}`, label: `${byAxle(label, ax)}, ${NAME[ax].toLowerCase()}`, unit: t ? t.unit : '', dec: t ? t.dec : 2, better,
+    get: (m) => { const v = m.axle[ax].geo[key]; return Number.isFinite(v) ? v : null; }, about: byAxle(about, ax) + defText(t), source: 'engine/optcore metrics' };
 }));
 
 export const COMPARE_GROUPS = [
@@ -185,6 +203,7 @@ export const COMPARE_GROUPS = [
     ...perAxle('travel', 'Wheel travel', 'in', 1, 'higher', (a) => a.travel, 'Wheel travel from full droop to full bump, wheels straight; the shock or the linkage ends it.', 'lib/geometry wheelTravel'),
     ...perAxle('bump', 'Bump travel', 'in', 1, 'higher', (a) => a.bump, 'Wheel travel from ride height up to full bump.', 'lib/geometry travelSplit'),
     ...perAxle('rc', 'Roll center at ride height', 'in', 1, null, (a) => a.rc, 'Roll center height above the ground at ride height, from each arm\'s front-view line cut at the contact patch\'s station.', 'lib/geometry rollCenter'),
+    ...perAxle('track', 'Track at ride height', 'in', 1, null, (a) => a.track, 'Contact patch to contact patch across the axle at ride height.', 'lib/geometry rideFacts'),
     ...perAxle('clearance', 'Ground clearance at full bump', 'in', 1, 'higher', (a) => a.clearance, (ax) => `Lowest arm point (the four frame pivots, or a ball joint at full bump) above the ground under the tire at full bump (the ground risen by the bump travel); clearancept-${ax} says which point.${defText(GEO_DEF[ax].clearance)}`, 'lib/geometry bumpClearance'),
     ...perAxle('clearancept', 'Ground clearance set by', '', undefined, null, (a) => a.clearancePoint, 'The point that sets the ground clearance at full bump: move it (or what carries it) up to gain clearance.', 'lib/geometry bumpClearancePoint'),
     ...perAxle('halftrack', 'Half-track change', 'in', 2, 'lower', (a) => a.halfTrack, 'How far the contact patch moves sideways over the whole travel (tire scrub).', 'lib/geometry halfTrackSpan'),
@@ -200,6 +219,10 @@ export const COMPARE_GROUPS = [
     { id: 'rollgrad', label: 'Corner, roll gradient', unit: '°/g', dec: 2, better: 'lower', get: (m) => m.rollGrad, about: 'Body roll per g of lateral acceleration, at 0.5 g in the test turn: the roll stiffness of the springs and roll centers together.', source: 'engine/simcore corner' },
     { id: 'lltd', label: 'Corner, front share of load transfer', unit: '%', dec: 0, better: null, get: (m) => m.lltdF, about: 'Share of the lateral load transfer carried by the front axle at the end speed: above the front weight share pushes the car toward understeer.', source: 'engine/simcore corner' },
     { id: 'roll', label: 'Corner, body roll at end speed', unit: '°', dec: 1, better: 'lower', get: (m) => m.cornerRoll, about: 'Body roll in the steady turn at the test speed and radius (quasi-static).', source: 'engine/simcore corner' },
+    ...perAxle('strokemax', 'Most stroke used, every test', '%', 0, 'lower', (a) => a.env?.stroke.value ?? null, `The most shock stroke either wheel uses in any test (static, bump, roll, drop, corner, brake, acceleration, hill climb); over 100% the shock bottoms out. strokemaxtest says which test.`, 'lib/sims scenarioLimits'),
+    ...perAxle('strokemaxtest', 'Most stroke used in', '', undefined, null, (a) => envAt(a.env?.stroke), 'The test, and the moment in it, where the most stroke is used.', 'lib/sims scenarioLimits'),
+    ...perAxle('tiremin', 'Least tire load, not the drop', 'lb', 0, 'higher', (a) => a.env?.tire?.value ?? null, `The lightest either tire gets in any test but the drop (its wheels start in the air): 0 lb means the wheel leaves the ground. tiremintest says which test.`, 'lib/sims scenarioLimits'),
+    ...perAxle('tiremintest', 'Least tire load in', '', undefined, null, (a) => envAt(a.env?.tire), 'The test, and the moment in it, where the tire load is least.', 'lib/sims scenarioLimits'),
     { id: 'lift', label: 'Corner, inside wheel lifts at', unit: 'g', dec: 2, better: 'higher', get: (m) => m.liftG, none: 'No lift', about: 'Lateral g at which the first inside wheel unloads to 0 lb, up to the test speed; none if neither lifts.', source: 'engine/simcore corner' },
   ] },
   { title: 'Drivetrain', rows: [
@@ -228,24 +251,28 @@ export const COMPARE_GROUPS = [
     }, 'The member with the largest peak load and the test it happens in.', 'engine/loads via lib/sims scenarioLoadRanges'),
   ] },
   { title: 'Checks', rows: [
-    ...checkRow('width', 'Width', 'width', 'in', (v, f) => `${f(v, 1)} in`, `Overall width at ride height; fails over ${WIDTH_MAX} in (Baja SAE rule).`),
-    ...checkRow('sag', 'Sag', 'sag', '%', (v, f) => `${f(v, 0)}%`, 'Shock stroke used at ride height; passes from 18% to 45%, fails outside the stroke.'),
+    ...checkRow('width', 'Width', 'width', 'in', (v, f) => `${f(v, 1)} in`, `Overall width at ride height; fails over ${WIDTH_MAX} in (Baja SAE rule).`, 1),
+    ...checkRow('sag', 'Sag', 'sag', '%', (v, f) => `${f(v, 0)}%`, 'Shock stroke used at ride height; passes from 18% to 45%, fails outside the stroke.', 0),
     ...checkRow('limit', 'Travel limited by', 'limit', '', (v) => v, 'What ends the travel: the shock (pass) or the linkage before the shock (warn).'),
-    ...checkRow('steer', 'Bump steer', 'steer', '°', (v, f) => `${f(v, 2)}°`, `Toe swing from droop to bump; passes under ${STEER_OK}°, fails from ${STEER_FAIL}°.`),
-    ...checkRow('droplimit', 'Drop bottom-out', 'drop', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), 'Peak stroke used in the drop; warns over 90%, fails if the shock bottoms out.'),
+    ...checkRow('steer', 'Bump steer', 'steer', '°', (v, f) => `${f(v, 2)}°`, `Toe swing from droop to bump; passes under ${STEER_OK}°, fails from ${STEER_FAIL}°.`, 2),
+    ...checkRow('droplimit', 'Drop bottom-out', 'drop', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), `Peak stroke used in the drop; warns over ${DROP_WARN}%, fails if the shock bottoms out.`, 0),
+    ...checkRow('bottomout', 'Bottom-out, every test', 'bottom', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), `Most stroke used in any test; warns over ${DROP_WARN}%, fails if the shock bottoms out.`, 0),
+    ...checkRow('wheellift', 'Wheel lift, not the drop', 'wheelLift', 'lb', (v, f) => (v === null ? '–' : v <= 0 ? 'Wheel lifts' : `${f(v, 0)} lb`), 'Least tire load in any test but the drop; warns if a wheel leaves the ground (the test turn\'s inside wheel also fails Cornering).', 0),
     ...checkRow('liftcheck', 'Cornering', 'lift', '', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift'), 'Fails if this axle\'s inside wheel lifts in the test turn.'),
     { id: 'gearcheck', label: 'Gear bending', unit: '×', check: (m) => m.bendingCheck, show: (v, f) => `${f(v, 2)}×`, about: `Smallest gear bending margin at the engine's peak torque; fails under ${BENDING_MIN}×.`, source: 'lib/checks checkBending' },
     { id: 'landingcheck', label: 'Gear landing shock', unit: '×', check: (m) => m.landingCheck, show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `Smallest gear margin under the drop's landing shock; warns under ${BENDING_MIN}×.`, source: 'lib/checks checkLanding' },
   ] },
 ];
 
+// Every per-axle check of profileMetrics (bottom and wheelLift only when the tests were run: null states don't count)
+const AXLE_CHECKS = ['width', 'sag', 'limit', 'steer', 'drop', 'lift', 'bottom', 'wheelLift'];
 // The worst check of each part of the car: { front, rear, drivetrain }, so a question about one isn't hidden by another.
 export const statusBy = (m) => ({
-  ...Object.fromEntries(AXES.map((ax) => [ax, worst(...['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1]))])),
+  ...Object.fromEntries(AXES.map((ax) => [ax, worst(...AXLE_CHECKS.map((k) => m.axle[ax][k][1]))])),
   drivetrain: worst(m.bendingCheck[1], m.landingCheck[1]),
 });
 // The worst check state of one profile (suspension and gear checks), for its column header.
-export const overallState = (m) => worst(...AXES.flatMap((ax) => ['width', 'sag', 'limit', 'steer', 'drop', 'lift'].map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1]);
+export const overallState = (m) => worst(...AXES.flatMap((ax) => AXLE_CHECKS.map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1]);
 
 // The best columns of a row, compared as shown (rounded to `dec` places), so ties are all marked and a difference
 // too small to show marks nothing. Empty when the row has no better direction, fewer than two numbers, or every

@@ -63,7 +63,8 @@ containment there): plots two to a row, Whole car spans the first three rows of 
 GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 220 to 310 px), so on
 a 32-inch monitor every row is in view above the dock. Past 3628 px of page (an 1800 px chart column) plots are four to a
 row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
-row. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
+row. Wheel travel's and Tire load's headers give each axle's most stroke used and least tire load in the test on
+screen (lib/sims scenarioLimits), marked when lib/checks warns or fails; the drop's tires aren't judged for lift. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
 `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
@@ -160,6 +161,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         full-throttle runs, event times and link loads, ~30 ms for a geometry or cornering objective),
                         COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
                         (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain).
+                        A check row with a number (`num`: width, sag, steer, droplimit, bottomout, wheellift, gears) can
+                        be an objective term. Simulations has every test's worst per axle (strokemax, tiremin, and the
+                        test and moment of each); Checks has bottomout and wheellift over every test.
                         Rates: wheel rate and ride frequency per axle (simcore axleModel), roll gradient and front
                         share of load transfer (simcore corner).
                         Groups include Geometry detail (geo-*: engine/optcore metrics per axle, with each axle's Optimize
@@ -172,7 +176,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         fitTieRod = lib/geometry bestInnerTieRod on the car as changed so far, variable = one optimizer
                         variable via optcore applyVars, e.g. lz both lower pivots; sweepCar takes `variable` too), movedPoints, evaluateCar,
                         compareCars, sweepCar (one setting, or a test input as tests.H, through up to 25 values),
-                        scenarioHistory (one scenario over time, thinned, every peak kept; evaluate's `history`),
+                        scenarioHistory (one scenario over time, thinned, every peak kept, with stroke used per wheel
+                        and the test's limits; evaluate's `history`), testLimits (every test's extremes against
+                        LIMIT_THRESHOLDS; evaluate's `limits`),
                         optimizeCar (one axle of a profile through lib/optimizer, back in the profile's coordinates,
                         from the user's shared Optimize settings or the defaults), readObjective / scoreMetrics (a
                         whole-car objective scored with optcore softCost; evaluate, compare and sweep take `objective`),
@@ -196,11 +202,16 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         hardpoint CSV; bumpClearancePoint (which point sets bumpClearance)
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
-  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; gear bending and
+  checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; over every test
+                        (lib/sims axleEnvelope): checkBottom (stroke used, the drop's thresholds) and checkWheelLift (0 lb
+                        in any test but the drop, a warning), [null, null] when the tests weren't run; gear bending and
                         landing shock, checkBending / checkLanding, which Compare and studies count in a car's status), shared by
                         Readouts (width, sag, travel limit) and the optimizer's before / after table
   sims.js               runSims -> { ax, drop, corner, scenarios } or { error }; scenarioLoad (the one link-load path:
-                        the loads at a moment of a scenario); playback range and frames for the 3D view
+                        the loads at a moment of a scenario); playback range and frames for the 3D view; scenarioLimits
+                        (every test's extremes per axle: stroke used (strokeAt, as the drop's), wheel travel, tire load,
+                        camber, with time and wheel) and axleEnvelope (an axle's worst over them), read by the checks,
+                        Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view), sideView (roll axis), loadsDiagram; canvas.js helpers
@@ -347,7 +358,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
                         taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
-                        without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
+                        without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height, wheel travel and tire load headers give each axle's limits and flag a lifting wheel). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start

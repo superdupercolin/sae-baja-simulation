@@ -95,3 +95,8 @@
 /* A powertrain plot with no run (a test that doesn't drive the wheels) fills its tile, which is as tall as a drawn
    plot's, so the page doesn't move when the test changes. */
 .chart-empty { flex: 1 1 auto; display: grid; place-items: center; text-align: center; padding: 0 16px; }
+
+/* Wheel travel's and tire load's headers: each axle's extreme in the test on screen (the most stroke used, the least
+   tire load), marked when it warns or fails; the title says which wheel, when and the threshold. */
+.sim-limits { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.sim-limit { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }

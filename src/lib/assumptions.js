@@ -520,7 +520,9 @@ export const REFERENCE = [
         ['Travel limit', 'The shock ends the travel both ways', 'The links run out first', ''],
         ['Bump steer', `Under ${STEER_OK}° of toe swing`, `${STEER_OK}° to ${STEER_FAIL}°`, `${STEER_FAIL}° or more`],
         ['Drop, stroke used', `${DROP_WARN}% or less`, `Over ${DROP_WARN}%`, 'Past full stroke'],
+        ['Bottom-out, every test', `${DROP_WARN}% of stroke or less`, `Over ${DROP_WARN}%`, 'Past full stroke'],
         ['Cornering', 'No wheel lifts', '', 'An inside wheel lifts'],
+        ['Wheel lift, every test but the drop', 'Every tire carries load', 'A tire reaches 0 lb', ''],
         ['Gear bending margin', `${BENDING_MIN} or more`, '', `Under ${BENDING_MIN}`],
         ['Landing shock margin', `${BENDING_MIN} or more`, `Under ${BENDING_MIN}`, ''],
       ],
@@ -529,6 +531,8 @@ export const REFERENCE = [
       'Width is over the outside of the tires at ride height with the wheels straight.',
       'The landing shock only warns: the allowable stress entered is usually a fatigue value, and a rare shock is more fairly judged against yield.',
       'A check with no simulation result shows as a warning.',
+      'Bottom-out and wheel lift over every test read the recorded samples of every test (static, bump, roll, drop, corner, brake, acceleration, hill climb), each axle\'s worse wheel; stroke used is the shock compression at that wheel travel, past full bump too, as in the drop. The drop is left out of wheel lift: its wheels start in the air.',
+      'Wheel lift in any test only warns: a wheel may leave the ground over a bump or in a launch and land again. The test turn\'s inside wheel lifting fails Cornering.',
     ],
     sources: [
       'Width rule: [Baja SAE tech sheet B1.1.2](https://www.bajasae.net/content/BSAE_TechSheet_1-12-2017_RevA.pdf).',

@@ -119,3 +119,14 @@ test('jobs: a result outlives a restart; a job a restart interrupted is failed',
   assert.equal(jobs.cancel('stuck'), null, 'a finished job can\'t be cancelled');
   store.close();
 });
+
+test('car optimizer: an every-test limit as a hard term keeps the shock off its bump stop in every test', () => {
+  // a softer front spring in a 2.5 ft drop bottoms out
+  const soft = applyChanges(car, [{ path: 'designs.front.prog', value: 1.2 }]), high = { ...tests, H: 2.5 };
+  const objective = { terms: [{ metric: 'bottomout-front', kind: 'max', goal: 88, tol: 2, hard: true }, { metric: 'rollgrad', kind: 'minimize', tol: 1 }] };
+  const r = runFor(carOptimizer(soft, high, { objective, variables: [{ path: 'designs.front.prog', min: 1, max: 3 }] }), 20);
+  assert.ok(r.terms[0].before > 100 && r.broken.before.includes('bottomout-front'), `stroke used ${r.terms[0].before}%`);
+  assert.ok(r.terms[0].met && r.terms[0].after <= 88, `stroke used ${r.terms[0].after}%`);
+  assert.deepEqual(r.broken.after, []);
+  assert.equal(r.statusBy.front, 'good');
+});
