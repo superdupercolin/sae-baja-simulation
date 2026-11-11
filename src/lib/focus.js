@@ -1,6 +1,6 @@
 // What an agent can point the user at (show_on_screen focus): one chart or view, by id, or one row of the Compare
 // drawer, by its metric id (lib/compare COMPARE_GROUPS). Each chart says the page it is on and its section, so pointing
-// at it opens them. The element carries data-focus="<id>" and the page marks it with a short gold pulse (state/live
+// at it opens them. The element carries data-focus="<id>" and the page marks it with a short accent pulse (state/live
 // focusOn). The server checks ids against this list (server/screen readView); a chart added to a page gets an entry.
 // edit: the Geometry section's view it needs (store edit: whole car or the 2D drawing of one axle), set before it is
 // looked for.

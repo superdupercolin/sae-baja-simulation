@@ -23,8 +23,8 @@
 .saved-menu__current { min-width: 0; }
 .saved-menu__current .saved-menu__label { display: flex; align-items: center; gap: var(--space-5); }
 .saved-menu__current b { display: block; font: 600 var(--fs-title)/1.3 var(--display); }
-.saved-menu__state { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-d); font-weight: 500; }
-.saved-menu__state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.saved-menu__state { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-d); font-weight: 500; }
+.saved-menu__state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .saved-menu__save { grid-column: 1 / -1; display: flex; gap: var(--space-4); }
 .saved-menu__save .ctl-wrap { flex: 1; }
 .saved-menu__compared { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-4); min-width: 0; margin-bottom: -4px; padding-top: var(--space-3); border-top: 1px solid var(--line); }
@@ -35,14 +35,14 @@
 .saved-menu__list { flex: 0 1 auto; min-height: 72px; overflow-y: auto; margin: -4px 0; padding: 0; list-style: none; }
 .saved-menu__list li { display: flex; align-items: center; gap: var(--space-5); padding: 7px 0; }
 .saved-menu__list li + li { border-top: 1px solid var(--line); }
-.saved-menu__list li.is-current .saved-menu__name b { color: var(--gold-d); }
+.saved-menu__list li.is-current .saved-menu__name b { color: var(--accent-d); }
 .saved-menu__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .saved-menu__meta { display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
 .saved-menu__meta time { overflow: hidden; text-overflow: ellipsis; }
-.saved-menu__tag { flex: none; padding: 0 var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold-d); font: 600 var(--fs-caption)/17px var(--body); }
+.saved-menu__tag { flex: none; padding: 0 var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-d); font: 600 var(--fs-caption)/17px var(--body); }
 /* an agent's reasoning: one line, the rest on hover (and in full in Compare) */
 .saved-menu__note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--ink-2); }
-.saved-menu__list .btn[aria-pressed=true], .saved-menu__list .btn[aria-pressed=true]:not(.btn--primary):hover { background: color-mix(in srgb, var(--gold) 18%, transparent); border-color: var(--gold); color: var(--gold-d); }
+.saved-menu__list .btn[aria-pressed=true], .saved-menu__list .btn[aria-pressed=true]:not(.btn--primary):hover { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent-d); }
 .saved-menu__empty, .saved-menu__notice { margin: 0; font-size: var(--fs-ui); color: var(--muted); }
 .saved-menu__empty { padding: var(--space-7) 0; text-align: center; }
 .saved-menu__notice { padding: var(--space-4) var(--space-5); border: 1px solid var(--rule); border-radius: var(--radius-md); color: var(--ink-2); }

@@ -4,7 +4,7 @@
 .drive-layout > .section { min-width: 0; }
 .drive-provenance { font-size: var(--fs-small); color: var(--ink-2); }
 .drive-page .tile p { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
-.drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-8); border-radius: var(--tile-r); font-size: var(--fs-ui); border: 1px solid var(--gold); }
+.drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-8); border-radius: var(--tile-r); font-size: var(--fs-ui); border: 1px solid var(--accent); }
 .drive-page .bento > * { grid-column: span 12; }
 .drive-page .drive-gear-grid { align-items: stretch; }
 #drive-gears { container: gearbox / inline-size; }
@@ -25,7 +25,7 @@
 .drive-context { color: var(--ink-2); }
 .drive-connection { fill: none; stroke: currentColor; stroke-width: calc(1.5px * var(--k)); stroke-dasharray: calc(5px * var(--k)) calc(4px * var(--k)); }
 .drive-context-pulley, .drive-context-engine { fill: var(--field); stroke: currentColor; stroke-width: calc(2px * var(--k)); }
-.drive-context-belt { fill: none; stroke: var(--gold); stroke-width: calc(3px * var(--k)); stroke-linejoin: round; }
+.drive-context-belt { fill: none; stroke: var(--accent); stroke-width: calc(3px * var(--k)); stroke-linejoin: round; }
 .drive-tire { fill: none; stroke: var(--ink-2); }
 .drive-rim { fill: var(--field); stroke: currentColor; stroke-width: calc(1.5px * var(--k)); }
 .drive-check { display: inline-flex; align-items: center; gap: var(--space-3); }
@@ -51,7 +51,7 @@
 .drive-plot__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-8); }
 .drive-plot__title { font-size: var(--fs-ui); font-weight: 600; }
 .drive-shafts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.drive-shafts button[aria-pressed="true"] { border-color: var(--gold); background: var(--field); box-shadow: inset 0 -2px var(--gold); }
+.drive-shafts button[aria-pressed="true"] { border-color: var(--accent); background: var(--field); box-shadow: inset 0 -2px var(--accent); }
 .drive-shafts button[aria-pressed="false"] { opacity: .55; }
 .drive-settings { display: flex; flex-direction: column; gap: var(--space-6); }
 .drive-settings .kv { font-variant-numeric: tabular-nums; }

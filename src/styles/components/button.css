@@ -9,13 +9,13 @@
 }
 .btn:hover { border-color: var(--ink-2); background: var(--field); }
 .btn svg { width: 16px; height: 16px; flex: none; display: block; }
-.btn--primary { background: var(--gold); border-color: var(--gold-d); color: var(--on-gold); }
-.btn--primary:hover { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); border-color: var(--gold-d); }
+.btn--primary { background: var(--accent); border-color: var(--accent-d); color: var(--on-accent); }
+.btn--primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); border-color: var(--accent-d); }
 .btn--sm { height: var(--ctl-h-sm); padding: 0 var(--space-5); font-size: var(--fs-small); }
 .btn--icon { width: var(--ctl-h); padding: 0; }
 .btn--icon.btn--sm { width: var(--ctl-h-sm); }
 .btn:disabled, .btn:disabled:hover { opacity: .45; cursor: default; background: var(--surface); border-color: var(--axis); }
-.btn--primary:disabled, .btn--primary:disabled:hover { background: var(--gold); border-color: var(--gold-d); }
+.btn--primary:disabled, .btn--primary:disabled:hover { background: var(--accent); border-color: var(--accent-d); }
 
 /* quiet: no frame until pointed at (icon actions in a row, secondary actions in a title row); danger: it deletes */
 .btn--quiet, .glass .btn--quiet:not(.btn--primary) { background: transparent; border-color: transparent; color: var(--ink-2); }

@@ -42,8 +42,8 @@
 .hp-table__part th { padding-top: var(--space-7); font: 600 var(--fs-ui) var(--body); color: var(--ink); text-align: left; border-bottom: 1px solid var(--rule); }
 .hp-table__part th > span:first-child { margin-right: var(--space-5); }
 .hp-table__facts { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); font: 400 var(--fs-small) var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
-.hp-table__delta { display: block; font-size: var(--fs-caption); font-weight: 400; color: var(--gold-d); font-variant-numeric: tabular-nums; }
+.hp-table__delta { display: block; font-size: var(--fs-caption); font-weight: 400; color: var(--accent-d); font-variant-numeric: tabular-nums; }
 .hp-table__locked { display: block; padding: 0 9px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
 .hp-table tbody tr:not(.hp-table__part) { cursor: pointer; }
-.hp-table tr.is-selected > * { background: color-mix(in srgb, var(--gold) 14%, transparent); }
-.hp-table tr.is-selected > th { box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); }
+.hp-table tr.is-selected > * { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.hp-table tr.is-selected > th { box-shadow: inset 3px 0 0 var(--accent); color: var(--ink); }

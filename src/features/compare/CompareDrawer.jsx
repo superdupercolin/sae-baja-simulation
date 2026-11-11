@@ -34,7 +34,7 @@ function useColumns() {
     .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
 }
 
-const HINT = 'The car on screen against one saved car (or an agent\'s proposal); cars are saved from the Profiles menu. Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
+const HINT = 'The car on screen against one saved car (or an agent\'s proposal); cars are saved from the Profiles menu. Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is highlighted where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
 
 export function CompareDrawer() {
   const open = useCompareDrawer((s) => s.open);

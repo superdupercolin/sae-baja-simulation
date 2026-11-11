@@ -1,4 +1,4 @@
-// The Settings drawer: opens from the dock's gear, each tab shows its settings, Escape closes it, and the theme switch
+// The Settings drawer: opens from the dock's gear, each tab shows its settings, Escape closes it; the app opens dark and the theme switch
 // sticks across a reload.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
@@ -36,12 +36,21 @@ test('a vehicle setting changes the results and survives a reload', async ({ pag
   expect(before).not.toBe('550');
 });
 
-test('the theme switch applies and persists', async ({ page }) => {
+test('the app opens dark; the theme switch applies and persists', async ({ page }) => {
   await open(page);
+  const html = page.locator('html');
   const themes = page.getByRole('group', { name: 'Color theme' });
-  await themes.getByRole('button', { name: 'Dark theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // dark first: a visitor who hasn't picked sees dark mode, whatever the system says (this browser asks for light)
+  await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(themes.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
+  await themes.getByRole('button', { name: 'Light theme' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(themes.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true');
+  // following the system leaves the choice to the browser's own setting, and is remembered too
+  await themes.getByRole('button', { name: 'Match system theme' }).click();
+  await page.reload();
+  await expect(html).not.toHaveAttribute('data-theme', /./);
+  await expect(themes.getByRole('button', { name: 'Match system theme' })).toHaveAttribute('aria-pressed', 'true');
 });

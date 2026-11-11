@@ -25,7 +25,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   spans the page under both Simulation columns, one row of four from a 2190 px section (a 2250 px window: tables at full size, every range on one line).
 - **Compare** – a drawer (the navbar's Compare button, on every page) in the Settings drawer's slot at the right edge:
   the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference from the car
-  on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car dashed and
+  on screen, the better of the two highlighted, checks with pass / warn / fail. The same choice draws the car dashed and
   dotted on every chart and drawing, so the drawer stays open across pages, beside them. Opening Settings closes it
   and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
   page compare) opens it over the page in use and the address goes back to that page's. It is wider than Settings
@@ -101,7 +101,7 @@ the Whole car tile has no driver controls of its own. The silhouette follows orb
 car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
 left, Z up), drawn in a fixed corner of the canvas; playback draws no
 text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the shapes and an explicitly
-illustrative segment-weighted CG; gold diamond = estimated driver CG, quartered circle = whole-car CG. The driver
+illustrative segment-weighted CG; accent diamond = estimated driver CG, quartered circle = whole-car CG. The driver
 and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only
 (`baja-driver-view-v2`; the driver is shown by default, and a v1 save brings only its seat and recline); they do not change vehicle weight/CG, profiles or simulation results.
 
@@ -261,7 +261,7 @@ src/state/preview.js    a search an agent shows on the pages (server/live's prev
                         so there is nothing for the user to save or close: the agent says in the chat what it saved
 src/state/working.js    what an agent says it is doing on the screen (show_on_screen working; server/live work, lasting 90 s
                         past its last /mcp call), from the `agent` events. While it or a shown search is up, features/agent
-                        AgentWorking pulses a gold border round the window and a pill above the dock (its note, a search's
+                        AgentWorking pulses an accent border round the window and a pill above the dock (its note, a search's
                         score, Take over: POST /api/agent/stop ends it and stops the search; the agent hears tookOver)
 src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
 src/state/overlay.js    the car compared with the car on screen (`baja-overlay-v1`): picked on the Compare page or with
@@ -398,7 +398,7 @@ server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with t
 src/lib/focus.js        what an agent can point at (show_on_screen focus): FOCUS, each chart or view by id with its page and
                         section (the element carries data-focus="<id>"; a chart added to Simulation or Drivetrain gets an
                         entry, e2e/screen checks each is on its page), and FOCUS_ROWS, the Compare drawer's rows by metric
-                        id (each <tr data-focus>). state/live focusOn scrolls it into view and pulses it gold (.is-focus,
+                        id (each <tr data-focus>). state/live focusOn scrolls it into view and pulses it in the accent (.is-focus,
                         styles/components/agent.css; held still with reduced motion) until the user clicks, types, scrolls or touches,
                         or the agent points at something else: one at a time. Every page's charts: Suspension's travel curves
                         (TRAVEL_FOCUS by CURVES key) and Geometry views (an entry's `edit` sets the whole car or one axle's
@@ -512,7 +512,7 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded white tiles on the paper background. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve, drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette: paper and white drawing sheets, chromoly-slate ink (#1f2a33), Kashima gold (#c8962e) as the only UI accent; data colors front #2a78d6, rear #eb6834, tension blue / compression red. Glass: every bento tile is glass (`--tile-tint`, heavier than floating bars so tables and drawings keep contrast) over a fixed `--backdrop` of soft palette washes; floating surfaces (navbar, motion dock, Settings drawer, 3D zoom buttons, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent so the tile shows through. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Light and dark mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded tiles on the page background. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve, drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (telemetry, dark first: the app opens dark until the user picks light or the system): neutrals are one cool chromoly-slate hue (OKLCH h 245) from page to ink, light page #eef2f5 on white tiles, dark #0e151b on #171f26; violet (#a991f9 dark, #6741ca light) is the only UI accent (primary actions, focus, selection, the playback cursor, the shock in drawings); data colors front blue #3f93f7 / #156cdd, rear magenta #df468f / #bf1172, tension blue / compression red, shaft plot teal and ochre, each validated for color-blind readers on both tiles with the dataviz skill's checks (status green / amber / red stays fixed, always with its icon and label). Never orange or gold for the UI: that reads as another product's brand. Glass: every bento tile is glass (`--tile-tint`, heavier than floating bars so tables and drawings keep contrast) over a fixed `--backdrop` of soft accent and front washes (and, on the page, the faint `--grid` of a logger's trace screen); floating surfaces (navbar, motion dock, Settings drawer, 3D zoom buttons, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent so the tile shows through. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Barlow Semi Condensed for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
 
 ## Verification so far
 

@@ -1,6 +1,6 @@
 // One titled card of settings in the Settings drawer: rows of label / control, then any derived readouts.
 // hint sits behind an "i"; swatch is an axle color; tag is a short status at the right of the title; current gives
-// the card the gold edge.
+// the card the accent edge.
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { Swatch } from '../../components/ui/display.jsx';
 

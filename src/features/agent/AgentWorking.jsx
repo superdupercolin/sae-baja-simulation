@@ -1,5 +1,5 @@
 // While an agent designs on the user's screen (state/working: it said so with show_on_screen working) or a search it
-// shows runs (state/preview): a gold border pulses round the window and a pill above the dock says what it is doing,
+// shows runs (state/preview): an accent border pulses round the window and a pill above the dock says what it is doing,
 // with a search's score, so the user keeps hands off. Take over ends it (and stops the search); the agent is told.
 // Mounted once, from main.jsx.
 import { useEffect, useRef } from 'react';

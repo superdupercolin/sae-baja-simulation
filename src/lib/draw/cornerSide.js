@@ -78,7 +78,7 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
   const ring = (key, strong) => {
     const p = P(pointIn(s, key));
     ctx.beginPath(); ctx.arc(p[0], p[1], strong ? 8 : 7, 0, 7);
-    ctx.strokeStyle = strong ? C.gold : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
+    ctx.strokeStyle = strong ? C.accent : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
     if (!strong) return;
     const q = pointIn({ ...g.pts, wc: g.wc }, key), txt = `X ${fmt(q[0], 2)}  Z ${fmt(q[2], 2)}`;
     ctx.font = font(C); const tw = ctx.measureText(txt).width;

@@ -131,7 +131,7 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
     [cur.L, cur.R].forEach((s, i) => {
       const p = P(pointIn(s, key));
       ctx.beginPath(); ctx.arc(p[0], p[1], strong ? 8 : 7, 0, 7);
-      ctx.strokeStyle = strong ? C.gold : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
+      ctx.strokeStyle = strong ? C.accent : alpha(C.ink, 0.45); ctx.lineWidth = strong ? 2.5 : 1.5; ctx.stroke();
       if (strong && i === 0) {
         const q = pointIn({ ...g.pts, wc: g.wc }, key); // design coordinates
         const txt = `Y ${fmt(q[1], 2)}  Z ${fmt(q[2], 2)}`;
