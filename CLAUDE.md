@@ -171,7 +171,8 @@ src/hooks/              useCurrents/useRollAxis (derived corner states), useBase
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
-  layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
+  layout/Bento.jsx      PageHeader (the page's one h1, first and full width, named as in the navbar; optional hint),
+                        Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
   layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset, the
                         page's Settings button) and DockPlayback (scrubber, clock, speed)

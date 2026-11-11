@@ -1,9 +1,7 @@
 /* Drivetrain uses the same drawer, cards and readout language as suspension. */
-.drive-page { display: flex; flex-direction: column; gap: 24px; container: drivetrain / inline-size; } /* bottom padding: .page leaves room for the dock */
+.drive-page { --page-gap: 24px; display: flex; flex-direction: column; gap: var(--page-gap); container: drivetrain / inline-size; } /* bottom padding: .page leaves room for the dock */
 .drive-layout { display: grid; gap: 28px; align-items: start; }
 .drive-layout > .section { min-width: 0; }
-.drive-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
-.drive-heading h1 { font-size: 22px; }
 .drive-provenance { font-size: 12px; color: var(--ink-2); }
 .drive-page .tile p { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 .drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: var(--tile-r); font-size: 13px; border: 1px solid var(--gold); }
