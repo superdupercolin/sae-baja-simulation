@@ -44,7 +44,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   shock top is on a short post to the S–R bar (primary). The RRH flares out to the shoulder belt bar and angles in to
   B; the SIM flares out at its middle for the knees, with posts up to C and down to the LFS. The tie rod and toe link
   inner ends aren't frame nodes: free in space, their loads aren't applied (lib/frame testStress `free`, listed on
-  the page). Each tube is colored along its length (lib/frame testStress `along`: the stress at 9 stations, the moment
+  the page). Simulation's Whole car title row gives the frame's least margin in the test on screen with its check, as the
+  charts' headers give their limits: a link to it
+  (features/frame FrameLine). Each tube is colored along its length (lib/frame testStress `along`: the stress at 9 stations, the moment
   linear between the end moments; engine stressAlong). Pointing at a tube or node in the drawing names it, and a tube's margin there. Its Settings tab (Frame | Vehicle)
   holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
   files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
