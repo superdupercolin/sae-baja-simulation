@@ -18,6 +18,7 @@ import { OptimizerActions, OptimizerPanel } from '../geometry/Optimizer.jsx';
 import { DriveDesign } from '../drivetrain/DriveDesign.jsx';
 import { GearSizing, GearSizingActions } from '../drivetrain/GearSizing.jsx';
 import { DriveSimInputs } from '../drivetrain/DriveSimInputs.jsx';
+import { DriverSettings } from '../car/DriverSettings.jsx';
 import './vehicleSetup.css';
 // The one Settings button on a page (in the bottom dock on the suspension and drivetrain pages, the navbar on
 // Assumptions): opens or closes
@@ -75,7 +76,12 @@ export function VehicleSetup({ page }){
  const drivetrain = page === 'drivetrain';
  const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'simulation' ? TEST_SECTIONS : [];
  const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : page === 'simulation' ? 'sim' : 'vehicle';
- useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
+ useEffect(() => {
+  const body = bodyRef.current;
+  if (!body || !shown || !setup.open) return;
+  const target = setup.target && document.getElementById(setup.target);
+  body.scrollTop = target && body.contains(target) ? body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top - 14 : 0;
+ }, [tab, setup.target, setup.open, shown]);
  return <aside id="vehicle-setup-drawer" className={`vehicle-drawer glass${setup.open?' is-open':''}${closing?' is-closing':''}`} role="dialog" aria-label="Settings" hidden={!shown} inert={closing||undefined}>
   <header className="vehicle-drawer__head">
    <div className="vehicle-drawer__title"><h2>Settings</h2><InfoTip label="Settings">Vehicle settings are shared by every page. {TAB_HELP[tab]}</InfoTip></div>
@@ -95,6 +101,7 @@ export function VehicleSetup({ page }){
      {vehNum('wuF', 'Front', 'lb', 1)}
      {vehNum('wuR', 'Rear', 'lb', 1)}
     </SettingGroup>
+    <DriverSettings />
     {AXLES.map(([ax, title, color]) => <SettingGroup key={ax} title={`${title} tires`} swatch={color} hint={HELP.tires}>
      {TIRE_FIELDS.map(([key, label, unit, step]) => <Num key={key} label={label} value={veh.tires[ax][key]} unit={unit} limits={TIRE_LIMITS[key]} step={step} commit={setTire(ax, key)} />)}
      <KeyValues items={[['Effective rolling diameter', `${rollingDiameter(veh, ax).toFixed(2)} in`]]} />

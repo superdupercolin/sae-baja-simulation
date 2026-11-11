@@ -4,9 +4,9 @@
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { Swatch } from '../../components/ui/display.jsx';
 
-export function SettingGroup({ title, hint, swatch, tag, current, children }) {
+export function SettingGroup({ id, title, hint, swatch, tag, current, children }) {
   return (
-    <section className={current ? 'card setting-group setting-group--current' : 'card setting-group'} aria-current={current || undefined}>
+    <section id={id} className={current ? 'card setting-group setting-group--current' : 'card setting-group'} aria-current={current || undefined}>
       <header className="setting-group__head">
         <h3>{swatch && <Swatch color={swatch} />}{title}</h3>
         {hint && <InfoTip label={title}>{hint}</InfoTip>}

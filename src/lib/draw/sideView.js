@@ -1,19 +1,21 @@
 // Side view of the whole car: wheels, roll centers, roll axis, CG and its moment arm. Front on the left.
 import { fmt } from '../format.js';
 import { FONT, alpha, cgSymbol, fitCanvas, ground, pen } from './canvas.js';
+import { drawDriver, drawCGLabel } from './driver.js';
 
-export function drawSideView(cv, { ra, veh, geo, cur, C }) {
+export function drawSideView(cv, { ra, veh, geo, cur, C, driver }) {
   const Rf = geo.front.tireDia / 2, Rr = geo.rear.tireDia / 2, R = Math.max(Rf, Rr);
-  const xMin = -R - 6, xMax = veh.wb + R + 6;
-  const zMax = Math.max(veh.cgh + 6, 2 * R + 10);
-  const rat = Math.max(0.36, Math.min(0.7, (zMax + 2) / (xMax - xMin) + 0.1));
+  const xMin = Math.min(-R - 6, ...(driver?.bounds.map(p => p[0] - 4) || [])), xMax = Math.max(veh.wb + R + 6, ...(driver?.bounds.map(p => p[0] + 4) || []));
+  const zMax = Math.max(veh.cgh + 6, 2 * R + 10, ...(driver?.bounds.map(p => p[2] + 4) || []));
+  const zMin = Math.min(0, ...(driver?.bounds.map(p => p[2] - 2) || []));
+  const rat = Math.max(0.36, Math.min(0.7, (zMax - zMin + 2) / (xMax - xMin) + 0.1));
   const { ctx, w, h } = fitCanvas(cv, rat, rat);
   ctx.clearRect(0, 0, w, h);
   const { line, dot } = pen(ctx, C);
   const pad = 12, foot = 34;
-  const sc = Math.min((w - 2 * pad) / (xMax - xMin), (h - pad - foot) / (zMax + 2));
+  const sc = Math.min((w - 2 * pad) / (xMax - xMin), (h - pad - foot) / (zMax - zMin + 2));
   const ox = (w - (xMax - xMin) * sc) / 2;
-  const S = (x, z) => [ox + (xMax - x) * sc, h - foot - z * sc];
+  const S = (x, z) => [ox + (xMax - x) * sc, h - foot - (z - zMin) * sc];
 
   ground(ctx, C, S(xMax, 0), S(xMin, 0), 3 * sc);
   // wheels at their current height (body-fixed frame)
@@ -27,6 +29,11 @@ export function drawSideView(cv, { ra, veh, geo, cur, C }) {
   const fa = S(veh.wb, 0), ra0 = S(0, 0);
   ctx.fillText('Front axle', fa[0], fa[1] + 10); ctx.fillText('Rear axle', ra0[0], ra0[1] + 10);
   ctx.fillStyle = C.muted; ctx.fillText(`${fmt(veh.wb, 1)} in wheelbase`, (fa[0] + ra0[0]) / 2, fa[1] + 10);
+  if (driver) {
+    drawDriver(ctx, driver, p => S(p[0], p[2]), C);
+    drawCGLabel(ctx, S(driver.cg[0], driver.cg[2]), 'Driver CG (est.)', true, C, w, h);
+    drawCGLabel(ctx, S(veh.wb * veh.fpct / 100, veh.cgh), 'Whole-car CG', false, C, w, h);
+  }
   if (!ra) return;
 
   // roll axis
@@ -39,9 +46,9 @@ export function drawSideView(cv, { ra, veh, geo, cur, C }) {
   // CG and moment arm
   const pc = S(ra.xcg, veh.cgh), pa = S(ra.xcg, ra.za);
   line(pa, pc, C['ink-2'], 1); line([pa[0] - 5, pa[1]], [pa[0] + 5, pa[1]], C['ink-2'], 1);
-  cgSymbol(ctx, pc, 7, C);
+  if (!driver) cgSymbol(ctx, pc, 7, C);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink;
-  ctx.fillText(`CG ${fmt(veh.cgh, 1)} in`, pc[0] + 12, pc[1]);
+  if (!driver) ctx.fillText(`CG ${fmt(veh.cgh, 1)} in`, pc[0] + 12, pc[1]);
   ctx.fillStyle = C['ink-2'];
   if (w >= 480) ctx.fillText(`arm ${fmt(ra.arm, 1)} in`, pc[0] + 8, (pa[1] + pc[1]) / 2 + 4);
   const pl = S(xMax - 3, ra.zAt(xMax - 3));
