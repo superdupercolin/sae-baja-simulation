@@ -325,6 +325,9 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 /* ---- drawings and charts ---- */
 .drawing { display: block; width: 100%; border-radius: 10px; background: transparent; }
 .drawing--orbit { touch-action: none; cursor: grab; }
+/* link-load force diagram: the canvas fills what its tile has left (the tile is as tall as the table beside it) */
+.loads-view { flex: 1 1 auto; min-height: clamp(280px, 80cqi, 420px); }
+.loads-view > canvas { position: absolute; inset: 0; height: 100%; }
 /* editable drawing: points can be grabbed; the canvas takes focus for arrow-key nudges */
 .drawing--edit { touch-action: pinch-zoom; cursor: default; outline: none; }
 .drawing--edit.is-grab { cursor: grab; }

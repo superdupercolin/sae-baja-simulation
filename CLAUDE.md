@@ -83,7 +83,8 @@ The older module descriptions below describe the original design and may mention
 Settings' Vehicle tab, Driver illustration, holds Show driver (it turns the Whole car view to the Side camera) with
 the flat seated silhouette's hip position ahead of the rear axle, hip height at ride height, and recline from vertical;
 the Whole car tile has no driver controls of its own. The silhouette follows orbit and the Roll axis view. The Whole
-car view's axis triad is labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y left, Z up); playback draws no
+car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
+left, Z up), drawn in a fixed corner of the canvas; playback draws no
 text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the shapes and an explicitly
 illustrative segment-weighted CG; gold diamond = estimated driver CG, quartered circle = whole-car CG. The driver
 and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only

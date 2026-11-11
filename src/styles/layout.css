@@ -197,7 +197,6 @@
 .car-view .travel-sliders { display: grid; gap: 4px 24px; }
 @container (min-width: 800px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
 .geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.car-view > .tile__head, .design-view > .tile__head { align-items: flex-start; }
 .car-view > .tile__head > .tile__actions, .design-view > .tile__head > .tile__actions { margin-left: auto; }
 /* geometry: the 3D car or the 2D drawing, the same size either way, with Readouts beside it */
 .geo-main .table__value-col { width: 25%; }

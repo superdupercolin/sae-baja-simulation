@@ -105,6 +105,17 @@ for (const hash of ['simulation']) {
   });
 }
 
+// The controls in the Whole car title row (Simulation: the view picker; Suspension: Geometry's 3D / 2D switch) are
+// centred on the title, not hanging below it like a second line.
+for (const hash of ['simulation', 'suspension']) {
+  test(`the ${hash} page's Whole car title row is one line`, async ({ page }) => {
+    await open(page, hash);
+    const head = page.locator('.car-view > .tile__head');
+    const mid = async (loc) => { const b = await loc.boundingBox(); return b.y + b.height / 2; };
+    expect(Math.abs(await mid(head.locator('.tile__title h3')) - await mid(head.locator('.tile__actions')))).toBeLessThanOrEqual(1);
+  });
+}
+
 test('powered simulation views have usable widths with and without the settings drawer', async ({ page }) => {
   await open(page, 'simulation');
   await page.getByRole('button', { name: 'Acceleration', exact: true }).click();
