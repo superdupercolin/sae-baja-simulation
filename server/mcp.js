@@ -107,7 +107,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     title: 'Evaluate a car',
     description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
     inputSchema: { car, changes, tests, metrics, objective,
-      history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, and wheel travel, tire load and camber per wheel'),
+      history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, wheel travel, tire load and camber per wheel, and the powertrain channels the test models (speed, distance, engine speed, CVT ratio, tire force and grip)'),
       withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
   }, (args) => run(() => h.evaluate(args)));

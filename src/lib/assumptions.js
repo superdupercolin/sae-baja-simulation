@@ -655,6 +655,47 @@ export const REFERENCE = [
     ],
   },
   {
+    id: 'heldspeed',
+    nav: 'Other tests',
+    title: 'Powertrain in the other tests',
+    summary: 'The powertrain plots of Static, Bump, Roll, Corner, Brake and Drop, on each test\'s own clock. The suspension response supplies the tire loads; the speed is the test\'s own, not integrated from the drivetrain\'s force.',
+    equations: [
+      {
+        name: 'Held speed',
+        tex: T`F = R(v) \qquad n_e,\ i_{cvt} \text{ from the shift law at } v \qquad F_{\text{grip}} = \mu\,N_d(t)`,
+        where: T`Bump and Roll hold the road speed and Corner its speed sweep. $F$ is the force the driven tires need against road load, and $N_d(t)$ their load from the suspension response at that instant. Where $F > F_{\text{grip}}$ the tires would spin.`,
+        home: 'src/lib/driveSims.js#powertrainTraces',
+      },
+      {
+        name: 'Grip left for drive in a corner',
+        tex: T`F_{\text{grip}} = \sum_{\text{driven}} N_i\,\sqrt{\max\!\left(0,\ \mu^2 - a_y^2\right)}`,
+        where: T`The friction circle: each tire carries its load times the lateral acceleration $a_y$ (g) sideways, and what grip is left can drive.`,
+        home: 'src/engine/drivetrain.js#cornerGrip',
+      },
+      {
+        name: 'Braking',
+        tex: T`v(t) = \max\!\left(0,\ v_0 - g\int_0^t a_b\,dt\right) \qquad F_b = a_b\,m\,g \le \mu \sum_{i=1}^{4} N_i`,
+        where: T`$a_b$ is the test's braking (g), ramped as the suspension response applies it, from the initial speed $v_0$ until the car stops.`,
+        home: 'src/lib/driveSims.js#powertrainTraces',
+      },
+      {
+        name: 'Landing shock',
+        tex: T`F(t) = \mu\,N_d(t)`,
+        where: T`In a drop the driven tires slip under their landing load and drive the gearbox backwards. Its peak is the load of the gearbox landing check.`,
+        home: 'src/lib/driveSims.js#powertrainTraces',
+      },
+    ],
+    assumes: [
+      'At a held speed the throttle is just enough to hold it, and the engine and CVT sit where the full-throttle shift law puts them at that speed.',
+      'Static is at rest with the clutch open. Brake has the throttle closed. A drop is vertical, with no forward speed.',
+    ],
+    omits: [
+      'Part-throttle shifting, idle and engine braking.',
+      'Cornering drag (tire slip angles) in the force to hold speed, and wheelspin or locked wheels themselves.',
+      'Brake bias: the braking force is compared with all four tires\' grip together.',
+    ],
+  },
+  {
     id: 'gears',
     nav: 'Gears',
     title: 'Gears',

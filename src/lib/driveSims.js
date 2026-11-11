@@ -1,6 +1,7 @@
 // The drivetrain page's simulations: the scenarios its dock plays, their test inputs, the runs, the event numbers of
 // one design and the landing shock check. Pure; the equations are engine/drivetrain's.
-import { acceleration, backdriven, gripTorque, steepestGrade } from '../engine/drivetrain.js';
+import { acceleration, backdriven, cornerGrip, gripTorque, operatingPoint, roadLoad, steepestGrade } from '../engine/drivetrain.js';
+import { brakeLevel } from '../engine/response.js';
 
 // One selection for the four response plots and playback (as lib/scenarios is for the suspension page).
 export const DRIVE_SCENARIOS = [
@@ -47,6 +48,83 @@ export function driveEvents(c, curve, suspension) {
 }
 
 const LBF = 4.4482216152605; // N per lb
+const MPH = 0.44704, FT = 0.3048, GRAV = 9.80665; // m/s per mph, m per ft, m/s²
+
+// What the powertrain plots show in each test (the Speed and powertrain section's info tip).
+export const POWERTRAIN_HINT = {
+  ...DRIVE_SCENARIO_HINT,
+  static: 'The car at rest: no speed and no drive force, and the grip the driven tires have at ride height. The clutch is open, so there is no engine speed to show (idle isn\'t modeled).',
+  heave: 'The car holds the test speed over the bump: the drive force is the road load at that speed, and the driven tires\' grip follows their load as they cross the bump. Where grip drops under the drive force the tires would spin. Engine speed and CVT ratio are the shift law\'s at that speed.',
+  roll: 'The car holds the test speed while the left and right wheels cross opposite inputs: the drive force is the road load at that speed, and the driven tires\' grip follows their load. Engine speed and CVT ratio are the shift law\'s at that speed.',
+  corner: 'The speed sweep of the cornering test: the drive force is the road load at each speed, and the grip left for drive is what the friction circle leaves the driven tires once they carry their share of the lateral g. Engine speed and CVT ratio are the shift law\'s at each speed.',
+  brake: 'The car brakes from the initial speed at the test\'s deceleration until it stops. Tire force is the braking force of all four tires against their grip. The throttle is closed, so engine speed (engine braking and the CVT\'s backshift) isn\'t modeled.',
+  drop: 'A vertical drop: no forward speed or engine speed is modeled. Tire force is the landing shock: the driven tires slipping under their landing load (friction × load), the force the gearbox landing check takes back through the gears.',
+};
+
+// The powertrain through the tests that don't drive the car at full throttle (static, bump, roll, corner, brake,
+// drop), on each test's own clock (the suspension scenario's t, so playback and the response plots line up), with
+// the rows of an acceleration run: { rows: [{ time, mph, feet, force, grip (N), rpm, cvt, phase }], final, splits,
+// short (the drivetrain can't hold a test speed: { mph }), stop (braking: { time, feet }), spin (a held speed needs
+// more than the driven tires' grip: { time, mph }) }. A channel the test
+// doesn't model is null. force: drive force at the driven tires (road load at a held speed), braking force of all four
+// tires in Brake, the landing shock in Drop. grip: what the same tires can take (μ × load; in the corner, the
+// friction circle's share left after the lateral g). Engine speed and ratio follow the CVT's shift law at the speed.
+// scenarios: lib/scenarioResults (tire loads in lb per wheel); p: the test inputs; corner: engine/simcore corner.
+const WHEEL_KEYS = ['fl', 'fr', 'rl', 'rr'];
+const DRIVEN = { front: [0, 1], rear: [2, 3], all: [0, 1, 2, 3] };
+export function powertrainTraces(c, curve, box, scenarios, p, { corner, driveAxle }) {
+  const driven = DRIVEN[driveAxle] || DRIVEN.rear;
+  const load = (r, i, wheels = driven) => wheels.reduce((sum, w) => sum + r.tireLoad[WHEEL_KEYS[w]][i], 0) * LBF;
+  // held at a speed (mph): the engine and CVT where the shift law puts them, and whether the drivetrain can hold it
+  const cruise = (mph) => {
+    const op = operatingPoint(c, curve, box, mph), need = roadLoad(c, mph * MPH);
+    return { force: need, rpm: op.rpm, cvt: op.cvt, phase: op.phase, held: op.valid && op.force >= need };
+  };
+  const trace = (r, at) => {
+    const rows = r.t.map((time, i) => ({ time, ...at(i, time) }));
+    let feet = 0;
+    rows.forEach((row, i) => {
+      if (row.mph === null) { row.feet = null; return; }
+      if (i) feet += (rows[i - 1].mph + row.mph) / 2 * MPH / FT * (row.time - rows[i - 1].time);
+      row.feet = feet;
+    });
+    return { rows, final: rows.at(-1), splits: [], short: null, stop: null, spin: null };
+  };
+  const still = { rpm: null, cvt: null, phase: null };
+  const out = {};
+  const s = scenarios;
+  if (s.static) out.static = trace(s.static, (i) => ({ mph: 0, force: 0, grip: c.mu * load(s.static, i), ...still }));
+  for (const kind of ['heave', 'roll']) {
+    if (!s[kind]) continue;
+    const held = cruise(p.roadSpeed), { held: ok, ...at } = held;
+    out[kind] = trace(s[kind], (i) => ({ mph: p.roadSpeed, grip: c.mu * load(s[kind], i), ...at }));
+    if (!ok) out[kind].short = { mph: p.roadSpeed };
+  }
+  if (s.corner && corner?.rows?.length === s.corner.t.length) {
+    out.corner = trace(s.corner, (i) => {
+      const row = corner.rows[i], { held, ...at } = cruise(row.v);
+      return { mph: row.v, grip: cornerGrip(c.mu, load(s.corner, i), row.ay), ...at };
+    });
+    const top = corner.rows.at(-1).v;
+    if (!cruise(top).held) out.corner.short = { mph: top };
+  }
+  if (s.brake) {
+    // speed falls at the test's deceleration (engine/response brakeLevel), trapezoids between samples, until it stops
+    const t = s.brake.t, mph = [p.brakeSpeed];
+    for (let i = 1; i < t.length; i++) mph.push(Math.max(0, mph[i - 1] - (brakeLevel(p, t[i - 1]) + brakeLevel(p, t[i])) / 2 * GRAV / MPH * (t[i] - t[i - 1])));
+    out.brake = trace(s.brake, (i, time) => ({ mph: mph[i], force: mph[i] > 0 ? brakeLevel(p, time) * c.mass * GRAV : 0,
+      grip: c.mu * load(s.brake, i, DRIVEN.all), ...still }));
+    const k = mph.findIndex((v) => v === 0);
+    if (k > 0) out.brake.stop = { time: t[k], feet: out.brake.rows[k].feet };
+  }
+  // where a held speed first asks more of the driven tires than their grip: they would spin
+  for (const kind of ['heave', 'roll', 'corner']) {
+    const row = out[kind]?.rows.find((r) => r.grip < r.force);
+    if (row) out[kind].spin = { time: row.time, mph: row.mph };
+  }
+  if (s.drop) out.drop = trace(s.drop, (i) => ({ mph: null, force: c.mu * load(s.drop, i), grip: null, ...still }));
+  return out;
+}
 // Peak vertical load (N) on the driven tires together during the suspension's drop sim (engine/simcore drop: tire
 // loads in lb per tire). All-wheel drive takes the worst moment of both axles together. null without a drop result.
 export function landingLoad(drop, driveAxle) {

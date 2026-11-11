@@ -5,7 +5,7 @@ import Sim from '../engine/simcore.js';
 import LoadsEngine from '../engine/loads.js';
 import { AXES, GFT, MPH, SIM_DEF } from './constants.js';
 import { brakeLevel } from '../engine/response.js';
-import { runDriveSims, DRIVE_SIM_DEF, landingCheck } from './driveSims.js';
+import { runDriveSims, DRIVE_SIM_DEF, landingCheck, powertrainTraces } from './driveSims.js';
 import { gearbox } from '../engine/drivetrain.js';
 import { pack, scenarioResults } from './scenarioResults.js';
 import { fmt } from './format.js';
@@ -33,7 +33,8 @@ function axleModels(geo, models, veh) {
 }
 
 // Runs every sim once for the designs, the vehicle (store `veh`) and the scenario test inputs (store `sim`).
-// Returns { ax, drop, corner, scenarios, Wu } or { error }; Wu is the unsprung weight per corner the sims used.
+// Returns { ax, drop, corner, scenarios, Wu } or { error }; Wu is the unsprung weight per corner the sims used. With
+// drivetrain inputs also runs (the full-throttle runs), powertrain (every test's powertrain plots) and landing.
 export function runSims(geo, models, veh, sp, drive) {
   const ax = axleModels(geo, models, veh);
   if (!ax) return { error: 'Unsprung weight is more than the corner load. Check the weights.' };
@@ -61,7 +62,10 @@ export function runSims(geo, models, veh, sp, drive) {
     for (const [kind, run] of Object.entries(res.runs)) {
       if (run.suspension) res.scenarios[kind] = pack(run.suspension, ax);
     }
-    res.landing = landingCheck(drive.c, gearbox(drive.c, drive.curve), drop, veh.driveAxle);
+    const box = gearbox(drive.c, drive.curve);
+    // every test's powertrain (lib/driveSims powertrainTraces), with the full-throttle runs for theirs
+    res.powertrain = { ...powertrainTraces(drive.c, drive.curve, box, res.scenarios, res.suspension.p, { corner, driveAxle: veh.driveAxle }), ...res.runs };
+    res.landing = landingCheck(drive.c, box, drop, veh.driveAxle);
   }
   return res;
 }

@@ -78,9 +78,9 @@ export const TIRE_LIMITS = { tireDia: [10, 40], tireW: [3, 16], rimDia: [5, 25],
 export const DRIVE_AXLES = ['rear', 'front', 'all'];
 
 // Scenario test inputs for the suspension sims (the car itself is in VEH_DEF).
-export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, brake: 0.8, roadHeight: 2, roadDuration: 0.5, roadSpeed: 20, brakeRise: 1 };
+export const SIM_DEF = { H: 2, pitch0: 0, R: 30, V: 20, brake: 0.8, roadHeight: 2, roadDuration: 0.5, roadSpeed: 20, brakeRise: 1, brakeSpeed: 35 };
 export const SIM_LIMITS = {
-  roadHeight: [0, 6], roadDuration: [0.2, 2], roadSpeed: [5, 50], brakeRise: [0.2, 2],
+  roadHeight: [0, 6], roadDuration: [0.2, 2], roadSpeed: [5, 50], brakeRise: [0.2, 2], brakeSpeed: [5, 60],
   H: [0.1, 8], pitch0: [-30, 30], R: [5, 500], V: [1, 60], brake: [0.05, 2],
 };
 // Shock tuning, per axle on each design: air-spring progression and damping ratios (compression, rebound).

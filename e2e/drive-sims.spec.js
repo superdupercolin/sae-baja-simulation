@@ -109,24 +109,28 @@ test('drivetrain is usable before background analysis finishes and caches result
   errors.check();
 });
 
-test('every test has the same tiles: the powertrain is drawn and its plots are empty outside the powered runs', async ({ page }) => {
+test('every test has the same tiles: the powertrain is drawn and plots what each test models', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'simulation');
   const tiles = () => page.locator('.simulation-page .tile').evaluateAll((ts) => ts.map((t) => t.querySelector('.tile__title h3')?.textContent));
   const sizes = {}, titles = {};
-  for (const name of ['Acceleration', 'Drop', 'Static', 'Hill climb']) {
+  // how many of the four powertrain plots each test draws, and the note on an empty one
+  const plots = { Acceleration: 4, Drop: 1, Static: 3, 'Hill climb': 4, Bump: 4, Brake: 3 };
+  for (const [name, count] of Object.entries(plots)) {
     await dock(page).getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('img', { name: /^Drivetrain layout/ })).toBeVisible();
     await expect(page.locator('#drive-sims .tile')).toHaveCount(4);
-    if (name === 'Drop' || name === 'Static') {
-      await expect(page.locator('#drive-sims').getByText('Acceleration and Hill climb only', { exact: true })).toHaveCount(4);
-      await expect(page.getByRole('img', { name: /^Drivetrain layout/ })).toContainText(/CVT \d\.\d\d:1/);
-    } else await expect(page.locator('#drive-sims').getByRole('img', { name: /versus time$/ })).toHaveCount(4);
+    await expect(page.locator('#drive-sims').getByRole('img', { name: /versus time$/ })).toHaveCount(count);
+    await expect(page.locator('#drive-sims .chart-empty')).toHaveCount(4 - count);
+    if (name === 'Drop') await expect(page.locator('#drive-sims').getByText('A vertical drop: no forward speed is modeled', { exact: true })).toBeVisible();
+    if (name === 'Static') await expect(page.locator('#drive-sims').getByText(/^At rest the clutch is open/)).toBeVisible();
+    // tests with no CVT ratio show the belt at launch; a held speed moves it
+    if (count < 4) await expect(page.getByRole('img', { name: /^Drivetrain layout/ })).toContainText(/CVT \d\.\d\d:1/);
     titles[name] = (await tiles()).map((t) => t?.replace(`, ${name}`, '')); // link-load tables name the test
     sizes[name] = await page.evaluate(() => [document.documentElement.scrollHeight,
       ...[...document.querySelectorAll('.simulation-views > .tile, #drive-sims .tile')].map((t) => Math.round(t.getBoundingClientRect().height))]);
   }
-  for (const name of ['Drop', 'Static', 'Hill climb']) {
+  for (const name of Object.keys(plots).slice(1)) {
     expect(titles[name], name).toEqual(titles.Acceleration);
     expect(sizes[name], name).toEqual(sizes.Acceleration);
   }
