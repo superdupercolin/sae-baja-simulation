@@ -32,6 +32,16 @@ const PATHS = {
     </>
   ),
   fit: <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
+  download: <path d="M8 2.6v7.4M4.9 7.1L8 10.2l3.1-3.1M3 13.3h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
+  upload: <path d="M8 10.2V2.8M4.9 5.9L8 2.8l3.1 3.1M3 13.3h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
+  trash: <path d="M2.8 4.6h10.4M6.3 4.6V3h3.4v1.6M4.2 4.6l.6 8.5h6.4l.6-8.5M6.7 7.3v3.3M9.3 7.3v3.3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />,
+  // this car (solid) with another drawn behind it (dashed), as the charts and drawings show a comparison
+  compare: (
+    <>
+      <rect x="5.6" y="5.6" width="8" height="8" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3.3 10.2a1.8 1.8 0 0 1-.9-1.6V4.2a1.8 1.8 0 0 1 1.8-1.8h4.4a1.8 1.8 0 0 1 1.6.9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="0.1 2.6" />
+    </>
+  ),
 };
 
 export function Icon({ name }) {

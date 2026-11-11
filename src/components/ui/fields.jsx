@@ -1,4 +1,5 @@
-// Form controls: label + control field, number input with unit and stepper, select, switch, checkbox, range slider.
+// Form controls: label + control field, number input with unit and stepper, text input, select, switch, checkbox,
+// range slider.
 import { useEffect, useId, useRef, useState } from 'react';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
@@ -87,6 +88,16 @@ export function NumberField({ label, id, row, ...rest }) {
     <Field label={label} htmlFor={fid} row={row}>
       <NumberInput id={fid} {...rest} />
     </Field>
+  );
+}
+
+// One line of text (a name) in the same frame as the number inputs. size 'sm': table-row height.
+export function TextInput({ id, value, onChange, label, placeholder, maxLength, size }) {
+  return (
+    <span className={cx('ctl-wrap', 'ctl-wrap--text', size === 'sm' && 'ctl-wrap--compact')}>
+      <input className="ctl" type="text" id={id} value={value} aria-label={label} placeholder={placeholder} maxLength={maxLength}
+        autoComplete="off" spellCheck={false} enterKeyHint="done" onChange={(e) => onChange(e.target.value)} />
+    </span>
   );
 }
 

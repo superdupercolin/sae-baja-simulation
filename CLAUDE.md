@@ -251,7 +251,7 @@ src/components/         reusable UI, no app state:
   layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (Compare and the Profiles menu), the Settings gear (every page: the one way to open the drawer, apart from
                         Geometry's Optimize button), theme switch (system/light/dark, localStorage `baja-theme`, applied before
                         paint by index.html), optional second row for the current page; every control in the bar is one height (`--ctl-h`)
-  ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField,
+  ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField, TextInput,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
                         Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
   charts/Chart.jsx      the one line chart (SVG), one plot per tile: series, marks, reference lines, bands, drag-to-scrub, a
@@ -269,7 +269,12 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         DesignSettings (ShockFields, TuningFields, AlignmentFields), DesignsMenu; Optimizer = the
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
-src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
+src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`). Its panel and Designs' (geometry
+                        DesignsMenu) are one layout (`.saved-menu`, components.css): a title row (the explanation behind
+                        an "i", Open file), a card for what is on screen (name, Unsaved changes, Update, download, save
+                        under a new name, what it is compared with), the saved items one to a row (name gives way with
+                        an ellipsis; Load, then icon buttons: compare, download, delete, never wrapping; e2e/profiles
+                        checks a phone), and the last action's message (a load keeps Undo load beside it)
 src/features/compare/   Compare drawer (CompareDrawer; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
                         and focus with VehicleSetup): Cars (the car on screen and the compared car side by side in one card, their rows
                         lined up by a subgrid, one above the other under 420 px of card; each with the line it is

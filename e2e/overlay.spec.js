@@ -33,7 +33,7 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
   const row = menu.locator('li', { hasText: name });
   await row.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(row.getByRole('button', { name: 'Comparing' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(menu.getByText('Compared with the car on screen')).toBeVisible();
+  await expect(menu.getByText('Compared with', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // the legend says Comparison; the profile's name is its tooltip

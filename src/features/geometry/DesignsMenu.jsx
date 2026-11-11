@@ -1,11 +1,12 @@
 // Saved designs and files for one axle: save, update, load, delete; download / upload a design file; hardpoint
 // CSV for CAD and the travel sweep CSV; back to the default design.
 import { useRef, useState } from 'react';
-import { Button } from '../../components/ui/Button.jsx';
+import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { Message } from '../../components/ui/display.jsx';
+import { TextInput } from '../../components/ui/fields.jsx';
 import { MenuButton } from '../../components/ui/Menu.jsx';
 import { HARDPOINTS, NAME } from '../../lib/constants.js';
-import { safeFileName } from '../../lib/designs.js';
+import { designOnly, safeFileName } from '../../lib/designs.js';
 import { downloadText } from '../../lib/download.js';
 import { hardpointCsv, sweepCsv } from '../../lib/geometry.js';
 import { useStore } from '../../state/store.js';
@@ -16,6 +17,7 @@ export function DesignsMenu({ ax }) {
   const g = useStore((s) => s.geo[ax]);
   const library = useStore((s) => s.library);
   const loadedId = useStore((s) => s.loaded[ax]);
+  const compared = useStore((s) => s.compare[ax]);
   const st = useStore.getState;
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
@@ -23,7 +25,8 @@ export function DesignsMenu({ ax }) {
   const file = useRef(null);
   const mine = library.filter((d) => d.ax === ax).sort((a, b) => b.at - a.at);
   const loaded = mine.find((d) => d.id === loadedId);
-  const changed = loaded && JSON.stringify(loaded.g) !== JSON.stringify(g);
+  // a saved design has no tire sizes (they are the vehicle's), so compare without them
+  const changed = loaded && JSON.stringify(loaded.g) !== JSON.stringify(designOnly(g));
 
   const save = (e) => {
     e.preventDefault();
@@ -38,50 +41,60 @@ export function DesignsMenu({ ax }) {
   };
 
   return (
-    <MenuButton label="Designs" panelClassName="saved-menu">
-      <div className="saved-menu__now">
-        <span className="saved-menu__label">Now editing</span>
-        <b>{loaded ? loaded.name : `Unsaved ${ax} design`}</b>
-        {changed && <span className="note">changed since saved</span>}
-        {loaded && changed && <Button size="sm" onClick={() => { st().updateDesign(loaded.id); setMsg(`Updated "${loaded.name}".`); }}>Update “{loaded.name}”</Button>}
+    <MenuButton label="Designs" panelClassName="saved-menu" onOpen={() => { setMsg(''); setConfirm(null); }}>
+      <div className="saved-menu__head">
+        <h2 className="saved-menu__title">{NAME[ax]} designs</h2>
+        <span className="saved-menu__tools">
+          <Button size="sm" icon="upload" className="btn--quiet" title="Add a design from a file" onClick={() => file.current.click()}>Open file</Button>
+          <input ref={file} type="file" accept=".json,application/json" hidden onChange={upload} />
+          <Button size="sm" icon="reset" className="btn--quiet" title="Back to the default design (undo puts yours back)" onClick={() => { st().resetDesign(ax); setMsg('Back to the default design. Undo puts yours back.'); }}>Default design</Button>
+        </span>
       </div>
-      <form className="saved-menu__save" onSubmit={save}>
-        <input className="ctl" value={name} onChange={(e) => setName(e.target.value)} placeholder={`${NAME[ax]} design name`} aria-label="Name for the saved design" maxLength={60} />
-        <Button size="sm" type="submit" variant="primary">Save as new</Button>
-      </form>
-      {mine.length > 0 && (
+      <div className="saved-menu__now">
+        <div className="saved-menu__current">
+          <span className="saved-menu__label">Now editing{changed && <span className="saved-menu__state">Unsaved changes</span>}</span>
+          <b>{loaded ? loaded.name : `Unsaved ${ax} design`}</b>
+        </div>
+        <span className="saved-menu__actions">
+          {changed && <Button size="sm" variant="primary" title={`Save these changes to "${loaded.name}"`} onClick={() => { st().updateDesign(loaded.id); setMsg(`Updated "${loaded.name}".`); }}>Update</Button>}
+          <IconButton size="sm" icon="download" className="btn--quiet" label="Download design" onClick={() => { const { name: n, text } = st().exportDesign(ax); downloadText(`${safeFileName(n)}.json`, text, 'application/json'); }} />
+        </span>
+        <form className="saved-menu__save" onSubmit={save}>
+          <TextInput size="sm" value={name} onChange={setName} placeholder={`Name a new ${ax} design`} label="Name for the saved design" maxLength={60} />
+          <Button size="sm" type="submit" variant={loaded ? undefined : 'primary'}>Save as new</Button>
+        </form>
+      </div>
+      {mine.length > 0 ? (
         <ul className="saved-menu__list" aria-label={`Saved ${ax} designs`}>
           {mine.map((d) => (
             <li key={d.id} className={d.id === loadedId ? 'is-current' : undefined}>
-              <span className="saved-menu__name"><b>{d.name}</b><span className="note">{when(d.at)}</span></span>
+              <span className="saved-menu__name"><b>{d.name}</b><span className="saved-menu__meta"><time>{when(d.at)}</time></span></span>
               {confirm === d.id ? (
-                <>
-                  <Button size="sm" onClick={() => { st().deleteDesign(d.id); setConfirm(null); setMsg(`Deleted "${d.name}".`); }}>Delete</Button>
-                  <Button size="sm" onClick={() => setConfirm(null)}>Keep</Button>
-                </>
+                <span className="saved-menu__actions">
+                  <Button size="sm" className="btn--danger" onClick={() => { st().deleteDesign(d.id); setConfirm(null); setMsg(`Deleted "${d.name}".`); }}>Delete</Button>
+                  <Button size="sm" autoFocus onClick={() => setConfirm(null)}>Keep</Button>
+                </span>
               ) : (
-                <>
+                <span className="saved-menu__actions">
                   <Button size="sm" onClick={() => setMsg(st().loadDesign(d.id))}>Load</Button>
-                  <Button size="sm" onClick={() => { st().setCompare(ax, d.id); setMsg(`Comparing with "${d.name}".`); }}>Compare</Button>
-                  <Button size="sm" className="btn--quiet" aria-label={`Delete ${d.name}`} onClick={() => setConfirm(d.id)}>Delete</Button>
-                </>
+                  <IconButton size="sm" icon="compare" className="btn--quiet" aria-pressed={compared === d.id} label={compared === d.id ? 'Comparing' : 'Compare'}
+                    title={compared === d.id ? 'Stop comparing' : 'Draw it dashed behind this design'}
+                    onClick={() => { st().setCompare(ax, compared === d.id ? null : d.id); setMsg(compared === d.id ? '' : `Comparing with "${d.name}".`); }} />
+                  <IconButton size="sm" icon="trash" className="btn--quiet btn--danger" label={`Delete ${d.name}`} title="Delete" onClick={() => setConfirm(d.id)} />
+                </span>
               )}
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="saved-menu__empty">No saved {ax} designs yet.</p>
       )}
-      <div className="saved-menu__files">
-        <span className="saved-menu__label">Files</span>
-        <Button size="sm" onClick={() => { const { name: n, text } = st().exportDesign(ax); downloadText(`${safeFileName(n)}.json`, text, 'application/json'); }}>Download design</Button>
-        <Button size="sm" onClick={() => file.current.click()}>Open design file</Button>
-        <input ref={file} type="file" accept=".json,application/json" hidden onChange={upload} />
-        <Button size="sm" onClick={() => downloadText(`${ax}-hardpoints.csv`, hardpointCsv(g, ax, HARDPOINTS(ax)), 'text/csv')}>Hardpoints CSV (CAD)</Button>
-        <Button size="sm" onClick={() => downloadText(`${ax}-travel-sweep.csv`, sweepCsv(st().models[ax]), 'text/csv')}>Travel sweep CSV</Button>
+      <div className="saved-menu__exports">
+        <span className="saved-menu__label">Export</span>
+        <Button size="sm" icon="download" title="Hardpoint coordinates for CAD" onClick={() => downloadText(`${ax}-hardpoints.csv`, hardpointCsv(g, ax, HARDPOINTS(ax)), 'text/csv')}>Hardpoints CSV</Button>
+        <Button size="sm" icon="download" title="The wheel's alignment at every step of travel" onClick={() => downloadText(`${ax}-travel-sweep.csv`, sweepCsv(st().models[ax]), 'text/csv')}>Travel sweep CSV</Button>
       </div>
-      <div className="saved-menu__files">
-        <Button size="sm" icon="reset" onClick={() => { st().resetDesign(ax); setMsg('Back to the default design. Undo puts yours back.'); }}>Default design</Button>
-      </div>
-      <Message>{msg}</Message>
+      <div className="saved-menu__foot"><Message>{msg}</Message></div>
     </MenuButton>
   );
 }
