@@ -23,7 +23,9 @@ test('the agent points the page at its proposal, then the user loads it from the
 
   const shown = await tool(request, 'show_on_screen', { page: 'compare' });
   expect(shown.pages).toBeGreaterThan(0);
-  await expect(page).toHaveURL(/#compare$/);
+  // compare opens the Compare drawer over the page in use, which keeps its address
+  await expect(page.getByRole('dialog', { name: 'Compare', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#suspension$/);
   await tool(request, 'show_on_screen', { page: 'suspension', section: 'sec-sims', show: p.id, scenario: 'drop' });
   await expect(page.locator('#sec-sims').getByTitle(p.name, { exact: true })).toBeVisible();
 

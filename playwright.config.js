@@ -4,7 +4,8 @@
 // dev server on 3000; each test gets a fresh browser context (empty localStorage, default designs).
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// E2E_PORT runs a second checkout's specs alongside (each needs its own server: an existing one is reused)
+const PORT = Number(process.env.E2E_PORT) || 4173;
 
 export default defineConfig({
   testDir: 'e2e',

@@ -1,4 +1,4 @@
-// An agent's proposal, end to end: proposed through /mcp, it appears on an open Compare page without a reload,
+// An agent's proposal, end to end: proposed through /mcp, it appears in an open Compare drawer without a reload,
 // marked with its note; its link opens the app with it on the pages; and the agent reads the car on screen as
 // "current". Specs share one profiles database, so this one uses its own names.
 import { expect, test } from '@playwright/test';

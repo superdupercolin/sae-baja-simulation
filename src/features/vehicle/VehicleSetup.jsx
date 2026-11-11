@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useDrawer } from '../../hooks/useDrawer.js';
 import { useDriveSims } from '../../state/driveSims.js';
 import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
@@ -44,8 +45,8 @@ const HELP = {
 };
 // Page-specific design tools share the same Vehicle settings.
 const SECTIONS = [{value:'design',label:'Design'},{value:'optimize',label:'Optimize'},{value:'vehicle',label:'Vehicle'}];
-// Compare: the vehicle (the current setup's column) and the suspension test inputs every column runs.
-const COMPARE_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Tests'}];
+// Simulation: the vehicle and the test inputs every run (and every compared car) uses.
+const TEST_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Tests'}];
 const DRIVE_SECTIONS = [{value:'drive-design',label:'Design'},{value:'drive-sizing',label:'Size gears'},{value:'vehicle',label:'Vehicle'}];
 const VEHICLE_FIELDS = [['weight','Weight with driver','lb',5],['fpct','Front weight','%',.5],['cgh','CG height','in',.5],['wb','Wheelbase','in',.5]];
 const AXLES = [['front','Front','var(--front)'],['rear','Rear','var(--rear)']];
@@ -62,33 +63,17 @@ function Num({ label, value, unit, limits: [min, max], step, commit }) {
 }
 const Warn = ({ children }) => <p className="setting-group__warn"><Status state="warn" size="sm" />{children}</p>;
 
-const CLOSE_MS = 180; // the slide-out (vehicleSetup.css vehicle-leave)
 export function VehicleSetup({ page }){
  const setup=useSettingsDrawer(),veh=useStore(s=>s.veh);
- const drive=useDriveInputs(),closeRef=useRef(null),bodyRef=useRef(null);
+ const drive=useDriveInputs(),bodyRef=useRef(null);
  const close=()=>useSettingsDrawer.getState().setOpen(false);
- // closing: the drawer stays on screen while it slides out (vehicleSetup.css .is-closing), then hides
- const [shown,setShown]=useState(setup.open);
- useEffect(()=>{
-  if(setup.open){setShown(true);return undefined;}
-  const t=setTimeout(()=>setShown(false),CLOSE_MS);
-  return ()=>clearTimeout(t);
- },[setup.open]);
- const closing=shown&&!setup.open;
- useEffect(()=>{
-  if(!setup.open)return;
-  const previous=document.activeElement;
-  closeRef.current?.focus();
-  const escape=e=>{if(e.key==='Escape'){e.preventDefault();close();}};
-  window.addEventListener('keydown',escape);
-  return()=>{window.removeEventListener('keydown',escape);if(previous?.isConnected)previous.focus();};
- },[setup.open]);
+ const {shown,closing,closeRef}=useDrawer(setup.open,close);
  const setVeh = (k) => (v) => useStore.getState().setVeh(k, v);
  const setTire = (ax, key) => (v) => { const r = useStore.getState().setTire(ax, key, v); return r.ok ? '' : r.error || 'Could not update tire geometry.'; };
  const vehNum = (k, label, unit, step) => <Num key={k} label={label} value={veh[k]} unit={unit} limits={VEH_LIMITS[k]} step={step} commit={setVeh(k)} />;
  const suspension = page === 'suspension';
  const drivetrain = page === 'drivetrain';
- const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'compare' || page === 'simulation' ? COMPARE_SECTIONS : [];
+ const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'simulation' ? TEST_SECTIONS : [];
  const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : page === 'simulation' ? 'sim' : 'vehicle';
  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
  return <aside id="vehicle-setup-drawer" className={`vehicle-drawer glass${setup.open?' is-open':''}${closing?' is-closing':''}`} role="dialog" aria-label="Settings" hidden={!shown} inert={closing||undefined}>

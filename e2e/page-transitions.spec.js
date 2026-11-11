@@ -37,7 +37,7 @@ test('a second page change before the first has finished lands on the second pag
   const errors = watchErrors(page);
   await open(page, 'suspension');
   await page.evaluate(() => new Promise((done) => {
-    location.hash = '#compare';
+    location.hash = '#assumptions';
     addEventListener('hashchange', () => { location.hash = '#drivetrain'; done(); }, { once: true });
   }));
   await heading(page, 'Drivetrain');
@@ -52,7 +52,7 @@ test.describe('with reduced motion', () => {
     const errors = watchErrors(page);
     await open(page, 'suspension');
     const turns = await recordTurns(page);
-    await nav(page, 'Compare');
+    await nav(page, 'Simulation');
     await nav(page, 'Drivetrain');
     await heading(page, 'Drivetrain');
     expect(await turns()).toEqual([]);

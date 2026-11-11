@@ -18,6 +18,14 @@ export async function open(page, hash = 'suspension') {
 
 export const drawer = (page) => page.locator('#vehicle-setup-drawer');
 
+// The Compare drawer, opened from the navbar's Compare button.
+export const compareDrawer = (page) => page.getByRole('dialog', { name: 'Compare', exact: true });
+export async function openCompare(page) {
+  if (!(await compareDrawer(page).isVisible())) await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  await expect(compareDrawer(page)).toBeVisible();
+  return compareDrawer(page);
+}
+
 export async function openSettings(page, tab) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(drawer(page)).toBeVisible();

@@ -1,5 +1,5 @@
-// The team's objectives (/api/objectives, server/objectives.js): what a whole car should do, for the Compare page's
-// score. Fetched when the Compare page opens and whenever the server says they changed (state/live).
+// The team's objectives (/api/objectives, server/objectives.js): what a whole car should do, for the Compare panel's
+// score. Fetched when the Compare panel opens and whenever the server says they changed (state/live).
 import { create } from 'zustand';
 import { readObjective } from '../lib/evaluate.js';
 

@@ -1,8 +1,8 @@
 // Every page loads without errors and fits the window, at desktop (1440), wide (1900) and phone (390) widths.
 import { expect, test } from '@playwright/test';
-import { open, watchErrors } from './helpers.js';
+import { open, openCompare, watchErrors } from './helpers.js';
 
-for (const hash of ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions']) {
+for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
   test(`${hash} page loads without errors or sideways scrolling`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, hash);
@@ -13,9 +13,28 @@ for (const hash of ['suspension', 'drivetrain', 'simulation', 'compare', 'assump
   });
 }
 
+// Compare is a drawer over the page in use: it opens from the navbar on every page, its table fits it without
+// scrolling sideways (the cards stack), and the page doesn't scroll sideways either.
+test('the Compare drawer opens over every page and fits its table', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'suspension');
+  for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
+    await page.goto(`/#${hash}`);
+    const d = await openCompare(page);
+    await expect(d.locator('.compare-table tbody tr').first()).toBeVisible();
+    const fit = await d.locator('.table-wrap').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(fit, `the table fits the drawer on ${hash}`).toBeLessThanOrEqual(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `page is wider than the window on ${hash}`).toBeLessThanOrEqual(0);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Compare', exact: true })).toBeHidden();
+  errors.check();
+});
+
 // One title per page, named as in the navbar, at the top left above everything else (Simulation's once sat over its
 // right-hand column on wide screens) and larger than the section titles under it.
-for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['compare', 'Compare'], ['assumptions', 'Assumptions and sources']]) {
+for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['assumptions', 'Assumptions and sources']]) {
   test(`${hash} page has one title, first and largest`, async ({ page }) => {
     await open(page, hash);
     await expect(page.locator('h1')).toHaveCount(1);
@@ -37,7 +56,7 @@ for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drive
 
 // Settings opens from the navbar's gear on every page, never from the dock; the bar's controls (page links, Profiles,
 // the gear, the theme switch) are one height.
-for (const hash of ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions']) {
+for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
   test(`${hash} page: one Settings gear, in the navbar, the same height as the navbar's other controls`, async ({ page }) => {
     await open(page, hash);
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
