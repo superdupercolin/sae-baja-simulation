@@ -24,7 +24,7 @@ export const useAgent = create((set, get) => ({
     if (!msg.startsWith('Loaded')) { set({ msg }); return; }
     if (useOverlay.getState().id === req.profileId) useOverlay.getState().show(null); // it's the car now, not a comparison
     await answer(req.id, 'loaded');
-    set({ msg: `${msg} Put back the previous setup from the Profiles menu if you change your mind.` });
+    set({ msg: `${msg} Undo load in the Profiles menu puts back what was there.` });
     get().refresh();
   },
   dismiss: async (req) => { await answer(req.id, 'dismissed'); set({ msg: '' }); get().refresh(); },

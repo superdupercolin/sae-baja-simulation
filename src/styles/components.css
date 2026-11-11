@@ -110,6 +110,8 @@
   font: 500 14px var(--body); font-variant-numeric: tabular-nums; outline: none;
 }
 .ctl-wrap--sm .ctl { font-size: 13px; padding: 0 8px; }
+.ctl-wrap--text .ctl { font: 500 13.5px var(--body); }
+.ctl::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 input.ctl[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper { display: flex; flex-direction: column; width: 22px; border-left: 1px solid var(--line); flex: none; }
@@ -412,36 +414,65 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .hp-table tr.is-selected > th { box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); }
 
 .field--action { grid-column: span 2; justify-content: flex-end; align-items: flex-start; }
-.btn--quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
-.btn--quiet:hover { color: var(--crit); }
+/* quiet: no frame until pointed at (icon actions in a row, secondary actions in a title row); danger: it deletes */
+.btn--quiet, .glass .btn--quiet:not(.btn--primary) { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn--quiet:hover, .glass .btn--quiet:not(.btn--primary):hover { background: var(--glass-fill); border-color: transparent; color: var(--ink); }
+.btn.btn--danger:not(.btn--quiet) { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); }
+.btn.btn--danger:not(.btn--primary):hover { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); background: color-mix(in srgb, var(--crit) 10%, transparent); }
 
-/* ---- popover menus (Designs, Profiles): saved-menu is a list of saved items with save / load / files ---- */
+/* ---- popover menus (Designs, Profiles): saved-menu is a title row, what is on screen (name, update, save as new),
+   the saved items one to a row (Load, then icon actions: a row never wraps), and the last action's message ---- */
 .menu {
   position: fixed; inset: auto; margin: 0; z-index: 100;
-  width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 640px); overflow: auto;
+  width: min(420px, calc(100vw - 24px)); max-height: min(72vh, 640px); overflow: auto;
   padding: 14px; border-radius: 14px; color: var(--ink); font: 400 13.5px/1.4 var(--body);
 }
-.saved-menu { display: none; }
-.saved-menu:popover-open { display: flex; flex-direction: column; gap: 12px; }
+.saved-menu { display: none; --saved-gap: 12px; }
+.saved-menu:popover-open { display: flex; flex-direction: column; gap: var(--saved-gap); }
+.saved-menu__head { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h-sm); }
+.saved-menu__title { font: 600 19px/1.2 var(--display); }
+.saved-menu__tools { display: flex; gap: 2px; margin-left: auto; }
 .saved-menu__label { display: block; font-size: 12px; color: var(--muted); }
-.saved-menu__now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.saved-menu__now .saved-menu__label { flex-basis: 100%; }
-.saved-menu__now b { font: 600 16px var(--display); }
-.saved-menu__save { display: flex; gap: 8px; }
-.saved-menu__save .ctl { flex: 1; min-width: 0; height: var(--ctl-h-sm); padding: 0 10px; border: 1px solid var(--rule); background: var(--surface); }
-.saved-menu__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.saved-menu__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.saved-menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.saved-menu__actions { display: flex; flex: none; align-items: center; gap: 2px; }
+.saved-menu__actions .btn:not(.btn--icon) { margin-right: 4px; }
+.saved-menu__actions .btn:last-child { margin-right: 0; }
+/* what is on screen: a card of its own, the one place that saves */
+.saved-menu__now {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 8px; flex: none;
+  padding: 10px 12px 12px; border: 1px solid var(--glass-border); border-radius: var(--card-r); background: var(--glass-fill);
+}
+.saved-menu__current { min-width: 0; }
+.saved-menu__current .saved-menu__label { display: flex; align-items: center; gap: 10px; }
+.saved-menu__current b { display: block; font: 600 18px/1.3 var(--display); }
+.saved-menu__state { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-d); font-weight: 500; }
+.saved-menu__state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.saved-menu__save { grid-column: 1 / -1; display: flex; gap: 8px; }
+.saved-menu__save .ctl-wrap { flex: 1; }
+.saved-menu__compared { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: -4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.saved-menu__compared .saved-menu__label { flex: none; }
+.saved-menu__compared b { flex: 1; min-width: 0; font-size: 13px; }
+.saved-menu__compared .legend__dash { flex: none; }
+/* the saved items: the list scrolls, the rest of the panel stays put */
+.saved-menu__list { flex: 0 1 auto; min-height: 72px; overflow-y: auto; margin: -4px 0; padding: 0; list-style: none; }
+.saved-menu__list li { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.saved-menu__list li + li { border-top: 1px solid var(--line); }
 .saved-menu__list li.is-current .saved-menu__name b { color: var(--gold-d); }
-.saved-menu__name { flex: 1 1 140px; display: flex; flex-direction: column; min-width: 0; }
-.saved-menu__list .btn[aria-pressed=true] { border-color: var(--gold); color: var(--gold-d); }
-.saved-menu__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.saved-menu__tag { color: var(--gold-d); font-weight: 600; }
-/* an agent's reasoning: three lines, the rest on hover */
-.saved-menu__note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; color: var(--ink-2); }
-.saved-menu__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.saved-menu__files .saved-menu__label { flex-basis: 100%; }
-.saved-menu .msg { margin: 0; }
-.saved-menu__offline { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-2); }
+.saved-menu__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.saved-menu__meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.saved-menu__meta time { overflow: hidden; text-overflow: ellipsis; }
+.saved-menu__tag { flex: none; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold-d); font: 600 11px/17px var(--body); }
+/* an agent's reasoning: one line, the rest on hover (and in full in Compare) */
+.saved-menu__note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-2); }
+.saved-menu__list .btn[aria-pressed=true], .saved-menu__list .btn[aria-pressed=true]:not(.btn--primary):hover { background: color-mix(in srgb, var(--gold) 18%, transparent); border-color: var(--gold); color: var(--gold-d); }
+.saved-menu__empty, .saved-menu__notice { margin: 0; font-size: 13px; color: var(--muted); }
+.saved-menu__empty { padding: 14px 0; text-align: center; }
+.saved-menu__notice { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink-2); }
+.saved-menu__exports { display: flex; align-items: center; gap: 6px; flex: none; }
+.saved-menu__foot { display: flex; align-items: center; gap: 10px; flex: none; }
+.saved-menu__foot .msg { flex: 1; margin: 0; }
+/* nothing to say: no gap left for the footer (it stays in the page, as a live region) */
+.saved-menu__foot:has(.msg:empty):not(:has(.btn)) { margin-top: calc(-1 * var(--saved-gap)); }
 
 /* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
 .agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));

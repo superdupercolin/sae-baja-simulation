@@ -35,10 +35,10 @@ test('a profile saved on one page loads on another and survives a reload', async
   await open(page, 'drivetrain');
   await setWeight(page, '700');
   await openMenu(page);
-  await expect(menu(page).getByText('changed since saved')).toBeVisible();
+  await expect(menu(page).getByText('Unsaved changes')).toBeVisible();
   await row(page, name).getByRole('button', { name: 'Load', exact: true }).click();
   await expect(menu(page).getByText(`Loaded "${name}".`)).toBeVisible();
-  await expect(menu(page).getByText('changed since saved')).toHaveCount(0);
+  await expect(menu(page).getByText('Unsaved changes')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await openSettings(page, 'Vehicle');
   await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('600');
@@ -46,7 +46,7 @@ test('a profile saved on one page loads on another and survives a reload', async
 
   // what was there before the load can be put back
   await openMenu(page);
-  await menu(page).getByRole('button', { name: 'Put back the previous setup' }).click();
+  await menu(page).getByRole('button', { name: 'Undo load' }).click();
   await page.keyboard.press('Escape');
   await openSettings(page, 'Vehicle');
   await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('700');
@@ -55,6 +55,25 @@ test('a profile saved on one page loads on another and survives a reload', async
   await page.reload();
   await openMenu(page);
   await expect(row(page, name)).toBeVisible();
+  errors.check();
+});
+
+// The menu is 366 px wide on a phone: a row's name gives way (ellipsis), its actions stay on one line beside it.
+test('a saved profile is one row, its actions on one line, on a phone', async ({ page }) => {
+  const errors = watchErrors(page);
+  const name = unique('A long name that gives way to the buttons');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  await openMenu(page);
+  await menu(page).getByLabel('Name for the profile').fill(name);
+  await menu(page).getByRole('button', { name: 'Save as new' }).click();
+  await expect(row(page, name)).toBeVisible();
+  const boxes = await row(page, name).getByRole('button').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, right: r.right }; }));
+  expect(boxes).toHaveLength(4); // Load, compare, download, delete
+  for (const b of boxes) expect(Math.abs(b.top - boxes[0].top)).toBeLessThan(1);
+  const panel = await menu(page).boundingBox();
+  expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(panel.x + panel.width);
+  expect(await menu(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   errors.check();
 });
 
