@@ -20,8 +20,7 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
   // force scale: longest arrow about 7 in
   const fmax = Math.max(Math.hypot(...c.F), ...L.members.map((m) => K.len(m.vec)), 1);
   const k = 7 / fmax;
-  const TO = [s.cp[0] + 9, (P.lcaF[1] + P.lcaR[1]) / 2, s.cp[2]], TL = 4;
-  const fitPts = [P.lcaF, P.lcaR, P.ucaF, P.ucaR, s.tri, P.shkU, s.lbj, s.ubj, s.tro, s.wc, s.cp, K.sub(s.cp, K.mul(c.F, k)), TO, K.add(TO, [TL, 0, 0]), K.add(TO, [0, TL, 0]), K.add(TO, [0, 0, TL])]
+  const fitPts = [P.lcaF, P.lcaR, P.ucaF, P.ucaR, s.tri, P.shkU, s.lbj, s.ubj, s.tro, s.wc, s.cp, K.sub(s.cp, K.mul(c.F, k))]
     .concat(tireO.filter((_, i) => i % 6 === 0), L.members.map((m) => K.add(m.at, K.mul(m.vec, k))));
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const ctr = fitPts.reduce((acc, p) => K.add(acc, p), [0, 0, 0]).map((v) => v / fitPts.length);
@@ -67,14 +66,17 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
   ctx.globalAlpha = active && active !== 'tire' ? 0.35 : 1;
   arrow(K.sub(s.cp, K.mul(c.F, k)), s.cp, C.ink, 2.5);
   ctx.globalAlpha = 1;
-  // coordinate triad: the directions Fx, Fy and Fz are measured in
-  [[[TL, 0, 0], 'x fwd'], [[0, TL, 0], 'y out'], [[0, 0, TL], 'z up']].forEach(([v, lbl]) => {
-    const e = K.add(TO, v); arrow(TO, e, C.muted, 1.5);
-    const A = Pp(TO), B = Pp(e), dx = B[0] - A[0], dy = B[1] - A[1], n = Math.hypot(dx, dy) || 1;
+  // coordinate triad, the directions Fx, Fy and Fz are measured in: a fixed corner of the canvas (as in the whole car
+  // view), turning with the camera, so it takes no room from the corner's own fit
+  const TO = [38, h - 34], TL = 22;
+  [[[1, 0, 0], 'X'], [[0, 1, 0], 'Y'], [[0, 0, 1], 'Z']].forEach(([v, lbl]) => {
+    const r = raw(K.add(ctr, v)), d = [r[0], -r[1]], n = Math.hypot(d[0], d[1]) || 1, len = TL * Math.min(1, n);
+    const e = [TO[0] + d[0] / n * len, TO[1] + d[1] / n * len];
+    ctx.beginPath(); ctx.moveTo(TO[0], TO[1]); ctx.lineTo(e[0], e[1]); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.stroke();
     ctx.font = FONT_BOLD(11); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(lbl, B[0] + dx / n * 16, B[1] + dy / n * 12);
+    ctx.fillText(lbl, e[0] + d[0] / n * 9, e[1] + d[1] / n * 9);
   });
-  { const A = Pp(TO); ctx.beginPath(); ctx.arc(A[0], A[1], 2.5, 0, 7); ctx.fillStyle = C.muted; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(TO[0], TO[1], 2.5, 0, 7); ctx.fillStyle = C.muted; ctx.fill();
 
   // numbered badges
   const badge = (key, label, p, dx, dy) => {
