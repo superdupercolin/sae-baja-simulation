@@ -28,8 +28,8 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   (`--compare-w` in layout.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
   label is one line beside both cars' values. A text value wraps inside its own column.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
-  linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine
-  and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
+  linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer,
+  whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
@@ -106,8 +106,11 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         measure (the roll center lives in lib/geometry.js)
   optcore.js            optimizer: metrics(g, ctx) for ~23 targets and hard limits (goal / at least / at most / minimize,
                         tolerance, priority, hard); 18 variables in presets (arm pivots and tilts, ball joints, shock
-                        mounts, track); Nelder-Mead with random restarts and an escalating hard-limit penalty; stage 2
-                        grid-searches the inner tie rod (lib/geometry tieRodSearch)
+                        mounts, track); engine/search's multistart Nelder-Mead; stage 2 grid-searches the inner tie rod
+                        (lib/geometry tieRodSearch)
+  search.js             the search both optimizers share: NM (Nelder-Mead, stepped) and multistart (restarts while they
+                        help, an escalating hard-limit penalty, new runs from random points or near the best, seeded;
+                        optional patience); optcore's results are byte-identical to before it was split out
   simcore.js            axleModel (cubic air spring with progression, digressive damper, bottom-out cup), drop(), corner(),
                         sprung() (sprung weight and its CG) and tireDamping(), shared with response.js
   response.js           seven-degree-of-freedom response (bump, roll, brake, static); START and brakeLevel(p, t)
@@ -143,12 +146,16 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
                         inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
-                        runs, ~0.1 s), COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
+                        runs, ~0.2 s; with `need` (metric ids) it leaves out what they don't use: the response tests,
+                        full-throttle runs, event times and link loads, ~30 ms for a geometry or cornering objective),
+                        COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
                         (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain).
                         Rates: wheel rate and ride frequency per axle (simcore axleModel), roll gradient and front
                         share of load transfer (simcore corner).
                         Groups include Geometry detail (geo-*: engine/optcore metrics per axle, with each axle's Optimize
-                        tab default in the about text) and per-stage gear margins. Each row also says what it is (`about`) and where
+                        tab default in the about text), Link loads (load-<member>-<axle>: each member's peak force over
+                        every sample of every test, peakLoads on lib/sims scenarioLoadRanges; loadtest-<axle>: the
+                        largest and its test) and per-stage gear margins. Each row also says what it is (`about`) and where
                         it is calculated (`source`), which /api/study/model hands to agents
   evaluate.js           design studies on profileMetrics, for agents and scripts: applyChanges (edit a profile by setting
                         path, { path, value } or { path, by }, checked against limits and read back, or by an op: OPS
@@ -166,6 +173,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         the defaults), runPlan / runBudget, finishRun (a result rounded, shock refit, model built, moves),
                         optimizeDesign (a whole run at once), optSettings (a request's preset / variables / targets),
                         describeOptimizer (cost, presets, variables, targets for describe_model)
+  carOptimizer.js       the whole-car optimizer, for agents (optimize_car): readCarVariables (optimizer variables per axle
+                        and number settings by path, at most 10, each scaled to [-1, 1] with 0 the car as given),
+                        carOptimizer (tick / stop / result: cost = the objective's score + hard terms and failing checks
+                        as engine/search's escalating penalty; tie rod placed each candidate, grid-fitted at the end;
+                        profileMetrics with `need`); a result's `changes` reproduce its car through applyChanges
   gearSizing.js         sizeCarGears: the Size gears search (engine/drivetrain sizeGears) on a car, each candidate as
                         drive.settings changes judged on the whole car (landing included), optional minLanding;
                         SIZING_LIMITS (the form's and the tool's target ranges)
@@ -194,7 +206,8 @@ src/state/profiles.js   the team's profiles, from /api/profiles (fetched when th
                         tag `profile`) / put back what was there before / delete / file export and import
 src/state/compare.js    Compare page results by signature (the car on screen and the compared car, state/overlay), worked out
                         one per tick off the render, rerun only when a profile or the test inputs change; the objective
-src/state/live.js       started by main.jsx: sends the car on screen (PUT /api/current, 0.5 s after a change), refreshes
+src/state/live.js       started by main.jsx: sends the car on screen with its Optimize settings and test inputs (PUT
+                        /api/current, 0.5 s after a change), refreshes
                         the profiles on the server's events, applies a link's ?show= / ?compare= then drops them, and
                         applies agents' view changes (applyShow: page, section, the car shown, Compare picks, scenario)
 src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
@@ -284,6 +297,9 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         reference.test.js: the model reference (every equation sets in KaTeX and names a function that
                         exists; the thresholds and constants it quotes are the code's own);
                         study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
+                        car-optimizer.test.js: the whole-car optimizer lowers the score inside hard limits and checks,
+                        repairs a failing check, its changes reproduce its car, refusals; profileMetrics `need` equals
+                        a full run; jobs outlive a restart;
                         size-gears.test.js: the sizing tool's candidates hold their targets, filters, refusals, route, MCP;
                         mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
@@ -303,20 +319,30 @@ server.js               Express 5 (ESM). Dev: Vite as middleware on the same por
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 server/api.js           /api: GET /health, /profiles, /study, GET /events (server-sent `profiles` after any profile change),
-                        GET / PUT /current (the car on screen, sent by the browser), JSON 404 and error handler
+                        GET / PUT /current (the car on screen, its Optimize settings and test inputs, sent by the
+                        browser), JSON 404 and error handler
 server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
                         objectives table (db.js migration 3); a change sends the `objectives` event
 server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with the MCP tool size_gears
 server/screen.js        what agents may do to the user's screen: readView (a view change, checked), loadRequest (a load
                         request with lib/evaluate carDiff's summary of what would change); for show_on_screen / load_car
-server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen (memory
-                        only, the last browser to send wins), shared by /api and /mcp
+server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen with
+                        its Optimize settings and test inputs (the last browser to send wins; kept in the database, so
+                        "current" is the car as the user left it with no page open), shared by /api and /mcp
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
                         saved profile's id or a profile; `changes` edit it first. Results list the hardpoints the changes moved;
-                        a sweep's `after` changes are made at every point. POST /optimize runs optimizeCar in a worker
-                        thread (server/optimize-worker.js, 30 s limit). studyHandlers is shared with MCP
+                        a sweep's `after` changes are made at every point. `tests` change the page's own test inputs
+                        (else, or with testBase "defaults", the defaults; `testsFrom` says which), for every car, so
+                        results match the screen. POST /optimize runs optimizeCar in a worker
+                        thread (server/optimize-worker.js, 30 s limit). POST /optimize-car starts lib/carOptimizer as a
+                        job (202); GET /jobs, GET / DELETE /jobs/:id read and cancel jobs. studyHandlers is shared with MCP
+server/jobs.js          background jobs (createJobs, on server/live as `jobs`): each in a worker thread
+                        (server/car-optimize-worker.js), at most 2 at once and 8 waiting, progress about once a second,
+                        cancel through a shared flag (the best car so far is the result); written to the jobs table
+                        when they start and finish, so results outlive a restart and an interrupted job is failed
 server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) for agents: describe_model, list_profiles,
-                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, size_gears, list_objectives,
+                        get_profile, evaluate_car, compare_cars, sweep_setting, optimize_axle, optimize_car / check_job /
+                        cancel_job (server/jobs.js; optimize_car waits up to `wait` s, can propose when done), size_gears, list_objectives,
                         save_objective (only with the user's weights) on studyHandlers, and
                         propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
                         a car may be "current" (the screen's). show_on_screen pushes a view change to every open page
@@ -324,8 +350,9 @@ server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) f
                         check_request reads their answer. INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code
 server/profiles.js      /api/profiles CRUD; validates with lib/profiles readProfile (the browser's own check); PUT needs
                         the version it changed (409 with the current entry if someone else saved first); names unique
-server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): one profiles table, profile as JSON
-                        text, version per row, note and author (agent proposals), migrations by PRAGMA user_version, WAL; server/backup.js: VACUUM INTO
+server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module): profiles (profile as JSON text,
+                        version per row, note and author for agent proposals), objectives, current_car (one row: the
+                        car on screen), jobs (the newest 200); migrations by PRAGMA user_version, WAL; server/backup.js: VACUUM INTO
 Dockerfile              two stages on node:24-alpine (build dist/, then prod deps + server + src/lib + src/engine);
                         runs as node, HOST=0.0.0.0, data on the /data volume, health check on /api/health. docker-compose.yml:
                         one service published on 127.0.0.1 only, volume baja-data. CI builds the image and checks its health

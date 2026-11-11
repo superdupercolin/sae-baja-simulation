@@ -20,9 +20,12 @@ export function pack(samples, ax) {
   return result;
 }
 
-export function scenarioResults(v, ax, p, drop, corner) {
+// Every scenario's recorded response. kinds: the response tests to run (the rest are left out: a caller that needs
+// only some of them, e.g. profileMetrics for an optimizer's objective); drop and corner are always packed.
+export const RESPONSE_KINDS = ['static', 'heave', 'roll', 'brake'];
+export function scenarioResults(v, ax, p, drop, corner, kinds = RESPONSE_KINDS) {
   const results = {};
-  for (const kind of ['static', 'heave', 'roll', 'brake']) results[kind] = pack(response(kind, v, ax, p), ax);
+  for (const kind of kinds) results[kind] = pack(response(kind, v, ax, p), ax);
   const r = drop.rec, fall = -drop.v0 / Sim.G;
   const falling = Array.from({ length: 31 }, (_, i) => {
     const t = fall - 0.2 + (0.2 - fall) * i / 31, tt = Math.max(t, fall);

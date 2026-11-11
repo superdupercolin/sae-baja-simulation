@@ -5,9 +5,9 @@
 //                 (a view change an agent pushed: state/live applyShow), `request` (a load request was made or decided)
 //   GET /requests, POST /requests/:id { decision: loaded | dismissed }   agents' load requests and the user's answer
 //   /objectives   the team's objectives (server/objectives.js)
-//   GET /current  the car on screen in the browser that last sent it ({ profile, at }) | 404
-//   PUT /current  { profile, opt? }: what the browser shows now and its Optimize tab settings (state/live), so agents
-//                 can use the car "current" and the user's own optimizer targets
+//   GET /current  the car on screen in the page that last sent it, kept in the database ({ profile, opt, tests, at }) | 404
+//   PUT /current  { profile, opt?, tests? }: what the browser shows now, its Optimize tab settings and its test inputs
+//                 (state/live), so agents can use the car "current", the user's own optimizer targets and test conditions
 import express from 'express';
 import { asLive } from './live.js';
 import { objectivesRouter } from './objectives.js';
@@ -48,9 +48,10 @@ export function apiRouter(store) {
     if (!r) return res.status(404).json({ error: 'No such request.' });
     return r.error ? res.status(409).json(r) : res.json(r);
   });
-  api.get('/current', (req, res) => { const c = live.current(); return c ? res.json(c) : res.status(404).json({ error: 'No browser has sent the car on screen yet.' }); });
+  api.get('/current', (req, res) => { const c = live.current(); return c ? res.json(c) : res.status(404).json({ error: 'No page has sent the car on screen yet.' }); });
   api.put('/current', express.json({ limit: '512kb' }), (req, res) => {
-    try { res.json({ at: live.setCurrent(req.body && req.body.profile, req.body && req.body.opt).at }); } catch (e) { res.status(400).json({ error: `The profile is not valid: ${e.message}` }); }
+    const b = req.body || {};
+    try { res.json({ at: live.setCurrent(b.profile, b.opt, b.tests).at }); } catch (e) { res.status(400).json({ error: e.message }); }
   });
   api.use((req, res) => res.status(404).json({ error: 'not found' }));
   // anything thrown in a route

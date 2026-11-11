@@ -2,8 +2,9 @@
 // The tools are thin wrappers on server/study.js studyHandlers and the profiles store, so an agent gets the pages' own
 // numbers. Stateless: each POST is one JSON-RPC exchange with a fresh server, so nothing is kept between calls.
 // Every tool reads, except propose_car (saves a new profile marked as an agent's proposal, never changes or deletes one),
-// save_objective, show_on_screen (changes what the open pages show, never the car) and load_car (asks the user to load a
-// car; only their click does). The open pages hear about all of it at once (server/live events).
+// save_objective, show_on_screen (changes what the open pages show, never the car), load_car (asks the user to load a
+// car; only their click does) and optimize_car / cancel_job (a background search, server/jobs.js; it saves a proposal
+// only when asked). The open pages hear about all of it at once (server/live events).
 // Local only: the Host must be this machine and a browser's Origin must be too, so a web page can't drive it
 // (DNS rebinding).
 import express from 'express';
@@ -29,6 +30,7 @@ How to work:
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
 - show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); load_car asks them to load a design, which only their click does; check_request says what they chose.
+- optimize_car searches the whole car against an objective over the variables you choose (geometry on both axles and number settings), in the background; check_job reads its progress and result.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
@@ -57,7 +59,8 @@ const change = z.object({
   id: z.string().optional().describe('For op variable: the variable (describe_model part "optimizer" lists them)'),
 });
 const changes = z.array(change).optional().describe('Edits made to the car, in order, before it is run: { path, value }, { path, by } or { op: "fitTieRod", axle } (after geometry changes)');
-const tests = z.record(z.string(), z.number()).optional().describe('Test inputs to change, e.g. { "H": 3 } for a 3 ft drop. See describe_model tests.');
+const tests = z.record(z.string(), z.number()).optional().describe('Test inputs to change, e.g. { "H": 3 } for a 3 ft drop, on top of the user\'s own (as their page last sent them) or, with testBase "defaults" or no page open, the defaults. See describe_model tests.');
+const testBase = z.enum(['mine', 'defaults']).optional().describe('What tests changes: the user\'s own test inputs (mine, the default when their page has sent them) or the app\'s defaults. The result\'s testsFrom says which.');
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
 const READ = { readOnlyHint: true, openWorldHint: false };
 const term = z.object({
@@ -76,7 +79,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.2.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.3.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
@@ -106,7 +109,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   server.registerTool('evaluate_car', {
     title: 'Evaluate a car',
     description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
-    inputSchema: { car, changes, tests, metrics, objective,
+    inputSchema: { car, changes, tests, testBase, metrics, objective,
       history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, wheel travel, tire load and camber per wheel, and the powertrain channels the test models (speed, distance, engine speed, CVT ratio, tire force and grip)'),
       withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
@@ -117,7 +120,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     inputSchema: {
       cars: z.array(z.object({ car, changes, name: z.string().optional() })).min(1).max(8),
       baseline: z.number().int().min(0).optional().describe('Index of the car differences are taken from. Default: 0.'),
-      tests, metrics, objective,
+      tests, testBase, metrics, objective,
     },
     annotations: READ,
   }, (args) => run(() => h.compare(args)));
@@ -132,7 +135,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       from: z.number().optional(), to: z.number().optional(), steps: z.number().int().min(2).max(25).optional(),
       by: z.boolean().optional().describe('Values are offsets from the car\'s own setting'),
       after: z.array(change).optional().describe('Changes made at every point after the swept one, e.g. [{ "op": "fitTieRod", "axle": "rear" }] to re-solve bump steer as a hardpoint moves'),
-      tests, metrics, objective,
+      tests, testBase, metrics, objective,
     },
     annotations: READ,
   }, (args) => run(() => h.sweep(args)));
@@ -172,7 +175,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       targets: z.array(z.object({ id: z.string(), on: z.boolean().optional(), kind: z.enum(['goal', 'min', 'max', 'minimize']).optional(),
         goal: z.number().optional(), tol: z.number().optional(), priority: z.enum(['low', 'medium', 'high']).optional(), hard: z.boolean().optional() }))
         .optional().describe('Target changes merged onto the axle\'s defaults; a target named here counts unless on: false'),
-      tests, metrics,
+      tests, testBase, metrics,
       propose: z.object({ name: z.string().min(1).max(48), note: z.string().min(1).max(2000) }).optional().describe('Also save the result as a proposal (see propose_car)'),
       withProfile: z.boolean().optional().describe('Also return the changed car (to compare, sweep or propose it later)'),
     },
@@ -183,12 +186,57 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     return { ...rest, ...(prop && rest.moved.length ? { proposal: propose(prop.name, prop.note, profile) } : {}),
       ...(prop && !rest.moved.length ? { proposal: null, why: 'Nothing better was found, so nothing was saved.' } : {}) };
   }));
+  // a job's proposal, saved when it finishes with a better car
+  const proposeWhenDone = (prop) => (prop ? (j) => (j.result && j.result.improved && j.status !== 'failed'
+    ? { proposal: propose(prop.name, prop.note, j.result.profile) }
+    : { proposal: null, why: 'Nothing better was found, so nothing was saved.' }) : undefined);
+  const waitFor = z.number().min(0).max(50).optional();
+  server.registerTool('optimize_car', {
+    title: 'Optimize the whole car',
+    description: 'Searches the whole car against an objective (a team objective, or inline terms the user gave you) over the variables you choose: optimizer variables on either axle ({ axle, id, range? }: arm pivots and tilts, ball joints, shock eyes, track) and number settings ({ path, range } or { path, min, max }: progression, damping, tires, weight, gear teeth, ...). Every candidate is the whole car through the pages\' own models; by default a failing design check counts as a broken hard limit. The tie rod / toe link is placed for bump steer as geometry moves and fitted at the end. Runs in the background for up to seconds (default 120): returns the job, after waiting up to wait seconds (default 20) for it to finish; check_job reads it later, cancel_job stops it and keeps the best car so far. The result gives the score and each term before and after, broken limits, each variable\'s move (atRangeLimit when it hit its range), and changes that reproduce the car (pass them to evaluate_car, compare_cars or propose_car). Few variables search best (each car costs ~30 ms, or ~0.2 s if the objective needs event times or link loads); seed each axle\'s geometry with optimize_axle first and use this for what couples them. propose saves a better result as a proposal when it finishes.',
+    inputSchema: {
+      car, changes, tests, testBase,
+      objective: z.union([z.string(), objectiveSpec]).describe('A team objective\'s name (list_objectives) or { terms, checks? }. Only the user\'s goals and weights: if there is none, ask them.'),
+      variables: z.array(z.object({
+        axle: z.enum(['front', 'rear']).optional(), id: z.string().optional().describe('An optimizer variable (describe_model part "optimizer")'),
+        path: z.string().optional().describe('Or a number setting (describe_model parameters); a point\'s coordinate as .x, .y or .z'),
+        range: z.number().optional().describe('± from the car\'s own value (an optimizer variable defaults to its own range)'),
+        min: z.number().optional(), max: z.number().optional(),
+      })).min(1).max(10),
+      checks: z.enum(['pass', 'ignore']).optional().describe('pass (default): a failing design check is a broken hard limit'),
+      seconds: z.number().min(5).max(900).optional().describe('Time budget, s (default 120)'),
+      wait: waitFor.describe('Seconds to wait for the result before returning the job as it stands (default 20, at most 50)'),
+      propose: z.object({ name: z.string().min(1).max(48), note: z.string().min(1).max(2000) }).optional().describe('Save a better result as a proposal when it finishes (see propose_car)'),
+      withProfile: z.boolean().optional().describe('Also return the result\'s car (a profile)'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ wait, propose: prop, withProfile, ...args }) => runAsync(async () => {
+    const j = h.optimizeCar(args, proposeWhenDone(prop));
+    await live.jobs.wait(j.id, (wait ?? 20) * 1000);
+    return h.job(j.id, { withProfile });
+  }));
+  server.registerTool('check_job', {
+    title: 'Check a background job',
+    description: 'A job from optimize_car: its status (queued, running, done, failed, cancelled), progress (cars tried, seconds, best score so far) and, once finished, its result (and proposal, if one was asked for). Without id, lists recent jobs.',
+    inputSchema: { id: z.string().optional(), wait: waitFor.describe('Seconds to wait for it to finish first (at most 50)'), withProfile: z.boolean().optional() },
+    annotations: READ,
+  }, ({ id, wait, withProfile }) => runAsync(async () => {
+    if (!id) return h.jobs();
+    if (wait) await live.jobs.wait(id, wait * 1000);
+    return h.job(id, { withProfile });
+  }));
+  server.registerTool('cancel_job', {
+    title: 'Cancel a background job',
+    description: 'Stops an optimize_car job: one waiting never starts; a running one stops at its next step and its best car so far becomes the result (status cancelled). check_job then reads it.',
+    inputSchema: { id: z.string() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ id }) => runAsync(async () => { h.cancelJob(id); return h.job((await live.jobs.wait(id, 5000)).id); }));
   const lim = (k, what) => z.number().min(SIZING_LIMITS[k][0]).max(SIZING_LIMITS[k][1]).optional().describe(`${what} (${SIZING_LIMITS[k][0]} to ${SIZING_LIMITS[k][1]})`);
   server.registerTool('size_gears', {
     title: 'Size gears',
     description: 'Runs the drivetrain page\'s Size gears search on a car: gearboxes (one or two stages, integer teeth, standard modules, 1 mm face widths) that reach the top speed, launch force and starting grade asked for, fit the packaging limits and hold the bending margin, smallest first (at most 12). Each candidate is then judged on the whole car, including the landing shock check, which the search itself doesn\'t consider: its status, statusBy and metrics (default: gear margins, sizes, mass, reduction and the event times). Each candidate\'s changes are drive.settings edits: pass them to evaluate_car, compare_cars or propose_car. minLanding keeps only candidates whose landing shock margin is at least that. Gear mass and inertia are not added to the car, so a heavier gearbox\'s effect on the landing and on performance is not included.',
     inputSchema: {
-      car, changes, tests,
+      car, changes, tests, testBase,
       target: z.object({
         speed: lim('speed', 'Minimum top speed, mph'), launch: lim('launch', 'Minimum launch force, N'), grade: lim('grade', 'Starting grade, %'),
         maxDiameter: lim('maxDiameter', 'Largest gear outside diameter, mm'), maxCenter: lim('maxCenter', 'Largest center distance per stage, mm'),

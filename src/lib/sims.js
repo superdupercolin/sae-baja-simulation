@@ -35,7 +35,9 @@ function axleModels(geo, models, veh) {
 // Runs every sim once for the designs, the vehicle (store `veh`) and the scenario test inputs (store `sim`).
 // Returns { ax, drop, corner, scenarios, Wu } or { error }; Wu is the unsprung weight per corner the sims used. With
 // drivetrain inputs also runs (the full-throttle runs), powertrain (every test's powertrain plots) and landing.
-export function runSims(geo, models, veh, sp, drive) {
+// responses: the response tests to run (lib/scenarioResults RESPONSE_KINDS, all by default); without drive the
+// full-throttle runs and powertrain plots are left out.
+export function runSims(geo, models, veh, sp, drive, { responses } = {}) {
   const ax = axleModels(geo, models, veh);
   if (!ax) return { error: 'Unsprung weight is more than the corner load. Check the weights.' };
   const vv = { W: veh.weight, fpct: veh.fpct, wb: veh.wb, cgh: veh.cgh };
@@ -55,7 +57,7 @@ export function runSims(geo, models, veh, sp, drive) {
   corner.rows.forEach((row, i) => { row.v = speeds[i]; });
 
   const res = { ax, drop, corner, Wu };
-  res.scenarios = scenarioResults(vv, ax, { ...SIM_DEF, ...sp, kt: veh.kt, Wu, track }, drop, corner);
+  res.scenarios = scenarioResults(vv, ax, { ...SIM_DEF, ...sp, kt: veh.kt, Wu, track }, drop, corner, responses);
   res.suspension = { v: vv, ax, p: { ...SIM_DEF, ...sp, kt: veh.kt, Wu, track }, driveAxle: veh.driveAxle };
   if (drive) {
     res.runs = runDriveSims(drive.c, drive.curve, drive.inputs || DRIVE_SIM_DEF, res.suspension);

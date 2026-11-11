@@ -3,6 +3,8 @@
 //     shock can't sit at ride height). ctx: { ax, wb, cgh, fpct, brake, sprungCorner } for the vehicle-based targets.
 //   Stage 1: Nelder-Mead over the active variables. Cost = soft targets + a penalty that grows with how far a hard
 //     limit is broken. Stage 2: grid search of the inner tie rod / toe link end for bump steer.
+import Search from './search.js';
+
 export default (function () {
   function create(K, H) {
     const { rollCenter, mirrorState, fitShock, kingpinFacts, tieRodSearch, tireRect, bumpClearance, clone } = H;
@@ -375,39 +377,6 @@ export default (function () {
       return true;
     }
 
-    // Nelder-Mead, stepped so the caller can run it in chunks
-    function NM(f, x0, step) {
-      const n = x0.length;
-      let pts = [x0.slice()];
-      for (let i = 0; i < n; i++) { const p = x0.slice(); p[i] += step; pts.push(p); }
-      let vals = pts.map(f);
-      const self = { evals: n + 1, iter: 0 };
-      self.best = () => { let k = 0; vals.forEach((v, i) => { if (v < vals[k]) k = i; }); return { x: pts[k].slice(), f: vals[k] }; };
-      self.spread = () => Math.max(...vals) - Math.min(...vals);
-      self.step = () => {
-        const idx = vals.map((v, i) => i).sort((a, b) => vals[a] - vals[b]);
-        pts = idx.map(i => pts[i]); vals = idx.map(i => vals[i]);
-        const c = new Array(n).fill(0);
-        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += pts[i][j] / n;
-        const w = pts[n];
-        const at = (t) => c.map((cj, j) => cj + t * (w[j] - cj));
-        const xr = at(-1), fr = f(xr); self.evals++;
-        if (fr < vals[0]) {
-          const xe = at(-2), fe = f(xe); self.evals++;
-          if (fe < fr) { pts[n] = xe; vals[n] = fe; } else { pts[n] = xr; vals[n] = fr; }
-        } else if (fr < vals[n - 1]) { pts[n] = xr; vals[n] = fr; }
-        else {
-          const xc = fr < vals[n] ? at(-0.5) : at(0.5), fc = f(xc); self.evals++;
-          if (fc < Math.min(fr, vals[n])) { pts[n] = xc; vals[n] = fc; }
-          else {
-            for (let i = 1; i <= n; i++) { pts[i] = pts[i].map((v, j) => pts[0][j] + 0.5 * (v - pts[0][j])); vals[i] = f(pts[i]); self.evals++; }
-          }
-        }
-        self.iter++;
-      };
-      return self;
-    }
-
     // Stage 2: grid search the inner tie rod / toe link end for least toe swing (lib/geometry tieRodSearch)
     function minimizeToe(g, rack) {
       let S0;
@@ -429,20 +398,8 @@ export default (function () {
       // (with kingpin inclination and caster) shifts the camber, travel and clearance the search is aiming at.
       const toeOn = targets.some(t => t.id === 'toe' && t.on);
       const layout = (u) => { const g = applyVars(base, active, u); if (g && toeOn) placeTieRod(g); return g; };
-      let hardW = HARD;
-      const f = (u) => cost(metrics0(u), targets, u, hardW);
-      const breaks = (u) => assess(metrics0(u), targets).broken.length > 0;
       // best layout over all runs: least hard-limit overshoot first, then cost at the starting penalty weight
       const over = (m) => targets.reduce((a, t) => a + (t.hard && m[t.id] !== null && isFinite(m[t.id]) ? violation(t.aim, m[t.id]) / t.tol : 0), 0);
-      const consider = (u) => {
-        const m = metrics0(u);
-        if (!m) return;
-        const c = { u: u.slice(), over: over(m), c: cost(m, targets, u, HARD) }, b = state.best;
-        if (!b || c.over < b.over - 1e-9 || (Math.abs(c.over - b.over) <= 1e-9 && c.c < b.c)) state.best = c;
-      };
-      // seeded random numbers (mulberry32), so a run is repeatable
-      let seed = 1;
-      const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const cache = new Map();
       function metrics0(u) {
         const key = u.map(v => v.toFixed(4)).join(',');
@@ -453,41 +410,20 @@ export default (function () {
         return m;
       }
       const n = active.length;
-      const state = { phase: n ? 'nm' : 'toe', restarts: 0, runs: 0, best: null, lastF: Infinity, done: false, result: null, nm: null, maxEvals: opts.maxEvals || 700 };
-      let total = 0;
-      if (n) state.nm = NM(f, new Array(n).fill(0), 0.35);
+      const search = Search.multistart(n, {
+        cost: (u, hardW) => cost(metrics0(u), targets, u, hardW),
+        breaks: (u) => assess(metrics0(u), targets).broken.length > 0,
+        rank: (u) => { const m = metrics0(u); return m ? { over: over(m), c: cost(m, targets, u, HARD) } : null; },
+        maxEvals: opts.maxEvals || 700, hard: HARD,
+      });
+      const f = (u) => search.f(u);
+      const state = { phase: n ? 'nm' : 'toe', done: false, result: null, search };
       state.tick = (budgetMs) => {
         const t0 = Date.now();
         while (!state.done && Date.now() - t0 < budgetMs) {
           if (state.phase === 'nm') {
-            state.nm.step();
-            if (state.nm.spread() < 1e-6 || state.nm.iter > 220 || total + state.nm.evals > state.maxEvals) {
-              total += state.nm.evals;
-              const b = state.nm.best();
-              // restart from the best point while restarts keep helping: a fresh simplex gets Nelder-Mead off the
-              // steep walls hard limits make, where it otherwise stalls short of the boundary
-              const gain = state.lastF - b.f;
-              state.lastF = b.f;
-              if (total < state.maxEvals && hardW < 1e7 && breaks(b.x)) {
-                hardW *= 10; state.lastF = Infinity;
-                state.nm = NM(f, b.x, 0.05);
-              } else if (total < state.maxEvals && state.restarts < 12 && (state.restarts < 2 || gain > 1e-6 * Math.max(1, Math.abs(b.f)))) {
-                state.restarts++;
-                state.nm = NM(f, b.x, [0.3, 0.12, 0.05][state.restarts % 3]);
-              } else {
-                // this run has settled: keep it if it's the best so far, then start another from a random layout or
-                // from near the best one while the budget allows (more variables, more local minima)
-                consider(b.x);
-                if (total + 30 * (n + 1) < state.maxEvals) {
-                  state.runs++;
-                  const x0 = state.runs % 2 && state.best
-                    ? state.best.u.map(x => clamp(x + (rnd() - 0.5) * 0.8, -1, 1))
-                    : Array.from({ length: n }, () => (rnd() * 2 - 1) * 0.8);
-                  hardW = HARD; state.lastF = Infinity; state.restarts = 0;
-                  state.nm = NM(f, x0, 0.3);
-                } else { state.bestU = state.best ? state.best.u : b.x; state.phase = 'apply'; }
-              }
-            }
+            search.step();
+            if (search.settled) { state.bestU = search.bestU; state.phase = 'apply'; }
           } else if (state.phase === 'apply' || state.phase === 'toe') {
             // put back any variable whose move barely helps (smallest first): Nelder-Mead leaves hundredths of an
             // inch of noise that would otherwise show up as moved points
@@ -515,8 +451,7 @@ export default (function () {
             state.done = true;
           }
         }
-        const b = state.nm ? state.nm.best() : { f: 0 };
-        return { done: state.done, evals: total + (state.nm && state.phase === 'nm' ? state.nm.evals : 0), cost: b.f, phase: state.phase };
+        return { done: state.done, evals: search.evals(), cost: search.cost(), phase: state.phase };
       };
       return state;
     }

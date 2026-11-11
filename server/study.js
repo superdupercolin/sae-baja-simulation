@@ -2,7 +2,7 @@
 // scripts. Every number is lib/evaluate's, so it is the pages' own. A car is "default", "current" (the car on screen,
 // server/live), a saved profile's id, or a profile object; `changes` edit it first (lib/evaluate applyChanges).
 //   GET  /model                                         -> settings, test inputs and metrics, with what each means
-//   POST /evaluate { car, changes?, tests?, metrics?, objective?, history?, withProfile? } -> { name, status, statusBy, moved?,
+//   POST /evaluate { car, changes?, tests?, testBase?, metrics?, objective?, history?, withProfile? } -> { name, status, statusBy, moved?,
 //                  metrics, objective?, history? (one scenario over time), profile? }
 //   POST /compare  { cars: [{ car, changes?, name? }], baseline?, tests?, metrics? } -> { cars (with moved?), baseline, rows }
 //   POST /sweep    { car, changes?, path, values | from, to, steps, by?, after?, tests?, metrics? } -> { path, points, metrics }
@@ -10,13 +10,20 @@
 //                  metrics? } -> lib/evaluate
 //                  optimizeCar's result (targets before / after, broken, moved) with the changed car's checks; run in a
 //                  worker thread (server/optimize-worker.js) so the server keeps answering
+//   POST /optimize-car { car, changes?, objective, variables, checks? (pass | ignore), seconds?, tests?, testBase? }
+//                  -> 202 a job (server/jobs.js) running lib/carOptimizer in a worker: the whole car searched over the
+//                  variables against the objective for up to `seconds` (default 120, 5 to 900)
+//   GET  /jobs, GET /jobs/:id (?profile=1 adds the result's car), DELETE /jobs/:id (cancel: the best car so far is kept)
 // moved: the hardpoints the changes moved (lib/evaluate movedPoints), so a fitTieRod's result is visible.
+// tests are changes to the test inputs the page last sent (server/live), so results match the user's screen, or to the
+// defaults when no page has sent them or testBase is "defaults"; every result says which in testsFrom.
 // evaluate, compare and sweep take objective: a saved objective's name or one inline (lib/evaluate readObjective); each
 // car (or point) then gets its score and the limits it breaks.
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import { Worker } from 'node:worker_threads';
 import express from 'express';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, scenarioHistory, sweepCar } from '../src/lib/evaluate.js';
+import { BUDGET, readCarVariables } from '../src/lib/carOptimizer.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 
@@ -32,6 +39,20 @@ function inWorker(data) {
   });
 }
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
+const iso = (t) => (t ? new Date(t).toISOString() : undefined);
+// A job as agents see it: the result's car only when asked for (it is long); what to do next.
+function jobView(j, withProfile = false) {
+  const { result, at, startedAt, finishedAt, ...rest } = j;
+  const out = { ...rest, at: iso(at), ...(startedAt ? { startedAt: iso(startedAt) } : {}), ...(finishedAt ? { finishedAt: iso(finishedAt) } : {}) };
+  if (result) {
+    const { profile, ...r } = result;
+    out.result = { ...r, ...(withProfile ? { profile } : {}) };
+  }
+  if (j.status === 'queued' || j.status === 'running') out.next = 'Still searching: check it again (check_job, GET /api/study/jobs/:id) in a while, or cancel it to keep the best car so far.';
+  else if (result && !result.improved) out.next = 'Nothing better than the car as given was found in these ranges: widen them, allow other variables, or relax the objective.';
+  else if (result) out.next = 'result.changes reproduce the car: pass them to evaluate_car, compare_cars or propose_car. Read broken and atRangeLimit first.';
+  return out;
+}
 
 // The same handlers for HTTP and MCP: each takes the request body and returns the result, or throws `bad`.
 export function studyHandlers(x) {
@@ -43,8 +64,9 @@ export function studyHandlers(x) {
     if (ref === undefined || ref === 'default') { name = 'Default car'; profile = defaultProfile(); }
     else if (ref === 'current') {
       const c = live.current();
-      if (!c) throw bad('No browser has the app open on this server, so there is no car on screen. Ask the user to open it, or use a saved profile.', 404);
-      name = 'Car on screen'; profile = c.profile;
+      if (!c) throw bad('No page has sent its car to this server yet, so there is no car on screen. Ask the user to open the app, or use a saved profile.', 404);
+      // kept on the server, so it is the car as the user left it when no page is open
+      name = live.pages() ? 'Car on screen' : 'Last car on screen'; profile = c.profile;
     }
     else if (typeof ref === 'string') {
       const e = store.get(ref);
@@ -61,7 +83,16 @@ export function studyHandlers(x) {
     }
     return { name, profile };
   };
-  const tests = (t) => { try { return readTests(t); } catch (e) { throw bad(e.message); } };
+  // the test inputs of a request: { t, from }. b.tests changes the user's own (the page's) or, with testBase "defaults"
+  // or no page open, the defaults; testBase "mine" insists on the user's own.
+  const tests = (b) => {
+    const base = b.testBase;
+    if (base !== undefined && base !== 'mine' && base !== 'defaults') throw bad('testBase must be "mine" or "defaults".');
+    const mine = live.current() && live.current().tests;
+    if (base === 'mine' && !mine) throw bad('No page has shared its test inputs: ask the user to open the app, or use testBase "defaults".', 404);
+    const from = base === 'defaults' ? null : mine;
+    try { return { t: readTests(b.tests, from), from: from ? 'the user\'s test inputs' : 'the defaults' }; } catch (e) { throw bad(e.message); }
+  };
   // an objective: a saved one's name, or one given inline (lib/evaluate readObjective)
   const objective = (o) => {
     if (o === undefined) return undefined;
@@ -76,15 +107,16 @@ export function studyHandlers(x) {
   const body = (b) => (b && typeof b === 'object' ? b : {});
 
   return {
+    tests,
     model: () => describeModel(),
     // a car reference's profile: "current", "default" or a saved id, with optional changes
     profile: (ref, changes) => { const c = car(ref, changes); return { name: c.name, profile: c.profile }; },
     evaluate: (b) => {
       b = body(b);
-      const c = car(b.car, b.changes), t = tests(b.tests);
+      const c = car(b.car, b.changes), { t, from } = tests(b);
       const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, objective: objective(b.objective), run }));
       if (b.history !== undefined) out.history = study(() => scenarioHistory(c.profile, t, b.history));
-      return { name: c.name, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
+      return { name: c.name, testsFrom: from, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
     },
     compare: (b) => {
       b = body(b);
@@ -94,15 +126,15 @@ export function studyHandlers(x) {
         const c = car(x && typeof x === 'object' && !x.vehicle ? x.car : x, x && x.changes);
         return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile, moved: c.moved };
       });
-      const t = tests(b.tests);
+      const { t, from } = tests(b);
       const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, objective: objective(b.objective), run }));
       out.cars.forEach((x, i) => { if (cars[i].moved) x.moved = cars[i].moved; });
-      return out;
+      return { testsFrom: from, ...out };
     },
     // async: the search runs in a worker
     optimize: async (b) => {
       b = body(b);
-      const c = car(b.car, b.changes), t = tests(b.tests);
+      const c = car(b.car, b.changes), { t, from } = tests(b);
       if (b.axle !== 'front' && b.axle !== 'rear') throw bad('Say which axle: front or rear.');
       const { preset, variables, pairs, targets } = b;
       // start from the user's own Optimize tab settings when the page has shared them, unless asked for the defaults
@@ -114,15 +146,47 @@ export function studyHandlers(x) {
       if (r.error) throw bad(`Optimize: ${r.error}`);
       const after = study(() => evaluateCar(r.profile, t, { metrics: b.metrics ?? [`steer-${b.axle}`, `sag-${b.axle}`, `limit-${b.axle}`, `width-${b.axle}`, `droplimit-${b.axle}`, `travel-${b.axle}`, `rc-${b.axle}`, `clearance-${b.axle}`], run }));
       const { profile, ...rest } = r;
-      return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', ...rest, status: after.status, statusBy: after.statusBy, metrics: after.metrics, ...(b.withProfile ? { profile } : {}), _profile: profile };
+      return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', testsFrom: from, ...rest, status: after.status, statusBy: after.statusBy, metrics: after.metrics, ...(b.withProfile ? { profile } : {}), _profile: profile };
+    },
+    // starts the whole-car optimizer as a background job; onDone(job) may add fields once it finishes (a proposal)
+    optimizeCar: (b, onDone) => {
+      b = body(b);
+      if (b.objective === undefined) throw bad('Give objective: a team objective\'s name (list_objectives) or inline { terms }. If the team has none, ask the user for the goals and weights.');
+      const c = car(b.car, b.changes), { t, from } = tests(b), ob = objective(b.objective);
+      let vars;
+      try { vars = readCarVariables(c.profile, b.variables); } catch (e) { throw bad(e.message); }
+      const checks = b.checks ?? 'pass';
+      if (checks !== 'pass' && checks !== 'ignore') throw bad('checks must be "pass" or "ignore".');
+      const seconds = b.seconds ?? BUDGET.seconds;
+      if (!(Number.isFinite(seconds) && seconds >= BUDGET.min && seconds <= BUDGET.max)) throw bad(`seconds must be from ${BUDGET.min} to ${BUDGET.max}.`);
+      const request = {
+        car: c.name, ...(b.changes?.length ? { changes: b.changes.length } : {}),
+        objective: typeof b.objective === 'string' ? b.objective : 'inline', terms: ob.terms.map((x) => x.metric),
+        variables: vars.map((v) => (v.kind === 'geo' ? `${v.axle}.${v.id} ±${v.range} ${v.unit}` : `${v.path} ${v.lo} to ${v.hi}`)),
+        checks, seconds, testsFrom: from,
+      };
+      const job = live.jobs.start({ kind: 'optimize-car', request, onDone,
+        input: { profile: c.profile, tests: t, objective: ob, variables: b.variables, checks, seconds } });
+      return jobView(job);
+    },
+    job: (id, { withProfile = false } = {}) => {
+      const j = live.jobs.get(id);
+      if (!j) throw bad(`No job has the id "${id}".`, 404);
+      return jobView(j, withProfile);
+    },
+    jobs: () => live.jobs.list().map((j) => jobView(j)),
+    cancelJob: (id) => {
+      const j = live.jobs.cancel(id);
+      if (!j) throw bad(`No running or queued job has the id "${id}" (a finished one can't be cancelled).`, 404);
+      return jobView(j);
     },
     sweep: (b) => {
       b = body(b);
-      const c = car(b.car, b.changes), t = tests(b.tests);
+      const c = car(b.car, b.changes), { t, from: testsFrom } = tests(b);
       const { path, variable, values, from, to, steps, by, after, metrics } = b;
       if (path === undefined && variable === undefined) throw bad('Give path (a setting or tests.<key>) or variable ({ axle, id }).');
       if (after !== undefined && !Array.isArray(after)) throw bad('after must be a list of changes.');
-      return { name: c.name, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), after, metrics, objective: objective(b.objective), run, ...(variable ? { variable } : {}) })) };
+      return { name: c.name, testsFrom, ...study(() => sweepCar(c.profile, t, { path, values, from, to, steps, by: Boolean(by), after, metrics, objective: objective(b.objective), run, ...(variable ? { variable } : {}) })) };
     },
   };
 }
@@ -133,6 +197,10 @@ export function studyRouter(live) {
   r.use(express.json({ limit: '1mb' }));
   r.get('/model', (req, res) => res.json(h.model()));
   for (const k of ['evaluate', 'compare', 'sweep']) r.post(`/${k}`, (req, res) => res.json(h[k](req.body)));
+  r.post('/optimize-car', (req, res) => res.status(202).json(h.optimizeCar(req.body)));
+  r.get('/jobs', (req, res) => res.json(h.jobs()));
+  r.get('/jobs/:id', (req, res) => res.json(h.job(req.params.id, { withProfile: req.query.profile === '1' })));
+  r.delete('/jobs/:id', (req, res) => res.json(h.cancelJob(req.params.id)));
   r.post('/optimize', async (req, res, next) => { try { const { _profile, ...out } = await h.optimize(req.body); res.json(out); } catch (e) { next(e); } });
   r.use((err, req, res, next) => (err.type === 'entity.parse.failed' ? res.status(400).json({ error: 'The request is not valid JSON.' }) : next(err)));
   return r;
