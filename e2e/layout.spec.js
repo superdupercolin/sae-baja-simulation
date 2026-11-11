@@ -35,6 +35,22 @@ for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drive
   });
 }
 
+// Settings opens from the navbar's gear on every page, never from the dock; the bar's controls (page links, Profiles,
+// the gear, the theme switch) are one height.
+for (const hash of ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions']) {
+  test(`${hash} page: one Settings gear, in the navbar, the same height as the navbar's other controls`, async ({ page }) => {
+    await open(page, hash);
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    await expect(settings).toHaveCount(1);
+    await expect(page.locator('.navbar').getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+    const heights = await page.locator('.navbar__links a, .navbar__end > .btn, .navbar__end > .seg').evaluateAll((els) =>
+      els.filter((el) => el.getClientRects().length).map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), Math.round(el.getBoundingClientRect().height)]));
+    expect(heights.length).toBeGreaterThan(5);
+    const gear = await settings.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    for (const [name, h] of heights) expect(h, name).toBe(gear);
+  });
+}
+
 test('suspension page shows every section and the default results', async ({ page }) => {
   await open(page);
   for (const id of ['sec-travel', 'sec-geo']) await expect(page.locator(`#${id}`)).toBeVisible();

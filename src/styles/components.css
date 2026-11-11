@@ -384,10 +384,10 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
   .simulation-page:has(.dock__playback) { padding-bottom: 190px; }
 }
 
-/* ---- 3D viewport with zoom buttons ---- */
+/* ---- 3D viewport with zoom buttons (bottom left: clear of the playback readout, top left, and the axes, bottom right) ---- */
 .viewport { position: relative; }
 .viewport__tools {
-  position: absolute; top: 8px; right: 8px;
+  position: absolute; bottom: 8px; left: 8px;
   display: flex; flex-direction: column; gap: 2px;
   padding: 3px; border-radius: 10px;
 }
@@ -436,8 +436,6 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .saved-menu__files .saved-menu__label { flex-basis: 100%; }
 .saved-menu .msg { margin: 0; }
 .saved-menu__offline { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-2); }
-.dock__settings { margin-left: 4px; position: relative; }
-.dock__settings::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; border-left: 1px solid var(--glass-border); }
 
 /* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
 .agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));

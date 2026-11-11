@@ -22,8 +22,8 @@ function BrandMark() {
 }
 
 // pages: [{ href, label, short?, current }] (short is shown on phones); tools: app-wide controls before the Settings
-// gear (the Profiles menu); children: the current page's second row (optional).
-export function Navbar({ pages, settings, tools, children }) {
+// gear (the Profiles menu); the gear is the one way to open Settings on every page; children: the current page's second row (optional).
+export function Navbar({ pages, tools, children }) {
   const [theme, setTheme] = useThemePreference();
   return (
     <div className="navbar-wrap">
@@ -43,7 +43,7 @@ export function Navbar({ pages, settings, tools, children }) {
           </nav>
           <div className="navbar__end">
             {tools}
-            {settings && <SettingsButton />}
+            <SettingsButton />
             <Segmented className="navbar__theme" label="Color theme" options={THEMES} value={theme} onChange={setTheme} />
           </div>
         </div>

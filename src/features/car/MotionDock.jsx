@@ -4,7 +4,6 @@ import { fmt } from '../../lib/format.js';
 import { playbackRange } from '../../lib/sims.js';
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
-import { SettingsButton } from '../vehicle/VehicleSetup.jsx';
 
 const SPEEDS = [{ value: 0.1, label: '0.1×' }, { value: 0.25, label: '0.25×' }, { value: 1, label: '1×' }];
 
@@ -17,7 +16,7 @@ export function MotionDock() {
 
   return (
     <Dock scenarios={SCENARIOS} scenario={scenario} onScenario={setMotion} running={on ? pbPlaying : playing} onPlay={playMotion}
-      resetLabel="Back to the start" onReset={() => useStore.getState().pbStart(scenario, false)} settings={<SettingsButton className="dock__settings" />}>
+      resetLabel="Back to the start" onReset={() => useStore.getState().pbStart(scenario, false)}>
       {on && <PlaybackControls />}
     </Dock>
   );
