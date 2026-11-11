@@ -1,7 +1,9 @@
 // A schematic seated adult in the car's center plane. Inches, +X forward, +Z up.
 // Segment proportions and mass shares are illustrative, not measured anthropometry.
 // This visual estimate is deliberately separate from the vehicle's measured weight/CG inputs.
-export const DRIVER_DEFAULTS = { show: false, seatX: 20, seatZ: 12, recline: 18 };
+// Default seat: the hip 16 in up, so the seat pan rests on the default car's lower frame rails (the lower arms' inner
+// pivots, 10.2 to 11 in up) and the heels on the cockpit floor at about the same height.
+export const DRIVER_DEFAULTS = { show: false, seatX: 20, seatZ: 16, recline: 18 };
 export const DRIVER_LIMITS = { seatX: [0, 100], seatZ: [6, 30], recline: [0, 45] };
 export function readDriver(saved) {
   const out = { ...DRIVER_DEFAULTS, show: typeof saved?.show === 'boolean' ? saved.show : DRIVER_DEFAULTS.show };
@@ -16,6 +18,14 @@ const ellipse = (p, rx, rz) => Array.from({ length: 32 }, (_, i) => {
   const t = i / 32 * Math.PI * 2;
   return [p[0] + rx * Math.cos(t), 0, p[2] + rz * Math.sin(t)];
 });
+// Thigh and shin (hip to knee, knee to ankle): generic adult lengths, so the legs keep them whatever the posture.
+const THIGH = 17, SHIN = 17;
+// The knee where the thigh and the shin meet, bent upward (x forward, z up).
+function knee(hip, ankle) {
+  const dx = ankle[0] - hip[0], dz = ankle[2] - hip[2], d = Math.hypot(dx, dz);
+  const along = Math.min((THIGH ** 2 - SHIN ** 2 + d ** 2) / (2 * d), THIGH), rise = Math.sqrt(THIGH ** 2 - along ** 2);
+  return [hip[0] + (along * dx - rise * dz) / d, 0, hip[2] + (along * dz + rise * dx) / d];
+}
 function limb(a, b, ra, rb) {
   const angle = Math.atan2(b[2] - a[2], b[0] - a[0]);
   return [a, b].flatMap((p, end) => Array.from({ length: 13 }, (_, i) => {
@@ -29,12 +39,14 @@ export function seatedDriver(settings) {
   const hip = [x, 0, z];
   const body = (height, depth = 0) => hip.map((v, i) => v + height * up[i] + depth * front[i]);
   const shoulder = body(20), neck = body(22), head = body(26);
-  const knee = [x + 17, 0, z + 2], ankle = [x + 30, 0, z - 9], toe = [x + 36, 0, z - 9.5];
+  // feet forward on the cockpit floor (heels at about the seat pan's height), toes angled up onto the pedals; the
+  // knees rise to meet them, as in a Baja car's narrow front box
+  const ankle = [x + 30, 0, z - 2.5], toe = [x + 35.5, 0, z - 1], kneeAt = knee(hip, ankle);
   const elbow = [shoulder[0] + 5, 0, shoulder[2] - 10], hand = [elbow[0] + 10, 0, elbow[2] + 3];
   const shapes = [
     { part: 'seat', points: [body(20, -5), body(-3, -5), [x + 14, 0, z - 3], [x + 14, 0, z - 4.5], body(-4.5, -6.5), body(20, -6.5)] },
-    { part: 'body', points: limb(hip, knee, 3.5, 2.5) },
-    { part: 'body', points: limb(knee, ankle, 2.3, 1.6) },
+    { part: 'body', points: limb(hip, kneeAt, 3.5, 2.5) },
+    { part: 'body', points: limb(kneeAt, ankle, 2.3, 1.6) },
     { part: 'body', points: limb(ankle, toe, 1.8, 1.3) },
     { part: 'body', points: [body(-2, -3), body(-2, 3), body(4, 4.5), body(16, 4.3), body(20, 2.5), body(20, -2.5), body(16, -4), body(4, -3.5)] },
     { part: 'body', points: limb(shoulder, neck, 1.7, 1.7) },
@@ -44,7 +56,7 @@ export function seatedDriver(settings) {
     { part: 'arm', points: limb(elbow, hand, 1.4, 1.2) },
   ];
   // The two sides of the body are combined in each leg/arm share.
-  const masses = [[.5, body(10)], [.08, head], [.2, mid(hip, knee)], [.1, mid(knee, ankle)], [.03, mid(ankle, toe)], [.05, mid(shoulder, elbow)], [.04, mid(elbow, hand)]];
+  const masses = [[.5, body(10)], [.08, head], [.2, mid(hip, kneeAt)], [.1, mid(kneeAt, ankle)], [.03, mid(ankle, toe)], [.05, mid(shoulder, elbow)], [.04, mid(elbow, hand)]];
   const cg = [0, 1, 2].map(i => masses.reduce((sum, [share, p]) => sum + share * p[i], 0));
   return { shapes, cg, bounds: shapes.flatMap(s => s.points) };
 }

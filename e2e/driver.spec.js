@@ -28,7 +28,7 @@ test('driver toggle, posture controls, reset and persistence share one illustrat
   await expect(group.getByLabel('Recline from vertical', { exact: true })).toBeInViewport();
   const before = await group.locator('.kv').textContent();
   await group.getByLabel('Seat ahead of rear axle', { exact: true }).fill('27');
-  await group.getByLabel('Seat hip height', { exact: true }).fill('15');
+  await group.getByLabel('Seat hip height', { exact: true }).fill('19');
   await group.getByLabel('Recline from vertical', { exact: true }).fill('30');
   await expect(group.locator('.kv')).not.toHaveText(before);
   await expect(drawer(page).getByLabel('Weight with driver', { exact: true })).toHaveValue('600');
