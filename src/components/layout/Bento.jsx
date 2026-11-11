@@ -1,7 +1,6 @@
 // Page structure: sections that hold a bento grid of tiles.
 import { InfoTip } from '../ui/InfoTip.jsx';
-
-const cx = (...c) => c.filter(Boolean).join(' ');
+import { cx } from '../../lib/format.js';
 
 // The page's title, the one h1: first on every page and full width, named as in the navbar. hint as on Section.
 export function PageHeader({ title, hint }) {

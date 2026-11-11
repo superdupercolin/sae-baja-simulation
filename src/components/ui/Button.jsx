@@ -1,6 +1,5 @@
 import { Icon } from './Icon.jsx';
-
-const cx = (...c) => c.filter(Boolean).join(' ');
+import { cx } from '../../lib/format.js';
 
 // Text button, optionally with a leading icon. variant: 'primary' for the one main action in a group.
 export function Button({ variant, size, icon, className, children, ...rest }) {

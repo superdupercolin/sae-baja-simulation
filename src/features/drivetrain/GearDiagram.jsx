@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useElementSize, useElementWidth } from '../../hooks/useElementWidth.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
+import { fixed as f } from '../../lib/format.js';
 
 // The gearbox seen from the side, shafts into the page, laid out along one line: (engine, CVT,) the gear stages, (the
 // driven wheel). Gear pitch circles share one millimeter scale; the engine, CVT and wheel are schematic and sized to
@@ -14,7 +15,6 @@ import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
 // Labels are --fs-small (styles/tokens.css; `font`, in screen px): CHAR is a character's width in ems.
 const PAD = 6, MAX_H = 440, CHAR = 0.55, GAP = 10;
 const CVT_CENTER = 1.05; // CVT center distance over the largest gear radius
-const f = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '–');
 
 // Spread labels ({x, w}) along a row so neighbors keep GAP pixels apart, inside lo..hi where they fit.
 function spread(items, lo, hi, k) {

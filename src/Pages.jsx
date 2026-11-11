@@ -6,10 +6,12 @@ import { VehicleSetup } from './features/vehicle/VehicleSetup.jsx';
 import { SIM_SECTIONS, SimulationNav, SimulationPage } from './features/sims/SimulationPage.jsx';
 import { useStore } from './state/store.js';
 import { useCompareDrawer, useSettingsDrawer } from './state/settingsDrawer.js';
-import Drivetrain, { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/Drivetrain.jsx';
+import Drivetrain from './features/drivetrain/Drivetrain.jsx';
+import { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/DrivetrainNav.jsx';
 import { DriveWorkspace } from './features/drivetrain/DriveWorkspace.jsx';
 import { Notes, ReferenceNav, REFERENCE_SECTIONS } from './features/notes/Notes.jsx';
-import { CompareButton, CompareDrawer } from './features/compare/Compare.jsx';
+import { CompareButton } from './features/compare/CompareButton.jsx';
+import { CompareDrawer } from './features/compare/CompareDrawer.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.

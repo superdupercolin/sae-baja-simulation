@@ -7,7 +7,7 @@ import { useStore } from '../../state/store.js';
 import { CarView } from '../car/CarView.jsx';
 import { MotionDock } from '../car/MotionDock.jsx';
 import { DriveSimulations } from '../drivetrain/DriveSims.jsx';
-import { LiveGearDiagram } from '../drivetrain/Drivetrain.jsx';
+import { LiveGearDiagram } from '../drivetrain/LiveGearDiagram.jsx';
 import { useDrive } from '../drivetrain/DriveWorkspace.jsx';
 import { LinkLoads } from '../loads/LinkLoads.jsx';
 import { Simulations } from './Simulations.jsx';

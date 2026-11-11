@@ -11,8 +11,15 @@ export function fmt(v, d, sign) {
   return (sign && r > 0 ? '+' : '') + s;
 }
 
+// Plain fixed decimals (the drivetrain's readouts), an em dash when there is no number.
+export const fixed = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '—');
+
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// class names: the truthy ones, space separated (cx('btn', on && 'is-on'))
+export const cx = (...c) => c.filter(Boolean).join(' ');
+// "1 target", "3 targets"
+export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export function niceTicks(lo, hi, n) {
   const raw = (hi - lo) / Math.max(1, n);

@@ -4,11 +4,12 @@
 import { useMemo, useRef } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Note, Swatch } from '../../components/ui/display.jsx';
+import { Table } from '../../components/ui/Table.jsx';
 import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { NAME } from '../../lib/constants.js';
 import { drawLoadsDiagram } from '../../lib/draw/loadsDiagram.js';
-import { fmt } from '../../lib/format.js';
+import { cx, fmt } from '../../lib/format.js';
 import { memberName, scenarioLoad, scenarioLoadRanges } from '../../lib/sims.js';
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
@@ -109,32 +110,30 @@ function LoadsTable({ axle }) {
 
   return (
     <Tile span={6} data-focus={`loads-${axle}-table`} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {SCENARIOS.find(s => s.value === scenario)?.label}</h3>} flush>
-      <div className="table-wrap">
-        <table className="table table--readout table--loads" aria-label={`${NAME[axle]} link loads`} aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
-          {!L ? (
-            <tbody><tr><td>{c ? 'The linkage does not solve in this position.' : 'Waiting for the sims.'}</td></tr></tbody>
-          ) : (
-            <>
-              <thead><tr><th className="n" scope="col">#</th><th scope="col">Member</th><th scope="col">F</th><th scope="col">Fx</th><th scope="col">Fy</th><th scope="col">Fz</th></tr></thead>
-              <tbody>
-                <tr {...rowProps('tire')} data-k="tire" className={['is-tire', active === 'tire' && 'is-active'].filter(Boolean).join(' ')}>
-                  <td className="n"><span className="badge">T</span></td>
-                  <th scope="row">Tire, from the ground</th>
-                  <td>{value('tire', 0, Math.hypot(...c.F), false)}</td>{c.F.map((f, i) => <td key={i}>{value('tire', i + 1, f)}</td>)}
+      <Table variant={['readout', 'loads']} aria-label={`${NAME[axle]} link loads`} aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
+        {!L ? (
+          <tbody><tr><td>{c ? 'The linkage does not solve in this position.' : 'Waiting for the sims.'}</td></tr></tbody>
+        ) : (
+          <>
+            <thead><tr><th className="n" scope="col">#</th><th scope="col">Member</th><th scope="col">F</th><th scope="col">Fx</th><th scope="col">Fy</th><th scope="col">Fz</th></tr></thead>
+            <tbody>
+              <tr {...rowProps('tire')} data-k="tire" className={cx('is-tire', active === 'tire' && 'is-active')}>
+                <td className="n"><span className="badge">T</span></td>
+                <th scope="row">Tire, from the ground</th>
+                <td>{value('tire', 0, Math.hypot(...c.F), false)}</td>{c.F.map((f, i) => <td key={i}>{value('tire', i + 1, f)}</td>)}
+              </tr>
+              {L.members.map((m, i) => (
+                <tr key={m.key} data-k={m.key} {...rowProps(m.key)}>
+                  <td className="n"><span className="badge">{i + 1}</span></td>
+                  <th scope="row">{memberName(axle, m.key, L)}</th>
+                  <td className={Math.abs(m.F) === big ? 'is-max' : undefined}>{value(m.key, 0, m.F, m.kind === 'axial')}</td>
+                  {m.vec.map((f, i) => <td key={i}>{value(m.key, i + 1, f)}</td>)}
                 </tr>
-                {L.members.map((m, i) => (
-                  <tr key={m.key} data-k={m.key} {...rowProps(m.key)}>
-                    <td className="n"><span className="badge">{i + 1}</span></td>
-                    <th scope="row">{memberName(axle, m.key, L)}</th>
-                    <td className={Math.abs(m.F) === big ? 'is-max' : undefined}>{value(m.key, 0, m.F, m.kind === 'axial')}</td>
-                    {m.vec.map((f, i) => <td key={i}>{value(m.key, i + 1, f)}</td>)}
-                  </tr>
-                ))}
-              </tbody>
-            </>
-          )}
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </>
+        )}
+      </Table>
       {extrema && <Note className="tile__foot">Current load with (min, max) over the full selected simulation, in lb.{extrema.solved < extrema.samples ? ' Member ranges exclude positions where the linkage does not solve.' : ''}</Note>}
       <Note className="tile__foot">Fx forward, Fy outboard, Fz up. Components are the force on the frame at chassis mounts and on the upright at ball joints. For ball joints and pivots, F is the size of the load.</Note>
     </Tile>

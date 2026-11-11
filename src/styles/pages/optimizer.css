@@ -1,4 +1,4 @@
-/* Optimize tab of Settings (features/geometry/Optimizer): cards on the drawer's column. A target in use is one item:
+/* Optimize tab of Settings (features/geometry/optimizer): cards on the drawer's column. A target in use is one item:
    name and value on the first line, its rule under them; it opens to its fields. */
 .opt-list { list-style: none; margin: 0; padding: 0; }
 .opt-item { border-top: 1px solid var(--line); }
