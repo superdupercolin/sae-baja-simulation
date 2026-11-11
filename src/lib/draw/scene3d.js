@@ -1,10 +1,10 @@
 // Orbit-camera 3D renderer for one or both axles (painter's algorithm on projected primitives).
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
-import { FONT, FONT_BOLD, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
+import { FONT, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverStyle, drawCGLabel } from './driver.js';
 
-// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh, zoom: { z, px, py }, ghosts }
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts }
 // ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
 export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
@@ -169,11 +169,6 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     drawCGLabel(ctx, P(opts.driver.cg), 'Driver CG (est.)', true, C, w - 56, h - 38);
     drawCGLabel(ctx, P(opts.vehicleCG), 'Whole-car CG', false, C, w - 56, h - 38);
   }
-  // playback overlay text
-  if (opts.hud) {
-    ctx.font = FONT_BOLD(13); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    opts.hud.forEach((ln, i) => { ctx.fillStyle = i ? C['ink-2'] : C.ink; if (i) ctx.font = FONT_PX(12); ctx.fillText(ln, 10, 10 + i * 18); });
-  }
   // axis triad
   const o = [w - 40, h - 34], L3 = 20;
   const tri = (v, lbl) => {
@@ -184,5 +179,5 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     ctx.font = FONT_PX(11); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   };
-  tri([1, 0, 0], 'fwd'); tri([0, 1, 0], 'L'); tri([0, 0, 1], 'up');
+  tri([1, 0, 0], 'X'); tri([0, 1, 0], 'Y'); tri([0, 0, 1], 'Z');
 }
