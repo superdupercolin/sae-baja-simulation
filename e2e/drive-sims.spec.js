@@ -59,22 +59,25 @@ test('coupled acceleration: eight response charts, animated CVT, one clock prese
   errors.check();
 });
 
-test('simulation load ranges stay fixed during scrubbing and follow the selected axle and test', async ({ page }) => {
+test('simulation load ranges stay fixed during scrubbing and follow the test, for both axles at once', async ({ page }) => {
   await open(page, 'simulation');
   await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
-  const shock = page.locator('#sec-loads tr[data-k="shock"]');
-  const ranges = shock.locator('.load-range');
-  await expect(ranges).toHaveCount(4);
-  const before = await ranges.allTextContents();
-  const current = await shock.locator('td').nth(1).textContent();
+  const shock = (axle) => page.getByRole('table', { name: `${axle} link loads` }).locator('tr[data-k="shock"]');
+  const ranges = (axle) => shock(axle).locator('.load-range');
+  await expect(ranges('Front')).toHaveCount(4);
+  await expect(ranges('Rear')).toHaveCount(4);
+  const front = await ranges('Front').allTextContents(), rear = await ranges('Rear').allTextContents();
+  expect(rear).not.toEqual(front);
+  const current = await shock('Front').locator('td').nth(1).textContent();
   await dock(page).getByRole('slider', { name: 'Playback position' }).fill('600');
-  await expect(shock.locator('td').nth(1)).not.toHaveText(current);
-  expect(await ranges.allTextContents()).toEqual(before);
-  await page.locator('#sec-loads').getByRole('button', { name: 'Rear', exact: true }).click();
-  expect(await ranges.allTextContents()).not.toEqual(before);
-  const rear = await ranges.allTextContents();
+  await expect(shock('Front').locator('td').nth(1)).not.toHaveText(current);
+  expect(await ranges('Front').allTextContents()).toEqual(front);
+  expect(await ranges('Rear').allTextContents()).toEqual(rear);
+  // pointing at a member picks it out on both corners
+  await shock('Rear').hover();
+  await expect(shock('Front')).toHaveClass(/is-active/);
   await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
-  expect(await ranges.allTextContents()).not.toEqual(rear);
+  expect(await ranges('Rear').allTextContents()).not.toEqual(rear);
   await page.getByRole('link', { name: 'Suspension', exact: true }).click();
   await expect(page.locator('#sec-loads')).toHaveCount(0);
 });
@@ -139,7 +142,7 @@ test('landing is one shared test, and changing rotating inertia updates the coup
   await page.getByRole('link', { name: 'View landing simulation' }).click();
   await expect(dock(page).getByRole('button', { name: 'Drop', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await openSettings(page, 'Tests'); await field(page, 'Drop height', 4);
-  await expect(page.locator('#sim-landing').getByRole('heading', { name: '4.0 ft drop' })).toBeVisible();
+  await expect(page.locator('#sim-landing')).toHaveCount(0); // the landing numbers live on Drivetrain only
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
   await expect(page.locator('.drive-readouts').getByRole('row', { name: /Bending margin, 4.0 ft landing/ })).toBeVisible();
   await page.getByRole('link', { name: 'Simulation', exact: true }).click();

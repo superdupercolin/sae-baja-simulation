@@ -236,6 +236,12 @@
 @container monitor-section (min-width: 1040px) {
   #sec-loads .bento > .span-6 { grid-column: span 6; }
 }
+/* Room for all four link-load tiles in one row (front diagram and table, then rear): each table needs about 470 px for its
+   member names and (min, max) ranges on one line (measured: a 1940 px section, which on Simulation spans the whole
+   page under both columns, i.e. a 2000 px window). Below this the two axles stack as rows of two. */
+@container monitor-section (min-width: 1940px) {
+  #sec-loads .bento > .span-6 { grid-column: span 3; }
+}
 
 /* The suspension page: geometry beside the travel curves (link loads are on Simulation). */
 @container workspace (min-width: 1800px) {

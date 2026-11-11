@@ -16,7 +16,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   suspension drop height for the landing check); Assumptions shows only Vehicle.
 - **Travel curves** – camber, toe, motion ratio and roll center from full droop to full bump, front and rear overlaid.
 - **Simulations** – a 1–3 ft drop (RK4 pitch-plane half car) and steady cornering from speed and turn radius (quasi-static roll).
-- **Link loads** – forces at every joint of one corner for static, drop, corner and braking cases, with a 3D force diagram.
+- **Link loads** – forces at every joint of the front and rear left corners for the selected test, each with a 3D force diagram;
+  hovering a member or orbiting picks it out on both. Rows of front then rear (diagram, table); at 1800+ px the section
+  spans the page under both Simulation columns, one row of four from a 1940 px section (a 2000 px window).
 - **Compare** – the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference
   from the car on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car
   dashed and dotted on every chart and drawing.
@@ -29,13 +31,15 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 The main pages are Suspension (design), Drivetrain (design), Simulation (tests), Compare and Assumptions.
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain for powered runs, both response chart
-sections, the drop landing check and link loads (the only place they are shown; Static is the ride-height case). Design pages have navbar Settings and static diagrams;
+sections and link loads (the only place they are shown; Static is the ride-height case). The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Design pages have navbar Settings and static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
-car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, between navbar and dock) and the charts
-and link loads scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); below that the
-wrappers are `display: contents` and the sections stack.
+car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, as tall as the charts beside it but no
+taller than between navbar and dock) and the charts
+scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); link loads span both columns
+underneath, outside `.simulation-columns` (a sticky grid item may move anywhere in its grid). Below that the wrappers
+are `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
 landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
