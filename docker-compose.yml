@@ -1,6 +1,8 @@
 # docker compose up -d --build   then open http://localhost:3000
 # Profiles live in the baja-data volume (/data/baja.db), so they survive rebuilds and restarts.
 # Back up: docker compose exec app node server/backup.js   (writes /data/backups/baja-<time>.db)
+# frame: the frame solver (OpenSees, frame/), which the app reaches at FRAME_URL. It is published on this machine at
+# FRAME_PORT (3010) too, so a dev server (npm run dev) and npm test can use it: docker compose up -d frame
 services:
   app:
     build: .
@@ -10,6 +12,17 @@ services:
       - "127.0.0.1:${PORT:-3000}:3000"
     volumes:
       - baja-data:/data
+    environment:
+      FRAME_URL: http://frame:8080
+    depends_on: [frame]
+    restart: unless-stopped
+  frame:
+    build: ./frame
+    image: baja-frame
+    # OpenSeesPy is built for x86-64 Linux only: emulated on Apple silicon (fine for a frame this size)
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:${FRAME_PORT:-3010}:8080"
     restart: unless-stopped
 
 volumes:

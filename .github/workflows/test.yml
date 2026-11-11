@@ -1,4 +1,5 @@
-# The backstop: every test again on GitHub after each merge into main, on Linux and on Windows, plus the Docker image.
+# The backstop: every test again on GitHub after each merge into main, on Linux and on Windows, plus the Docker images
+# (the app, and the frame solver with its tests).
 # Nothing here gates a pull request. The gate is run on the author's machine: the pre-push hook (scripts/verify.mjs)
 # tests what the pull request would put on main and records a "local" check on the commit, and the "main pr" ruleset
 # (Settings > Rules) requires a pull request and that one check, with no bypass. Renaming the check in verify.mjs
@@ -38,3 +39,22 @@ jobs:
           docker run -d --name app -p 3000:3000 baja-design-tools
           for i in $(seq 1 20); do curl -fs localhost:3000/api/health && exit 0; sleep 1; done
           docker logs app; exit 1
+  frame:
+    # the frame solver's image builds, and its answers match the hand-worked cases in test/frame.test.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: docker build -t baja-frame frame
+      - name: Start it
+        run: |
+          docker run -d --name frame -p 3010:8080 baja-frame
+          for i in $(seq 1 30); do curl -fs localhost:3010/health && exit 0; sleep 1; done
+          docker logs frame; exit 1
+      - name: Frame tests
+        run: node --test test/frame.test.js
+        env:
+          FRAME_REQUIRED: '1'

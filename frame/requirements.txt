@@ -1,0 +1,5 @@
+# OpenSeesPy, pinned with the hashes of the files PyPI served for this version: a changed file fails the build.
+# OpenSeesPy is free for research, education and internal use (its LICENSE.md); commercial redistribution needs a
+# licence from its authors. Linux builds are x86-64 only, so the image is linux/amd64 (emulated on Apple silicon).
+openseespy==3.8.0.0 --hash=sha256:ce6a43503b737025f763a87bebacb1cc2fbd82a156982647e9e014a11b85fdbd
+openseespylinux==3.8.0.0 --hash=sha256:2307e40213f1d7128a5a5151d5c8beee8244b8b988528a58f5e44394a045ba64
