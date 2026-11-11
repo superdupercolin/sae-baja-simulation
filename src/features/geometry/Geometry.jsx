@@ -46,7 +46,7 @@ export function Geometry() {
   const view = useStore((s) => s.edit.show);
   const ax = useStore((s) => s.edit.ax);
   const setEdit = useStore((s) => s.setEdit);
-  const viewControls = <Segmented label="Geometry view" options={VIEWS} value={view} onChange={(v) => setEdit({ show: v })} />;
+  const viewControls = <Segmented label="Geometry view" className="geometry-view-switch" options={VIEWS} value={view} onChange={(v) => setEdit({ show: v })} />;
   return (
     <Section
       id="sec-geo"

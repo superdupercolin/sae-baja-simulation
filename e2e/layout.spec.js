@@ -105,14 +105,20 @@ for (const hash of ['simulation']) {
   });
 }
 
-// The controls in the Whole car title row (Simulation: the view picker; Suspension: Geometry's 3D / 2D switch) are
-// centred on the title, not hanging below it like a second line.
+// The Whole car title row: the view picker (and on Suspension, Geometry's Whole car / 2D switch) on the title's line,
+// centred on it, not hanging below it like a second row. On a phone, the title and the switch share the first line and
+// the picker has the next.
 for (const hash of ['simulation', 'suspension']) {
-  test(`the ${hash} page's Whole car title row is one line`, async ({ page }) => {
+  test(`the ${hash} page's Whole car view picker is in the title row`, async ({ page }) => {
     await open(page, hash);
     const head = page.locator('.car-view > .tile__head');
     const mid = async (loc) => { const b = await loc.boundingBox(); return b.y + b.height / 2; };
-    expect(Math.abs(await mid(head.locator('.tile__title h3')) - await mid(head.locator('.tile__actions')))).toBeLessThanOrEqual(1);
+    const title = await mid(head.locator('.tile__title h3'));
+    const picker = await mid(head.getByRole('group', { name: 'View', exact: true }));
+    const phone = page.viewportSize().width < 600;
+    if (hash === 'suspension') expect(Math.abs(await mid(head.getByRole('group', { name: 'Geometry view' })) - title)).toBeLessThanOrEqual(1);
+    if (phone && hash === 'suspension') expect(picker - title).toBeGreaterThan(20);
+    else expect(Math.abs(picker - title)).toBeLessThanOrEqual(1);
   });
 }
 

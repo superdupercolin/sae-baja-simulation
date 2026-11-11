@@ -76,9 +76,9 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     />
   );
 
-  // On Simulation the view picker sits in the title row (its right side is free there); on Suspension that holds the
-  // Geometry 3D / 2D switch, so the picker has a row of its own under it.
-  const views = <Segmented label="View" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
+  // The view picker sits in the title row on both pages; on Suspension Geometry's Whole car / 2D switch follows it, at
+  // the right edge as in the 2D drawing's title row. The roll axis view is Suspension's only.
+  const views = <Segmented label="View" className="car-view__cameras" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
   const legend = bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />;
 
   return (
@@ -87,11 +87,10 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       className="car-view"
       as="figure"
       title="Whole car"
-      actions={simulation ? <>{legend}{views}</> : viewControls}
+      actions={<>{legend}{views}{!simulation && viewControls}</>}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
     >
-      {!simulation && <div className="geometry-toolbar">{views}{legend}</div>}
       <div className="viewport viewport--fill" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? 'Seated driver silhouette. Gold diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.' : undefined} />
         <div className="viewport__tools glass" role="group" aria-label="Zoom">

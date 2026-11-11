@@ -198,6 +198,15 @@
 @container (min-width: 800px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
 .geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .car-view > .tile__head > .tile__actions, .design-view > .tile__head > .tile__actions { margin-left: auto; }
+/* The Whole car title row: the view picker and, on Suspension, Geometry's Whole car / 2D switch are items of the row
+   itself, packed right. Where all three don't fit on one line, the title and the switch share the first and the
+   picker has the second. */
+.car-view > .tile__head > .tile__actions { display: contents; }
+.car-view > .tile__head > .tile__actions > :first-child { margin-left: auto; }
+@container (max-width: 559px) {
+  .car-view .geometry-view-switch { order: 1; margin-left: auto; }
+  .car-view .car-view__cameras { order: 2; margin-left: auto; }
+}
 /* geometry: the 3D car or the 2D drawing, the same size either way, with Readouts beside it */
 .geo-main .table__value-col { width: 25%; }
 .geo-main .table--readout td { white-space: normal; }

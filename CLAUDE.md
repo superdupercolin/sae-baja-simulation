@@ -2,7 +2,8 @@
 
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm (double wishbone) suspensions as independent designs on Fox Float 3 air shocks, and shows:
 
-- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left; on Simulation the view picker is in the title row) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
+- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left; the view picker is in the title row, on Suspension
+  before Geometry's Whole car / 2D switch) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
 - **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged,
   with a compare ghost; both are the same size (`--geo-view-h`, canvases fill it) with Readouts beside. The view choice
   is `edit.show`. The **optimizer** is the Optimize tab of the Settings drawer (the Geometry section's Optimize button
