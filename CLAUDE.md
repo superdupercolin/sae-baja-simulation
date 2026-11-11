@@ -191,7 +191,9 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
-src/features/compare/   Compare page: Cars (Compare the car on screen with: a dropdown of saved cars; Score against) and
+src/features/compare/   Compare page: Cars (the car on screen and the compared car side by side, each with the line it is
+                        drawn in, its name, where it came from and its worst check; the compared car is picked from a
+                        dropdown of saved cars, an agent proposal shows its note; Score against under them) and
                         Results (two columns, differences from the car on screen; on phones the row labels stay put). Its Settings drawer has Vehicle and Sims tabs
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;

@@ -19,7 +19,7 @@ test('an agent proposes a car: it appears at once, marked, and its link shows it
   const errors = watchErrors(page);
   const name = unique('rear arm up');
   await open(page, 'compare');
-  const pick = page.getByLabel('Compare the car on screen with');
+  const pick = page.getByLabel('Compared with', { exact: true });
   await expect(pick).toBeVisible();
 
   const { data: p } = await tool(request, 'propose_car', {
@@ -30,7 +30,10 @@ test('an agent proposes a car: it appears at once, marked, and its link shows it
   // no reload: the server's event refreshes the list, and the proposal is marked as one
   await expect(pick.locator('option', { hasText: `${p.name} (agent proposal)` })).toHaveCount(1);
   await pick.selectOption({ label: `${p.name} (agent proposal)` });
-  await expect(page.locator('.compare-picker')).toContainText('bump steer held by fitTieRod');
+  // marked as a proposal, with its reasoning
+  const compared = page.getByRole('region', { name: 'Compared car' });
+  await expect(compared.getByText('Agent proposal', { exact: true })).toBeVisible();
+  await expect(compared.locator('blockquote')).toContainText('bump steer held by fitTieRod');
 
   // the link opens the app with it on the pages, then drops the query from the address
   const link = new URL(p.links.show);
