@@ -217,13 +217,12 @@ src/state/live.js       started by main.jsx: sends the car on screen with its Op
                         the preview and the profiles again, so nothing sent while the server was away is missed
 src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
                         the pages, Load (the profiles store's load, so it can be put back) or Dismiss
-src/state/preview.js    the agent's preview (server/live): a car not saved that an agent draws beside the car on screen (a
-                        search's best car so far, or a car it is considering), from the `preview` events. While it has a
-                        car and isn't hidden it is the compared car (state/overlay useOverlayEntry, id PREVIEW_ID: every
-                        chart and the Compare drawer, which lists it as "(agent, not saved)"); picking another car hides
-                        it, a new preview shows again. Its banner (features/agent AgentPreview, above AgentRequests in
-                        main.jsx's .agent-banners) gives the search's score and lets the user Stop, Show car, Compare, Save
-                        as proposal (once it ends) or Close
+src/state/preview.js    a search an agent shows on the pages (server/live's preview), from the `preview` events: while it
+                        runs, its best car so far (not saved) is the compared car unless the user picks another (state/overlay
+                        useOverlayEntry, id PREVIEW_ID: every chart, and the Compare drawer, which lists it as "(agent
+                        search, running)"), and the navbar's tools say so (features/agent AgentSearch: what it is after, its
+                        score, Stop). When it ends the server saves a better car as a proposal and shows it in its place,
+                        so there is nothing for the user to save or close: the agent says in the chat what it saved
 src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
 src/state/overlay.js    the car compared with the car on screen (`baja-overlay-v1`): picked on the Compare page or with
                         Compare in the Profiles menu, the one choice behind the Compare table and every chart overlay:
@@ -330,16 +329,16 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a car it shows without saving is the compared car,
-                        hidden, shown, saved and closed from its banner; a search shown as it runs, stopped from the banner, and the agent told; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows is in the navbar while it runs, its best car compared,
+                        stopped from there, and its best car saved and compared in its place; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
                         without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start
 server/api.js           /api: GET /health, /profiles, /study, GET /events (server-sent `profiles` after any profile change),
                         GET / PUT /current (the car on screen, its Optimize settings and test inputs, sent by the
-                        browser), GET / DELETE /preview and POST /preview/stop, /preview/save (the agent's preview, for
-                        its banner: close, stop the search it shows, save its car as a proposal), JSON 404 and error handler
+                        browser), GET /preview and POST /preview/stop (a search shown on the pages, for the navbar: stop
+                        it), JSON 404 and error handler
 server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
                         objectives table (db.js migration 3); a change sends the `objectives` event
 server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with the MCP tool size_gears
@@ -348,8 +347,9 @@ server/screen.js        what agents may do to the user's screen: readView (a vie
 server/live.js          asLive(store): the profiles store sending events on each change, and the car on screen with
                         its Optimize settings and test inputs (the last browser to send wins; kept in the database, so
                         "current" is the car as the user left it with no page open), shared by /api and /mcp; the
-                        agent's preview (one car not saved, in memory, a `preview` event per change; a key the user
-                        closed stays closed while its search runs on) and propose (a car saved as an agent's proposal)
+                        agent's preview (a search shown on the pages: its best car, not saved, in memory, a `preview`
+                        event per change; endShown saves a better result as a proposal and shows it in its place) and
+                        propose (a car saved as an agent's proposal)
 server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep (lib/evaluate). A car is "default", a
                         saved profile's id or a profile; `changes` edit it first. Results list the hardpoints the changes moved;
                         a sweep's `after` changes are made at every point. `tests` change the page's own test inputs
@@ -368,7 +368,9 @@ server/mcp.js           /mcp: MCP (Streamable HTTP, stateless, JSON responses) f
                         propose_car (the one that writes, as optimize_axle can with `propose`: a new profile "Proposal: …", author agent, with its note and links ?show= / ?compare=);
                         optimize_car and optimize_axle with `show` (label, note) draw the search in the agent's preview
                         (optimize_car: its best car about once a second as it improves, carOptimizer best(); a user's
-                        Stop is the job's cancelledBy "user"), and show_on_screen `preview` draws a car without saving it;
+                        Stop is the job's cancelledBy "user") and save a better result as a proposal (propose's name
+                        and note, else label and note), shown in its place. A car an agent shows is always saved:
+                        propose_car, then show_on_screen show, then it says so in the chat;
                         a car may be "current" (the screen's). show_on_screen pushes a view change to every open page
                         (never the car); load_car asks the user to load a saved car (banner; only their click loads it);
                         check_request reads their answer. INSTRUCTIONS tell the model how to work. Host and browser Origin must be this machine. .mcp.json connects Claude Code

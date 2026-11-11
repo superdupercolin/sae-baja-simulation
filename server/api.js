@@ -3,11 +3,9 @@
 // a live one (server/live.js asLive), shared with /mcp.
 //   GET /events   server-sent events: `profiles` / `objectives` after any change to them (open pages refresh), `show`
 //                 (a view change an agent pushed: state/live applyShow), `request` (a load request was made or decided),
-//                 `preview` (the agent's preview car changed: its new state, or null)
-//   GET /preview  the agent's preview (server/live): a car not saved, drawn beside the car on screen, or null
-//   DELETE /preview?key=   the user closes it (a search shown in it keeps running, off the screen)
-//   POST /preview/stop     the user stops the search it shows (its best car so far is the result)
-//   POST /preview/save { name? }   the user saves it as an agent's proposal -> the saved profile's { id, name }
+//                 `preview` (a search shown on the pages: its new state, or null when it ends)
+//   GET /preview  the agent's preview (server/live): a search shown on the pages, with its best car so far, or null
+//   POST /preview/stop     the user stops that search (its best car so far is the result, saved and shown)
 //   GET /requests, POST /requests/:id { decision: loaded | dismissed }   agents' load requests and the user's answer
 //   /objectives   the team's objectives (server/objectives.js)
 //   GET /current  the car on screen in the page that last sent it, kept in the database ({ profile, opt, tests, at }) | 404
@@ -56,23 +54,12 @@ export function apiRouter(store) {
     return r.error ? res.status(409).json(r) : res.json(r);
   });
   api.get('/preview', (req, res) => res.json(live.preview()));
-  api.delete('/preview', (req, res) => res.json({ cleared: live.clearPreview(req.query.key || undefined) }));
   api.post('/preview/stop', (req, res) => {
     const p = live.preview();
     if (!p || !p.jobId) return res.status(404).json({ error: 'No search is shown.' });
     const j = live.jobs.cancel(p.jobId, 'user');
     if (!j || (j.status !== 'running' && j.status !== 'queued')) return res.status(409).json({ error: 'The search has already finished.' });
     return res.json({ stopping: j.id });
-  });
-  api.post('/preview/save', express.json(), (req, res) => {
-    const p = live.preview(), name = req.body && req.body.name;
-    if (!p || !p.profile) return res.status(404).json({ error: 'No car is shown to save.' });
-    if (p.status === 'running' || p.status === 'queued') return res.status(409).json({ error: 'Stop the search first: the car is still changing.' });
-    if (p.savedAs) return res.status(409).json({ error: `Already saved as "${p.savedAs.name}".`, ...p.savedAs });
-    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 48)) return res.status(400).json({ error: 'name is 1 to 48 characters.' });
-    const saved = live.propose(name || p.label, p.note || 'Saved from the screen while an agent showed it.', p.profile);
-    live.updatePreview(p.key, { savedAs: { id: saved.id, name: saved.name } });
-    return res.status(201).json({ id: saved.id, name: saved.name });
   });
   api.get('/current', (req, res) => { const c = live.current(); return c ? res.json(c) : res.status(404).json({ error: 'No page has sent the car on screen yet.' }); });
   api.put('/current', express.json({ limit: '512kb' }), (req, res) => {

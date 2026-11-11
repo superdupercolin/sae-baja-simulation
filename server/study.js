@@ -15,7 +15,8 @@
 //                  variables against the objective for up to `seconds` (default 120, 5 to 900)
 //   GET  /jobs, GET /jobs/:id (?profile=1 adds the result's car), DELETE /jobs/:id (cancel: the best car so far is kept)
 // optimize and optimize-car take show (true: the user's open pages draw the search's car beside theirs as it goes, in
-// the agent's preview, server/live), label (what the screen calls it) and note (why).
+// the agent's preview, server/live; when it ends a better car is saved as a proposal and shown in its place), label
+// (what the screen calls it), note (why) and propose ({ name, note } for the saved proposal; label and note by default).
 // moved: the hardpoints the changes moved (lib/evaluate movedPoints), so a fitTieRod's result is visible.
 // tests are changes to the test inputs the page last sent (server/live), so results match the user's screen, or to the
 // defaults when no page has sent them or testBase is "defaults"; every result says which in testsFrom.
@@ -109,12 +110,16 @@ export function studyHandlers(x) {
   };
   const study = (f) => { try { return f(); } catch (e) { throw e.status ? e : bad(e.message); } };
   const body = (b) => (b && typeof b === 'object' ? b : {});
-  // what a search shown on the screen is called and why: { show, label, note }
+  // what a search shown on the screen is called and why, and what its result is saved as: { show, label, note, name,
+  // saveNote(fallback) }
   const showing = (b, label) => {
     if (b.show !== undefined && typeof b.show !== 'boolean') throw bad('show must be true or false.');
     if (b.label !== undefined && (typeof b.label !== 'string' || !b.label.trim() || b.label.length > 48)) throw bad('label is 1 to 48 characters.');
     if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 2000)) throw bad('note is at most 2000 characters.');
-    return { show: Boolean(b.show), label: b.label ? b.label.trim() : label, note: b.note ? b.note.trim() : '' };
+    const p = b.propose;
+    if (p !== undefined && !(p && typeof p.name === 'string' && p.name.trim() && p.name.length <= 48)) throw bad('propose is { name (1 to 48 characters), note }.');
+    const shown = { show: Boolean(b.show), label: b.label ? b.label.trim() : label, note: b.note ? b.note.trim() : '' };
+    return { ...shown, name: p ? p.name.trim() : shown.label, saveNote: (fallback) => (p && p.note ? String(p.note) : shown.note || fallback) };
   };
 
   return {
@@ -156,12 +161,13 @@ export function studyHandlers(x) {
       const sh = showing(b, `${b.axle === 'front' ? 'Front' : 'Rear'} axle optimizer`), key = randomUUID();
       if (sh.show) live.setPreview({ key, label: sh.label, note: sh.note, source: 'optimize_axle', status: 'running' });
       const r = await inWorker({ profile: c.profile, axle: b.axle, request: { preset, variables, pairs, targets }, tests: t, saved });
-      if (r.error) { if (sh.show) live.updatePreview(key, { status: 'failed', error: r.error }); throw bad(`Optimize: ${r.error}`); }
-      if (sh.show) live.updatePreview(key, { status: 'done', improved: r.moved.length > 0, ...(r.moved.length ? { profile: r.profile } : {}) });
+      if (r.error) { if (sh.show) live.clearPreview(key); throw bad(`Optimize: ${r.error}`); }
+      // shown: a result that moved something is saved as a proposal and shown in the search's place
+      const proposal = sh.show ? live.endShown(key, r.moved.length ? r.profile : null, sh.name, sh.saveNote(`The ${b.axle} axle optimizer's result (the Optimize tab's search).`)) : null;
       const after = study(() => evaluateCar(r.profile, t, { metrics: b.metrics ?? [`steer-${b.axle}`, `sag-${b.axle}`, `limit-${b.axle}`, `width-${b.axle}`, `droplimit-${b.axle}`, `travel-${b.axle}`, `rc-${b.axle}`, `clearance-${b.axle}`], run }));
       const { profile, ...rest } = r;
       return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', testsFrom: from, ...rest, status: after.status, statusBy: after.statusBy, metrics: after.metrics,
-        ...(b.withProfile ? { profile } : {}), ...(sh.show ? { shown: live.pages() } : {}), _profile: profile, _previewKey: sh.show ? key : undefined };
+        ...(b.withProfile ? { profile } : {}), ...(sh.show ? { shown: live.pages(), proposal } : {}), _profile: profile };
     },
     // starts the whole-car optimizer as a background job; onDone(job) may add fields once it finishes (a proposal)
     optimizeCar: (b, onDone) => {
@@ -181,16 +187,14 @@ export function studyHandlers(x) {
         checks, seconds, testsFrom: from,
       };
       const sh = showing(b, 'Whole-car search');
-      // shown: the preview follows the search (its best car as it improves), then holds the result, and its proposal
+      // shown: the preview follows the search (its best car as it improves); when it ends (or the user stops it) a better
+      // car is saved as a proposal and shown in its place
       const onProgress = sh.show ? (j, best) => live.updatePreview(j.id, { status: 'running', progress: j.progress, ...(best ? { profile: best } : {}) }) : undefined;
-      const done = (j) => {
-        const extra = (onDone && onDone(j)) || {};
-        if (sh.show) {
-          const res = j.result, better = Boolean(res && res.improved);
-          live.updatePreview(j.id, { status: j.status, progress: j.progress, improved: better, ...(better ? { profile: res.profile } : { profile: null }),
-            ...(j.error ? { error: j.error } : {}), ...(extra.proposal ? { savedAs: { id: extra.proposal.id, name: extra.proposal.name } } : {}) });
-        }
-        return extra;
+      const done = !sh.show ? onDone : (j) => {
+        const res = j.result, better = Boolean(res && res.improved && j.status !== 'failed');
+        const saved = live.endShown(j.id, better ? res.profile : null, sh.name,
+          sh.saveNote(better ? `The best car of a whole-car search: score ${res.score.before} to ${res.score.after} (lower is better).` : ''));
+        return saved ? { proposal: saved } : { proposal: null, why: 'Nothing better was found, so nothing was saved.' };
       };
       const job = live.jobs.start({ kind: 'optimize-car', request, onDone: done, onProgress,
         input: { profile: c.profile, tests: t, objective: ob, variables: b.variables, checks, seconds, show: sh.show } });
@@ -203,17 +207,6 @@ export function studyHandlers(x) {
       return jobView(j, withProfile);
     },
     jobs: () => live.jobs.list().map((j) => jobView(j)),
-    // A car on the user's screen without saving it: the agent's preview (server/live), drawn beside the car on screen.
-    // { car, changes?, label, note? }; null takes it away.
-    preview: (b) => {
-      if (b === null) return { cleared: live.clearPreview() };
-      b = body(b);
-      const sh = showing({ ...b, show: true }, null);
-      if (!sh.label) throw bad('Give the preview a label: what the screen calls it.');
-      const c = car(b.car, b.changes);
-      const p = live.setPreview({ key: randomUUID(), label: sh.label, note: sh.note, source: 'agent', status: 'shown', profile: c.profile });
-      return { label: p.label, ...(c.moved ? { moved: c.moved } : {}) };
-    },
     cancelJob: (id, by = 'agent') => {
       const j = live.jobs.cancel(id, by);
       if (!j) throw bad(`No running or queued job has the id "${id}" (a finished one can't be cancelled).`, 404);

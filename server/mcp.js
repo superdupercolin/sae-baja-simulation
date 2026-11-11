@@ -29,7 +29,8 @@ How to work:
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
 - show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); load_car asks them to load a design, which only their click does; check_request says what they chose.
-- When the user wants to watch you work, show it: optimize_car and optimize_axle with show draw the search's car beside theirs as it goes, and show_on_screen preview draws a car you are considering without saving it. The user can stop a search from the banner (check_job then says so) or save the car shown as a proposal.
+- A car you put on the user's screen is saved: propose_car, then show_on_screen show with its id. Then say in the chat that you saved it, its name, and what it changes and costs (with numbers): the chat is where you explain, the screen only draws the car. Only save cars you show, not every one you evaluate.
+- When the user wants to watch you work, optimize_car and optimize_axle with show draw the search's best car beside theirs as it goes; when it ends, a better car is saved as a proposal (propose's name and note, else label and note) and shown in its place. Tell them its name in the chat. They can stop a search from the navbar (check_job then says so); its best car so far is still saved and shown.
 - optimize_car searches the whole car against an objective over the variables you choose (geometry on both axles and number settings), in the background; check_job reads its progress and result.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
@@ -63,9 +64,9 @@ const tests = z.record(z.string(), z.number()).optional().describe('Test inputs 
 const testBase = z.enum(['mine', 'defaults']).optional().describe('What tests changes: the user\'s own test inputs (mine, the default when their page has sent them) or the app\'s defaults. The result\'s testsFrom says which.');
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
 const READ = { readOnlyHint: true, openWorldHint: false };
-const show = z.boolean().optional().describe('Draw the search on the user\'s open pages as it runs: its car beside theirs (dashed and dotted, as Compare draws a car), with a banner saying how it is going where they can stop it or save the car. Use it when they want to watch; the result returned is the same.');
-const label = z.string().min(1).max(48).optional().describe('What the screen calls it (with show), e.g. "lighter rear, same drop"');
-const showNote = z.string().max(2000).optional().describe('Why, for the banner (with show): what the search is after, in a sentence');
+const show = z.boolean().optional().describe('Draw the search on the user\'s open pages: while it runs the navbar says so (with Stop), and when it ends a result that moved something is saved as a proposal (propose\'s name and note, else label and note) and drawn beside their car (dashed and dotted, as Compare draws a car). Use it when they want to watch; then tell them in the chat what was saved.');
+const label = z.string().min(1).max(48).optional().describe('What the screen calls it (with show), and the proposal\'s name without propose, e.g. "lighter rear, same drop"');
+const showNote = z.string().max(2000).optional().describe('Why (with show): what the search is after, in a sentence; the proposal\'s note without propose');
 const term = z.object({
   metric: z.string().describe('A numeric metric id (describe_model metrics)'),
   kind: z.enum(['goal', 'min', 'max', 'minimize']),
@@ -82,7 +83,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.4.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.5.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
@@ -158,13 +159,14 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     try { read = readObjective(o); } catch (e) { throw Object.assign(new Error(`The objective is not valid: ${e.message}`), { expose: true }); }
     return store.putObjective(name.trim(), read, note || '');
   }));
-  const propose = (name, note, profile) => {
-    const saved = live.propose(name, note, profile);
-    return {
-      id: saved.id, name: saved.name,
-      links: { show: `${origin}/?show=${saved.id}#suspension`, compare: `${origin}/?compare=current,${saved.id}&show=${saved.id}#compare` },
-    };
-  };
+  // a saved proposal as agents get it: with links that open the app showing it
+  const linked = (saved) => (saved ? {
+    id: saved.id, name: saved.name,
+    links: { show: `${origin}/?show=${saved.id}#suspension`, compare: `${origin}/?compare=current,${saved.id}&show=${saved.id}#compare` },
+  } : saved);
+  const propose = (name, note, profile) => linked(live.propose(name, note, profile));
+  // a job as agents get it: its proposal with links
+  const jobOut = (j) => (j && j.proposal ? { ...j, proposal: linked(j.proposal) } : j);
   server.registerTool('optimize_axle', {
     title: 'Optimize one axle',
     description: 'Runs the app\'s hardpoint optimizer (the Optimize tab\'s own search and cost function) on one axle of a car: it moves the variables you allow to meet the targets you set, honouring hard limits, then places the tie rod / toe link for bump steer. Starts from the user\'s own Optimize tab settings when their page has shared them (settingsFrom says which), else the tab\'s defaults (preset "basic", that axle\'s default targets); see describe_model part "optimizer" for presets, variables, targets and the cost. Returns each target before and after (met or not), hard limits still broken, the hardpoints moved (flagged when a variable hit its range limit), and the changed car\'s checks. A result with broken limits or variables at their range limits is a compromise: say so. propose saves the result as a proposal.',
@@ -185,10 +187,11 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ propose: prop, ...args }) => runAsync(async () => {
-    const r = await h.optimize(args);
-    const { _profile: profile, _previewKey: key, ...rest } = r;
+    // shown: the handler saves the result itself (with propose's name and note) and shows it
+    const r = await h.optimize(args.show ? { ...args, propose: prop } : args);
+    const { _profile: profile, ...rest } = r;
+    if (args.show) return { ...rest, proposal: linked(rest.proposal), ...(rest.proposal ? {} : { why: 'Nothing better was found, so nothing was saved.' }) };
     const proposal = prop && rest.moved.length ? propose(prop.name, prop.note, profile) : null;
-    if (proposal && key) live.updatePreview(key, { savedAs: { id: proposal.id, name: proposal.name } });
     return { ...rest, ...(proposal ? { proposal } : {}),
       ...(prop && !rest.moved.length ? { proposal: null, why: 'Nothing better was found, so nothing was saved.' } : {}) };
   }));
@@ -214,14 +217,14 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       wait: waitFor.describe('Seconds to wait for the result before returning the job as it stands (default 20, at most 50)'),
       propose: z.object({ name: z.string().min(1).max(48), note: z.string().min(1).max(2000) }).optional().describe('Save a better result as a proposal when it finishes (see propose_car)'),
       withProfile: z.boolean().optional().describe('Also return the result\'s car (a profile)'),
-      show: show.describe('Draw the search on the user\'s open pages as it runs: its best car so far beside theirs (dashed and dotted, as Compare draws a car, updated about once a second as it improves), with a banner giving the score, where they can stop it or, once it ends, save the car. Use it when they want to watch; with a short wait, keep checking the job and tell them how it is going.'),
+      show: show.describe('Draw the search on the user\'s open pages as it runs: its best car so far beside theirs (dashed and dotted, as Compare draws a car, updated about once a second as it improves), and in the navbar its score with Stop. When it ends (or they stop it) a better car is saved as a proposal (propose\'s name and note, else label and note) and shown in its place. Use it when they want to watch; with a short wait, keep checking the job, tell them how it is going, and what was saved.'),
       label, note: showNote,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ wait, propose: prop, withProfile, ...args }) => runAsync(async () => {
-    const j = h.optimizeCar(args, proposeWhenDone(prop));
+    const j = h.optimizeCar(args.show ? { ...args, propose: prop } : args, args.show ? undefined : proposeWhenDone(prop));
     await live.jobs.wait(j.id, (wait ?? 20) * 1000);
-    return { ...h.job(j.id, { withProfile }), ...(j.shown !== undefined ? { shown: j.shown } : {}) };
+    return { ...jobOut(h.job(j.id, { withProfile })), ...(j.shown !== undefined ? { shown: j.shown } : {}) };
   }));
   server.registerTool('check_job', {
     title: 'Check a background job',
@@ -231,7 +234,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, ({ id, wait, withProfile }) => runAsync(async () => {
     if (!id) return h.jobs();
     if (wait) await live.jobs.wait(id, wait * 1000);
-    return h.job(id, { withProfile });
+    return jobOut(h.job(id, { withProfile }));
   }));
   server.registerTool('cancel_job', {
     title: 'Cancel a background job',
@@ -268,16 +271,12 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       objective: z.string().nullable().optional().describe('The team objective the Compare panel scores against, or null'),
       scenario: z.string().optional().describe('A vehicle scenario: static, heave, roll, drop, corner, brake, accel or hill. Opens Simulation.'),
       play: z.boolean().optional().describe('Play the scenario'),
-      preview: z.object({ car, changes, label: z.string().min(1).max(48).describe('What the screen calls it'), note: showNote })
-        .nullable().optional().describe('Draw a car beside the user\'s without saving it (your preview, replacing any other, e.g. a search shown with show): a car with changes, like evaluate_car\'s. A banner names it with your note, and the user can save it as a proposal. null takes it away. To show the next idea in a conversation, send its changes here; propose_car only for what you recommend.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, ({ preview, ...v }) => run(() => {
-    const shown = preview !== undefined ? { preview: h.preview(preview) } : {};
-    if (preview !== undefined && !Object.values(v).some((x) => x !== undefined)) return { pages: live.pages(), ...shown };
+  }, (v) => run(() => {
     const view = readView(v, store);
     const pages = live.show(view);
-    return { pages, view, ...shown, ...(pages ? {} : { note: 'No page is open, so nothing changed. Ask the user to open the app.' }) };
+    return { pages, view, ...(pages ? {} : { note: 'No page is open, so nothing changed. Ask the user to open the app.' }) };
   }));
   server.registerTool('load_car', {
     title: 'Ask the user to load a car',
@@ -300,7 +299,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }));
   server.registerTool('propose_car', {
     title: 'Propose a car',
-    description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare panel at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
+    description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare panel at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. This is how a car goes on the user\'s screen: save it, show it (show_on_screen show), and say in the chat what you saved. Evaluate it first.',
     inputSchema: {
       name: z.string().min(1).max(48).describe('A short name for the design, e.g. "rear arm up 1 in"'),
       note: z.string().min(1).max(2000).describe('Why: what it changes, what it gains and costs (with numbers), and which results it rests on'),

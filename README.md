@@ -281,15 +281,18 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `optimize_car`, `check_job`, `cancel_job` | Searches the whole car against an objective over the variables the agent picks (geometry on both axles and number settings), as a background job: progress, then the score and each term before and after, and changes that reproduce the car |
 | `size_gears` | The drivetrain page's Size gears search on a car: gearboxes that meet speed, launch, grade, packaging and bending targets, smallest first, each judged on the whole car including the landing shock check |
 | `list_objectives`, `save_objective` | The team's objectives: what a whole car should do, as weighted terms over the metrics (the optimizer's cost formula). `evaluate_car`, `compare_cars` and `sweep_setting` take `objective` and give each car a score and the limits it breaks. An agent saves one only with the goals and weights you give it |
-| `show_on_screen` | Changes what your open pages show: a page or section, a saved car drawn beside yours, the Compare drawer's cars, a simulation scenario playing, or a car the agent is considering (`preview`, not saved). Never your car |
+| `show_on_screen` | Changes what your open pages show: a page or section, a saved car drawn beside yours, the Compare drawer's cars, a simulation scenario playing. Never your car |
 | `load_car`, `check_request` | Asks you to load a saved car: a banner says what it is, why and exactly what would change, with Show on the pages, Load and Dismiss. Nothing changes unless you click Load (and the previous setup can be put back) |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
+A car an agent puts on your screen is saved first, as a proposal, and the agent says so in the chat: its name, what it
+changes and what it costs. The screen only draws it beside yours; change or clear the comparison in the Compare drawer,
+and delete proposals you don't want from the Profiles menu.
+
 To watch an agent work, ask it to show you: `optimize_car` and `optimize_axle` with `show` draw the search's best car
-so far beside yours as it improves (about once a second), on every chart and in the Compare drawer, under a banner with
-its score, the cars tried and its note. Stop ends the search there and then (the agent is told you stopped it); once it
-ends, Save as proposal keeps the car and Close takes it away. Show car hides it or brings it back, and picking another
-car in Compare does too.
+so far beside yours as it improves (about once a second), on every chart and in the Compare drawer, while the navbar
+says what it is after and its score, with Stop (the agent is told you stopped it). When it ends, or you stop it, a
+better car is saved as a proposal and shown in its place.
 
 A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes and when you
 switch to it, so with several pages open it is the one in use. Every tool but

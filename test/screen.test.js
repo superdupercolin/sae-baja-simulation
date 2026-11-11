@@ -91,7 +91,7 @@ test('an agent shows things on the open pages, and asks the user to load a car, 
   }
 });
 
-test('an agent shows its work on the open pages: a car it considers, a search as it runs, which the user can stop or save', async () => {
+test('an agent shows its search on the open pages: its best car as it runs, then the result saved and shown', async () => {
   const live = asLive(openProfiles(':memory:')), store = live.store;
   const app = express();
   app.use('/api', apiRouter(live));
@@ -105,84 +105,66 @@ test('an agent shows its work on the open pages: a car it considers, a search as
     await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
     const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }); return r.isError ? { error: r.content[0].text } : data(r); };
     const get = async () => (await fetch(`${url}/api/preview`)).json();
-    const send = (method, path, body) => fetch(`${url}/api/preview${path}`, { method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    const stop = () => fetch(`${url}/api/preview/stop`, { method: 'POST' });
     const waitFor = async (ok, what, ms = 15000) => {
       const end = Date.now() + ms;
       for (;;) { const p = await get(); if (ok(p)) return p; if (Date.now() > end) assert.fail(`${what}: ${JSON.stringify(p && { ...p, profile: Boolean(p.profile) })}`); await new Promise((r) => setTimeout(r, 200)); }
     };
     assert.equal(await get(), null, 'nothing shown');
+    assert.equal((await stop()).status, 404, 'no search to stop');
     const res = await fetch(`${url}/api/events`, { signal: ac.signal });
     const reader = res.body.getReader();
     let seen = '';
     const until = async (want) => { while (!seen.includes(want)) seen += new TextDecoder().decode((await reader.read()).value); };
     await until('retry');
 
-    // a car the agent is considering, not saved: drawn beside the user's, which they can save as a proposal
-    const shown = await call('show_on_screen', { preview: { changes: [{ path: 'vehicle.weight', value: 570 }], label: 'lighter', note: 'Thirty pounds off.' } });
-    assert.equal(shown.pages, 1);
-    await until('event: preview');
-    let p = await get();
-    assert.equal(p.label, 'lighter');
-    assert.equal(p.status, 'shown');
-    assert.equal(p.profile.vehicle.weight, 570);
-    assert.equal(store.list().length, 0, 'nothing saved');
-    assert.match((await call('show_on_screen', { preview: { changes: [{ path: 'vehicle.weight', value: 5000 }], label: 'x' } })).error, /from 200 to 1200/);
-    const save = await send('POST', '/save', {});
-    assert.equal(save.status, 201);
-    const saved = await save.json();
-    assert.equal(saved.name, 'Proposal: lighter');
-    assert.equal(store.get(saved.id).author, 'agent');
-    assert.equal(store.get(saved.id).note, 'Thirty pounds off.');
-    assert.deepEqual((await get()).savedAs, saved);
-    assert.equal((await send('POST', '/save', {})).status, 409, 'saved once');
-    assert.equal((await (await send('DELETE', '?key=another')).json()).cleared, false, 'only the preview it names');
-    assert.equal((await (await send('DELETE', '')).json()).cleared, true);
-    assert.equal(await get(), null);
-
-    // a whole-car search shown as it runs: its best car so far, then stopped by the user, who the agent hears it from
+    // a whole-car search shown as it runs: its best car so far, then stopped by the user, who the agent hears it from;
+    // its best car so far is saved as a proposal and shown in its place
     const roll = { terms: [{ metric: 'rollgrad', kind: 'minimize', tol: 0.5 }] };
     const variables = [{ axle: 'front', id: 'lz' }, { axle: 'rear', id: 'lz' }, { path: 'designs.rear.prog', min: 1, max: 3 }];
     const job = await call('optimize_car', { objective: roll, seconds: 300, wait: 0, variables, show: true, label: 'less roll', note: 'Roll gradient down.' });
     jobs.push(job.id);
     assert.equal(job.shown, 1);
-    p = await waitFor((x) => x && x.profile && x.status === 'running' && x.progress && x.progress.best, 'the search draws its best car so far');
+    await until('event: preview');
+    let p = await waitFor((x) => x && x.profile && x.status === 'running' && x.progress && x.progress.best, 'the search draws its best car so far');
     assert.equal(p.jobId, job.id);
     assert.equal(p.source, 'optimize_car');
     assert.ok(p.progress.best.score <= p.progress.start.score);
-    const first = p.version;
     await waitFor((x) => x.progress.evals > p.progress.evals, 'progress goes on');
-    assert.equal((await send('POST', '/save', {})).status, 409, 'not while the car is still changing');
-    assert.equal((await send('POST', '/stop')).status, 200);
+    assert.equal(store.list().length, 0, 'nothing saved while it runs');
+    assert.equal((await stop()).status, 200);
     const stopped = await call('check_job', { id: job.id, wait: 10 });
     assert.equal(stopped.status, 'cancelled');
     assert.equal(stopped.cancelledBy, 'user');
     assert.match(stopped.next, /user stopped/);
-    p = await waitFor((x) => x.status === 'cancelled', 'the screen says it stopped');
-    assert.equal(p.improved, stopped.result.improved);
-    if (p.improved) assert.ok(p.version > first, 'the result is drawn');
-    assert.equal((await send('POST', '/stop')).status, 409, 'already stopped');
+    assert.equal(await waitFor((x) => x === null, 'the search leaves the screen'), null);
+    if (stopped.result.improved) {
+      const saved = store.get(stopped.proposal.id);
+      assert.equal(saved.name, 'Proposal: less roll');
+      assert.equal(saved.author, 'agent');
+      assert.equal(saved.note, 'Roll gradient down.');
+      assert.match(stopped.proposal.links.compare, new RegExp(`compare=current,${saved.id}`));
+      await until(`"show":"${saved.id}"`);
+    } else assert.equal(stopped.proposal, null);
+    assert.equal((await stop()).status, 404, 'nothing left to stop');
 
-    // the user closes a search they don't want to watch: it runs on, off the screen
-    const quiet = await call('optimize_car', { objective: roll, seconds: 300, wait: 0, variables, show: true });
-    jobs.push(quiet.id);
-    assert.equal((await get()).label, 'Whole-car search');
-    await send('DELETE', '');
-    await new Promise((r) => setTimeout(r, 1500));
-    assert.equal(await get(), null, 'its progress doesn\'t bring it back');
-    assert.equal((await call('check_job', { id: quiet.id })).status, 'running');
-    await call('cancel_job', { id: quiet.id });
-
-    // one axle's optimizer shown: its result drawn when it is done, and its proposal saved with it
-    const axle = await call('optimize_axle', { axle: 'front', settings: 'defaults', show: true, propose: { name: 'front tuned', note: 'Optimize tab defaults.' } });
-    assert.equal(axle.shown, 1);
-    p = await get();
-    assert.equal(p.source, 'optimize_axle');
-    assert.equal(p.status, 'done');
-    assert.equal(p.label, 'Front axle optimizer');
-    if (axle.moved.length) assert.deepEqual(p.savedAs, { id: axle.proposal.id, name: axle.proposal.name });
-    else assert.equal(p.profile, null);
-    assert.equal((await call('show_on_screen', { preview: null })).preview.cleared, true);
+    // a search left to finish saves under propose's name and note
+    const done = await call('optimize_car', { objective: roll, seconds: 5, wait: 30, show: true, label: 'firmer', variables: [{ path: 'designs.front.prog', min: 1, max: 3 }, { path: 'designs.rear.prog', min: 1, max: 3 }],
+      propose: { name: 'firmer springs', note: 'Less roll from progression alone.' } });
+    jobs.push(done.id);
+    assert.equal(done.status, 'done');
+    assert.ok(done.result.improved);
+    assert.equal(store.get(done.proposal.id).name, 'Proposal: firmer springs');
+    assert.equal(store.get(done.proposal.id).note, 'Less roll from progression alone.');
+    assert.equal(store.list().filter((e) => e.name.startsWith('Proposal: firmer')).length, 1, 'saved once');
     assert.equal(await get(), null);
+
+    // one axle's optimizer shown: its result saved and shown when it is done
+    const axle = await call('optimize_axle', { axle: 'front', settings: 'defaults', show: true });
+    assert.equal(axle.shown, 1);
+    assert.equal(await get(), null);
+    if (axle.moved.length) assert.equal(store.get(axle.proposal.id).name, 'Proposal: Front axle optimizer');
+    else assert.equal(axle.proposal, null);
   } finally {
     for (const id of jobs) live.jobs.cancel(id);
     ac.abort();
