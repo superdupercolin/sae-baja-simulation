@@ -1,0 +1,49 @@
+/* Suspension page: the Whole car title row, Geometry (the 3D car or the 2D drawing beside Readouts), the Design tab of
+   Settings, and its hardpoint table. */
+.car-view .travel-sliders { display: grid; gap: 4px 24px; }
+@container (min-width: 800px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
+.geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.car-view > .tile__head > .tile__actions, .design-view > .tile__head > .tile__actions { margin-left: auto; }
+/* The Whole car title row: the view picker and, on Suspension, Geometry's Whole car / 2D switch are items of the row
+   itself, packed right. Where all three don't fit on one line, the title and the switch share the first and the
+   picker has the second. */
+.car-view > .tile__head > .tile__actions { display: contents; }
+.car-view > .tile__head > .tile__actions > :first-child { margin-left: auto; }
+@container (max-width: 559px) {
+  .car-view .geometry-view-switch { order: 1; margin-left: auto; }
+  .car-view .car-view__cameras { order: 2; margin-left: auto; }
+}
+/* geometry: the 3D car or the 2D drawing, the same size either way, with Readouts beside it */
+.geo-main .table__value-col { width: 25%; }
+.geo-main .table--readout td { white-space: normal; }
+@media (min-width: 900px) {
+  .geo-main { grid-template-columns: minmax(0, 1fr) 300px; align-items: stretch; align-content: start; }
+  .geo-main > * { grid-column: auto; }
+  /* the car and the drawing are one fixed height; their canvas takes what the toolbar and sliders / footer leave */
+  .geo-main > .car-view, .geo-main > .design-view { height: var(--geo-view-h); }
+  .geo-main .viewport--fill { flex: 1 1 0; min-height: 0; }
+  .geo-main .viewport--fill > canvas { position: absolute; inset: 0; height: 100%; }
+}
+.design-view__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 36px; font-size: 13px; }
+.design-view__compare { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.design-view__foot .msg { margin: 0; color: var(--crit); }
+/* Design tab of Settings: axle switch and history over the hardpoint table, shock, spring and wheel cards */
+.design-panel { display: flex; flex-direction: column; gap: 12px; }
+.design-panel__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.hp-panel .hp-table { width: 100%; }
+.hp-panel .hp-table th:first-child, .hp-panel .hp-table td:first-child { padding-left: 0; }
+.hp-panel .hp-table th:last-child, .hp-panel .hp-table td:last-child { padding-right: 0; }
+.hp-panel__facts { margin-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.setting-group__action { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+/* ---- hardpoint table: grouped by part ---- */
+@media (min-width: 1100px) { .hp-table thead th { position: sticky; top: 0; z-index: 1; background: var(--tile-tint); backdrop-filter: blur(8px); } }
+.hp-table .table__label { min-width: 0; width: 40%; font-weight: 500; text-align: left; }
+.hp-table__part th { padding-top: 14px; font: 600 13.5px var(--body); color: var(--ink); text-align: left; border-bottom: 1px solid var(--rule); }
+.hp-table__part th > span:first-child { margin-right: 10px; }
+.hp-table__facts { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; font: 400 12.5px var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-table__delta { display: block; font-size: 11.5px; font-weight: 400; color: var(--gold-d); font-variant-numeric: tabular-nums; }
+.hp-table__locked { display: block; padding: 0 9px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
+.hp-table tbody tr:not(.hp-table__part) { cursor: pointer; }
+.hp-table tr.is-selected > * { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.hp-table tr.is-selected > th { box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); }

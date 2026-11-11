@@ -1,0 +1,38 @@
+/* ---- drawings and charts ---- */
+.drawing { display: block; width: 100%; border-radius: 10px; background: transparent; }
+.drawing--orbit { touch-action: none; cursor: grab; }
+/* link-load force diagram: the canvas fills what its tile has left (the tile is as tall as the table beside it) */
+.loads-view { flex: 1 1 auto; min-height: clamp(280px, 80cqi, 420px); }
+.loads-view > canvas { position: absolute; inset: 0; height: 100%; }
+/* editable drawing: points can be grabbed; the canvas takes focus for arrow-key nudges */
+.drawing--edit { touch-action: pinch-zoom; cursor: default; outline: none; }
+.drawing--edit.is-grab { cursor: grab; }
+.drawing--edit.is-grab:active { cursor: grabbing; }
+.drawing--edit:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.drawing--orbit:active { cursor: grabbing; }
+
+.chart { position: relative; }
+/* fills the rest of a stretched tile; the svg is out of flow so the box sets the size, not the drawing */
+.chart--fill { flex: 1 1 auto; }
+.chart--fill > .chart__svg { position: absolute; inset: 0 auto auto 0; }
+.chart__svg { display: block; width: 100%; font-family: var(--body); }
+.chart__svg--scrub { touch-action: pan-y; cursor: crosshair; }
+.chart__axis-title { font-size: 11px; font-weight: 500; fill: var(--ink-2); }
+.chart__svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+/* hover readout: a value chip in the strip above the plot and an x chip on the axis, so neither covers the data */
+.chart__chip {
+  position: absolute; top: 0; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; gap: 10px;
+  padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px;
+  background: var(--surface); color: var(--ink);
+  font: 600 12px/18px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.chart__chip--x { font-weight: 500; color: var(--ink-2); }
+.chart__val { display: inline-flex; align-items: center; gap: 5px; }
+.chart__key { display: inline-block; flex: none; width: 14px; height: 2px; border-radius: 1px; background: currentColor; }
+.chart__key--dash { background: linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px, currentColor 9px); }
+.chart__key--dots { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+/* a line's weight in a legend: heavy (a main line) or light (Chart's light series) */
+.chart__key--heavy { height: 3px; }
+.chart__key--light { height: 1px; opacity: 0.6; }
+.chart__unit { margin-left: -5px; font-weight: 500; color: var(--ink-2); }

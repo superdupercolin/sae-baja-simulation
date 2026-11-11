@@ -14,7 +14,6 @@ import { GearDiagram } from './GearDiagram.jsx';
 import { rowAt } from '../../lib/driveSims.js';
 import { DiameterSweep } from './DiameterSweep.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
-import './drivetrain.css';
 
 const f = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '—';
 export const DRIVE_SECTIONS = [['drive-gears', 'Gearbox'], ['drive-performance', 'Performance'], ['drive-shafts', 'Shafts'], ['drive-tradeoffs', 'Tradeoffs']];

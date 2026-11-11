@@ -1,0 +1,24 @@
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: var(--ctl-h); padding: 0 14px;
+  border: 1px solid var(--axis); border-radius: var(--ctl-r);
+  background: var(--surface); color: var(--ink);
+  font: 600 13.5px var(--body); white-space: nowrap; cursor: pointer;
+  transition: background-color .12s, border-color .12s;
+}
+.btn:hover { border-color: var(--ink-2); background: var(--field); }
+.btn svg { width: 16px; height: 16px; flex: none; display: block; }
+.btn--primary { background: var(--gold); border-color: var(--gold-d); color: var(--on-gold); }
+.btn--primary:hover { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); border-color: var(--gold-d); }
+.btn--sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: 12.5px; }
+.btn--icon { width: var(--ctl-h); padding: 0; }
+.btn--icon.btn--sm { width: var(--ctl-h-sm); }
+.btn:disabled, .btn:disabled:hover { opacity: .45; cursor: default; background: var(--surface); border-color: var(--axis); }
+.btn--primary:disabled, .btn--primary:disabled:hover { background: var(--gold); border-color: var(--gold-d); }
+
+/* quiet: no frame until pointed at (icon actions in a row, secondary actions in a title row); danger: it deletes */
+.btn--quiet, .glass .btn--quiet:not(.btn--primary) { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn--quiet:hover, .glass .btn--quiet:not(.btn--primary):hover { background: var(--glass-fill); border-color: transparent; color: var(--ink); }
+.btn.btn--danger:not(.btn--quiet) { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); }
+.btn.btn--danger:not(.btn--primary):hover { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); background: color-mix(in srgb, var(--crit) 10%, transparent); }

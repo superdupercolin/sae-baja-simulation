@@ -19,7 +19,6 @@ import { DriveDesign } from '../drivetrain/DriveDesign.jsx';
 import { GearSizing, GearSizingActions } from '../drivetrain/GearSizing.jsx';
 import { DriveSimInputs } from '../drivetrain/DriveSimInputs.jsx';
 import { DriverSettings } from '../car/DriverSettings.jsx';
-import './vehicleSetup.css';
 // The one Settings button on a page (in the bottom dock on the suspension and drivetrain pages, the navbar on
 // Assumptions): opens or closes
 // the drawer.

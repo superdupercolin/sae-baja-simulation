@@ -1,3 +1,5 @@
+/* Simulation page: the animated views beside the response, powertrain and link-load charts (see CLAUDE.md, Shared
+   simulation workspace, for the wide-screen grid). */
 .simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .simulation-views > .tile { grid-column: auto; }

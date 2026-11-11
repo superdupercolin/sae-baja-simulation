@@ -1,0 +1,78 @@
+/* ---- Compare (a drawer): cars to pick, then one column per car ---- */
+/* The Compare drawer (features/compare CompareDrawer): built like the Settings drawer (settings-drawer.css), with Cars and
+   Results as its cards. It is wider than Settings (--compare-w), so the longest row label and both cars' values are
+   one line each; the page makes room for it as it does for Settings. The navbar's Compare button shows the compared
+   car's dashed line while one is compared. */
+:root { --compare-w: min(600px, max(420px, 42vw)); }
+.compare-button .legend__dash { width: 16px; margin-right: 6px; border-top-color: currentColor; }
+.vehicle-drawer.compare-drawer { width: var(--compare-w); }
+/* what stays beside an open drawer (the page, the dock: settings-drawer.css; an agent's request: components/agent.css) reads
+   the open drawer's width as --drawer-w, 420px unless Compare is the one open */
+:root:has(.compare-drawer.is-open) { --drawer-w: var(--compare-w); }
+/* Cars: the car on screen and the compared car, each with the line it is drawn in, then the objective under a rule.
+   One above the other in a narrow drawer; side by side (below) when there is room, as the table's columns are. */
+.compare-picker { display: flex; flex-direction: column; gap: 14px; container: compare-picker / inline-size; }
+.compare-picker p { margin: 0; }
+.compare-cars { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+.compare-car { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 6px; min-width: 0; }
+.compare-car + .compare-car { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--setting-rule); }
+.compare-car__role { display: flex; align-items: center; gap: 10px; font: 500 12.5px/1.3 var(--body); color: var(--ink-2); }
+.compare-car__role label { color: inherit; }
+.compare-car__role .legend__line { flex: none; width: 28px; height: 2.5px; background: var(--ink); }
+.compare-car__role .legend__dash { flex: none; width: 28px; border-top-width: 2.5px; border-top-color: var(--ink); }
+/* the name: the same size and first line as the name in the picker beside it */
+.compare-car__name { padding: 8px 0; font: 600 15px/1.35 var(--body); overflow-wrap: anywhere; }
+.compare-car__about { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.compare-car__checks { display: flex; align-items: center; gap: 6px; font: 500 13px var(--body); }
+.compare-car__checks .status { margin: 0; }
+/* the compared car's name is the picker itself: the whole width, the name at the same weight, wrapping */
+.ctl-wrap.compare-car__pick { width: 100%; height: auto; min-height: var(--ctl-h); }
+.compare-car__picked { padding: 7px 34px 7px 12px; font: 600 15px/1.35 var(--body); overflow-wrap: anywhere; }
+.compare-car__pick select.ctl { position: absolute; inset: 0; opacity: 0; }
+.compare-car__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.compare-car__tag { margin-right: 6px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 99px; font: 600 11.5px/1.5 var(--body); color: var(--ink-2); }
+/* an agent proposal's reasoning, the thing to read before trusting it */
+.compare-car__note { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--rule); font-size: 13.5px; line-height: 1.45; }
+.compare-objective { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--setting-rule); }
+.compare-objective .field--row { justify-content: flex-start; gap: 14px; }
+.compare-objective .ctl-wrap--select { max-width: 100%; }
+.compare-objective .note { margin: 0; }
+/* side by side: the two cars share four rows (role, name, about, checks), so each line sits beside its counterpart
+   whatever the other's name or note wraps to; a rule between them */
+@container compare-picker (min-width: 420px) {
+  .compare-cars { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); column-gap: 16px; }
+  .compare-car { grid-row: span 4; grid-template-rows: subgrid; }
+  .compare-car + .compare-car { margin-top: 0; padding: 0 0 0 16px; border-top: 0; border-left: 1px solid var(--setting-rule); }
+}
+/* Results: the table is the card's full width, its rows at the card's padding. The row labels take what the two
+   cars' columns leave: one line each at the drawer's full width, wrapping only in a narrower one. A text value wraps
+   inside its own column. */
+.vehicle-drawer .compare-results { padding-left: 0; padding-right: 0; padding-bottom: 0; container: compare-results / inline-size; }
+.compare-results .setting-group__head { padding: 0 16px; }
+/* (the last column is wider by its extra padding, so both cars' columns hold the same) */
+.compare-table thead th:not(:first-child) { width: 124px; }
+.compare-table thead th:last-child { width: 132px; }
+@container compare-results (max-width: 440px) {
+  .compare-table thead th:not(:first-child) { width: 92px; }
+  .compare-table thead th:last-child { width: 100px; }
+}
+.compare-table th:first-child { padding-left: 16px; }
+.compare-table td:last-child, .compare-table th:last-child { padding-right: 16px; }
+/* the header stays in view while the rows scroll under it, at the top of the drawer's body (above its 14px padding);
+   so the wrap can't clip, and needn't: the table never scrolls sideways here. A collapsed table's borders don't travel
+   with a stuck cell, so its rule is a shadow. (.table thead th, in components/table.css, keeps headers on
+   one line) */
+.compare-results .table-wrap { margin: 0; overflow: visible; }
+.table.compare-table thead th {
+  position: sticky; top: -14px; z-index: 1; white-space: normal; vertical-align: bottom;
+  background: var(--surface); border-bottom-color: transparent; box-shadow: inset 0 -1px 0 var(--axis);
+}
+.compare-table thead .status { margin-right: 6px; vertical-align: -2px; }
+.compare-table td .status { margin-left: 6px; }
+.compare-table td.is-best { color: var(--gold-d); font-weight: 650; }
+.table.compare-table td.compare__text { white-space: normal; overflow-wrap: anywhere; }
+.compare__delta { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.compare__pending { color: var(--muted); }
+/* a list of broken limits wraps inside its column */
+.table.compare-table td.compare__broken { white-space: normal; font-size: 12px; line-height: 1.35; }
+.compare__tests { margin: 0; padding: 10px 16px 14px; }
