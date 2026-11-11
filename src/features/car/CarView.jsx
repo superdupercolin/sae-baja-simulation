@@ -20,6 +20,7 @@ import { useStore } from '../../state/store.js';
 import { useDriver } from '../../state/driver.js';
 import { seatedDriver } from '../../lib/driver.js';
 import { placeFrame } from '../../lib/frame.js';
+import { FrameLine } from '../frame/FrameLine.jsx';
 import { useFrame } from '../../state/frame.js';
 
 const VIEWS = [
@@ -99,7 +100,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       data-focus={simulation ? 'sim-car' : 'geo-car'}
       as="figure"
       title="Whole car"
-      actions={<>{legend}{views}{!simulation && viewControls}</>}
+      actions={<>{simulation && <FrameLine />}{legend}{views}{!simulation && viewControls}</>}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
     >
