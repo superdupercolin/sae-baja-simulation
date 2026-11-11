@@ -216,7 +216,7 @@ The physics tests check each calculation against an independent method rather th
 
 A 2 ft drop peaks near 5.0 g, and a 30 ft radius at 20 mph gives 0.89 g and 3.0° of roll.
 
-GitHub Actions (`.github/workflows/test.yml`) runs both suites on every pull request and on pushes to `main`.
+GitHub Actions (`.github/workflows/test.yml`) runs both suites on every pull request and on pushes to `main`, as parallel jobs (`suite.yml`: the unit tests, and the end-to-end tests in four parts).
 
 ## Contributing
 

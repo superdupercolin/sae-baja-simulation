@@ -398,7 +398,9 @@ Tokens and the design brief are at the top of src/styles/tokens.css. Bento layou
 actions without rendering. `npm run test:e2e` (Playwright, e2e/) drives the built app in Chromium; run
 `npx playwright install chromium` once first. Add an e2e spec when adding a page-level interaction. Git hooks in .githooks/ (turned on per clone with
 `git config core.hooksPath .githooks`): pre-commit runs `npm test`, pre-push runs `npm run test:e2e`.
-.github/workflows/test.yml runs both on pull requests and pushes to main.
+.github/workflows/test.yml runs both on pull requests and pushes to main, as suite.yml's parallel jobs (unit, and the
+end-to-end tests in four parts by Playwright project: a new project needs a part there); its `test` and `windows` jobs
+only report whether every part passed, under the names the main ruleset requires.
 
 `npm test` checks the default-design numbers above. The React port was checked in Chrome (Playwright) against the old
 single-file page: readouts, drop, cornering and link-load tables match exactly; interaction checks cover play, sliders,

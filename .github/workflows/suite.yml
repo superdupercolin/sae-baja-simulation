@@ -1,0 +1,61 @@
+# Every test on one operating system, as parallel jobs: the unit tests, and the end-to-end tests in four parts (a
+# hosted runner runs them one at a time, so one job took 6.5 minutes). Called by test.yml for Linux and for Windows.
+#
+# The parts are split by Playwright project, not with --shard alone: `screen` depends on the other projects, which
+# puts the whole suite in the first shard. So `screen` runs on its own with --no-deps (alone against its own server,
+# which is all its dependencies are for), and `desktop`, three quarters of the time, is the one that is sharded.
+# A new project in playwright.config.js needs a part here, or CI never runs it.
+name: suite
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: The runner (ubuntu-latest, windows-latest)
+        required: true
+        type: string
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: unit
+          - part: e2e desktop 1 of 3
+            e2e: --project=desktop --shard=1/3
+          - part: e2e desktop 2 of 3
+            e2e: --project=desktop --shard=2/3
+          - part: e2e desktop 3 of 3
+            e2e: --project=desktop --shard=3/3
+          - part: e2e wide, phone, screen
+            e2e: --project=wide --project=phone
+            screen: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Unit and integration tests
+        if: ${{ !matrix.e2e }}
+        run: npm test
+      - name: Install Chromium for Playwright
+        if: ${{ matrix.e2e }}
+        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      # npx, not `npm run test:e2e --`: PowerShell doesn't pass the arguments after -- on to the script
+      - name: End-to-end tests
+        if: ${{ matrix.e2e }}
+        run: npx playwright test ${{ matrix.e2e }}
+      - name: End-to-end tests, screen
+        if: ${{ matrix.screen }}
+        run: npx playwright test --project=screen --no-deps
+      - name: Upload Playwright traces on failure
+        if: ${{ failure() && matrix.e2e }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results-${{ inputs.os }}-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 7
