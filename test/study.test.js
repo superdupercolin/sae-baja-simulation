@@ -9,6 +9,7 @@ import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, scenarioHistory, scoreMetrics, sweepCar, testLimits, valueAt } from '../src/lib/evaluate.js';
 import { checkBottom, checkWheelLift, DROP_WARN } from '../src/lib/checks.js';
+import { trailingDesign } from './fixtures/trailing-arm.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
 const OPT_TARGET_IDS = OPT.TARGETS.map((t) => t.id);
@@ -40,7 +41,10 @@ test('changes: set, add, one coordinate of a point, shock presets; refused chang
     [[{ path: '__proto__.x', value: 1 }], /not a setting path/],
   ]) assert.throws(() => applyChanges(base, changes), why);
   // every listed setting exists on a profile
-  for (const p of PARAMETERS) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  for (const p of PARAMETERS.filter((x) => !x.trailing)) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  // a trailing arm's points are there once the rear design is one
+  const trailing = applyChanges(base, [{ path: 'designs.rear', value: structuredClone(trailingDesign) }]);
+  for (const p of PARAMETERS.filter((x) => x.trailing)) assert.notEqual(valueAt(trailing, p.path), undefined, p.path);
   // a stage's own size changes only that stage; the shared one sets both stages
   const s2 = applyChanges(base, [{ path: 'drive.settings.face2', value: 60 }]);
   assert.deepEqual([s2.drive.settings.face1, s2.drive.settings.face2], [base.drive.settings.face1, 60]);

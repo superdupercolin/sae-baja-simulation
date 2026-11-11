@@ -56,6 +56,8 @@ export function readView(v, store) {
 export function loadRequest(live, id, note = '') {
   const e = live.store.get(id);
   if (!e) throw bad(`No saved profile has the id "${id}". Save the design first (propose_car), then ask to load it.`, 404);
+  const arch = Object.entries(e.profile.designs).find(([, g]) => g.arch && g.arch !== 'aarm');
+  if (arch) throw bad(`"${e.name}" has a trailing-arm ${arch[0]}: the pages can't load or edit one yet. Show it beside the user's car instead (show_on_screen show), and give its numbers in the chat.`, 409);
   const cur = live.current();
   if (!cur) throw bad('No page has the app open, so there is no car on screen to load it into. Ask the user to open the app.', 404);
   const d = carDiff(cur.profile, e.profile);

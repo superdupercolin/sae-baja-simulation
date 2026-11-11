@@ -85,7 +85,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.8.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.9.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',

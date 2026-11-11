@@ -46,6 +46,16 @@
       "unit": "",
       "value": "18.24 × 5.35 in"
     },
+    "arch-front": {
+      "label": "Suspension, front",
+      "unit": "",
+      "value": "Double A-arm"
+    },
+    "arch-rear": {
+      "label": "Suspension, rear",
+      "unit": "",
+      "value": "Double A-arm"
+    },
     "drive": {
       "label": "Driven axles",
       "unit": "",
@@ -326,6 +336,11 @@
       "unit": "in",
       "value": 1.3597785323894476
     },
+    "geo-pivotTilt-rear": {
+      "label": "Trailing arm joint tilt, rear",
+      "unit": "°",
+      "value": null
+    },
     "geo-unused-front": {
       "label": "Shock stroke left unused, front",
       "unit": "in",
@@ -565,6 +580,21 @@
       "label": "Peak load, tie rod or toe link, rear",
       "unit": "lb",
       "value": 89.45749551095183
+    },
+    "load-pivot-rear": {
+      "label": "Peak load, trailing arm, chassis joint, rear",
+      "unit": "lb",
+      "value": null
+    },
+    "load-link1-rear": {
+      "label": "Peak load, lateral link 1, rear",
+      "unit": "lb",
+      "value": null
+    },
+    "load-link2-rear": {
+      "label": "Peak load, lateral link 2, rear",
+      "unit": "lb",
+      "value": null
     },
     "loadtest-front": {
       "label": "Largest link load set by, front",

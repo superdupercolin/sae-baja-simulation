@@ -18,6 +18,7 @@ import { overallState, profileMetrics, statusBy } from './compare.js';
 import { applyChanges, grounded, movedPoints, PARAMETERS, readObjective, scoreMetrics, ungrounded, valueAt } from './evaluate.js';
 import { OPT } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitShock } from './geometry.js';
+import { architectureOf } from './suspensionArchitecture.js';
 import { latG } from './sims.js';
 
 export const MAX_VARS = 10;
@@ -39,6 +40,7 @@ export function readCarVariables(profile, list) {
       const V = OPT.VARS.find((x) => x.id === v.id);
       if (!V) throw new Error(`${at}: unknown optimizer variable "${v.id}" (known: ${OPT.VARS.map((x) => x.id).join(', ')}).`);
       if (!AXES.includes(v.axle)) throw new Error(`${at}: ${v.id} needs axle: front or rear.`);
+      if (architectureOf(profile.designs[v.axle]) !== 'aarm') throw new Error(`${at}: the ${v.axle} suspension is a trailing arm; the optimizer's variables move A-arm points. Give its points as paths (designs.${v.axle}.pts.link2I.z, range 1).`);
       const key = `${v.axle}.${v.id}`;
       if (seen.has(key)) throw new Error(`${at}: ${key} is listed twice.`);
       seen.add(key);

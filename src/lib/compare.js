@@ -5,14 +5,16 @@ import { BENDING_MIN, checkBending, checkBottom, checkDrop, checkLanding, checkL
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
-import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, travelSplit, wheelTravel } from './geometry.js';
+import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, trailingMetrics, travelSplit, wheelTravel } from './geometry.js';
 import { axleEnvelope, runSims, scenarioLimits, scenarioLoad, scenarioLoadRanges } from './sims.js';
 import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
+import { ARCHITECTURES, architectureOf, assertDesignAxle, TRAILING_POINTS } from './suspensionArchitecture.js';
 
 // The point that sets the clearance, by name; an arm's two pivots at one height are named together.
 const clearanceLabel = (ax, g, key) => {
+  if (architectureOf(g) === 'trailing-links') return TRAILING_POINTS.find(([k]) => k === key)[1] + (/O$|shkL/.test(key) ? ' (at full bump)' : '');
   const pair = { lcaF: 'lcaR', lcaR: 'lcaF', ucaF: 'ucaR', ucaR: 'ucaF' }[key];
   if (pair && Math.abs(g.pts[key][2] - g.pts[pair][2]) < 1e-6) return key[0] === 'l' ? 'Lower arm, both pivots' : 'Upper arm, both pivots';
   return HARDPOINTS(ax).find(([k]) => k === key)[1] + (key === 'lbj' || key === 'ubj' ? ' (at full bump)' : '');
@@ -26,6 +28,7 @@ const SIM_DEF_BRAKE = { brake: 0.8 }; // the optimizer context's braking g when 
 export function buildCar(profile, sim, driveInputs, { runs = true, responses } = {}) {
   const veh = profile.vehicle, geo = {}, models = {};
   for (const ax of AXES) {
+    try { assertDesignAxle(profile.designs[ax], ax); } catch (e) { return { error: e.message }; }
     const g = fitTires(JSON.parse(JSON.stringify(profile.designs[ax])), veh.tires[ax]);
     groundDesign(g);
     try { models[ax] = buildModel(g, 0); } catch (e) { return { error: `The ${ax} design does not assemble: ${e.message}` }; }
@@ -43,14 +46,17 @@ export const LOAD_MEMBERS = [
   ['shock', 'Shock'], ['legF', 'Other arm, front leg'], ['legR', 'Other arm, rear leg'], ['twoBJ', 'Other arm, ball joint'],
   ['rigBJ', 'Shock arm, ball joint'], ['pivF', 'Shock arm, front pivot'], ['pivR', 'Shock arm, rear pivot'], ['tie', 'Tie rod or toe link'],
 ];
+// A linked trailing arm's members (engine/trailingArm solveLoads; lib/sims memberName), and every member of either layout
+export const TRAILING_MEMBERS = [['pivot', 'Trailing arm, chassis joint'], ['link1', 'Lateral link 1'], ['link2', 'Lateral link 2']];
+const ALL_MEMBERS = [...LOAD_MEMBERS, ...TRAILING_MEMBERS];
 // Each member's peak load over every recorded sample of every test, per axle: { [key]: { peak (lb, the largest
 // magnitude), test (the scenario it happens in) } } (lib/sims scenarioLoadRanges, Simulation's link load table).
 function peakLoads(sims, geo, models, sim, ax) {
-  const out = Object.fromEntries(LOAD_MEMBERS.map(([k]) => [k, { peak: null, test: null }]));
+  const out = Object.fromEntries(ALL_MEMBERS.map(([k]) => [k, { peak: null, test: null }]));
   for (const { value: kind } of SCENARIOS) {
     const r = scenarioLoadRanges(kind, sims, geo, models, sim, ax);
     if (!r) continue;
-    for (const [k] of LOAD_MEMBERS) {
+    for (const [k] of ALL_MEMBERS) {
       const range = r.ranges[k]?.[0];
       if (!range) continue;
       const peak = Math.max(Math.abs(range[0]), Math.abs(range[1]));
@@ -89,7 +95,9 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
     const shock = ok && sims.scenarios.static ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
     return [ax, {
       // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
-      geo: OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim })) || {},
+      // a trailing arm: the ones that apply to it (lib/geometry trailingMetrics)
+      geo: (M.arch === 'trailing-links' ? trailingMetrics(g, M, { ax, wb: veh.wb, cgh: veh.cgh }) : OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim }))) || {},
+      arch: M.arch,
       travel: wheelTravel(M), bump: split.bump, droop: split.droop,
       // the air spring at ride height, from the sims' axle model (engine/simcore axleModel)
       rate: ok ? sims.ax[ax].kw : null, freq: ok ? sims.ax[ax].freq : null,
@@ -176,6 +184,7 @@ const GEO = [
   ['casterChange', 'Caster change, droop to bump', 'lower', 'How far caster changes from full droop to full bump.'],
   ['rcLat', 'Roll center shift in 2° roll', 'lower', 'How far the roll center moves sideways when the body rolls 2°.'],
   ['bjRim', 'Ball joint room inside the rim', 'higher', 'Smallest gap from either ball joint to the inside of the rim.'],
+  ['pivotTilt', 'Trailing arm joint tilt', 'lower', 'For a trailing arm: the most its front joint tilts off a bolt running across the car through the travel. A rod end turns freely about its bolt, so this is what its misalignment rating must cover. None for an A-arm.', '°'],
   ['unused', 'Shock stroke left unused', 'lower', 'Stroke left in the shock where the linkage ends the travel first (0 when the shock ends it).'],
 ];
 const GEO_DEF = Object.fromEntries(AXES.map((ax) => [ax, Object.fromEntries(initOpt(ax, null).targets.map((t) => [t.id, t]))]));
@@ -183,9 +192,9 @@ const defText = (t) => (!t ? '' : t.kind === 'min' ? ` Optimize tab default: at 
   : t.kind === 'max' ? ` Optimize tab default: at most ${t.goal}${t.unit && t.unit !== '°' ? ` ${t.unit}` : t.unit}.`
     : t.kind === 'minimize' ? ` Optimize tab default: as small as possible (within ${t.tol}).` : ` Optimize tab default goal: ${t.goal} ± ${t.tol}.`);
 const byAxle = (x, ax) => (typeof x === 'function' ? x(ax) : x);
-const GEO_ROWS = GEO.flatMap(([key, label, better, about]) => AXES.map((ax) => {
+const GEO_ROWS = GEO.flatMap(([key, label, better, about, unit]) => AXES.filter((ax) => key !== 'pivotTilt' || ax === 'rear').map((ax) => {
   const t = GEO_DEF[ax][key];
-  return { id: `geo-${key}-${ax}`, label: `${byAxle(label, ax)}, ${NAME[ax].toLowerCase()}`, unit: t ? t.unit : '', dec: t ? t.dec : 2, better,
+  return { id: `geo-${key}-${ax}`, label: `${byAxle(label, ax)}, ${NAME[ax].toLowerCase()}`, unit: unit ?? (t ? t.unit : ''), dec: t ? t.dec : 1, better,
     get: (m) => { const v = m.axle[ax].geo[key]; return Number.isFinite(v) ? v : null; }, about: byAxle(about, ax) + defText(t), source: 'engine/optcore metrics' };
 }));
 
@@ -197,6 +206,7 @@ export const COMPARE_GROUPS = [
     { id: 'wb', label: 'Wheelbase', unit: 'in', dec: 1, better: null, get: (m) => m.veh.wb, about: 'Front axle to rear axle.', source: INPUT },
     ...AXES.map((ax) => ({ id: `tire-${ax}`, label: `Tire, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.veh.tires[ax].tireDia} × ${m.veh.tires[ax].tireW} in`, about: 'Tire diameter × width.', source: INPUT })),
     ...AXES.map((ax) => ({ id: `shock-${ax}`, label: `Shock, ${NAME[ax].toLowerCase()}`, get: (m) => `${m.axle[ax].shockSize} in`, about: 'Shock extended length × stroke.', source: INPUT })),
+    ...perAxle('arch', 'Suspension', '', undefined, null, (a) => ARCHITECTURES[a.arch].label, 'The suspension\'s layout: a double A-arm, or (rear) a trailing arm with two lateral links. Rows that only apply to one layout show no value for the other.', INPUT),
     { id: 'drive', label: 'Driven axles', get: (m) => ({ rear: 'Rear', front: 'Front', all: 'All-wheel' })[m.veh.driveAxle], about: 'Which tires the drivetrain drives.', source: INPUT },
   ] },
   { title: 'Suspension', rows: [
@@ -244,10 +254,14 @@ export const COMPARE_GROUPS = [
     ...LOAD_MEMBERS.flatMap(([key, label]) => perAxle(`load-${key}`, `Peak load, ${label.toLowerCase()}`, 'lb', 0, 'lower', (a) => a.loads?.[key].peak ?? null,
       `The largest force in this member over every recorded moment of every test (static, bump, roll, drop, corner, brake, acceleration, hill climb), as a magnitude: ${key === 'shock' || key === 'tie' || key.startsWith('leg') ? 'tension or compression along the member' : 'the joint force'}. The shock arm carries the shock; the other arm is a pair of two-force legs.`,
       'engine/loads via lib/sims scenarioLoadRanges')),
+    // a linked trailing arm's own members (lib/sims memberName), rear only: an A-arm car has none
+    ...TRAILING_MEMBERS.map(([key, label]) => ({ id: `load-${key}-rear`, label: `Peak load, ${label.toLowerCase()}, rear`, unit: 'lb', dec: 0, better: 'lower',
+      get: (m) => m.axle.rear.loads?.[key]?.peak ?? null, about: 'For a trailing-arm rear: the largest force in this member over every recorded moment of every test, a magnitude (the chassis joint\'s whole force; a link along its length). None for an A-arm.',
+      source: 'engine/trailingArm solveLoads via lib/sims scenarioLoadRanges' })),
     ...perAxle('loadtest', 'Largest link load set by', '', undefined, null, (a) => {
       if (!a.loads) return null;
       const [k, v] = Object.entries(a.loads).filter(([, x]) => x.peak !== null).sort((x, y) => y[1].peak - x[1].peak)[0] || [];
-      return k ? `${LOAD_MEMBERS.find(([m]) => m === k)[1]}, ${SCENARIOS.find((x) => x.value === v.test)?.label.toLowerCase() ?? v.test}` : null;
+      return k ? `${ALL_MEMBERS.find(([m]) => m === k)[1]}, ${SCENARIOS.find((x) => x.value === v.test)?.label.toLowerCase() ?? v.test}` : null;
     }, 'The member with the largest peak load and the test it happens in.', 'engine/loads via lib/sims scenarioLoadRanges'),
   ] },
   { title: 'Checks', rows: [

@@ -31,7 +31,7 @@ export function HardpointTable({ ax }) {
   const M = useStore((s) => s.models[ax]);
   const sel = useStore((s) => s.edit.sel);
   const { setHardpoint, setEdit } = useStore.getState();
-  const base = useBaseline(ax);
+  const compared = useBaseline(ax), base = compared && compared.arch === 'aarm' ? compared : null; // a trailing arm's points aren't these
   const F = useMemo(() => rideFacts(g, M), [g, M]);
   const labels = SHORT_LABEL(ax);
   const body = useRef(null);

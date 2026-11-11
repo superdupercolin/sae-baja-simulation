@@ -10,8 +10,31 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
 import { defaults as drive, defaultCurve } from '../src/engine/drivetrain.js';
+import { trailingDesign } from './fixtures/trailing-arm.js';
 
 const profile = { vehicle: VEH_DEF, designs: { front: DEFAULTS.front, rear: DEFAULTS.rear }, drive: { settings: drive, curve: defaultCurve } };
+
+test('profiles: a car with a trailing-arm rear saves, reads back as one, and updates', async () => {
+  const store = openProfiles(':memory:'), { call, close } = await serve(store);
+  try {
+    const created = await call('POST', '/profiles', { name: 'Keep this car', profile });
+    assert.equal(created.status, 201);
+    const trailing = { ...profile, designs: { ...profile.designs, rear: trailingDesign } };
+    const saved = await call('POST', '/profiles', { name: 'Trailing arm', profile: trailing });
+    assert.equal(saved.status, 201);
+    const back = await call('GET', `/profiles/${saved.body.id}`);
+    assert.equal(back.body.profile.designs.rear.arch, 'trailing-links');
+    assert.deepEqual(back.body.profile.designs.rear.pts, trailingDesign.pts);
+    assert.equal(back.body.profile.designs.front.arch, 'aarm');
+    // an A-arm car can become one, and back
+    const swapped = await call('PUT', `/profiles/${created.body.id}`, { version: created.body.version, profile: trailing });
+    assert.equal(swapped.status, 200);
+    assert.equal(swapped.body.profile.designs.rear.arch, 'trailing-links');
+    const again = await call('PUT', `/profiles/${created.body.id}`, { version: swapped.body.version, profile });
+    assert.equal(again.body.profile.designs.rear.arch, 'aarm');
+    assert.equal((await call('GET', '/profiles')).body.length, 2);
+  } finally { await close(); store.close(); }
+});
 
 // An API server on a free port over `store`; returns { call, close }.
 async function serve(store) {
