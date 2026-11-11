@@ -21,6 +21,16 @@ test('driver CG translates with the seat and moves down and rearward with reclin
   assert.deepEqual(readDriver({ show: 'yes', seatX: NaN, seatZ: -1, recline: 90 }), DRIVER_DEFAULTS);
 });
 
+test('the driver is shown by default; a v1 save keeps its seat but not its show: false', async () => {
+  const { readDriverView } = await import('../src/state/driver.js');
+  assert.equal(DRIVER_DEFAULTS.show, true);
+  const from = (saves) => readDriverView((key, fallback) => saves[key] ?? fallback);
+  assert.deepEqual(from({}), DRIVER_DEFAULTS);
+  assert.deepEqual(from({ 'baja-driver-view-v1': { show: false, seatX: 27, seatZ: 19, recline: 30 } }), { show: true, seatX: 27, seatZ: 19, recline: 30 });
+  // turned off since: the v2 save is the one read
+  assert.equal(from({ 'baja-driver-view-v1': { show: true }, 'baja-driver-view-v2': { ...DRIVER_DEFAULTS, show: false } }).show, false);
+});
+
 test('driver illustration settings never modify vehicle mass, CG, or simulation results', async () => {
   globalThis.requestAnimationFrame = () => 1;
   const { useStore } = await import('../src/state/store.js');

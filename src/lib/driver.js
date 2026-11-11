@@ -3,7 +3,8 @@
 // This visual estimate is deliberately separate from the vehicle's measured weight/CG inputs.
 // Default seat: the hip 16 in up, so the seat pan rests on the default car's lower frame rails (the lower arms' inner
 // pivots, 10.2 to 11 in up) and the heels on the cockpit floor at about the same height.
-export const DRIVER_DEFAULTS = { show: false, seatX: 20, seatZ: 16, recline: 18 };
+// Shown by default: the driver is most of the sprung mass, so the car reads better with them in it.
+export const DRIVER_DEFAULTS = { show: true, seatX: 20, seatZ: 16, recline: 18 };
 export const DRIVER_LIMITS = { seatX: [0, 100], seatZ: [6, 30], recline: [0, 45] };
 export function readDriver(saved) {
   const out = { ...DRIVER_DEFAULTS, show: typeof saved?.show === 'boolean' ? saved.show : DRIVER_DEFAULTS.show };
