@@ -42,7 +42,7 @@ export function DriveSimulations() {
   const fixedX = useMemo(() => (run.error ? undefined : [0, run.final.time]), [run]);
   const still = !run.error && run.final.time === 0; // never pulled away
   const why = run.stall && LIMIT[run.stall.limit];
-  return <Section id="drive-sims" title="Speed and powertrain" actions={compared && <Legend small items={[{ kind: 'dots', label: `Compared: ${compared.name}` }]} />}
+  return <Section id="drive-sims" title="Speed and powertrain" actions={compared && <Legend small items={[{ kind: 'dots', label: 'Comparison', title: compared.name }]} />}
     hint={`${name}: ${DRIVE_SCENARIO_HINT[scenario]} The drivetrain and seven-degree-of-freedom suspension advance together: suspension tire loads limit grip, and acceleration drives body pitch. Rotating inertia, road resistance and grade are included. The ideal CVT omits belt slip, engine spool-up and wheelspin dynamics. All response plots and the CVT share the playback clock. Test conditions are in Settings under Tests.`}
 >
     {run.error || still ? <Tile><Note>{run.error || `The car can't pull away${scenario === 'hill' ? ` on a ${fmt(inputs.grade, 0)}% grade` : ''}: ${why}.`}</Note></Tile> : <>
@@ -78,7 +78,7 @@ function RunChart({ metric, unit, run, scenario, c, fixedX, hoverX, onHoverX }) 
     return { ...metric, zero: true, series, refs, marks: metric.key === 'feet' ? distanceMarks(scenario, run) : [] };
   }, [metric, run, scenario, c.shift, c.engagement, other, compared]);
   return <Tile span={6} className="drive-chart-tile drive-sim-chart" title={metric.title} unit={unit} hint={metric.hint}>
-    <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xUnit="s" fixedX={fixedX} xFmt={xFmt}
+    <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fixedX={fixedX} xFmt={xFmt}
       cursorX={t} onScrub={useStore.getState().pbSeek} hoverX={hoverX} onHoverX={onHoverX} />
   </Tile>;
 }

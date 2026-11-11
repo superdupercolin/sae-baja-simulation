@@ -33,6 +33,6 @@ export function ReductionSweep({ c, curve }) {
     <DriveLegend series={plot.series} />
     {compared && !comparison && <p role="status">Calculating compared design…</p>}
     {(comparison?.error || other?.error) && <p role="status">{compared.name}: {comparison?.error || other.error}</p>}
-    <Chart fill height={DRIVE_H} label="Acceleration time versus gearbox reduction" plot={plot} xFmt={ratioText} />
+    <Chart fill height={DRIVE_H} label="Acceleration time versus gearbox reduction" plot={plot} xLabel="Gearbox reduction" xFmt={ratioText} />
   </>;
 }

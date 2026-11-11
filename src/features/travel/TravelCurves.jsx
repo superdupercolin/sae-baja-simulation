@@ -56,8 +56,8 @@ export function TravelCurves() {
   })), [series, models, cur, C]);
   const comparing = baseF || baseR;
   const bases = [baseF, baseR].filter(Boolean);
-  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or compared design'
-    : new Set(bases.map((b) => b.label)).size === 1 ? `Compared: ${bases[0].label}` : 'Compared design';
+  const dashLabel = bases.every((b) => b.candidate) ? 'Optimizer result' : bases.some((b) => b.candidate) ? 'Optimizer result or comparison' : 'Comparison';
+  const dashTitle = [...new Set(bases.filter((b) => !b.candidate).map((b) => b.label))].join(', ');
 
   return (
     <Section
@@ -65,7 +65,7 @@ export function TravelCurves() {
       label="Front and rear kinematics through travel"
       title="Travel curves"
       hint="Camber, toe, motion ratio and roll center from full droop to full bump, front and rear. The dots are the current position. Point at a chart to read all four at that wheel travel; drag across one to move both suspensions."
-      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: dashLabel }] : [])]} />}
+      actions={<Legend items={[{ kind: 'line', color: 'var(--front)', label: 'Front corner' }, { kind: 'line', color: 'var(--rear)', label: 'Rear corner' }, { kind: 'dot', label: 'Current position' }, ...(comparing ? [{ kind: 'dash', label: dashLabel, title: dashTitle }] : [])]} />}
     >
       <Bento>
         {plots.map((c) => (
@@ -73,6 +73,7 @@ export function TravelCurves() {
             <Chart
               label={`${c.title} versus wheel travel, front and rear`}
               plot={c}
+              xLabel="Wheel travel"
               xUnit="in"
               xZero
               fill

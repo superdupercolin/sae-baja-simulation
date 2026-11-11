@@ -32,6 +32,6 @@ export function EngineChart({ curve }) {
   }, [curve, compared]);
   return <>
     <DriveLegend series={plot.series} />
-    <Chart fill height={DRIVE_H} label="Engine torque and power versus RPM" plot={plot} xUnit="rpm" xFmt={rpmText} />
+    <Chart fill height={DRIVE_H} label="Engine torque and power versus RPM" plot={plot} xLabel="Engine speed" xUnit="rpm" xFmt={rpmText} />
   </>;
 }

@@ -36,32 +36,34 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
   await expect(menu.getByText('Compared with the car on screen')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  const legend = `Compared: ${name}`;
-  await expect(page.locator('#sec-travel').getByText(legend)).toBeVisible();
+  // the legend says Comparison; the profile's name is its tooltip
+  const legend = (scope) => scope.getByTitle(name, { exact: true });
+  await expect(legend(page.locator('#sec-travel'))).toBeVisible();
+  await expect(legend(page.locator('#sec-travel'))).toHaveText('Comparison');
   // the 3D car draws it dashed, and the 2D drawing's Compare with menu names it
   const geo = page.locator('#sec-geo');
-  await expect(geo.getByText(legend)).toBeVisible();
+  await expect(legend(geo)).toBeVisible();
   await geo.getByRole('button', { name: '2D', exact: true }).click();
   await expect(geo.getByLabel('Compare with').locator('option:checked')).toHaveText(`Compared profile: ${name}`);
   await geo.getByRole('button', { name: 'Whole car', exact: true }).click();
   await open(page, 'simulation');
   const sims = page.locator('#sec-sims');
-  await expect(sims.getByText(legend)).toBeVisible();
+  await expect(legend(sims)).toBeVisible();
   await expect(dotted(sims).first()).toBeAttached();
 
   // kept across a reload, and on the drivetrain page too
   await page.reload();
-  await expect(page.locator('#sec-sims').getByText(legend)).toBeVisible();
+  await expect(legend(page.locator('#sec-sims'))).toBeVisible();
   await page.getByRole('button', { name: 'Acceleration', exact: true }).click();
-  await expect(page.locator('#drive-sims').getByText(legend)).toBeVisible();
+  await expect(legend(page.locator('#drive-sims'))).toBeVisible();
   await expect(dotted(page.locator('#drive-sims')).first()).toBeAttached();
-  await expect(page.getByText(legend).first()).toBeVisible();
+  await expect(legend(page).first()).toBeVisible();
 
   // stop showing it: the dotted lines go
   await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   await menu.getByRole('button', { name: 'Stop comparing' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByText(legend)).toHaveCount(0);
+  await expect(legend(page)).toHaveCount(0);
   await expect(dotted(page.locator('#drive-sims'))).toHaveCount(0);
   errors.check();
 });
