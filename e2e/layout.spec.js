@@ -1,16 +1,17 @@
 // Every page loads without errors and fits the window, at desktop (1440), wide (1900) and phone (390) widths.
 import { expect, test } from '@playwright/test';
-import { open, openCompare, watchErrors } from './helpers.js';
+import { drawer, open, openCompare, openSettings, watchErrors } from './helpers.js';
 
-test('driver controls leave a usable car view and fit beside the Vehicle drawer', async ({ page }) => {
+test('the driver shown from Settings leaves a usable car view beside the Vehicle drawer', async ({ page }) => {
   await open(page, 'simulation');
   const car = page.locator('.car-view');
-  await car.getByRole('switch', { name: 'Show driver' }).check();
+  await openSettings(page, 'Vehicle');
+  const group = drawer(page).locator('#driver-illustration');
+  await group.getByRole('switch', { name: 'Show driver' }).check();
+  await group.getByLabel('Recline from vertical', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(group.getByLabel('Recline from vertical', { exact: true })).toBeInViewport();
   const view = await car.getByRole('img', { name: /^Whole car/ }).boundingBox();
   expect(view.height).toBeGreaterThan(140);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await car.getByRole('button', { name: 'Driver position' }).click();
-  await expect(page.locator('#driver-illustration').getByLabel('Recline from vertical', { exact: true })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

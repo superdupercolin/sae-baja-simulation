@@ -8,7 +8,6 @@ import { brakeLevel } from '../engine/response.js';
 import { runDriveSims, DRIVE_SIM_DEF, landingCheck, powertrainTraces } from './driveSims.js';
 import { gearbox } from '../engine/drivetrain.js';
 import { pack, scenarioResults } from './scenarioResults.js';
-import { fmt } from './format.js';
 import { lerpArr, mirrorState, rollCenter, stateAtTravel, thetaAt } from './geometry.js';
 
 const LOADS = LoadsEngine.create(K);
@@ -105,7 +104,6 @@ export function playbackFrame(kind, t, sims, geo, models, veh, sp) {
   return {
     cur: { front: stateAtTravel(models.front, travel('fl'), travel('fr')), rear: stateAtTravel(models.rear, travel('rl'), travel('rr')) },
     xform, zExtra: kind === 'drop' ? sp.H * 12 + 2 : 0,
-    hud: [`t = ${fmt(t, 2)} s`, `chassis ${fmt(at(r.chassisLoad), 2)} g`],
   };
 }
 

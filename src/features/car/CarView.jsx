@@ -3,8 +3,8 @@
 // Motion and sim playback controls live in the floating MotionDock.
 import { useMemo } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
-import { Button, IconButton } from '../../components/ui/Button.jsx';
-import { RangeField, Switch } from '../../components/ui/fields.jsx';
+import { IconButton } from '../../components/ui/Button.jsx';
+import { RangeField } from '../../components/ui/fields.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
@@ -17,9 +17,7 @@ import { Legend } from '../../components/ui/display.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
 import { useStore } from '../../state/store.js';
 import { useDriver } from '../../state/driver.js';
-import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { seatedDriver } from '../../lib/driver.js';
-import { showDriver } from './DriverSettings.jsx';
 
 const VIEWS = [
   { value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' },
@@ -40,10 +38,6 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const axisView = !simulation && carView === 'axis';
   const driverSettings = useDriver(s => s.settings);
   const driver = useMemo(() => driverSettings.show ? seatedDriver(driverSettings) : null, [driverSettings]);
-  const editDriver = () => {
-    const setup = useSettingsDrawer.getState();
-    setup.setSection('vehicle', 'driver-illustration'); setup.setOpen(true);
-  };
 
   const frame = usePlaybackFrame();
   // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
@@ -57,7 +51,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     const ratio = Math.min(0.56, 360 / Math.max(1, cv.clientWidth));
     const driverOptions = { driver, vehicleCG: [veh.wb * veh.fpct / 100, 0, veh.cgh] };
     if (frame) {
-      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, hud: frame.hud, zoom: carZoom, ghosts, ...driverOptions });
+      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, zoom: carZoom, ghosts, ...driverOptions });
     } else {
       renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, ratio, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom, ghosts, ...driverOptions });
     }
@@ -95,13 +89,9 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       title="Whole car"
       actions={simulation ? <>{legend}{views}</> : viewControls}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
-      hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis.'}
+      hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
     >
-      <div className="geometry-toolbar">
-        {!simulation && <>{views}{legend}</>}
-        <Switch checked={driverSettings.show} onChange={showDriver}>Show driver</Switch>
-        {driver && <Button size="sm" onClick={editDriver}>Driver position</Button>}
-      </div>
+      {!simulation && <div className="geometry-toolbar">{views}{legend}</div>}
       <div className="viewport viewport--fill" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? 'Seated driver silhouette. Gold diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.' : undefined} />
         <div className="viewport__tools glass" role="group" aria-label="Zoom">
