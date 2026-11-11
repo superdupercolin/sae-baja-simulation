@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
 import { DRIVER_DEFAULTS, readDriver, seatedDriver } from '../src/lib/driver.js';
 
 test('driver CG translates with the seat and moves down and rearward with recline', () => {
   const base = seatedDriver(DRIVER_DEFAULTS);
-  const moved = seatedDriver({ ...DRIVER_DEFAULTS, seatX: 25, seatZ: 15 });
+  const moved = seatedDriver({ ...DRIVER_DEFAULTS, seatX: 25, seatZ: 19 });
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(moved.cg[i] - base.cg[i] - [5, 0, 3][i]) < 1e-10);
   const upright = seatedDriver({ ...DRIVER_DEFAULTS, recline: 0 });
   const reclined = seatedDriver({ ...DRIVER_DEFAULTS, recline: 45 });
@@ -30,4 +31,18 @@ test('driver illustration settings never modify vehicle mass, CG, or simulation 
   assert.equal(useStore.getState().sims, sims);
   useDriver.getState().reset();
   assert.equal(useDriver.getState().settings.show, true);
+});
+
+test('the default driver sits in the default car: seat on the floor rails, nothing under the floor, feet in the cockpit', () => {
+  const { shapes, cg } = seatedDriver(DRIVER_DEFAULTS);
+  // the lower frame rails run between the lower arms' inner pivots, rear axle's front pivot to front axle's rear pivot
+  const rail = Math.min(DEFAULTS.rear.pts.lcaF[2], DEFAULTS.front.pts.lcaR[2]);
+  const front = VEH_DEF.wb + DEFAULTS.front.pts.lcaR[0], rear = DEFAULTS.rear.pts.lcaF[0];
+  const low = (part) => Math.min(...shapes.filter((s) => s.part === part).flatMap((s) => s.points.map((p) => p[2])));
+  const seat = shapes.find((s) => s.part === 'seat').points.map((p) => p[2]);
+  assert.ok(Math.abs(Math.min(...seat) - rail) < 1, `seat bottom ${Math.min(...seat).toFixed(1)} in, rails ${rail} in`);
+  for (const part of ['body', 'head', 'arm']) assert.ok(low(part) >= rail, `${part} under the floor: ${low(part).toFixed(1)} in`);
+  const xs = shapes.flatMap((s) => s.points.map((p) => p[0]));
+  assert.ok(Math.min(...xs) > rear && Math.max(...xs) < front, 'between the rear and front suspension');
+  assert.ok(cg[2] > rail && cg[0] > rear && cg[0] < front);
 });
