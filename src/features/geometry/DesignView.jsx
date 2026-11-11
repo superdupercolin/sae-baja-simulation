@@ -118,6 +118,7 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
     <Tile
       span={8}
       className="tile--accent design-view"
+      data-focus={`geo-${ax}`}
       as="figure"
       title={<h3 className="tile__title-lg">{NAME[ax]} suspension</h3>}
       infoLabel={`${NAME[ax]} suspension drawing`}

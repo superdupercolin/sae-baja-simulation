@@ -73,6 +73,7 @@ export function applyShow(v) {
   if (at) location.hash = `#${at}`;
   if (v.focus) {
     if (!chart) useCompareDrawer.getState().setOpen(true); // a metric id: its row in the Compare drawer
+    if (chart && chart.edit) useStore.getState().setEdit({ ...chart.edit, ...(chart.edit.ax ? { sel: null } : {}) }); // the Geometry view it is in
     focusOn(v.focus, moving ? 300 : 0); // after the page's slide (layout.css page transitions, 220 ms)
   }
   if (v.scenario) {
