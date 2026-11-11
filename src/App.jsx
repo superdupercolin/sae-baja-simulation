@@ -1,3 +1,4 @@
+import { PageHeader } from './components/layout/Bento.jsx';
 import { Geometry } from './features/geometry/Geometry.jsx';
 import { TravelCurves } from './features/travel/TravelCurves.jsx';
 
@@ -17,7 +18,7 @@ export default function App() {
   return (
     <div className="page suspension-page">
       <main className="page__body">
-        <header className="drive-heading"><h1>Suspension</h1></header>
+        <PageHeader title="Suspension" />
         <TravelCurves />
         <Geometry />
       </main>

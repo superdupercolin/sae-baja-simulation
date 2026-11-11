@@ -1,4 +1,4 @@
-.simulation-page { display: flex; flex-direction: column; gap: 28px; container: simulation / inline-size; }
+.simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .simulation-views > .tile { grid-column: auto; }
 .simulation-views .car-view { height: clamp(280px, 40svh, 380px); min-height: 0; }
@@ -20,28 +20,26 @@
 
 /* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window. The
    animated car, and the powertrain on powered runs, are pinned in the left column at the window's height, between
-   the navbar and the dock and no taller than the charts (it starts level with the heading, which sits over the right
-   column); the charts scroll in
-   the right column. Link loads follow underneath at the whole width: the columns are their own grid, because a sticky
-   grid item may move anywhere in its grid, and the car would otherwise slide down over them. */
+   the navbar and the dock and no taller than the charts, under the page title, which spans both columns; the charts
+   scroll in the right column. Link loads follow underneath at the whole width: the columns are their own grid,
+   because a sticky grid item may move anywhere in its grid, and the car would otherwise slide down over them. */
 @container workspace (min-width: 1800px) {
   .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
-  /* any height the car column needs beyond the charts goes under the charts, never between them and the heading */
   .simulation-columns {
-    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto 1fr;
-    align-items: start; gap: 28px;
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start; gap: var(--page-gap);
   }
-  .simulation-columns > .drive-heading { grid-column: 2; grid-row: 1; }
   .simulation-side {
-    grid-column: 1; grid-row: 1 / span 2;
+    grid-column: 1; grid-row: 1;
     display: flex; flex-direction: column; min-width: 0;
-    /* as tall as the heading and charts beside it, so a short set of charts leaves no blank space under them, but
-       never taller than the window between navbar and dock (94px: the navbar and the page's top padding; 96px: the
-       dock and a gap above it); pinned while longer charts scroll */
-    align-self: stretch; max-height: calc(100svh - 94px - 96px);
+    /* as tall as the charts beside it, so a short set of charts leaves no blank space under them, but never taller
+       than the window allows: 94px: the navbar and the page's top padding; 51px: the page title (35px) and the 16px
+       under it; 96px: the dock and a gap above it. So the car clears the dock before the page scrolls (after, it has
+       51px to spare). Pinned while longer charts scroll */
+    align-self: stretch; max-height: calc(100svh - 94px - 51px - 96px);
     position: sticky; top: 84px;
   }
-  .simulation-main { grid-column: 2; grid-row: 2; }
+  .simulation-main { grid-column: 2; grid-row: 1; }
   .simulation-side > .section { flex: 1 1 auto; min-height: 0; }
   .simulation-page .simulation-side .simulation-views {
     flex: 1 1 auto; min-height: 0;

@@ -1,6 +1,6 @@
 import { gearbox } from '../../engine/drivetrain.js';
 import { useEffect, useMemo } from 'react';
-import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Note } from '../../components/ui/display.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
 import { useStore } from '../../state/store.js';
@@ -24,10 +24,10 @@ export function SimulationPage() {
     if (location.hash === '#sim-landing') useStore.getState().setMotion('drop');
   }, []);
   return <main className="page simulation-page" aria-label="Simulation">
+    <PageHeader title="Simulation" />
     {/* on a wide screen the animated car stays pinned in the left column while the charts scroll beside it; the
         wrapper ends the columns, so the pinned car stops above the link loads */}
     <div className="simulation-columns">
-    <header className="drive-heading"><h1>Simulation</h1></header>
     <div className="simulation-side"><Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />

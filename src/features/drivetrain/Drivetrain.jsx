@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Switch } from '../../components/ui/fields.jsx';
 import { loadJSON, saveJSON } from '../../lib/format.js';
 import { Button } from '../../components/ui/Button.jsx';
@@ -71,7 +71,7 @@ export default function Drivetrain() {
   }
   const { c, curve, result, comparisons, landing, compared, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
-    <header className="drive-heading"><h1>Drivetrain</h1></header>
+    <PageHeader title="Drivetrain" />
     {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate</strong> · Page results reflect this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
       <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">

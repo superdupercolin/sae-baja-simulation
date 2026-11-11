@@ -13,6 +13,28 @@ for (const hash of ['suspension', 'drivetrain', 'simulation', 'compare', 'assump
   });
 }
 
+// One title per page, named as in the navbar, at the top left above everything else (Simulation's once sat over its
+// right-hand column on wide screens) and larger than the section titles under it.
+for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['compare', 'Compare'], ['assumptions', 'Assumptions and sources']]) {
+  test(`${hash} page has one title, first and largest`, async ({ page }) => {
+    await open(page, hash);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    const { h1, below, h2Size, left } = await page.evaluate(() => {
+      const h1 = document.querySelector('h1').getBoundingClientRect();
+      const main = document.querySelector('.page').getBoundingClientRect();
+      const tops = [...document.querySelectorAll('.page h2, .page .tile')].map((el) => el.getBoundingClientRect().top);
+      const h2 = document.querySelector('.page h2');
+      return { h1: { left: h1.left, bottom: h1.bottom, size: parseFloat(getComputedStyle(document.querySelector('h1')).fontSize) },
+        below: Math.min(...tops) >= h1.bottom, h2Size: h2 ? parseFloat(getComputedStyle(h2).fontSize) : 0,
+        left: main.left + parseFloat(getComputedStyle(document.querySelector('.page')).paddingLeft) };
+    });
+    expect(below, 'every section and tile starts below the title').toBe(true);
+    expect(Math.abs(h1.left - left), 'title starts at the page\'s left edge').toBeLessThan(2);
+    expect(h1.size).toBeGreaterThan(h2Size);
+  });
+}
+
 test('suspension page shows every section and the default results', async ({ page }) => {
   await open(page);
   for (const id of ['sec-travel', 'sec-geo']) await expect(page.locator(`#${id}`)).toBeVisible();
@@ -86,7 +108,7 @@ test('simulation uses the whole of a large monitor, with the car pinned beside t
       expect(main.x + main.width).toBeGreaterThan(vw - 40);
       expect(side.y + side.height).toBeLessThan(dock.y); // clear of the dock
       // as tall as the charts beside it (no blank space under them), unless that is taller than the window allows
-      const full = side.height >= 1440 - 94 - 96 - 1;
+      const full = side.height >= 1440 - 94 - 51 - 96 - 1;
       if (!full) expect(Math.abs(side.y + side.height - (main.y + main.height))).toBeLessThanOrEqual(1);
       expect(side.y + side.height).toBeLessThanOrEqual(main.y + main.height + 1);
       expect((await box('.simulation-views .car-view')).height).toBeGreaterThan(400);
@@ -96,7 +118,7 @@ test('simulation uses the whole of a large monitor, with the car pinned beside t
   // a shorter window: the car column stops at the window's height, and scrolling the longer charts leaves it in view,
   // under the navbar
   await page.setViewportSize({ width: 2560, height: 1000 });
-  await expect(async () => expect((await box('.simulation-side')).height).toBeLessThanOrEqual(1000 - 94 - 96 + 1)).toPass();
+  await expect(async () => expect((await box('.simulation-side')).height).toBeLessThanOrEqual(1000 - 94 - 51 - 96 + 1)).toPass();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
   await expect(async () => {

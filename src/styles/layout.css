@@ -5,8 +5,9 @@
   margin: 0 auto;
   padding: var(--page-pad) var(--page-pad) 120px; /* room for the floating dock */
 }
-.page__head { padding: 6px 0 22px; }
-.page__head p { margin-top: 6px; max-width: 68ch; color: var(--ink-2); }
+/* The page title (components/layout PageHeader): first, full width, and 16 px above the first section, closer than
+   sections are to each other. A page that spaces its children sets --page-gap to that gap. Size: h1 in base.css. */
+.page__head { display: flex; align-items: center; gap: 10px; margin-bottom: calc(16px - var(--page-gap, 0px)); }
 
 /* ---- navbar: brand, page links, theme; optional second row for the current page ---- */
 .navbar-wrap {
@@ -58,7 +59,7 @@
   .navbar__brand span { display: none; }
 }
 
-.page__body { display: flex; flex-direction: column; gap: var(--section-gap); }
+.page__body { --page-gap: var(--section-gap); display: flex; flex-direction: column; gap: var(--page-gap); }
 
 /* ---- sections ---- */
 .section { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 132px; }
@@ -249,9 +250,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1080px) minmax(380px, 1fr);
     align-items: stretch;
-    gap: 24px;
+    --page-gap: 24px;
+    gap: var(--page-gap);
   }
-  .suspension-page .drive-heading { grid-column: 1 / -1; }
+  .suspension-page .page__head { grid-column: 1 / -1; }
   .suspension-page .page__body > .section { min-width: 0; }
   .suspension-page #sec-geo { grid-column: 1; grid-row: 2; }
   .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }

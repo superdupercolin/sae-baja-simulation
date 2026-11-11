@@ -36,9 +36,9 @@ suspension travel sliders remain available. `simulationView` gates playback in g
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
 car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, as tall as the charts beside it but no
-taller than between navbar and dock) and the charts
-scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); link loads span both columns
-underneath, outside `.simulation-columns` (a sticky grid item may move anywhere in its grid). Below that the wrappers
+taller than between the page title and the dock) and the charts
+scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); the page title (above) and link
+loads (underneath) span both columns, outside `.simulation-columns` (a sticky grid item may move anywhere in its grid). Below that the wrappers
 are `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
@@ -175,7 +175,8 @@ src/hooks/              useCurrents/useRollAxis (derived corner states), useBase
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
-  layout/Bento.jsx      Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
+  layout/Bento.jsx      PageHeader (the page's one h1, first and full width, named as in the navbar; optional hint),
+                        Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
   layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset, the
                         page's Settings button) and DockPlayback (scrubber, clock, speed)

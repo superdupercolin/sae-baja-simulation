@@ -3,7 +3,7 @@
 // each number shows its difference from the car on screen, and the better of the two is marked where more or less is
 // clearly better. The results come from lib/compare (the same models, sims and checks the pages use), in state/compare.
 import { useEffect, useMemo } from 'react';
-import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader, Tile } from '../../components/layout/Bento.jsx';
 import { SelectField } from '../../components/ui/fields.jsx';
 import { Status } from '../../components/ui/display.jsx';
 import { bestColumns, COMPARE_GROUPS, overallState, signature } from '../../lib/compare.js';
@@ -158,15 +158,14 @@ export function Compare() {
   useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="page compare-page" id="compare-content" aria-label="Compare">
-      <Section title="Compare profiles" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.">
-        <Bento>
-          <Tile span={12} title="Cars"><Picker /></Tile>
-          <Tile span={12} title="Results" flush>
-            <Table columns={columns} />
-            <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>
-          </Tile>
-        </Bento>
-      </Section>
+      <PageHeader title="Compare" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off." />
+      <Bento>
+        <Tile span={12} title="Cars"><Picker /></Tile>
+        <Tile span={12} title="Results" flush>
+          <Table columns={columns} />
+          <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>
+        </Tile>
+      </Bento>
     </main>
   );
 }
