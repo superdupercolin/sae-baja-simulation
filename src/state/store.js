@@ -179,7 +179,7 @@ export const useStore = create((set, get) => {
     pb: { on: true, kind: 'static', t: 0, playing: false, speed: 1 },
 
     // ---- link loads ----
-    loads: { axle: 'front', hi: null, pin: null, cam: { yaw: -24 * D2R, pitch: 12 * D2R } },
+    loads: { hi: null, pin: null, cam: { yaw: -24 * D2R, pitch: 12 * D2R } },
 
     // ---- optimizer ----
     opt: { front: initOpt('front', savedOpt), rear: initOpt('rear', savedOpt) },

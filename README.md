@@ -69,7 +69,7 @@ the checks before and after, until you apply it (one undo step) or discard it.
 
 One page owns Static, Bump, Roll, Drop, Corner, Brake, Acceleration and Hill climb, with shared test inputs,
 scenario selection and playback. The 3D car, CVT animation, response charts and dynamic link loads use one clock.
-Link loads are here only (Static gives the ride-height loads). Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
+Link loads are here only, front and rear side by side (Static gives the ride-height loads). Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
 preserves its position; design travel sliders do not change the selected test.
 
 Acceleration and hill climb integrate speed and the seven suspension degrees of freedom together. Suspension tire
@@ -81,7 +81,7 @@ this does not add tire slip curves, wheelspin dynamics or a fully coupled latera
 Test conditions are in Simulation Settings under **Tests**. Suspension and Drivetrain keep their design tools and
 shared Vehicle settings.
 
-![The shared Simulation page: suspension response charts and the gearbox landing check for a 2 ft drop](docs/images/sims.png)
+![The shared Simulation page: suspension response charts for a 2 ft drop](docs/images/sims.png)
 
 ### Drivetrain
 

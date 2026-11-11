@@ -1,9 +1,9 @@
-// Forces at every joint of one corner for the selected test (Simulation page only), with a 3D force diagram and each
-// load's (min, max) over the run.
+// Forces at every joint of the front and rear left corners for the selected test (Simulation page only), each with a 3D
+// force diagram and each load's (min, max) over the run. Both axles share the highlighted member and the diagrams' camera,
+// so the same joint can be compared front and rear.
 import { useMemo, useRef } from 'react';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Legend, Note, Swatch } from '../../components/ui/display.jsx';
-import { Segmented } from '../../components/ui/Segmented.jsx';
 import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { NAME } from '../../lib/constants.js';
@@ -13,7 +13,7 @@ import { memberName, scenarioLoad, scenarioLoadRanges } from '../../lib/sims.js'
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
 
-const AXLES = [{ value: 'front', label: 'Front' }, { value: 'rear', label: 'Rear' }];
+const AXLES = ['front', 'rear'];
 
 export function LinkLoads() {
   return (
@@ -22,17 +22,15 @@ export function LinkLoads() {
       title="Link loads"
       hint="Forces at every joint of the left corner, in lb, from static equilibrium. Plus is tension, minus is compression. Loads follow the playback time: member forces use instantaneous equilibrium at the simulated wheel position and tire load; member inertia is omitted."
     >
-      <Bento>
-        <LoadsDiagram />
-        <LoadsTable />
+      <Bento className="loads-grid">
+        {AXLES.flatMap((axle) => [<LoadsDiagram key={`${axle}-diagram`} axle={axle} />, <LoadsTable key={`${axle}-table`} axle={axle} />])}
       </Bento>
     </Section>
   );
 }
 
-function useLoadCase() {
+function useLoadCase(axle) {
   const sims = useStore((s) => s.sims);
-  const { axle } = useStore((s) => s.loads);
   const scenario = useStore((s) => s.scenario);
   const pb = useStore((s) => s.pb);
   const geo = useStore((s) => s.geo);
@@ -42,9 +40,9 @@ function useLoadCase() {
   return useMemo(() => scenarioLoad(scenario, t, sims, geo, models, sim, axle), [scenario, t, sims, geo, models, sim, axle]);
 }
 
-function LoadsDiagram() {
-  const c = useLoadCase();
-  const { axle, hi, pin, cam } = useStore((s) => s.loads);
+function LoadsDiagram({ axle }) {
+  const c = useLoadCase(axle);
+  const { hi, pin, cam } = useStore((s) => s.loads);
   const g = useStore((s) => s.geo[axle]);
   const setLoads = useStore((s) => s.setLoads);
   const C = usePalette(axle);
@@ -69,9 +67,8 @@ function LoadsDiagram() {
   });
 
   return (
-    <Tile span={6} as="figure" title="Force diagram" hint="Hover or tap a number, or a table row, to see where that load acts. Drag to orbit."
-      actions={<Segmented label="Corner" options={AXLES} value={axle} onChange={(next) => setLoads({ axle: next })} />}>
-      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="Left corner with numbered links, force arrows and tire force" />
+    <Tile span={6} as="figure" title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} force diagram</h3>} infoLabel={`${NAME[axle]} force diagram`} hint="Hover or tap a number, or a table row, to see where that load acts on both corners. Drag to orbit both diagrams.">
+      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label={`${NAME[axle]} left corner with numbered links, force arrows and tire force`} />
       <Legend
         small
         label="Diagram key"
@@ -86,9 +83,9 @@ function LoadsDiagram() {
   );
 }
 
-function LoadsTable() {
-  const c = useLoadCase();
-  const { axle, hi, pin } = useStore((s) => s.loads);
+function LoadsTable({ axle }) {
+  const c = useLoadCase(axle);
+  const { hi, pin } = useStore((s) => s.loads);
   const scenario = useStore((s) => s.scenario);
   const sims = useStore(s => s.sims), geo = useStore(s => s.geo), models = useStore(s => s.models), sim = useStore(s => s.sim);
   const extrema = useMemo(() => scenarioLoadRanges(scenario, sims, geo, models, sim, axle), [scenario, sims, geo, models, sim, axle]);
@@ -111,7 +108,7 @@ function LoadsTable() {
   return (
     <Tile span={6} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {SCENARIOS.find(s => s.value === scenario)?.label}</h3>} flush>
       <div className="table-wrap">
-        <table className="table table--readout table--loads" aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
+        <table className="table table--readout table--loads" aria-label={`${NAME[axle]} link loads`} aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
           {!L ? (
             <tbody><tr><td>{c ? 'The linkage does not solve in this position.' : 'Waiting for the sims.'}</td></tr></tbody>
           ) : (

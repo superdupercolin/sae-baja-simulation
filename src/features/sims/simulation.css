@@ -16,24 +16,30 @@
 }
 
 /* The two columns only exist on wide screens; below that the sections stack as one column. */
-.simulation-side, .simulation-main { display: contents; }
+.simulation-columns, .simulation-side, .simulation-main { display: contents; }
 
 /* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window. The
    animated car, and the powertrain on powered runs, are pinned in the left column at the window's height, between
-   the navbar and the dock, under the page title, which spans both columns; the charts and link loads scroll in the
-   right column. */
+   the navbar and the dock and no taller than the charts, under the page title, which spans both columns; the charts
+   scroll in the right column. Link loads follow underneath at the whole width: the columns are their own grid,
+   because a sticky grid item may move anywhere in its grid, and the car would otherwise slide down over them. */
 @container workspace (min-width: 1800px) {
   .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
-  .simulation-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--page-gap); }
-  .simulation-page > .page__head { grid-column: 1 / -1; grid-row: 1; }
-  .simulation-side {
-    grid-column: 1; grid-row: 2;
-    display: flex; flex-direction: column; min-width: 0;
-    /* 94px: the navbar and the page's top padding; 51px: the page title (35px) and the 16px under it; 96px: the dock
-       and a gap above it. So the car clears the dock before the page scrolls (after, it has 51px to spare) */
-    position: sticky; top: 84px; height: calc(100svh - 94px - 51px - 96px); min-height: 520px;
+  .simulation-columns {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start; gap: var(--page-gap);
   }
-  .simulation-main { grid-column: 2; grid-row: 2; }
+  .simulation-side {
+    grid-column: 1; grid-row: 1;
+    display: flex; flex-direction: column; min-width: 0;
+    /* as tall as the charts beside it, so a short set of charts leaves no blank space under them, but never taller
+       than the window allows: 94px: the navbar and the page's top padding; 51px: the page title (35px) and the 16px
+       under it; 96px: the dock and a gap above it. So the car clears the dock before the page scrolls (after, it has
+       51px to spare). Pinned while longer charts scroll */
+    align-self: stretch; max-height: calc(100svh - 94px - 51px - 96px);
+    position: sticky; top: 84px;
+  }
+  .simulation-main { grid-column: 2; grid-row: 1; }
   .simulation-side > .section { flex: 1 1 auto; min-height: 0; }
   .simulation-page .simulation-side .simulation-views {
     flex: 1 1 auto; min-height: 0;

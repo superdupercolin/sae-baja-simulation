@@ -107,16 +107,60 @@ test('simulation uses the whole of a large monitor, with the car pinned beside t
       expect(side.x + side.width).toBeLessThan(main.x); // the car on the left, the charts on the right
       expect(main.x + main.width).toBeGreaterThan(vw - 40);
       expect(side.y + side.height).toBeLessThan(dock.y); // clear of the dock
-      expect((await box('.simulation-views .car-view')).height).toBeGreaterThan(600);
+      // as tall as the charts beside it (no blank space under them), unless that is taller than the window allows
+      const full = side.height >= 1440 - 94 - 51 - 96 - 1;
+      if (!full) expect(Math.abs(side.y + side.height - (main.y + main.height))).toBeLessThanOrEqual(1);
+      expect(side.y + side.height).toBeLessThanOrEqual(main.y + main.height + 1);
+      expect((await box('.simulation-views .car-view')).height).toBeGreaterThan(400);
       expect((await box('#sec-sims .tile')).x).toBeGreaterThanOrEqual(main.x);
     }).toPass();
   }
-  // scrolling the charts leaves the car in view, under the navbar
-  await page.mouse.wheel(0, 700);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+  // a shorter window: the car column stops at the window's height, and scrolling the longer charts leaves it in view,
+  // under the navbar
+  await page.setViewportSize({ width: 2560, height: 1000 });
+  await expect(async () => expect((await box('.simulation-side')).height).toBeLessThanOrEqual(1000 - 94 - 51 - 96 + 1)).toPass();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
   await expect(async () => {
     const side = await box('.simulation-side'), nav = await box('.navbar');
     expect(side.y).toBeGreaterThan(nav.y + nav.height);
     expect(side.y).toBeLessThan(120);
   }).toPass();
+});
+
+test('link loads show front and rear together: rows of two, one row of four on the widest screens', async ({ page }) => {
+  for (const [width, perRow] of [[390, 1], [1440, 2], [1900, 2], [2100, 2], [2250, 4], [3840, 4]]) {
+    await page.setViewportSize({ width, height: 1100 });
+    await open(page, 'simulation');
+    const tiles = page.locator('#sec-loads .bento > .tile');
+    await expect(tiles).toHaveCount(4);
+    await expect(page.getByRole('table', { name: 'Front link loads' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Rear link loads' })).toBeVisible();
+    await expect(async () => {
+      const tops = await tiles.evaluateAll((all) => all.map((t) => Math.round(t.getBoundingClientRect().top)));
+      expect(tops.filter((top) => top === tops[0]).length, `tiles in the first row at ${width} px`).toBe(perRow);
+      // the tables fit their tiles, ranges included, without scrolling sideways
+      const scroll = await page.locator('#sec-loads .table-wrap').evaluateAll((all) => all.map((w) => w.scrollWidth - w.clientWidth));
+      if (width > 390) expect(scroll.every((d) => d <= 1), `tables scroll sideways at ${width} px`).toBe(true);
+      if (perRow === 4) {
+        // one row: under both columns, the whole width of the page, and each (min, max) range on one line
+        const section = await page.locator('#sec-loads').boundingBox(), main = await page.locator('.simulation-main').boundingBox();
+        expect(section.width).toBeGreaterThan(width - 80);
+        expect(section.y).toBeGreaterThan(main.y + main.height - 1);
+        const ranges = page.locator('#sec-loads .load-range');
+        const wrapped = await ranges.evaluateAll((all) => all.filter((r) => r.getBoundingClientRect().height > 20).length);
+        expect(wrapped, `ranges wrapped at ${width} px`).toBe(0);
+        const spilled = await ranges.evaluateAll((all) => all.filter((r) => r.scrollWidth > r.clientWidth).length);
+        expect(spilled, `ranges spill out of their cells at ${width} px`).toBe(0);
+      }
+      if (width >= 1900) {
+        // the pinned car stops above the link loads, never over them
+        await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+        await expect(async () => {
+          const side = await page.locator('.simulation-side').boundingBox(), loads = await page.locator('#sec-loads').boundingBox();
+          expect(side.y + side.height).toBeLessThanOrEqual(loads.y);
+        }).toPass();
+      }
+    }).toPass();
+  }
 });

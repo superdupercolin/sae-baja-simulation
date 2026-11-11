@@ -1,10 +1,8 @@
 import { gearbox } from '../../engine/drivetrain.js';
 import { useEffect, useMemo } from 'react';
 import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
-import { CompareTable, Row } from '../../components/ui/CompareTable.jsx';
 import { Note } from '../../components/ui/display.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
-import { fmt } from '../../lib/format.js';
 import { useStore } from '../../state/store.js';
 import { CarView } from '../car/CarView.jsx';
 import { MotionDock } from '../car/MotionDock.jsx';
@@ -18,18 +16,18 @@ import './simulation.css';
 export function SimulationPage() {
   const scenario = useStore(s => s.scenario);
   const sims = useStore(s => s.sims);
-  const height = useStore(s => s.sim.H);
   const cur = useCurrents(), ra = useRollAxis(cur);
   const { base: c, curve } = useDrive();
   const powered = scenario === 'accel' || scenario === 'hill';
-  const landing = sims.landing;
   // A deep link from the gearbox's landing check opens that test.
   useEffect(() => {
     if (location.hash === '#sim-landing') useStore.getState().setMotion('drop');
   }, []);
   return <main className="page simulation-page" aria-label="Simulation">
     <PageHeader title="Simulation" />
-    {/* on a wide screen the animated car stays pinned in the left column while the charts scroll beside it */}
+    {/* on a wide screen the animated car stays pinned in the left column while the charts scroll beside it; the
+        wrapper ends the columns, so the pinned car stops above the link loads */}
+    <div className="simulation-columns">
     <div className="simulation-side"><Section title="Vehicle response" hint="The selected test uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together. Other tests prescribe their road, braking or cornering input. Geometry and CVT animation share the plots' timeline.">
       <Bento className="simulation-views">
         <CarView cur={cur} ra={ra} simulation />
@@ -39,18 +37,11 @@ export function SimulationPage() {
     <div className="simulation-main">
     {powered && <DriveSimulations />}
     {sims.scenarios?.[scenario] && <Simulations />}
-    {scenario === 'drop' && <Section id="sim-landing" title="Gearbox landing load" hint="Upper-bound backdrive load for a speed mismatch at touchdown: tire friction times the driven tires' peak normal load times rolling radius. This is a strength screen, not a wheelspin or belt-slip impact model. No additional service factor is applied.">
-      <Tile title={`${fmt(height, 1)} ft drop`} flush>
-        {landing ? <CompareTable columns={landing.stages.map((_, i) => [`Stage ${i + 1}`, 'var(--muted)'])}>
-          <Row label="Landing bending margin (×)" values={landing.stages.map(s => fmt(s.safety, 2))} />
-          <Row label="Peak output torque (N·m)" wide={fmt(landing.torque, 0)} />
-          <Row label="Relative to engine torque" wide={`${fmt(landing.ratio, 1)}×`} />
-        </CompareTable> : <Note>Landing response unavailable. Check the vehicle and suspension settings.</Note>}
-      </Tile>
-    </Section>}
-    {sims.scenarios?.[scenario] && <LinkLoads />}
     {sims.error && <Note>{sims.error}</Note>}
     </div>
+    </div>
+    {/* below both columns on a wide screen, so the front and rear loads have the whole width */}
+    {sims.scenarios?.[scenario] && <LinkLoads />}
     <MotionDock />
   </main>;
 }
