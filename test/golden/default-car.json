@@ -84,7 +84,7 @@
     "rc-front": {
       "label": "Roll center at ride height, front",
       "unit": "in",
-      "value": 6.569397508048621
+      "value": 6.569397508048622
     },
     "rc-rear": {
       "label": "Roll center at ride height, rear",
@@ -154,7 +154,7 @@
     "shockforce-front": {
       "label": "Static shock force, front",
       "unit": "lb",
-      "value": 228.71408073458767
+      "value": 228.71408073458753
     },
     "shockforce-rear": {
       "label": "Static shock force, rear",
@@ -199,7 +199,7 @@
     "geo-rcMove-front": {
       "label": "Roll center movement, ±2 in heave, front",
       "unit": "in",
-      "value": 0.6318750366338657
+      "value": 0.6318750366338639
     },
     "geo-rcMove-rear": {
       "label": "Roll center movement, ±2 in heave, rear",
@@ -504,7 +504,7 @@
     "load-shock-front": {
       "label": "Peak load, shock, front",
       "unit": "lb",
-      "value": 1396.7453932516094
+      "value": 1396.7453932516096
     },
     "load-shock-rear": {
       "label": "Peak load, shock, rear",
@@ -514,7 +514,7 @@
     "load-legF-front": {
       "label": "Peak load, other arm, front leg, front",
       "unit": "lb",
-      "value": 288.5045757260433
+      "value": 207.49501172802556
     },
     "load-legF-rear": {
       "label": "Peak load, other arm, front leg, rear",
@@ -524,7 +524,7 @@
     "load-legR-front": {
       "label": "Peak load, other arm, rear leg, front",
       "unit": "lb",
-      "value": 242.84401173930135
+      "value": 237.49265536879957
     },
     "load-legR-rear": {
       "label": "Peak load, other arm, rear leg, rear",
@@ -534,7 +534,7 @@
     "load-twoBJ-front": {
       "label": "Peak load, other arm, ball joint, front",
       "unit": "lb",
-      "value": 308.3778068224142
+      "value": 308.3778068224149
     },
     "load-twoBJ-rear": {
       "label": "Peak load, other arm, ball joint, rear",
@@ -544,7 +544,7 @@
     "load-rigBJ-front": {
       "label": "Peak load, shock arm, ball joint, front",
       "unit": "lb",
-      "value": 759.2821333438637
+      "value": 759.2821333438642
     },
     "load-rigBJ-rear": {
       "label": "Peak load, shock arm, ball joint, rear",
@@ -554,7 +554,7 @@
     "load-pivF-front": {
       "label": "Peak load, shock arm, front pivot, front",
       "unit": "lb",
-      "value": 710.8611734283309
+      "value": 649.5447510360077
     },
     "load-pivF-rear": {
       "label": "Peak load, shock arm, front pivot, rear",
@@ -564,7 +564,7 @@
     "load-pivR-front": {
       "label": "Peak load, shock arm, rear pivot, front",
       "unit": "lb",
-      "value": 688.4600190723177
+      "value": 716.5172339843683
     },
     "load-pivR-rear": {
       "label": "Peak load, shock arm, rear pivot, rear",
@@ -574,7 +574,7 @@
     "load-tie-front": {
       "label": "Peak load, tie rod or toe link, front",
       "unit": "lb",
-      "value": 83.09291643827125
+      "value": 83.09291643827287
     },
     "load-tie-rear": {
       "label": "Peak load, tie rod or toe link, rear",

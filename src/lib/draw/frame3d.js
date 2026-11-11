@@ -12,11 +12,12 @@ export function marginColor(margin, C) {
   return state === 'good' && margin > 3 ? alpha(C.good, 0.45) : C[state];
 }
 
-// placed: lib/frame placeFrame; margins: per member (or null); opts: { zoom, pick (member index), ratio }
+// placed: lib/frame placeFrame; margins: per member (or null); opts: { zoom, pick (member index), hover ({ kind: 'member'
+// | 'node' | 'bracket', k }), ratio }. Returns { segs (tubes on screen), dots (nodes and bracketed pickups on screen) }.
 export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8);
   ctx.clearRect(0, 0, w, h);
-  if (!placed?.nodes?.length) return [];
+  if (!placed?.nodes?.length) return { segs: [], dots: [] };
   const xyz = placed.nodes.map((n) => n.xyz);
   const lo = [0, 1, 2].map((k) => Math.min(...xyz.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...xyz.map((p) => p[k])));
   lo[2] = Math.min(lo[2], 0);
@@ -46,12 +47,22 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   });
   ctx.lineCap = 'round';
   for (const s of [...segs].sort((p, q) => p.d - q.d)) {
-    const picked = s.k === opts.pick;
+    const picked = s.k === opts.pick || (opts.hover?.kind === 'member' && opts.hover.k === s.k);
     if (picked) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = C.accent; ctx.lineWidth = s.wd + 5; ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke();
   }
-  // pickups
-  for (const n of placed.nodes) {
+  // pickups (on a bracket: a thin line to its node)
+  for (const b of placed.brackets || []) {
+    const a = P(b.xyz), c = P(xyz[b.on]);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.strokeStyle = C[b.pickup.axle]; ctx.lineWidth = 1; ctx.stroke();
+  }
+  const dots = [...placed.nodes.map((n, k) => ({ kind: 'node', k, n })), ...(placed.brackets || []).map((n, k) => ({ kind: 'bracket', k, n }))]
+    .map(({ kind, k, n }) => { const q = P(n.xyz); return { kind, k, x: q[0], y: q[1], pickup: !!n.pickup, axle: n.pickup?.axle }; });
+  for (const d of dots) {
+    if (opts.hover?.kind !== d.kind || opts.hover.k !== d.k) continue;
+    ctx.beginPath(); ctx.arc(d.x, d.y, 7, 0, 7); ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.stroke();
+  }
+  for (const n of [...placed.nodes, ...(placed.brackets || [])]) {
     if (!n.pickup) continue;
     const q = P(n.xyz);
     ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
@@ -67,10 +78,16 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     ctx.font = font(C, 'caption'); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   }
-  return segs.map(({ k, a, b }) => ({ k, a, b }));
+  return { segs: segs.map(({ k, a, b }) => ({ k, a, b })), dots };
 }
 
 // The tube under a point (canvas pixels), within 8 px, or null.
+// The node or bracketed pickup nearest (x, y) within 7 px: a dot from renderFrame, or null.
+export function pickDot(dots, x, y) {
+  let best = null, bd = 7;
+  for (const d of dots) { const e = Math.hypot(d.x - x, d.y - y); if (e < bd) { bd = e; best = d; } }
+  return best;
+}
 export function pickMember(segs, x, y) {
   let best = null, bd = 8;
   for (const { k, a, b } of segs) {

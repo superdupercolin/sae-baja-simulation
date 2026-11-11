@@ -55,7 +55,7 @@ test('design files: round trip, old pasted JSON, and readable errors', () => {
 
 test('moving a pivot pair keeps the wheel center height', () => {
   const up = movedBy(DEFAULTS.front, 'lca', [0, 0.52, 0.31], 0.05);
-  assert.deepEqual(up.lcaF.map((v) => +v.toFixed(2)), [5, 7, 11.3]);
+  assert.deepEqual(up.lcaF.map((v) => +v.toFixed(2)), [6, 7, 11.3]);
   assert.deepEqual(Object.keys(up), ['lcaF', 'lcaR']);
   assert.equal(movedBy(DEFAULTS.front, 'wc', [0, 1, 1]).wc[2], DEFAULTS.front.wc[2]);
 });

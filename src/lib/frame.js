@@ -6,12 +6,14 @@
 // Car coordinates: x forward from the rear axle (front axle at x = wheelbase), y left, z up from the ground; inches,
 // pounds, psi. Equations: src/engine/frame.js. A frame: {
 //   types:   { primary, secondary }: { label, od, wall, E, G, yield, density }   in, psi, lb/in^3
-//   nodes:   [{ id, x, y, z }] or [{ id, pickup: { axle, point, side } }]          a pickup takes the design's hardpoint
+//   nodes:   [{ id, x, y, z }] or [{ id, pickup: { axle, point, side }, on? }]   a pickup takes the design's hardpoint;
+//            with `on` (a node id) it is on a rigid bracket to that node, which it loads with its force and the moment
+//            of the offset: no tube, a bracket to design later
 //   members: [{ id, i, j, type, group }]                                         type: primary | secondary
 // }
 import Frame from '../engine/frame.js';
 import Sim from '../engine/simcore.js';
-import { AXES } from './constants.js';
+import { AXES, DEFAULTS, VEH_DEF } from './constants.js';
 import { clone } from './format.js';
 
 export const TUBE_TYPES = ['primary', 'secondary'];
@@ -28,66 +30,88 @@ export const TYPES_DEF = {
 };
 export const TYPE_LIMITS = { od: [0.25, 3], wall: [0.01, 0.5], E: [1e6, 5e7], G: [1e6, 2e7], yield: [1e3, 3e5], density: [0.01, 1] };
 
-// The frame-mounted points of each suspension layout: the loads come in there.
+// The frame-mounted points of each suspension layout: the loads come in there when the frame has a node at the point.
+// A point the frame leaves out (the default frame's tie rod and toe link inner ends) is free in space: its load isn't
+// applied to the frame (testStress lists it).
 export const PICKUPS = {
   aarm: ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'tri'],
   'trailing-links': ['pivot', 'link1I', 'link2I', 'shkU'],
 };
+// the default frame's pickups: the arm pivots and shock tops
+const DEFAULT_PICKUPS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU'];
 // the twist test's loaded and held points (the arm pivots and shock tops)
 const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I', 'link2I'];
 
 // ---- the default frame ----
 // A simple rear-braced Baja SAE roll cage (2026 rules, lib/frameRules) around the default car and its default seated
-// driver. The front bulkhead's corners are suspension pickups, so the cage, the toe box and the front suspension meet
-// at the same nodes: point F is the lower arm's rear pivot, point D the shock top, and the lower front bracing bends
-// through the upper arm's rear pivot. Behind the rear roll hoop, a lean engine bay carries the rear pickups. A starting
-// point, not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
+// driver. A starting point, not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
 //   RRH: from A (x 13.3, just behind the seat back's foot) up and back at 18 deg (parallel to the seat back), 30 in wide,
 //        to B at 54 in (42 in over the seat bottom); S where the SIM meets it, a shoulder belt bar at 35 in
-//   RHO: B to C (x 35, 16 in ahead of the seat's template point); FBM up: C to D (40 deg from vertical, 39.5 in)
+//   RHO: B to C (x 35, 16 in ahead of the seat's template point); FBM up: C to D (D: below)
+//   front box: the front arms' rear pivots are on the front bulkhead's vertical, FBM-low, one straight tube from F (the
+//        lower rear pivot) through the upper rear pivot up to D; their front pivots on the box's front vertical, one
+//        straight tube from the lower front pivot through the upper one to the box's top corner. Rails join the two at
+//        the bottom, the upper pivots and the top; the shock top sits on two short tubes off the top rail's ends
 //   LFS: A to F and SIM: S to D are over 40 in, so each has an additional support tube from its middle to a named
 //        point, kept out of the footwell: the SIM's up to C, the LFS's back to S
-//   rear bracing: the triangle B, S, R behind the RRH; the engine bay's lower rail runs on to R, tying it to A
+//   rear bracing: the triangle B, S, R behind the RRH. The rear arms' rear pivots are on the rear vertical, one straight
+//        tube from the lower rear pivot through the upper one up to R; the engine bay's lower rail runs from A through
+//        the lower pivots to it, tying R to A
+//   the tie rod and toe link inner ends aren't on the frame
+// D, the box's top corner and R are on the lines through the default car's pivots, so those tubes are straight on it.
+const pivot = (axle, point) => { const p = DEFAULTS[axle].pts[point]; return [p[0] + (axle === 'front' ? VEH_DEF.wb : 0), p[1], p[2]]; };
+const onLine = (a, b, z) => { const t = (z - a[2]) / (b[2] - a[2]); return a.map((v, k) => +(v + t * (b[k] - v)).toFixed(3)); };
+const atX = (a, b, x) => { const t = (x - a[0]) / (b[0] - a[0]); return a.map((v, k) => +(v + t * (b[k] - v)).toFixed(3)); };
+const D_ = onLine(pivot('front', 'lcaR'), pivot('front', 'ucaR'), 23.5);
+const BOX_TOP = onLine(pivot('front', 'lcaF'), pivot('front', 'ucaF'), 23.5);   // the front vertical runs through both front pivots
+const R_ = onLine(pivot('rear', 'lcaR'), pivot('rear', 'ucaR'), 25), S_ = [8.9, 15, 23], C_ = [35, 12, 54], SIM_MID = [34.7, 16, 23.3];
+const A_ = [13.3, 15, 9.5], LFS_MID = [35.15, 10.75, 10.25];
+// the point of segment a-b nearest p
+const nearest = (a, b, p) => { const d = b.map((v, k) => v - a[k]), t = d.reduce((s, v, k) => s + v * (p[k] - a[k]), 0) / d.reduce((s, v) => s + v * v, 0); return a.map((v, k) => +(v + t * d[k]).toFixed(3)); };
 const FREE = {
-  AL: [13.3, 15, 9.5], SL: [8.9, 15, 23], beltL: [5.0, 15, 35], BL: [-1.15, 15, 54],   // rear roll hoop
-  CL: [35, 12, 54], RL: [-9, 11, 25],                                                    // named points
-  seatL: [19.5, 13.8, 9.7], lfsMidL: [35.15, 10.75, 10.25], simMidL: [34.7, 12.5, 23.3], // on the LFS and the SIM
-  noseLoL: [70, 6.5, 11], noseHiL: [69, 8, 21],                                         // toe box
+  AL: A_, SL: S_, beltL: [5.0, 16.5, 35], BL: [-0.83, 12, 53],   // rear roll hoop
+  CL: C_,                                                                      // named points
+  DL: D_,
+  RL: R_,
+  lfsMidL: LFS_MID, seatL: atX(A_, LFS_MID, 19.5), fabShkL: nearest(S_, R_, pivot('rear', 'shkU')), simMidL: SIM_MID, // on the LFS and the SIM
+  boxTopL: BOX_TOP,                                                                      // front box, leaning forward
+  boxShkL: atX(D_, BOX_TOP, pivot('front', 'shkU')[0]),                                  // on the top rail, by the shock top
 };
-// named points (the rules' A, B, C, D, F, S, R): free nodes by name, and the pickups that are bulkhead corners
-const NAMED = ['A', 'B', 'C', 'S', 'R'];
-const NAMED_PICKUPS = { 'F.lcaR': 'F', 'F.shkU': 'D' };
+// named points (the rules' A, B, C, D, F, S, R): free nodes by name, and the pickups that are
+const NAMED = ['A', 'B', 'C', 'D', 'S', 'R'];
+const NAMED_PICKUPS = { 'F.lcaR': 'F' };
+// the shock tops, on rigid brackets to the nearest node (no tube: brackets to design later)
+const BRACKETED = { 'F.shkU': 'boxShkL' };
 // [i, j, role, label]: role is the rules' member (ROLE_INFO) or 'frame' for the rest; F. / R. are the front / rear
 // suspension pickups. Type follows the role (primary or secondary).
 const SIDE_MEMBERS = [
   ['AL', 'SL', 'RRH'], ['SL', 'beltL', 'RRH'], ['beltL', 'BL', 'RRH'],
-  ['BL', 'CL', 'RHO'], ['CL', 'F.shkU', 'FBM-up'], ['F.shkU', 'F.ucaR', 'FBM-low'], ['F.ucaR', 'F.lcaR', 'FBM-low'],
+  ['BL', 'CL', 'RHO'], ['CL', 'DL', 'FBM-up'], ['DL', 'F.ucaR', 'FBM-low'], ['F.ucaR', 'F.lcaR', 'FBM-low'],
   ['AL', 'seatL', 'LFS'], ['seatL', 'lfsMidL', 'LFS'], ['lfsMidL', 'F.lcaR', 'LFS'],
-  ['SL', 'simMidL', 'SIM'], ['simMidL', 'F.shkU', 'SIM'],
-  ['simMidL', 'CL', 'support', 'SIM support'], ['lfsMidL', 'SL', 'support', 'LFS support'],
-  ['BL', 'RL', 'FAB'], ['SL', 'RL', 'FAB'],
-  // toe box, ahead of the bulkhead
-  ['F.lcaR', 'F.lcaF', 'frame', 'Toe box'], ['F.lcaF', 'noseLoL', 'frame', 'Toe box'], ['noseLoL', 'noseHiL', 'frame', 'Toe box'],
-  ['F.lcaF', 'F.ucaF', 'frame', 'Toe box'], ['F.ucaF', 'F.ucaR', 'frame', 'Toe box'], ['F.ucaF', 'noseHiL', 'frame', 'Toe box'],
-  ['F.shkU', 'noseHiL', 'frame', 'Toe box'], ['F.lcaR', 'F.ucaF', 'frame', 'Toe box'],
-  ['F.lcaR', 'F.tri', 'frame', 'Steering rack mount'], ['F.ucaR', 'F.tri', 'frame', 'Steering rack mount'],
-  // engine bay: the lower rail runs on up to R, tying it to A (B.3.2.13.2); the toe link mount sits on the upright
-  // between the rear pivots. Each tube here earned its place in the frame analysis: without the shock top's tie to R,
-  // the A to upper pivot diagonal or the cross tube between the front lower pivots, the drop test yields an engine bay
-  // tube; without the one between the rear lower pivots, acceleration and the hill climb do (the drive force).
-  ['AL', 'R.lcaF', 'frame', 'Engine bay'], ['R.lcaF', 'R.lcaR', 'frame', 'Engine bay'], ['R.lcaR', 'RL', 'frame', 'Engine bay'],
-  ['R.lcaF', 'R.ucaF', 'frame', 'Engine bay'], ['R.ucaF', 'R.ucaR', 'frame', 'Engine bay'], ['AL', 'R.ucaF', 'frame', 'Engine bay'],
-  ['R.lcaR', 'R.tri', 'frame', 'Engine bay'], ['R.tri', 'R.ucaR', 'frame', 'Engine bay'], ['R.ucaF', 'R.shkU', 'frame', 'Engine bay'],
-  ['R.shkU', 'SL', 'frame', 'Engine bay'], ['R.shkU', 'RL', 'frame', 'Engine bay'], ['R.ucaR', 'RL', 'frame', 'Engine bay'],
+  ['SL', 'simMidL', 'SIM'], ['simMidL', 'DL', 'SIM'],
+  ['simMidL', 'CL', 'support', 'SIM support'], ['lfsMidL', 'simMidL', 'support', 'LFS support'],
+  ['BL', 'RL', 'FAB'], ['SL', 'fabShkL', 'FAB', '', 'primary'], ['fabShkL', 'RL', 'FAB', '', 'primary'],   // primary: the shock top's post is on it
+  ['R.shkU', 'fabShkL', 'frame', 'Shock post', 'primary'],
+  // front box, ahead of the bulkhead: the lower front pivot is its bottom front corner, and its front vertical leans
+  // forward through the upper front pivot. The shock top is on a bracket (a short tube to the nearest node, to be
+  // designed later), with a post from there down to the upper rear pivot
+  ['F.lcaR', 'F.lcaF', 'frame', 'Front box'], ['F.lcaF', 'F.ucaF', 'frame', 'Front box'], ['F.ucaF', 'boxTopL', 'frame', 'Front box'],
+  ['DL', 'boxShkL', 'frame', 'Front box'], ['boxShkL', 'boxTopL', 'frame', 'Front box'],
+  // rear box: the lower rail from A through the lower pivots; the rear vertical up through the upper rear pivot to R
+  // (B.3.2.13.2: R tied to A); the front vertical up through the upper front pivot to the top rail, tied to S; the shock
+  // top on a bracket
+  ['AL', 'R.lcaF', 'frame', 'Engine bay'], ['R.lcaF', 'R.lcaR', 'frame', 'Engine bay'],
+  ['R.lcaR', 'R.ucaR', 'frame', 'Rear vertical'], ['R.ucaR', 'RL', 'frame', 'Rear vertical'],
+  ['R.lcaF', 'R.ucaF', 'frame', 'Engine bay'], ['R.ucaF', 'R.ucaR', 'frame', 'Engine bay'], ['R.ucaF', 'R.shkU', 'frame', 'Engine bay'],
 ];
 // [node, role, label]: a tube joining a left node to its right twin
 const CROSS = [
-  ['AL', 'ALC'], ['BL', 'BLC'], ['CL', 'CLC'], ['F.shkU', 'DLC'], ['F.lcaR', 'FLC'], ['RL', 'RLC'],
+  ['AL', 'ALC'], ['BL', 'BLC'], ['CL', 'CLC'], ['DL', 'DLC'], ['F.lcaR', 'FLC'], ['RL', 'RLC'],
   ['beltL', 'belt', 'Shoulder belt bar'], ['seatL', 'UST', 'Under seat tube'], ['lfsMidL', 'frame', 'Floor'],
-  ['noseLoL', 'frame', 'Toe box'], ['noseHiL', 'frame', 'Toe box'], ['R.lcaF', 'frame', 'Engine bay'], ['R.lcaR', 'frame', 'Engine bay'],
+  ['F.lcaF', 'frame', 'Front box'], ['boxTopL', 'frame', 'Front box'], ['R.lcaF', 'frame', 'Engine bay'], ['R.lcaR', 'frame', 'Engine bay'],
 ];
 // [left node, right node, role, label]: diagonals across the frame
-const DIAGONALS = [['AL', 'BL', 'LDB'], ['seatL', 'lfsMidL', 'frame', 'Floor diagonal']];
+const DIAGONALS = [['AL', 'BL', 'LDB'], ['AL', 'lfsMidL', 'frame', 'Floor diagonal']];
 
 // The rules' members (lib/frameRules), each with its tube type and the name shown.
 export const ROLE_INFO = {
@@ -109,9 +133,10 @@ function defaultFrame() {
   const nodes = [];
   for (const side of SIDES) {
     const s = side === 'left' ? 'L' : 'R';
-    for (const ax of AXES) for (const point of PICKUPS.aarm) {
+    for (const ax of AXES) for (const point of DEFAULT_PICKUPS) {
       const key = `${ax === 'front' ? 'F' : 'R'}.${point}`, named = NAMED_PICKUPS[key];
-      nodes.push({ id: sideId(key, side), pickup: { axle: ax, point, side }, ...(named ? { point: named + s } : {}) });
+      const on = BRACKETED[key];
+      nodes.push({ id: sideId(key, side), pickup: { axle: ax, point, side }, ...(named ? { point: named + s } : {}), ...(on ? { on: sideId(on, side) } : {}) });
     }
     for (const [name, [x, y, z]] of Object.entries(FREE)) {
       const id = sideId(name, side);
@@ -119,8 +144,8 @@ function defaultFrame() {
     }
   }
   const members = [];
-  const add = (i, j, role, label) => members.push({ id: `m${members.length + 1}`, i, j, type: ROLE_INFO[role][0], group: label || ROLE_INFO[role][1], role });
-  for (const side of SIDES) for (const [a, b, role, label] of SIDE_MEMBERS) add(sideId(a, side), sideId(b, side), role, label);
+  const add = (i, j, role, label, type) => members.push({ id: `m${members.length + 1}`, i, j, type: type || ROLE_INFO[role][0], group: label || ROLE_INFO[role][1], role });
+  for (const side of SIDES) for (const [a, b, role, label, type] of SIDE_MEMBERS) add(sideId(a, side), sideId(b, side), role, label, type);
   for (const [a, role, label] of CROSS) add(sideId(a, 'left'), sideId(a, 'right'), role, label);
   for (const [a, b, role, label] of DIAGONALS) add(sideId(a, 'left'), sideId(b, 'right'), role, label);
   return { types: clone(TYPES_DEF), nodes, members };
@@ -153,18 +178,20 @@ export function readFrame(o) {
     if (n.pickup) {
       const { axle, point, side } = n.pickup;
       if (!AXES.includes(axle) || !SIDES.includes(side) || typeof point !== 'string') throw new Error(`frame node ${n.id}: its pickup needs an axle, a point and a side.`);
-      nodes.push({ id: n.id, pickup: { axle, point, side }, ...(typeof n.point === 'string' && /^[A-Z][LR]$/.test(n.point) ? { point: n.point } : {}) });
+      nodes.push({ id: n.id, pickup: { axle, point, side }, ...(typeof n.point === 'string' && /^[A-Z][LR]$/.test(n.point) ? { point: n.point } : {}), ...(idOk(n.on) ? { on: n.on } : {}) });
     } else {
       if (![n.x, n.y, n.z].every(finite)) throw new Error(`frame node ${n.id} needs x, y and z.`);
       nodes.push({ id: n.id, x: n.x, y: n.y, z: n.z, ...(typeof n.point === 'string' && /^[A-Z][LR]$/.test(n.point) ? { point: n.point } : {}) });
     }
   }
+  for (const n of nodes) if (n.on !== undefined && (!ids.has(n.on) || nodes.find((x) => x.id === n.on).on !== undefined || n.on === n.id)) throw new Error(`frame node ${n.id} is on a bracket to ${n.on}, which isn't a node of the frame's tubes.`);
   const mids = new Set(), members = [];
   for (const m of o.members) {
     if (!m || !idOk(m.id)) throw new Error('every frame member needs an id.');
     if (mids.has(m.id)) throw new Error(`frame member ${m.id} is listed twice.`);
     mids.add(m.id);
     if (!ids.has(m.i) || !ids.has(m.j)) throw new Error(`frame member ${m.id} joins a node that isn't in the frame.`);
+    if (nodes.some((n) => n.on !== undefined && (n.id === m.i || n.id === m.j))) throw new Error(`frame member ${m.id} joins a pickup that is on a bracket.`);
     members.push({ id: m.id, i: m.i, j: m.j, type: TUBE_TYPES.includes(m.type) ? m.type : 'secondary', group: typeof m.group === 'string' ? m.group.slice(0, 60) : '', ...(ROLES.includes(m.role) ? { role: m.role } : {}) });
   }
   if (!members.length) throw new Error('the frame has no members.');
@@ -179,17 +206,19 @@ const pickupAt = (geo, wb, { axle, point, side }) => {
   return [p[0] + (axle === 'front' ? wb : 0), side === 'right' ? -p[1] : p[1], p[2]];
 };
 
-// The frame with every node placed: { nodes: [{ id, xyz, pickup }], members: [{ id, i, j (indices), type, group,
+// The frame with every node placed: { nodes: [{ id, xyz, pickup }], brackets: [{ id, xyz, pickup, on (node index) }], members: [{ id, i, j (indices), type, group,
 // length, tube, weight }], index (id -> node), weight, error }. A pickup the design doesn't have (another suspension
 // layout) is an error, so is a tube of no length.
 export function placeFrame(frame, geo, wb) {
-  const index = new Map(), nodes = [];
+  const index = new Map(), nodes = [], brackets = [];
   for (const n of frame.nodes) {
     const xyz = n.pickup ? pickupAt(geo, wb, n.pickup) : [n.x, n.y, n.z];
     if (!xyz) return { error: `Frame node ${n.id} is the ${n.pickup.axle} ${n.pickup.point}, which the ${n.pickup.axle} suspension doesn't have.` };
+    if (n.on !== undefined) { brackets.push({ id: n.id, xyz, pickup: n.pickup, on: n.on }); continue; }
     index.set(n.id, nodes.length);
     nodes.push({ id: n.id, xyz, pickup: n.pickup || null, point: n.point || null });
   }
+  for (const b of brackets) b.on = index.get(b.on);
   const tubes = Object.fromEntries(TUBE_TYPES.map((t) => [t, Frame.tube(frame.types[t].od, frame.types[t].wall)]));
   const members = [];
   for (const m of frame.members) {
@@ -199,7 +228,7 @@ export function placeFrame(frame, geo, wb) {
     const tube = tubes[m.type];
     members.push({ id: m.id, i, j, type: m.type, group: m.group, role: m.role || null, length, tube, weight: tube.A * length * frame.types[m.type].density });
   }
-  return { nodes, members, index, weight: members.reduce((a, m) => a + m.weight, 0), types: frame.types };
+  return { nodes, members, brackets, index, weight: members.reduce((a, m) => a + m.weight, 0), types: frame.types };
 }
 
 // The sprung weight on the frame's nodes (lb each). veh: the store's vehicle; zwc: { front, rear } wheel center heights.
@@ -226,8 +255,16 @@ function threeTwoOne(xyz) {
   return [{ node: A, fix: [1, 1, 1, 0, 0, 0] }, { node: B, fix: fixB }, { node: C, fix: fixC }];
 }
 
-// The pickup nodes, each with its corner: [{ index, axle, point, side }].
-export const pickupNodes = (placed) => placed.nodes.flatMap((n, index) => (n.pickup ? [{ index, ...n.pickup }] : []));
+// The pickups, each with its corner: [{ id, index (the node it loads), xyz (where its load acts), axle, point, side }].
+export const pickupNodes = (placed) => [
+  ...placed.nodes.flatMap((n, index) => (n.pickup ? [{ id: n.id, index, xyz: n.xyz, ...n.pickup }] : [])),
+  ...(placed.brackets || []).map((b) => ({ id: b.id, index: b.on, xyz: b.xyz, ...b.pickup })),
+];
+// A pickup's force F as a load at its node: the force, and on a bracket the moment of its offset.
+const loadAt = (placed, p, F) => {
+  const r = p.xyz.map((v, k) => v - placed.nodes[p.index].xyz[k]);
+  return { node: p.index, F, M: [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]] };
+};
 
 const DIRS = ['x', 'y', 'z'];
 const memberRequest = (placed) => placed.members.map((m) => {
@@ -242,9 +279,10 @@ export function unitRequest(placed, masses) {
   const cases = [];
   for (const p of pickupNodes(placed)) for (let d = 0; d < 3; d++) {
     const F = [0, 0, 0]; F[d] = 1;
-    const relief = Frame.inertiaRelief(xyz, masses, [{ node: p.index, F }]);
-    const loads = relief.map((f, k) => ({ node: placed.nodes[k].id, F: k === p.index ? f.map((v, c) => v + F[c]) : f }));
-    cases.push({ id: `${placed.nodes[p.index].id}:${DIRS[d]}`, loads });
+    const at = loadAt(placed, p, F);
+    const relief = Frame.inertiaRelief(xyz, masses, [at]);
+    const loads = relief.map((f, k) => ({ node: placed.nodes[k].id, F: k === p.index ? f.map((v, c) => v + F[c]) : f, ...(k === p.index ? { M: at.M } : {}) }));
+    cases.push({ id: `${p.id}:${DIRS[d]}`, loads });
   }
   return {
     nodes: placed.nodes.map((n) => ({ id: n.id, x: n.xyz[0], y: n.xyz[1], z: n.xyz[2] })),
@@ -264,13 +302,14 @@ export function twistRequest(placed) {
   const L = sideOf('left'), R = sideOf('right');
   if (!L.length || !R.length || !rear.length) return null;
   const id = (p) => placed.nodes[p.index].id;
-  const loads = [...L.map((p) => ({ node: id(p), F: [0, 0, TWIST_LOAD / L.length] })), ...R.map((p) => ({ node: id(p), F: [0, 0, -TWIST_LOAD / R.length] }))];
-  const yOf = (list) => list.reduce((a, p) => a + placed.nodes[p.index].xyz[1], 0) / list.length;
+  const asLoad = (p, Fz) => { const l = loadAt(placed, p, [0, 0, Fz]); return { node: id(p), F: l.F, M: l.M }; };
+  const loads = [...L.map((p) => asLoad(p, TWIST_LOAD / L.length)), ...R.map((p) => asLoad(p, -TWIST_LOAD / R.length))];
+  const yOf = (list) => list.reduce((a, p) => a + p.xyz[1], 0) / list.length;
   return {
     request: {
       nodes: placed.nodes.map((n) => ({ id: n.id, x: n.xyz[0], y: n.xyz[1], z: n.xyz[2] })),
       members: memberRequest(placed),
-      supports: rear.map((p) => ({ node: id(p), fix: [1, 1, 1, 0, 0, 0] })),
+      supports: [...new Set(rear.map(id))].map((node) => ({ node, fix: [1, 1, 1, 0, 0, 0] })),
       cases: [{ id: 'twist', loads }],
     },
     left: L.map(id), right: R.map(id), span: yOf(L) - yOf(R), torque: TWIST_LOAD * (yOf(L) - yOf(R)),
@@ -292,8 +331,8 @@ export function unitTable(placed, response) {
   const forces = placed.members.map(() => new Float64Array(12 * n));
   let col = 0;
   for (const p of pickupNodes(placed)) for (let d = 0; d < 3; d++) {
-    const c = byId.get(`${placed.nodes[p.index].id}:${DIRS[d]}`);
-    if (!c) throw new Error(`The frame solver didn't return the unit case for ${placed.nodes[p.index].id} ${DIRS[d]}.`);
+    const c = byId.get(`${p.id}:${DIRS[d]}`);
+    if (!c) throw new Error(`The frame solver didn't return the unit case for ${p.id} ${DIRS[d]}.`);
     cols.set(`${p.axle}|${p.side}|${p.point}|${d}`, col);
     placed.members.forEach((m, k) => { const f = c.members[m.id]; for (let e = 0; e < 12; e++) forces[k][12 * col + e] = f[e]; });
     col++;
@@ -302,18 +341,21 @@ export function unitTable(placed, response) {
 }
 
 // One test's peak stress in every tube, by superposition: at each sample, every pickup load times its unit case.
-// samples: [{ t, loads: [{ axle, side, point, F }] }] (lib/sims frameLoadSampler). Returns { members: [{ vonMises,
-// t, axial, moment, torque, margin }] by member, worst: index of the least margin, samples } or { error }.
+// samples: [{ t, loads: [{ axle, side, point, F }] }] (lib/sims frameLoadSampler). A load at a point that isn't a
+// node of the frame (free in space, as the default frame's tie rod ends) isn't applied. Returns { members: [{ vonMises,
+// t, axial, moment, torque, margin }] by member, worst: index of the least margin, samples, free: the loaded points
+// left off the frame, as 'axle|point' } or { error }.
 export function testStress(placed, table, samples) {
   const coef = new Float64Array(table.n), f = new Float64Array(12);
   const out = placed.members.map(() => ({ vonMises: 0, t: null, axial: 0, moment: 0, torque: 0, margin: Infinity }));
+  const free = new Set();
   let used = 0;
   for (const { t, loads } of samples) {
     if (!loads) continue;
     coef.fill(0);
     for (const l of loads) for (let d = 0; d < 3; d++) {
       const c = table.cols.get(`${l.axle}|${l.side}|${l.point}|${d}`);
-      if (c === undefined) return { error: `The ${l.axle} ${l.side} ${l.point} carries load but isn't a node of the frame.` };
+      if (c === undefined) { free.add(`${l.axle}|${l.point}`); continue; }
       coef[c] += l.F[d];
     }
     used++;
@@ -331,30 +373,31 @@ export function testStress(placed, table, samples) {
   if (!used) return { error: 'None of the test\'s moments could be solved for link loads.' };
   out.forEach((o, k) => { o.margin = o.vonMises > 0 ? placed.types[placed.members[k].type].yield / o.vonMises : Infinity; });
   const worst = out.reduce((w, o, k) => (o.margin < out[w].margin ? k : w), 0);
-  return { members: out, worst, samples: used };
+  return { members: out, worst, samples: used, free: [...free].sort() };
 }
 
 // Every test together: per member its least margin and the test it comes from, and the least of all. results: test ->
 // testStress result. { members: [{ margin, vonMises, test, t }], worst (member index or null), tests: [{ test,
-// member, margin, vonMises, t } | { test, error }] }.
+// member, margin, vonMises, t } | { test, error }], free: the loaded points left off the frame in any test }.
 export function frameSummary(placed, results) {
   const members = placed.members.map(() => ({ margin: Infinity, vonMises: 0, test: null, t: null }));
-  const tests = [];
+  const tests = [], free = new Set();
   for (const [test, r] of Object.entries(results)) {
     if (r.error) { tests.push({ test, error: r.error }); continue; }
+    for (const p of r.free || []) free.add(p);
     const w = r.members[r.worst];
     tests.push({ test, member: r.worst, margin: w.margin, vonMises: w.vonMises, t: w.t });
     r.members.forEach((m, k) => { if (m.margin < members[k].margin) members[k] = { margin: m.margin, vonMises: m.vonMises, test, t: m.t }; });
   }
   const any = members.some((m) => m.test !== null);
-  return { members, worst: any ? members.reduce((w, m, k) => (m.margin < members[w].margin ? k : w), 0) : null, tests };
+  return { members, worst: any ? members.reduce((w, m, k) => (m.margin < members[w].margin ? k : w), 0) : null, tests, free: [...free].sort() };
 }
 
 // ---- files ----
 // A frame as CSV, one row per tube type, node, pickup node and member, for a spreadsheet or a CAD export:
 //   type,<primary|secondary>,<label>,<od>,<wall>,<E>,<G>,<yield>,<density>
 //   node,<id>,<x>,<y>,<z>[,<named point>]     car coordinates, in; the rules' named point (AL, BR, …) if it is one
-//   pickup,<id>,<front|rear>,<point>,<left|right>[,<named point>]
+//   pickup,<id>,<front|rear>,<point>,<left|right>[,<named point>][,<node id>]   the node: on a rigid bracket to it
 //   member,<id>,<node id>,<node id>,<primary|secondary>,<group>[,<role>]   role: the rules' member (RRH, RHO, …)
 // Lines starting with # and blank lines are skipped.
 const TYPE_COLS = ['od', 'wall', 'E', 'G', 'yield', 'density'];
@@ -363,7 +406,7 @@ export function frameCSV(frame) {
   const rows = [
     ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in; then the rules\' named point, if any), pickup nodes (at a suspension hardpoint), members (then the rules\' member: RRH, RHO, FBM-up, FBM-low, LFS, SIM, LDB, FAB, ALC, BLC, CLC, DLC, FLC, RLC, UST, support, belt or frame). E, G, yield in psi; density in lb/in^3.'],
     ...TUBE_TYPES.map((t) => ['type', t, frame.types[t].label, ...TYPE_COLS.map((k) => frame.types[t][k])]),
-    ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side, ...(n.point ? [n.point] : [])] : ['node', n.id, n.x, n.y, n.z, ...(n.point ? [n.point] : [])])),
+    ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side, ...(n.point || n.on !== undefined ? [n.point || ''] : []), ...(n.on !== undefined ? [n.on] : [])] : ['node', n.id, n.x, n.y, n.z, ...(n.point ? [n.point] : [])])),
     ...frame.members.map((m) => ['member', m.id, m.i, m.j, m.type, m.group, ...(m.role ? [m.role] : [])]),
   ];
   return rows.map((r) => (r.length === 1 ? r[0] : r.map(csvCell).join(','))).join('\n') + '\n';
@@ -394,7 +437,7 @@ export function readFrameCSV(text) {
       const [x, y, z] = c.slice(2, 5).map(num);
       if (![x, y, z].every(Number.isFinite)) throw new Error(`${at}: a node needs x, y and z.`);
       frame.nodes.push({ id: c[1], x, y, z, ...(c[5] ? { point: c[5] } : {}) });
-    } else if (c[0] === 'pickup') frame.nodes.push({ id: c[1], pickup: { axle: c[2], point: c[3], side: c[4] }, ...(c[5] ? { point: c[5] } : {}) });
+    } else if (c[0] === 'pickup') frame.nodes.push({ id: c[1], pickup: { axle: c[2], point: c[3], side: c[4] }, ...(c[5] ? { point: c[5] } : {}), ...(c[6] ? { on: c[6] } : {}) });
     else if (c[0] === 'member') frame.members.push({ id: c[1], i: c[2], j: c[3], type: c[4], group: c[5] || '', ...(c[6] ? { role: c[6] } : {}) });
     else throw new Error(`${at}: a row starts with type, node, pickup or member.`);
   });

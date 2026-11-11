@@ -52,7 +52,7 @@ export function FrameSettings() {
       </Disclosure>
       <Disclosure summary={`Suspension pickups (${picks.length})`}>
         <Table className="frame-nodes">
-          <tbody>{picks.map((n) => <tr key={n.id}><th scope="row">{n.id}</th><td>{n.pickup.axle} {n.pickup.point}, {n.pickup.side}</td></tr>)}</tbody>
+          <tbody>{picks.map((n) => <tr key={n.id}><th scope="row">{n.id}</th><td>{n.pickup.axle} {n.pickup.point}, {n.pickup.side}{n.on !== undefined ? `, on a bracket to ${n.on}` : ''}</td></tr>)}</tbody>
         </Table>
       </Disclosure>
     </SettingGroup>
