@@ -109,6 +109,30 @@ test('drivetrain is usable before background analysis finishes and caches result
   errors.check();
 });
 
+test('every test has the same tiles: the powertrain is drawn and its plots are empty outside the powered runs', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'simulation');
+  const tiles = () => page.locator('.simulation-page .tile').evaluateAll((ts) => ts.map((t) => t.querySelector('.tile__title h3')?.textContent));
+  const sizes = {}, titles = {};
+  for (const name of ['Acceleration', 'Drop', 'Static', 'Hill climb']) {
+    await dock(page).getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('img', { name: /^Drivetrain layout/ })).toBeVisible();
+    await expect(page.locator('#drive-sims .tile')).toHaveCount(4);
+    if (name === 'Drop' || name === 'Static') {
+      await expect(page.locator('#drive-sims').getByText('Acceleration and Hill climb only', { exact: true })).toHaveCount(4);
+      await expect(page.getByRole('img', { name: /^Drivetrain layout/ })).toContainText(/CVT \d\.\d\d:1/);
+    } else await expect(page.locator('#drive-sims').getByRole('img', { name: /versus time$/ })).toHaveCount(4);
+    titles[name] = (await tiles()).map((t) => t?.replace(`, ${name}`, '')); // link-load tables name the test
+    sizes[name] = await page.evaluate(() => [document.documentElement.scrollHeight,
+      ...[...document.querySelectorAll('.simulation-views > .tile, #drive-sims .tile')].map((t) => Math.round(t.getBoundingClientRect().height))]);
+  }
+  for (const name of ['Drop', 'Static', 'Hill climb']) {
+    expect(titles[name], name).toEqual(titles.Acceleration);
+    expect(sizes[name], name).toEqual(sizes.Acceleration);
+  }
+  errors.check();
+});
+
 test('hill test inputs persist; stalled and invalid powertrains leave other tests usable', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'simulation');

@@ -53,3 +53,8 @@
 @container simulation-main (min-width: 2000px) {
   .simulation-page .simulation-main .drive-sim-grid > *, .simulation-page .simulation-main .simulation-grid > * { grid-column: span 3; }
 }
+
+/* A powertrain plot with no run (a test that doesn't drive the wheels) keeps a drawn plot's height (DRIVE_H plus its
+   readout strip and time axis), so the page doesn't move when the test changes. */
+.chart-empty { flex: 1 1 auto; display: grid; place-items: center; text-align: center; padding: 0 16px; }
+.drive-sim-chart .chart-empty { min-height: 220px; }
