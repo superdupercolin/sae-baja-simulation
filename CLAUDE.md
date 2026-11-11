@@ -38,7 +38,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 
 The rear can also be a **trailing arm with two lateral links** (engine/trailingArm, docs/trailing-arm-plan.md), for a
 layout trade-off: a saved car (profile) with one is compared, simulated and studied like any other, by agents too, but
-the pages can't load or edit one yet (store `assertAppDesign`; load_car refuses it).
+the pages can't load or edit one yet (store `assertAppDesign`; load_car refuses it). Compared, it is drawn dashed in
+the 3D car and in Geometry's 2D front and side views (lib/suspensionModel modelMembers); its points aren't in the
+hardpoint table's differences.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
@@ -242,7 +244,9 @@ src/state/compare.js    Compare page results by signature (the car on screen and
 src/state/live.js       started by main.jsx: sends the car on screen with its Optimize settings and test inputs (PUT
                         /api/current, 0.5 s after a change), refreshes
                         the profiles on the server's events, applies a link's ?show= / ?compare= then drops them,
-                        applies agents' view changes (applyShow: page, section, the car shown, Compare picks, scenario)
+                        applies agents' view changes (applyShow: page, section, the car shown, Compare picks, scenario);
+                        checkBuild: when the stream reconnects or the page gets focus again and the server serves another
+                        build (its entry script differs), the page reloads onto it (not while a field is being typed in)
                         and follows the agent's preview; each time the event stream (re)connects it fetches requests,
                         the preview and the profiles again, so nothing sent while the server was away is missed
 src/state/agent.js      agents' load requests for the banner (features/agent AgentRequests, mounted by main.jsx): Show on
@@ -369,7 +373,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
-                        taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
+                        taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), rebuild (a page reloads onto a rebuilt app when it comes back into use, and only then), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
                         without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height, wheel travel and tire load headers give each axle's limits and flag a lifting wheel). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.

@@ -4,6 +4,7 @@ import { SIDE_HANDLES, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { FONT, FONT_BOLD, alpha, fitCanvas, ground, pen } from './canvas.js';
 import { drawShock2D } from './frontView.js';
+import { modelMembers } from '../suspensionModel.js';
 
 // View bounds of one design at ride height (X range and Z top), with room for the tire.
 export function sideBounds(g) {
@@ -66,9 +67,12 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
     const gs = ghost.L, gc = alpha(C.muted, 0.9), dash = [4, 3];
     const gw = P(gs.wc);
     ctx.beginPath(); ctx.arc(gw[0], gw[1], ghostG.tireDia / 2 * sc, 0, 7); ctx.strokeStyle = alpha(C.muted, 0.6); ctx.lineWidth = 1; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
-    [[gs.lcaF, gs.lbj], [gs.lcaR, gs.lbj], [gs.lcaF, gs.lcaR], [gs.ucaF, gs.ubj], [gs.ucaR, gs.ubj], [gs.ucaF, gs.ucaR], [gs.lbj, gs.ubj], [gs.tri, gs.tro], [gs.shkL, gs.shkU]]
-      .forEach(([a, b]) => line(P(a), P(b), gc, 1.25, dash));
-    [gs.lbj, gs.ubj, gs.tro, gs.tri, gs.shkL, gs.shkU, gs.lcaF, gs.lcaR, gs.ucaF, gs.ucaR].forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });
+    // a trailing arm (a compared car's rear): its arm, lateral links and shock (lib/suspensionModel modelMembers)
+    const members = gs.arch === 'trailing-links' ? modelMembers(gs, gs).map((m) => m.points) : null;
+    (members ? members.flatMap((pts) => pts.slice(1).map((p, i) => [pts[i], p]))
+      : [[gs.lcaF, gs.lbj], [gs.lcaR, gs.lbj], [gs.lcaF, gs.lcaR], [gs.ucaF, gs.ubj], [gs.ucaR, gs.ubj], [gs.ucaF, gs.ucaR], [gs.lbj, gs.ubj], [gs.tri, gs.tro], [gs.shkL, gs.shkU]])
+      .forEach(([a, b]) => line(P(a), P(b), gc, members ? 1.75 : 1.25, dash));
+    (members ? [...new Set(members.flat())] : [gs.lbj, gs.ubj, gs.tro, gs.tri, gs.shkL, gs.shkU, gs.lcaF, gs.lcaR, gs.ucaF, gs.ucaR]).forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });
   }
 
   const ring = (key, strong) => {

@@ -104,10 +104,11 @@ test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D,
   await expect(row('Trailing arm joint tilt, rear (°)').locator('td').last()).toHaveText(/^\d+\.\d$/);
   await expect(row('Kingpin inclination, rear (°)').locator('td').last()).toHaveText(/^[–-]/);
   await page.keyboard.press('Escape');
-  // the rear's 2D drawing is an A-arm's: it says the compared rear isn't drawn there
+  // the rear's 2D drawing draws it as the dashed comparison, in front and side view
   await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
   await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
-  await expect(page.locator('#sec-geo')).toContainText(`${name}'s rear suspension is a trailing arm`);
+  await expect(page.locator('[aria-label="Rear suspension design"]')).toBeVisible();
+  await expect(page.locator('#sec-geo')).toContainText(name);
   await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: 'Whole car' }).click();
   await open(page, 'simulation');
   await expect(page.locator('#sec-sims').getByRole('img')).toHaveCount(4);

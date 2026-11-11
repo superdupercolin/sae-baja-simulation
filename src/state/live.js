@@ -92,6 +92,25 @@ export function applyShow(v) {
   }
 }
 
+
+// A rebuilt app (port 3000's container, after a merge) drops the event stream; when it comes back, or the page gets
+// focus again, a page still running the old build would miss what the new one adds. Compare the entry script the server now serves with this page's and
+// reload onto the new build when they differ: the car and settings are in localStorage and the address keeps the
+// page. A field being typed in is left alone until it loses focus. The dev server's entry never changes.
+async function checkBuild() {
+  const entry = (doc) => doc.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null;
+  const mine = entry(document);
+  if (!mine) return;
+  let html;
+  try { html = await (await fetch('/', { cache: 'no-store' })).text(); } catch { return; }
+  const now = entry(new DOMParser().parseFromString(html, 'text/html'));
+  if (!now || now === mine) return;
+  const reload = () => location.reload();
+  const typing = document.activeElement?.matches?.('input, textarea, select');
+  if (typing) document.activeElement.addEventListener('blur', reload, { once: true });
+  else reload();
+}
+
 export function startLive() {
   applyLink();
   // the car on screen, whenever the vehicle, a design, the drivetrain or a test input changes (and once now)
@@ -109,7 +128,8 @@ export function startLive() {
   useDriveSims.subscribe(soon);
   soon();
   // the page in use is the one whose car counts: send it again (even unchanged) when it gets focus or comes into view
-  const again = () => { last = ''; soon(); };
+  // (and if the app was rebuilt while it was away, reload onto the new build)
+  const again = () => { last = ''; soon(); checkBuild(); };
   window.addEventListener('focus', again);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
   // the profile list, whenever it changes on the server; a profile shown on the pages needs the list from the start
@@ -123,6 +143,7 @@ export function startLive() {
     events.addEventListener('agent', (e) => { try { useWorking.getState().take(JSON.parse(e.data)); } catch { /* not a note */ } });
     // on connecting, and again after the stream drops and comes back: whatever changed meanwhile
     events.addEventListener('open', () => {
+      checkBuild();
       useAgent.getState().refresh();
       usePreview.getState().refresh();
       useWorking.getState().refresh();
