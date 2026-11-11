@@ -1,0 +1,17 @@
+/* The Frame page (features/frame): the frame in 3D beside its summary, then the tests and every tube. */
+.frame-page { display: flex; flex-direction: column; gap: 24px; }
+.frame-view .viewport { height: clamp(320px, 56vh, 640px); }
+.frame-view .viewport > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frame-view__note { margin: var(--space-4) 0 0; font-size: var(--fs-small); color: var(--ink-2); }
+.frame-summary .msg { margin-top: var(--space-6); }
+.frame-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.frame-table__row { cursor: pointer; }
+.frame-table__row:hover > *, .frame-table__row.is-picked > * { background: var(--field); }
+.frame-table__row.is-picked > th { box-shadow: inset 3px 0 0 var(--accent); }
+.frame-nodes th, .frame-members th { font-weight: 500; white-space: nowrap; }
+.frame-members td:nth-child(2) { font-size: var(--fs-small); color: var(--ink-2); }
+.frame-file { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.frame-table tbody th { text-align: left; }
+.frame-tubes .table-wrap { max-height: 560px; overflow: auto; }
+.frame-tubes thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.frame-rules td:first-child { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }

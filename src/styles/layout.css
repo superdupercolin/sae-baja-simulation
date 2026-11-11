@@ -15,7 +15,7 @@
   max-width: var(--page-max); margin: 0 auto;
   padding: var(--space-5) var(--page-pad) 0;
 }
-.navbar { display: flex; flex-direction: column; border-radius: var(--tile-r); }
+.navbar { display: flex; flex-direction: column; border-radius: var(--tile-r); container: navbar / inline-size; }
 .navbar__main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-7); min-height: 54px; padding: 7px var(--space-4) 7px var(--space-7); }
 .navbar__brand { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .navbar__brand span { font: 700 var(--fs-title)/1 var(--display); letter-spacing: .01em; }
@@ -30,6 +30,8 @@
 .navbar__links a:hover { color: var(--ink); background: var(--glass-fill); }
 .navbar__links a[aria-current="page"] { color: var(--ink); background: var(--sheet); box-shadow: var(--shadow-raised), 0 0 0 1px var(--rule); }
 .navbar__short { display: none; }
+/* a narrow bar (beside an open drawer): short labels, so the brand and every page link stay on one row */
+@container navbar (max-width: 1000px) { .navbar__long { display: none; } .navbar__short { display: inline; } }
 .navbar__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-4); }  /* wraps to its own line when the row is full */
 /* every control in the bar is one height: page links, Profiles, the Settings gear and the theme switch */
 .navbar__end > .btn { height: var(--ctl-h); }

@@ -1,0 +1,83 @@
+// The frame in 3D (Frame page): tubes as lines, primary heavier, colored by their margin to yield in the test shown;
+// pickup nodes dotted in their axle's color. Same orbit camera as the whole-car view (scene3d). Returns the tubes'
+// screen segments, for picking one by pointer (pickMember).
+import { checkFrame } from '../checks.js';
+import { alpha, fitCanvas, font } from './canvas.js';
+
+// The color of a tube by its margin to yield, as lib/checks checkFrame judges it (lighter when lightly stressed, a
+// margin over 3). No margin: the frame's own color.
+export function marginColor(margin, C) {
+  if (margin === null || margin === undefined) return C.frame;
+  const state = checkFrame(margin)[1];
+  return state === 'good' && margin > 3 ? alpha(C.good, 0.45) : C[state];
+}
+
+// placed: lib/frame placeFrame; margins: per member (or null); opts: { zoom, pick (member index), ratio }
+export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
+  const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8);
+  ctx.clearRect(0, 0, w, h);
+  if (!placed?.nodes?.length) return [];
+  const xyz = placed.nodes.map((n) => n.xyz);
+  const lo = [0, 1, 2].map((k) => Math.min(...xyz.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...xyz.map((p) => p[k])));
+  lo[2] = Math.min(lo[2], 0);
+  const c = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const raw = (p) => { const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2]; const qx = x * cy - y * sy, qy = x * sy + y * cy; return [qy, z * cp - qx * sp, qx * cp + z * sp]; };
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) {
+    const r = raw([x, y, z]); minX = Math.min(minX, r[0]); maxX = Math.max(maxX, r[0]); minY = Math.min(minY, r[1]); maxY = Math.max(maxY, r[1]);
+  }
+  const pad = 16;
+  let sc = Math.min((w - 2 * pad) / (maxX - minX || 1), (h - 2 * pad) / (maxY - minY || 1));
+  let ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
+  if (opts.zoom) { const { z, px, py } = opts.zoom; sc *= z; ox = w / 2 + (ox - w / 2) * z + px; oy = h / 2 + (oy - h / 2) * z + py; }
+  const P = (p) => { const r = raw(p); return [ox + r[0] * sc, oy - r[1] * sc, r[2]]; };
+
+  // ground grid
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line;
+  const g0 = Math.floor((lo[0] - 6) / 6) * 6, g1 = Math.ceil((hi[0] + 6) / 6) * 6, gy = Math.ceil(Math.max(Math.abs(lo[1]), Math.abs(hi[1])) / 6) * 6 + 6;
+  for (let x = g0; x <= g1; x += 6) { const a = P([x, -gy, 0]), b = P([x, gy, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  for (let y = -gy; y <= gy; y += 6) { const a = P([g0, y, 0]), b = P([g1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+
+  const tw = Math.max(1.5, Math.min(6, sc * 0.9));
+  const segs = placed.members.map((m, k) => {
+    const a = P(xyz[m.i]), b = P(xyz[m.j]);
+    return { k, a, b, d: (a[2] + b[2]) / 2, col: marginColor(margins ? margins[k] : null, C), wd: m.type === 'primary' ? tw : tw * 0.6 };
+  });
+  ctx.lineCap = 'round';
+  for (const s of [...segs].sort((p, q) => p.d - q.d)) {
+    const picked = s.k === opts.pick;
+    if (picked) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = C.accent; ctx.lineWidth = s.wd + 5; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke();
+  }
+  // pickups
+  for (const n of placed.nodes) {
+    if (!n.pickup) continue;
+    const q = P(n.xyz);
+    ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+    ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = C[n.pickup.axle]; ctx.fill();
+  }
+  // axis triad, as on the whole-car view
+  const o = [w - 40, h - 34], L3 = 20;
+  for (const [v, lbl] of [[[1, 0, 0], 'X'], [[0, 1, 0], 'Y'], [[0, 0, 1], 'Z']]) {
+    const r0 = raw(c), r1 = raw(c.map((x, k) => x + v[k]));
+    const dd = [r1[0] - r0[0], -(r1[1] - r0[1])], n = Math.hypot(dd[0], dd[1]) || 1;
+    const e = [o[0] + dd[0] / n * L3 * Math.min(1, n), o[1] + dd[1] / n * L3 * Math.min(1, n)];
+    ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(e[0], e[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = font(C, 'caption'); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
+  }
+  return segs.map(({ k, a, b }) => ({ k, a, b }));
+}
+
+// The tube under a point (canvas pixels), within 8 px, or null.
+export function pickMember(segs, x, y) {
+  let best = null, bd = 8;
+  for (const { k, a, b } of segs) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+    const d = Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}

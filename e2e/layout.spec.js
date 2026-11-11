@@ -15,7 +15,7 @@ test('the driver shown from Settings leaves a usable car view beside the Vehicle
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
+for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation', 'assumptions']) {
   test(`${hash} page loads without errors or sideways scrolling`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, hash);
@@ -31,7 +31,7 @@ for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
 test('the Compare drawer opens over every page and fits its table', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'suspension');
-  for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
+  for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation', 'assumptions']) {
     await page.goto(`/#${hash}`);
     const d = await openCompare(page);
     await expect(d.locator('.compare-table tbody tr').first()).toBeVisible();
@@ -47,7 +47,7 @@ test('the Compare drawer opens over every page and fits its table', async ({ pag
 
 // One title per page, named as in the navbar, at the top left above everything else (Simulation's once sat over its
 // right-hand column on wide screens) and larger than the section titles under it.
-for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['assumptions', 'Assumptions and sources']]) {
+for (const [hash, title] of [['suspension', 'Suspension'], ['frame', 'Frame'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['assumptions', 'Assumptions and sources']]) {
   test(`${hash} page has one title, first and largest`, async ({ page }) => {
     await open(page, hash);
     await expect(page.locator('h1')).toHaveCount(1);
@@ -69,7 +69,7 @@ for (const [hash, title] of [['suspension', 'Suspension'], ['drivetrain', 'Drive
 
 // Settings opens from the navbar's gear on every page, never from the dock; the bar's controls (page links, Profiles,
 // the gear, the theme switch) are one height.
-for (const hash of ['suspension', 'drivetrain', 'simulation', 'assumptions']) {
+for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation', 'assumptions']) {
   test(`${hash} page: one Settings gear, in the navbar, the same height as the navbar's other controls`, async ({ page }) => {
     await open(page, hash);
     const settings = page.getByRole('button', { name: 'Settings', exact: true });

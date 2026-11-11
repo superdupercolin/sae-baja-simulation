@@ -61,3 +61,22 @@ export function seatedDriver(settings) {
   const cg = [0, 1, 2].map(i => masses.reduce((sum, [share, p]) => sum + share * p[i], 0));
   return { shapes, cg, bounds: shapes.flatMap(s => s.points) };
 }
+
+// Where the Baja SAE roll cage rules measure from, for the seat and driver as drawn (seatedDriver's shapes):
+//   bottomZ   the inside seat bottom's height (the rules' heights above the seat start here)
+//   ref       the template point (B.3.2.8): where a 4 in circle touching the seat bottom and the seat back meets the
+//             seat bottom, in the side view [x, z]
+//   heelX, toeX   how far forward the driver's heels (the ankle) and toes reach
+//   back      the seat back's outer edge, bottom and top [[x, z], [x, z]]: the seat must be ahead of the RRH
+export function seatReference(settings) {
+  const { seatX: x, seatZ: z, recline } = readDriver(settings);
+  const a = recline * Math.PI / 180, up = [-Math.sin(a), Math.cos(a)], front = [Math.cos(a), Math.sin(a)];
+  const body = (height, depth) => [x + height * up[0] + depth * front[0], z + height * up[1] + depth * front[1]];
+  const corner = body(-3, -5), bottomFront = [x + 14, z - 3], backTop = body(20, -5);
+  const unit = (v) => { const n = Math.hypot(v[0], v[1]); return [v[0] / n, v[1] / n]; };
+  const along = unit([bottomFront[0] - corner[0], bottomFront[1] - corner[1]]), backDir = unit([backTop[0] - corner[0], backTop[1] - corner[1]]);
+  const angle = Math.acos(along[0] * backDir[0] + along[1] * backDir[1]);
+  const touch = 4 / Math.tan(angle / 2);   // a 4 in circle in the corner touches the seat bottom this far from it
+  const ref = [corner[0] + touch * along[0], corner[1] + touch * along[1]];
+  return { bottomZ: ref[1], ref, heelX: x + 30, toeX: x + 35.5, back: [body(-4.5, -6.5), body(20, -6.5)] };
+}

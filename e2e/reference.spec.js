@@ -6,7 +6,7 @@ import { open, watchErrors } from './helpers.js';
 test('each model is a section with typeset equations beside its assumptions; sources open in a new tab', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'assumptions');
-  await expect(page.locator('.page .section')).toHaveCount(16);
+  await expect(page.locator('.page .section')).toHaveCount(17);
   const shock = page.locator('#ref-shock');
   await expect(shock.getByRole('heading', { level: 2 })).toHaveText('Spring and damper');
   await expect(shock.getByRole('heading', { name: 'Equations' })).toBeVisible();

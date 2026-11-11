@@ -9,7 +9,7 @@
 //   equations: [{ name, tex, where, home }]  tex is LaTeX; where says what the symbols are,
 //   assumes: [text], omits: [text], sources: [text] }]
 // Text is plain: a source is [label](url), inline math is $LaTeX$ (textParts splits them).
-import { BENDING_MIN, DROP_WARN, SAG_OK, STEER_FAIL, STEER_OK, WIDTH_MAX } from './checks.js';
+import { BENDING_MIN, DROP_WARN, FRAME_WARN, SAG_OK, STEER_FAIL, STEER_OK, WIDTH_MAX } from './checks.js';
 
 const T = String.raw;
 
@@ -507,6 +507,76 @@ export const REFERENCE = [
     ],
   },
   {
+    id: 'frame',
+    nav: 'Frame',
+    title: 'Frame',
+    summary: 'The chassis frame as a 3D frame of round steel tubes (beam elements), solved by OpenSees in the frame solver container. The suspension pickups are frame nodes, loaded by every test\'s link loads at all four corners; the sprung mass\'s acceleration balances them (inertia relief), so nothing holds the frame but its own inertia. A test\'s stresses are unit loads at the pickups, solved once per frame, summed over every recorded moment.',
+    equations: [
+      {
+        name: 'Tube section',
+        tex: T`A = \tfrac{\pi}{4}(D^2 - d^2) \qquad I = \tfrac{\pi}{64}(D^4 - d^4) \qquad J = 2I`,
+        where: T`$D$ is the outside diameter and $d = D - 2t$ the inside, for wall $t$. A round tube's $I$ is the same about every axis, so how a member's local axes turn doesn't change any result; $J = 2I$ is exact for a circular tube.`,
+        home: 'src/engine/frame.js#tube',
+      },
+      {
+        name: 'Beam element',
+        tex: T`\mathbf{K}\,\mathbf{u} = \mathbf{P}`,
+        where: T`OpenSees's linear elastic beam-column element (elasticBeamColumn, Euler–Bernoulli, six degrees of freedom at each end, axial $EA$, bending $EI$ about both axes, torsion $GJ$), rigidly joined at the nodes. One linear static step solves it. frame/solver.py maps each input to OpenSees's arguments and checks every result's equilibrium: overall and at every node, to within $10^{-6}$ of the loads.`,
+        home: 'src/lib/frame.js#unitRequest',
+      },
+      {
+        name: 'Pickup loads',
+        tex: T`\mathbf{F}_{p}(t) = \text{the link loads at the frame mount } p \text{ of each corner}`,
+        where: T`From the link load solver at each recorded moment of a test, at the left corners and at the right corners solved as their mirror image (each with its own tire load, travel and the lateral force turned round). The arms' pivots, the shock tops and the tie rod or toe link ends are frame nodes.`,
+        home: 'src/lib/sims.js#frameLoadSampler',
+      },
+      {
+        name: 'Inertia relief',
+        tex: T`\sum_i m_i\,\mathbf{a}_i = \mathbf{F} \qquad \sum_i \mathbf{r}_i\times m_i\,\mathbf{a}_i = \mathbf{M} \qquad \mathbf{a}_i = \mathbf{a}_0 + \boldsymbol{\alpha}\times\mathbf{r}_i`,
+        where: T`$\mathbf{F}$, $\mathbf{M}$ are the pickup loads' net force and moment. Each node $i$ gets the load $-m_i\mathbf{a}_i$, so the frame is in equilibrium; three nodes hold it against rigid motion (3-2-1) and their reactions are zero (the solver reports them, a check). Gravity accelerates every node alike and drops out.`,
+        home: 'src/engine/frame.js#inertiaRelief',
+      },
+      {
+        name: 'Node masses',
+        tex: T`m_i = \tfrac12\textstyle\sum_{\text{tubes at } i} w + p_i \qquad p_i = u + \lambda_0 + \boldsymbol{\lambda}\cdot(\mathbf{r}_i - \mathbf{c}) \qquad \sum_i m_i = W_s \qquad \sum_i m_i(\mathbf{r}_i - \mathbf{c}) = 0`,
+        where: T`Each tube's weight $w$ goes half to each end; the rest of the sprung weight $W_s$ (engine, driver, body) is shared equally ($u$ each) plus the smallest change, linear in position, that puts the center of the node masses at the sprung CG $\mathbf{c}$. Its height: $W_s z_c = W h - \sum W_u z_{wc}$, the unsprung weights at their wheel centers.`,
+        home: 'src/engine/frame.js#nodeMasses',
+      },
+      {
+        name: 'Tube stress',
+        tex: T`\sigma = \frac{\lvert N\rvert}{A} + \frac{M c}{I} \qquad \tau = \frac{T c}{J} \qquad \sigma_{vm} = \sqrt{\sigma^2 + 3\tau^2} \qquad \text{margin} = \frac{\sigma_y}{\sigma_{vm}}`,
+        where: T`At the worst point of the tube's outer wall ($c = D/2$): $N$ the axial force, $M$ the larger end's bending moment (the vector sum of both components; with loads only at nodes the largest is at an end), $T$ the torque. A test's peak is the largest $\sigma_{vm}$ over its moments, each the unit cases summed: $\mathbf{f}(t) = \sum_{p,k} F_{p,k}(t)\,\mathbf{f}_{p,k}$.`,
+        home: 'src/engine/frame.js#stress',
+      },
+      {
+        name: 'Torsional stiffness',
+        tex: T`k = \frac{T}{\theta} \qquad \theta = \arctan\frac{\bar u_L - \bar u_R}{y_L - y_R}`,
+        where: T`The rear arm pivots and shock tops held; the front ones pushed up on the left and down on the right, a torque $T$; $\bar u$ the mean vertical movement of each side's loaded nodes, $y_L - y_R$ the distance between them. In lb·ft per degree.`,
+        home: 'src/engine/frame.js#torsionalStiffness',
+      },
+    ],
+    assumes: [
+      'Linear elastic, small deflections: no buckling, no yield (a margin under 1 says where the model stops being valid).',
+      'Every joint is rigid and welded at the node; a pickup sits on a node, with no tab or bracket between.',
+      'Tubes are straight and round, each one of two sizes; the steel\'s yield is the parent metal\'s.',
+      'The sprung mass is spread over the nodes as above, not where the engine, driver and fuel actually sit; the frame\'s rotary inertia follows from those node masses, not from the response model\'s.',
+      'Pickup loads come from the link loads, which are quasi-static at each moment of the simulated test.',
+      'The frame margin is on the Frame page; it isn\'t yet counted in a car\'s status or on Compare.',
+    ],
+    omits: [
+      'Stress concentration and the weaker heat-affected metal at welds; tube wall crushing at a pickup.',
+      'Buckling of a tube in compression, and the frame\'s own buckling.',
+      'Crash and rollover loads, and the rules\' required strength of roll cage members.',
+      'Fatigue: a peak is one stress, at the recorded samples only.',
+      'The default frame is a simple rear-braced cage built to the 2026 Baja SAE rules around the default car and driver, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
+    ],
+    sources: [
+      'Solver: [OpenSees](https://opensees.berkeley.edu), through [OpenSeesPy](https://openseespydoc.readthedocs.io).',
+      'Inertia relief: the standard free-body method for unsupported structures, as in MSC Nastran\'s INREL.',
+      'Roll cage rules: [Baja SAE Rules 2026, Revision A](https://www.bajasae.net/cdsweb/gen/DownloadDocument.aspx?DocumentID=cd82c643-bb41-4c95-8cca-cbb19d8f2d95), Article B.3 (checked on the Frame page). Steel: AISI 4130, normalized (yield about 63 ksi).',
+    ],
+  },
+  {
     id: 'checks',
     nav: 'Checks',
     title: 'Design checks',
@@ -525,6 +595,7 @@ export const REFERENCE = [
         ['Wheel lift, every test but the drop', 'Every tire carries load', 'A tire reaches 0 lb', ''],
         ['Gear bending margin', `${BENDING_MIN} or more`, '', `Under ${BENDING_MIN}`],
         ['Landing shock margin', `${BENDING_MIN} or more`, `Under ${BENDING_MIN}`, ''],
+        ['Frame tube margin to yield', `${FRAME_WARN} or more`, `1 to ${FRAME_WARN}`, 'Under 1'],
       ],
     },
     assumes: [

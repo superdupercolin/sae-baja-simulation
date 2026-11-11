@@ -12,6 +12,7 @@ import { useDrawer } from '../../hooks/useDrawer.js';
 import { signature } from '../../lib/compare.js';
 import { fmt } from '../../lib/format.js';
 import { profileOf } from '../../lib/profiles.js';
+import { useFrame } from '../../state/frame.js';
 import { useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useObjectives } from '../../state/objectives.js';
@@ -29,7 +30,8 @@ function useColumns() {
   const other = useOverlayEntry();
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo), sim = useStore((s) => s.sim);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
-  const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve } }), [veh, geo, settings, curve]);
+  const frame = useFrame((s) => s.frame);
+  const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve }, frame }), [veh, geo, settings, curve, frame]);
   return useMemo(() => [{ key: CURRENT, name: 'Car on screen', profile: current }, ...(other ? [{ key: other.id, name: other.name, profile: other.profile }] : [])]
     .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
 }

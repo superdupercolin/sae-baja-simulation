@@ -14,13 +14,14 @@ import { MenuButton } from '../../components/ui/Menu.jsx';
 import { safeFileName } from '../../lib/designs.js';
 import { downloadText } from '../../lib/download.js';
 import { profileOf, sameProfile } from '../../lib/profiles.js';
+import { useFrame } from '../../state/frame.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useOverlay } from '../../state/overlay.js';
 import { useCompareDrawer } from '../../state/settingsDrawer.js';
 import { useProfiles } from '../../state/profiles.js';
 import { useStore } from '../../state/store.js';
 
-const ABOUT = 'The whole car under one name: vehicle and tires, both suspension designs, and the drivetrain with its engine curve. Everyone using this server shares the list. Test inputs and optimizer settings are not part of a profile.';
+const ABOUT = 'The whole car under one name: vehicle and tires, both suspension designs, the frame, and the drivetrain with its engine curve. Everyone using this server shares the list. Test inputs and optimizer settings are not part of a profile.';
 const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function ProfilesMenu() {
@@ -31,6 +32,7 @@ export function ProfilesMenu() {
   const [busy, setBusy] = useState(false);
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
+  const frame = useFrame((s) => s.frame);
   const st = useProfiles.getState;
   const shownId = useOverlay((s) => s.id);
   const shown = list.find((p) => p.id === shownId);
@@ -41,8 +43,8 @@ export function ProfilesMenu() {
   const file = useRef(null);
   const saved = [...list].sort((a, b) => b.at - a.at);
   const current = list.find((p) => p.id === currentId);
-  const changed = useMemo(() => !!current && !sameProfile(current.profile, profileOf({ veh, geo, drive: { settings, curve } })),
-    [current, veh, geo, settings, curve]);
+  const changed = useMemo(() => !!current && !sameProfile(current.profile, profileOf({ veh, geo, drive: { settings, curve }, frame })),
+    [current, veh, geo, settings, curve, frame]);
 
   // Runs a server action once at a time and shows its message.
   const act = async (fn) => {

@@ -5,12 +5,13 @@
 import { create } from 'zustand';
 import { profileFile, profileOf, readProfile, readProfileEntry, readProfileList, sameProfile } from '../lib/profiles.js';
 import { useDriveStore } from './drive.js';
+import { useFrame } from './frame.js';
 import { useStore } from './store.js';
 
 // The profile of what is on screen now.
 export const currentProfile = () => {
   const s = useStore.getState(), d = useDriveStore.getState();
-  return profileOf({ veh: s.veh, geo: s.geo, drive: d });
+  return profileOf({ veh: s.veh, geo: s.geo, drive: d, frame: useFrame.getState().frame });
 };
 
 // Puts a profile in place. Returns '' or an error.
@@ -18,6 +19,7 @@ function apply(profile) {
   const r = useStore.getState().loadCar(profile.vehicle, profile.designs);
   if (!r.ok) return r.error;
   useDriveStore.getState().replaceDrive(profile.drive);
+  useFrame.getState().replaceFrame(profile.frame);
   return '';
 }
 

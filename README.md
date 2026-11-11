@@ -95,6 +95,18 @@ times, the equilibrium steepest launch grade and the drop test's landing bending
 Force-versus-speed, engine/CVT curves and acceleration-versus-reduction remain here to support design decisions.
 Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
+### Frame
+
+The chassis frame as a 3D frame of round steel tubes, solved by [OpenSees](https://opensees.berkeley.edu) in its own
+container. The suspension's pickups are frame nodes and move with the hardpoints. Every simulation test loads them at
+all four corners through the link loads, and the sprung mass's inertia balances those loads, so no artificial support
+carries any. The page shows the frame colored by each tube's margin to yield, the tube weight, torsional stiffness,
+each test's most stressed tube and every tube, and checks the roll cage against the 2026 Baja SAE rules (Article B.3:
+tube material, member lengths, roll hoop size and lean, overhead height, side impact height, bracing) from the frame's
+named points and member roles and the seated driver. Settings has the two tube sizes and their steel, the nodes, each
+tube's size, and frame files (CSV for a spreadsheet or CAD export, or JSON). The default frame is a simple rear-braced
+cage built to those rules around the default car: open your own before trusting a number. Needs the frame solver running (`docker compose up -d frame`).
+
 ### Vehicle and profiles
 
 The car (weight and CG, unsprung weights, tire sizes and rate, driven axles, friction and road load) is one set of
@@ -178,7 +190,7 @@ flowchart LR
 | `src/features` | The page sections. They format numbers and never derive them. |
 | `src/components` | Layout, fields, tables and the chart component. |
 | `server.js` | Express 5. Vite middleware in development, static `dist/` in production, `GET /api/health`. |
-| `frame/` | The frame solver, in its own container: [OpenSees](https://opensees.berkeley.edu) behind a small HTTP service. `solver.py` is the whole translation between the app's frame (nodes, round tubes, supports, loads) and OpenSees, documented at its top for review. The server reaches it through `server/frame.js`; `src/engine/frame.js` holds the tube formulas (section properties, stress). Backend only for now: no page uses it yet. |
+| `frame/` | The frame solver, in its own container: [OpenSees](https://opensees.berkeley.edu) behind a small HTTP service. `solver.py` is the whole translation between the app's frame (nodes, round tubes, supports, loads) and OpenSees, documented at its top for review. The server reaches it through `server/frame.js`; `src/engine/frame.js` holds the tube formulas (section properties, stress, inertia relief, node masses) and `src/lib/frame.js` the frame on the car (the default frame, pickups, solver requests, superposition); the Frame page reads them. |
 
 Design decisions that hold the codebase together:
 
@@ -199,7 +211,7 @@ assistants and is accurate for people too.
 | Suite | Command | Covers |
 | --- | --- | --- |
 | Unit and integration | `npm test` | The engines and `src/lib` directly, and the store's actions without rendering. |
-| Frame solver | `node --test test/frame.test.js` | OpenSees in the `frame` container against hand-worked answers (each stiffness term in its place, cantilevers at any angle, bending with torsion, a fixed-fixed beam, a symmetric frame's reactions, superposition) and the frames it must refuse. Part of `npm test`; skipped when the container isn't running. |
+| Frame solver | `node --test test/frame.test.js test/frame-car.test.js` | OpenSees in the `frame` container against hand-worked answers (each stiffness term in its place, cantilevers at any angle, bending with torsion, a fixed-fixed beam, a symmetric frame's reactions, superposition) and the frames it must refuse; then the frame on the car: pickups at the hardpoints, node masses at the sprung CG, inertia relief in equilibrium, the four corners' loads, superposition against a direct solve. Part of `npm test`; the solver parts skip when the container isn't running. |
 | End to end | `npm run test:e2e` | The built app in Chromium at desktop, wide and phone widths: every page loads without errors or sideways scroll, settings, design editing and undo, an optimizer run. |
 
 The physics tests check each calculation against an independent method rather than against a stored number:

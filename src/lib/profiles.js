@@ -1,8 +1,9 @@
 // Profiles: the whole car in one saved setup, for every page. Pure helpers; the profiles store keeps the list.
-// A profile: { vehicle, designs: { front, rear }, drive: { settings, curve } }
+// A profile: { vehicle, designs: { front, rear }, drive: { settings, curve }, frame }
 //   vehicle: as the store's `veh` (VEH_DEF), tires included.
 //   designs: each axle's design without tire sizes (lib/designs designOnly); loading puts them on the vehicle's tires.
 //   drive: the drivetrain design (lib/driveSettings), without vehicle values.
+//   frame: the chassis frame (lib/frame); a profile saved before it had one gets the default frame.
 // Not in a profile: the sims' test inputs and the optimizer's settings (test conditions and tool settings, not the
 // car), and the saved-design library.
 // A saved profile: { id, name, at, version, profile }, kept by the server (server/db.js, /api/profiles).
@@ -10,15 +11,17 @@ import { AXES, DEFAULTS } from './constants.js';
 import { checkFileVersion, designOnly, readDesign } from './designs.js';
 import { architectureOf, assertDesignAxle } from './suspensionArchitecture.js';
 import { readCurve, readDriveSettings, validCurve } from './driveSettings.js';
+import { readFrame } from './frame.js';
 import { readVehicle } from './vehicle.js';
 
 const APP = 'baja-design-tools';
 
 // The profile of the current state, read back the way a saved one is, so the two compare field for field.
-export const profileOf = ({ veh, geo, drive }) => readProfile({
+export const profileOf = ({ veh, geo, drive, frame }) => readProfile({
   vehicle: veh,
   designs: Object.fromEntries(AXES.map((ax) => [ax, designOnly(geo[ax])])),
   drive: { settings: drive.settings, curve: drive.curve },
+  frame,
 });
 
 // JSON with object keys sorted, so key order never makes two equal profiles differ.
@@ -45,7 +48,9 @@ export function readProfile(o) {
   if (o.profile && AXES.some((ax) => architectureOf(designs[ax]) !== 'aarm') && o.version !== 2) throw new Error('A trailing-arm profile file requires version 2.');
   const drive = src.drive && typeof src.drive === 'object' ? src.drive : {};
   if (drive.curve !== undefined && !validCurve(drive.curve)) throw new Error('the engine curve needs at least two rows of increasing RPM and positive torque.');
-  return { vehicle: readVehicle(src.vehicle), designs, drive: { settings: readDriveSettings(drive.settings), curve: readCurve(drive.curve) } };
+  let frame;
+  try { frame = readFrame(src.frame); } catch (e) { throw new Error(`the frame: ${e.message}`, { cause: e }); }
+  return { vehicle: readVehicle(src.vehicle), designs, drive: { settings: readDriveSettings(drive.settings), curve: readCurve(drive.curve) }, frame };
 }
 
 export const profileFile = (name, profile) => JSON.stringify({ app: APP, kind: 'profile', version: AXES.some((ax) => architectureOf(profile.designs[ax]) !== 'aarm') ? 2 : 1, name, profile }, null, 1);

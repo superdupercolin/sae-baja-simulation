@@ -14,6 +14,7 @@ import { useWorking } from './working.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
+import { useFrame } from './frame.js';
 import { TEST_KEYS } from '../lib/evaluate.js';
 import { optSaved } from '../lib/optimizer.js';
 import { useStore } from './store.js';
@@ -126,6 +127,7 @@ export function startLive() {
   useStore.subscribe((s, prev) => { if (s.veh !== prev.veh || s.geo !== prev.geo || s.opt !== prev.opt || s.sim !== prev.sim) soon(); });
   useDriveStore.subscribe(soon);
   useDriveSims.subscribe(soon);
+  useFrame.subscribe((s, prev) => { if (s.frame !== prev.frame) soon(); });
   soon();
   // the page in use is the one whose car counts: send it again (even unchanged) when it gets focus or comes into view
   // (and if the app was rebuilt while it was away, reload onto the new build)
