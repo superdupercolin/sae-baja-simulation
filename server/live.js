@@ -8,11 +8,12 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { readTests } from '../src/lib/evaluate.js';
 import { createJobs } from './jobs.js';
-import { readProfile } from '../src/lib/profiles.js';
+import { readProfile, uniqueProfileName } from '../src/lib/profiles.js';
 
 // live: { store (the profiles store, sending 'profiles' after each change), events, current() / setCurrent(profile, opt, tests),
 //   pages() (open pages listening), show(view), requestLoad(...) / requests() / request(id) / decide(id, decision),
-//   jobs (server/jobs.js) }.
+//   jobs (server/jobs.js), preview() / setPreview(p) / updatePreview(key, patch) / clearPreview(key?), propose(name, note,
+//   profile) }.
 // Takes a store from server/db.js openProfiles, or something already live.
 export function asLive(x) {
   if (x && x.events) return x;
@@ -35,6 +36,18 @@ export function asLive(x) {
   const kept = x.current && x.current();
   if (kept) try { current = read(kept); } catch { try { current = read({ ...kept, tests: null }); } catch { current = null; } }
   const requests = new Map();
+  // The agent's preview: one car, not saved, drawn on the open pages beside the car on screen while an agent works (a
+  // search's best car so far, or a car it wants to show). Kept in memory; every change goes out as a 'preview' event.
+  // { key (one per search or showing), label, note, source (optimize_car | optimize_axle | agent), status (queued |
+  // running | done | cancelled | failed | shown), jobId?, profile? (null until there is a car), version (up by one
+  // each time the car changes), progress? ({ evals, seconds, start: { score, broken }, best }), improved?, at }
+  let preview = null, version = 0;
+  const closed = new Set(); // keys the user closed: a running search's later progress doesn't bring them back
+  const setPreview = (p, carChanged = false) => {
+    preview = p ? { profile: null, ...p, version: carChanged ? ++version : (p.version ?? version), at: Date.now() } : null;
+    events.emit('preview', preview);
+    return preview;
+  };
   return {
     store, events,
     // background jobs (server/jobs.js), kept in the store's database
@@ -63,6 +76,25 @@ export function asLive(x) {
     },
     requests: () => [...requests.values()].sort((a, b) => b.at - a.at),
     request: (id) => requests.get(id) || null,
+    preview: () => preview,
+    // a new preview in place of the one shown (its key starts a new showing)
+    setPreview: (p) => { closed.delete(p.key); const { version: _, ...rest } = p; return setPreview(rest, Boolean(p.profile)); },
+    // changes to the preview with this key, if it is still the one shown; a profile in patch is the new car
+    updatePreview: (key, patch) => {
+      if (closed.has(key) || (preview && preview.key !== key)) return null;
+      return setPreview({ ...preview, ...patch, key }, Boolean(patch.profile));
+    },
+    // takes the preview off the pages (only if it is the one with this key, when given)
+    clearPreview: (key) => {
+      if (key !== undefined && (!preview || preview.key !== key)) return false;
+      if (preview) closed.add(preview.key);
+      if (closed.size > 50) closed.delete(closed.values().next().value);
+      setPreview(null);
+      return true;
+    },
+    // Saves a car as an agent's proposal: a new profile "Proposal: <name>", with the note, author agent.
+    propose: (name, note, profile) => store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), `Proposal: ${String(name).trim()}`),
+      profile, { note: String(note || '').trim(), author: 'agent' }),
     decide: (id, decision) => {
       const r = requests.get(id);
       if (!r || r.status !== 'pending') return r ? { error: `That request was already ${r.status}.` } : null;
