@@ -1,18 +1,17 @@
-// The floating bar at the bottom of a page: one scenario selector, play / pause, a reset, the page's Settings button,
+// The floating bar at the bottom of a page: one scenario selector, play / pause, a reset,
 // and (as children) playback controls. Every page with simulations uses this one, so they read the same.
 import { IconButton } from '../ui/Button.jsx';
 import { RangeInput } from '../ui/fields.jsx';
 import { Segmented } from '../ui/Segmented.jsx';
 
-// scenarios: Segmented options; settings: the page's Settings button; children: <DockPlayback /> while there is a run.
-export function Dock({ label = 'Global scenario', scenarios, scenario, onScenario, running, onPlay, resetLabel, onReset, settings, children }) {
+// scenarios: Segmented options (Settings is the navbar's gear); children: <DockPlayback /> while there is a run.
+export function Dock({ label = 'Global scenario', scenarios, scenario, onScenario, running, onPlay, resetLabel, onReset, children }) {
   return (
     <div className="dock glass" role="toolbar" aria-label={label}>
       <Segmented className="dock__scenarios" label="Scenario" options={scenarios} value={scenario} onChange={onScenario} />
       <div className="dock__actions">
         <IconButton variant="primary" icon={running ? 'pause' : 'play'} label={running ? 'Pause' : 'Play'} onClick={onPlay} />
         <IconButton icon="reset" label={resetLabel} onClick={onReset} />
-        {settings}
       </div>
       {children}
     </div>
