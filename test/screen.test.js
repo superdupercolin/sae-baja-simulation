@@ -1,13 +1,13 @@
 // Agents and the user's screen: view changes pushed to open pages over the event stream (show_on_screen), and load
 // requests the user answers (load_car, check_request, POST /api/requests/:id), with what a load would change.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import express from 'express';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
-import { asLive } from '../server/live.js';
+import { AGENT_IDLE, asLive } from '../server/live.js';
 import { mcpRouter } from '../server/mcp.js';
 import { readView } from '../server/screen.js';
 import { FOCUS, FOCUS_BY_ID, FOCUS_ROWS, TRAVEL_FOCUS } from '../src/lib/focus.js';
@@ -194,4 +194,41 @@ test('focus: a chart or a Compare row, checked against the page it is on', () =>
   // every chart id is unique and none is also a metric id
   assert.equal(new Set(FOCUS.map((f) => f.id)).size, FOCUS.length);
   assert.deepEqual(FOCUS.filter((f) => FOCUS_ROWS.has(f.id)), []);
+});
+
+test('an agent designing on the screen: its note, kept up by its calls, gone after it goes quiet, or when the user takes over', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const live = asLive(openProfiles(':memory:'));
+  try {
+    const sent = [];
+    live.events.on('agent', (w) => sent.push(w));
+    assert.equal(live.work(), null);
+    assert.equal(live.takeOver(), null, 'nothing to take over');
+    live.setWork('narrowing the track');
+    assert.equal(live.work().note, 'narrowing the track');
+    assert.equal(sent.length, 1);
+    // its calls keep it up
+    mock.timers.tick(AGENT_IDLE - 1000);
+    live.touchAgent();
+    mock.timers.tick(AGENT_IDLE - 1000);
+    assert.equal(live.work().note, 'narrowing the track');
+    // quiet for AGENT_IDLE: it goes by itself
+    mock.timers.tick(2000);
+    assert.equal(live.work(), null);
+    assert.equal(sent.at(-1), null);
+    // the user takes over: it ends, and the agent can hear it until it starts again
+    live.setWork('trying stiffer springs');
+    const t = live.takeOver();
+    assert.equal(t.note, 'trying stiffer springs');
+    assert.equal(live.work(), null);
+    assert.equal(live.tookOver().note, 'trying stiffer springs');
+    live.setWork('asking first');
+    assert.equal(live.tookOver(), null);
+    live.setWork(false);
+    assert.equal(live.work(), null);
+  } finally {
+    live.events.emit('shutdown');
+    live.store.close();
+    mock.timers.reset();
+  }
 });

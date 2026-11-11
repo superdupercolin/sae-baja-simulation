@@ -1,6 +1,6 @@
 // A search an agent shows on the open pages (server/live's preview): while it runs, its best car so far is the compared
-// car on every chart and in the Compare drawer (state/overlay), unless the user picks another car there, and the navbar
-// says so with Stop (features/agent AgentSearch). When it ends the server saves a better car as a proposal and shows it
+// car on every chart and in the Compare drawer (state/overlay), unless the user picks another car there, and the screen
+// says an agent is designing, with its score and Take over (features/agent AgentWorking). When it ends the server saves a better car as a proposal and shows it
 // in its place, so this only lasts as long as the search. state/live keeps it current from the `preview` events.
 import { create } from 'zustand';
 

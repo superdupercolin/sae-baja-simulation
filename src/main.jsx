@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import Pages from './Pages.jsx';
 import { AgentRequests } from './features/agent/AgentRequests.jsx';
+import { AgentWorking } from './features/agent/AgentWorking.jsx';
 import { startLive } from './state/live.js';
 import './styles/index.css';
 
@@ -10,5 +11,6 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Pages />
     <AgentRequests />
+    <AgentWorking />
   </StrictMode>,
 );

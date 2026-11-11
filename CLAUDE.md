@@ -224,9 +224,13 @@ src/state/agent.js      agents' load requests for the banner (features/agent Age
 src/state/preview.js    a search an agent shows on the pages (server/live's preview), from the `preview` events: while it
                         runs, its best car so far (not saved) is the compared car unless the user picks another (state/overlay
                         useOverlayEntry, id PREVIEW_ID: every chart, and the Compare drawer, which lists it as "(agent
-                        search, running)"), and the navbar's tools say so (features/agent AgentSearch: what it is after, its
-                        score, Stop). When it ends the server saves a better car as a proposal and shows it in its place,
+                        search, running)"), and the screen says an agent is designing (features/agent AgentWorking, with
+                        its score). When it ends the server saves a better car as a proposal and shows it in its place,
                         so there is nothing for the user to save or close: the agent says in the chat what it saved
+src/state/working.js    what an agent says it is doing on the screen (show_on_screen working; server/live work, lasting 90 s
+                        past its last /mcp call), from the `agent` events. While it or a shown search is up, features/agent
+                        AgentWorking pulses a gold border round the window and a pill above the dock (its note, a search's
+                        score, Take over: POST /api/agent/stop ends it and stops the search; the agent hears tookOver)
 src/state/objectives.js the team's objectives for the Compare page's "Score against" (its rows: score, limits broken)
 src/state/overlay.js    the car compared with the car on screen (`baja-overlay-v1`): picked on the Compare page or with
                         Compare in the Profiles menu, the one choice behind the Compare table and every chart overlay:
@@ -333,8 +337,8 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows is in the navbar while it runs, its best car compared,
-                        stopped from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it, on a metric its Compare row, and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
+                        taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
                         without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
@@ -350,7 +354,8 @@ src/lib/focus.js        what an agent can point at (show_on_screen focus): FOCUS
                         section (the element carries data-focus="<id>"; a chart added to Simulation or Drivetrain gets an
                         entry, e2e/screen checks each is on its page), and FOCUS_ROWS, the Compare drawer's rows by metric
                         id (each <tr data-focus>). state/live focusOn scrolls it into view and pulses it gold (.is-focus,
-                        components.css; held still with reduced motion). Every page's charts: Suspension's travel curves
+                        components.css; held still with reduced motion) until the user clicks, types, scrolls or touches,
+                        or the agent points at something else: one at a time. Every page's charts: Suspension's travel curves
                         (TRAVEL_FOCUS by CURVES key) and Geometry views (an entry's `edit` sets the whole car or one axle's
                         2D drawing first), Simulation's and Drivetrain's
 server/screen.js        what agents may do to the user's screen: readView (a view change, checked), loadRequest (a load
