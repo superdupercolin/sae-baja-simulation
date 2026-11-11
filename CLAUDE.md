@@ -288,6 +288,7 @@ src/styles/             global CSS only (no CSS modules): tokens.css, base.css, 
                         the Assumptions page)
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 scripts/verify.mjs      the merge gate (the pre-push hook, npm run verify): see Verification so far
+scripts/pr-description.mjs  the pull request description check (npm run pr:check, the "description" check): see Pull requests
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
 test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js: drive inputs and reading older saves;
@@ -454,3 +455,13 @@ single-file page: readouts, drop, cornering and link-load tables match exactly; 
 roll mode, views, orbit, chart scrub, field edits, optimizer and undo, bump steer, shock presets, copy/load JSON, sim
 playback, sim settings, load table pinning, tabs and persistence. Screenshots at 1360 px light, 900 px dark and 390 px
 dark; no page errors or horizontal overflow.
+
+## Pull requests
+
+The description has the four sections of .github/pull_request_template.md, each with real content: Why
+(the problem, for a reader who wasn't there), What changed (the approach and the alternatives turned down), Risk (what
+could break and how to undo it: numbers moved, saved data and migrations, the agents' API, layout) and Testing (what
+was run and what it showed, and what wasn't tested). Other sections may sit between them. `gh pr create --body-file`
+doesn't fill in the template: start from it, and `npm run pr:check -- body.md` before opening. The `description` check
+(.github/workflows/pr.yml, pull_request_target: the checker comes from main) runs scripts/pr-description.mjs on each
+pull request, again when its description is edited.
