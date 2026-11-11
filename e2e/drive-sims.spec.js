@@ -168,7 +168,7 @@ test('landing is one shared test, and changing rotating inertia updates the coup
   await openSettings(page, 'Tests'); await field(page, 'Drop height', 4);
   await expect(page.locator('#sim-landing')).toHaveCount(0); // the landing numbers live on Drivetrain only
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
-  await expect(page.locator('.drive-readouts').getByRole('row', { name: /Bending margin, 4.0 ft landing/ })).toBeVisible();
+  await expect(page.locator('.drive-readouts').getByRole('row', { name: /Margin at 4.0 ft landing/ })).toBeVisible();
   await page.getByRole('link', { name: 'Simulation', exact: true }).click();
   await dock(page).getByRole('button', { name: 'Acceleration', exact: true }).click();
   const time = async () => +(await distance(page).getByText(/^100 ft in/).textContent()).match(/in ([\d.]+) s/)[1];

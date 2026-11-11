@@ -10,7 +10,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   const force = page.getByRole('img', { name: 'Tractive force and road resistance', exact: true });
   const architecture = summary.getByRole('region', { name: 'Architecture comparison' });
   await expect(page.locator('.drive-overview')).toHaveCount(0);
-  await expect(architecture.getByRole('columnheader').filter({ hasText: /stage/ })).toHaveText(['1 stage', '2 stages · current']);
+  await expect(architecture.getByRole('columnheader').filter({ hasText: /stage/ })).toHaveText(['1 stage', '2 stages (current)']);
   await expect(summary.getByText('Preliminary bending screen', { exact: true })).toHaveCount(0);
   await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('8.80:1 reduction');
   await expect(force.getByText(/^Launch tire force \d+ N$/)).toBeVisible();
@@ -45,18 +45,18 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(diagram.getByText('Fixed coupling')).toBeVisible();
   await expect(diagram.locator('.drive-context-pulley')).toHaveCount(0);
   await expect(summary.getByRole('columnheader').filter({ hasText: /Stage/ })).toHaveText(['Stage 1']);
-  await expect(architecture.getByRole('columnheader').filter({ hasText: /stage/ })).toHaveText(['1 stage · current', '2 stages']);
+  await expect(architecture.getByRole('columnheader').filter({ hasText: /stage/ })).toHaveText(['1 stage (current)', '2 stages']);
   await expect(force.getByText(/^Launch tire force/)).toHaveCount(0);
   await expect(page.getByText('Launch tire force needs a clutch model.', { exact: true })).toBeVisible();
   await expect(force.getByText(/^RPM ceiling/)).not.toHaveText(ceilingBefore);
   await drawer(page).getByLabel('Stage 1 pinion', { exact: true }).fill('12');
   await drawer(page).getByLabel('Stage 1 pinion', { exact: true }).press('Tab');
-  await expect(summary.getByRole('img', { name: 'Undercut risk below 18 teeth' })).toBeVisible();
+  await expect(summary.getByRole('img', { name: 'Undercut risk: under 18 teeth' })).toBeVisible();
   await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('28.0'); // 12 teeth + 2 at stage 1's module 2
   await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('5.50:1 reduction'); // 66 / 12
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).fill('20');
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).press('Tab');
-  await expect(summary.getByRole('img', { name: 'Below allowable bending margin' })).toBeVisible();
+  await expect(summary.getByRole('img', { name: 'Bending stress above the allowable' })).toBeVisible();
   await page.keyboard.press('Escape');
   for (const width of [390, 900, 1920]) {
     await page.setViewportSize({ width, height: 1000 });

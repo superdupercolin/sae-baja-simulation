@@ -25,7 +25,7 @@ export function DrivetrainNav() {
   </nav>;
 }
 
-const LIMITED_BY = { engine: 'Engine torque', grip: 'Tire grip' };
+const LIMITED_BY = { engine: 'Engine', grip: 'Tire grip' };
 function GearReadouts({ gears, comparisons, landing, c }) {
   const { curve, suspension } = useDrive();
   const analysis = useDriveAnalysis('events', c, curve, suspension);
@@ -33,24 +33,27 @@ function GearReadouts({ gears, comparisons, landing, c }) {
   const dropHeight = useStore(s => s.sim.H);
   const columns = gears.map((_, index) => [`Stage ${index + 1}`, index === 0 ? 'var(--front)' : 'var(--rear)']);
   const row = (label, value) => <Row label={label} values={gears.map(value)} />;
-  return <Tile title="Design summary" className="drive-readouts" flush hint="Preliminary Lewis bending screen using peak engine torque and, when enabled, maximum CVT reduction. Stress includes the load factor. Margin is allowable stress divided by factored bending stress. The landing margin is the same screen for a car that lands with the driven wheels turning at a different speed from the ground: the tires slip under the peak tire load of the suspension's drop simulation and drive the gearbox backwards with grip × load × rolling radius. It is an upper bound (all of that torque is taken to reach every stage) and it carries no load factor, because the shock is the load. Contact fatigue, bearings, shafts, keys and housing need separate checks.">
+  return <Tile title="Design summary" className="drive-readouts" flush hint="Preliminary Lewis bending screen at full throttle: peak engine torque and, when enabled, maximum CVT reduction. Stress includes the load factor. Margin is allowable stress divided by bending stress, and passes at 1× or more. Contact fatigue, bearings, shafts, keys and housing need separate checks.">
     <CompareTable columns={columns}>
       <Group colSpan={gears.length + 1}>Strength checks</Group>
-      {row('Bending margin, 1× min', g => <span className="drive-check">{f(g.safety, 2)}×<Status size="sm" state={g.safety < 1 ? 'crit' : 'good'} label={g.safety < 1 ? 'Below allowable bending margin' : 'Meets entered bending allowable'} /></span>)}
-      {landing && row(`Bending margin, ${f(dropHeight, 1)} ft landing`, (g, i) => { const low = landing.stages[i].safety < 1; return <span className="drive-check">{f(landing.stages[i].safety, 2)}×<Status size="sm" state={low ? 'warn' : 'good'} label={low ? 'Landing shock is above the allowable bending stress' : 'Landing shock is within the allowable bending stress'} /></span>; })}
-      {landing && <Row label="Landing torque on the output (N·m)" wide={`${f(landing.torque, 0)}, ${f(landing.ratio, 1)}× the engine's most`} />}
-      {row('Factored bending stress (MPa)', g => f(g.sigma))}
-      {row('Undercut risk', g => <span className="drive-check">{g.undercut ? 'Risk' : 'None'}<Status size="sm" state={g.undercut ? 'warn' : 'good'} label={g.undercut ? 'Undercut risk below 18 teeth' : 'No undercut risk in the standard tooth-count screen'} /></span>)}
+      {row('Margin at full throttle', g => { const low = g.safety < 1; return <span className="drive-check">{f(g.safety, 2)}×<Status size="sm" state={low ? 'crit' : 'good'} label={low ? 'Bending stress above the allowable' : 'Bending stress within the allowable'} /></span>; })}
+      {row(`Bending stress (MPa), ${f(c.allowable, 0)} max`, g => f(g.sigma))}
+      {landing && row(`Margin at ${f(dropHeight, 1)} ft landing`, (g, i) => { const low = landing.stages[i].safety < 1; return <span className="drive-check">{f(landing.stages[i].safety, 2)}×<Status size="sm" state={low ? 'warn' : 'good'} label={low ? 'Landing shock above the allowable' : 'Landing shock within the allowable'} /></span>; })}
+      {landing && <Row label="Landing torque (N·m)" wide={`${f(landing.torque, 0)} (${f(landing.ratio, 1)}× full throttle)`} />}
+      {row('Undercut risk', g => <span className="drive-check">{g.undercut ? 'Yes' : 'No'}<Status size="sm" state={g.undercut ? 'warn' : 'good'} label={g.undercut ? 'Undercut risk: under 18 teeth' : 'No undercut: 18 teeth or more'} /></span>)}
       <Group colSpan={gears.length + 1}>Packaging</Group>
       {row('Pinion outside Ø (mm)', g => f(g.outerP))}
       {row('Gear outside Ø (mm)', g => f(g.outerG))}
     </CompareTable>
-    <a className="note" href="#sim-landing">View landing simulation</a>
+    <p className="drive-landing-note note">
+      <a href="#sim-landing">View landing simulation</a>
+      <InfoTip label="Landing margin">The car lands with the driven wheels turning at a different speed from the ground: the tires slip under the peak tire load of the suspension's drop simulation and drive the gearbox backwards with grip × load × rolling radius. The margin is the same bending screen for that torque. It is an upper bound (all of it is taken to reach every stage) and carries no load factor, because the shock is the load. Landing torque is on the gearbox output shaft, against the most the engine puts there at full throttle.</InfoTip>
+    </p>
     <section className="drive-architecture" aria-label="Architecture comparison">
       <div className="drive-architecture__head"><h4>Architecture comparison</h4><InfoTip label="Architecture comparison">Single and double reduction using the current tooth counts. This comparison does not resize either design.</InfoTip></div>
       {!analysis && <p role="status">Calculating event times…</p>}
       {analysis?.error && <p role="status">{analysis.error}</p>}
-      <CompareTable columns={comparisons.map((_, index) => [`${index + 1} stage${index ? 's' : ''}${c.stages === index + 1 ? ' · current' : ''}`, 'var(--muted)'])}>
+      <CompareTable columns={comparisons.map((_, index) => [`${index + 1} stage${index ? 's' : ''}${c.stages === index + 1 ? ' (current)' : ''}`, 'var(--muted)'])}>
         <Row label="Reduction" values={comparisons.map(r => `${f(r.box.ratio, 2)}:1`)} />
         <Row label="Top speed (mph)" values={comparisons.map(r => f(r.top))} />
         <Row label="Launch force (N)" values={comparisons.map(r => c.cvt && r.launch.valid ? f(r.launch.force, 0) : '—')} />
@@ -72,7 +75,7 @@ export default function Drivetrain() {
   const { c, curve, result, comparisons, landing, compared, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
     <PageHeader title="Drivetrain" />
-    {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate</strong> · Page results reflect this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
+    {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate.</strong> Page results show this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
       <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">
         <Bento className="drive-gear-grid">

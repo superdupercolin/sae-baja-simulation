@@ -35,19 +35,19 @@ export function Readouts() {
       <CompareTable>
         <Group>Checks at ride height</Group>
         {check(`Width (in), ${WIDTH_MAX} max`, checkWidth, (v) => fmt(v, 1))}
-        {check('Sag, 18 to 45%', checkSag, (v) => `${fmt(v, 0)}%`)}
+        {check('Sag (%), 18–45', checkSag, (v) => fmt(v, 0))}
         {check('Travel limited by', checkLimit, (v) => v)}
         {faults.map((f) => <Remark key={f.ax + f.end}>{NAME[f.ax]}: {limitText(f)}.</Remark>)}
 
         <Group>Over the whole travel</Group>
-        {row('Wheel travel (in)', (g, M) => fmt(wheelTravel(M), 1))}
+        {row('Total wheel travel (in)', (g, M) => fmt(wheelTravel(M), 1))}
         {row('Bump travel (in)', (g, M) => fmt(travelSplit(M).bump, 1))}
         {row('Droop travel (in)', (g, M) => fmt(travelSplit(M).droop, 1))}
-        {row('Ground clearance at full bump (in)', (g, M) => fmt(bumpClearance(g, M.sw0.pts.at(-1)), 1))}
+        {row('Clearance at full bump (in)', (g, M) => fmt(bumpClearance(g, M.sw0.pts.at(-1)), 1))}
         {row('Half-track change (in)', (g, M) => fmt(halfTrackSpan(M), 2))}
 
         <Group>Roll axis at ride height</Group>
-        <Row label="Slope" wide={ra ? <>{fmt(ra.slope, 1, true)}° <Txt>{ra.rf[1] >= ra.rr[1] ? 'front up' : 'rear up'}</Txt></> : '–'} />
+        <Row label="Slope" wide={ra ? <>{fmt(Math.abs(ra.slope), 1)}° <Txt>{ra.rf[1] >= ra.rr[1] ? 'front up' : 'rear up'}</Txt></> : '–'} />
         <Row label="Roll moment arm" wide={ra ? `${fmt(ra.arm, 1)} in` : '–'} />
       </CompareTable>
     </Tile>
