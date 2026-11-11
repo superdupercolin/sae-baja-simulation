@@ -31,8 +31,8 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
   const optBase = useStore((s) => s.optBase[ax]);
   const { setShowRC, setEdit, setCompare } = useStore.getState();
   const C = usePalette(ax);
-  // a compared trailing-arm rear isn't drawn here (its curves and the 3D car show it): this drawing is an A-arm's
-  const compared = useBaseline(ax), base = compared && compared.arch === 'aarm' ? compared : null;
+  // a compared design of either layout is drawn as the ghost (a trailing arm by its members)
+  const base = useBaseline(ax);
   const [hover, setHover] = useState(null);
   const [msg, setMsg] = useState('');
   const xfRef = useRef(null);
@@ -154,7 +154,6 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
         </label>
         {base && <Legend small items={[{ kind: 'line', color: 'var(--ink)', label: 'This design' }, { kind: 'dash', label: base.label }]} />}
         {compare && !base && <span className="note">That design does not assemble, so it can't be drawn.</span>}
-        {compared && !base && <span className="note">{compared.label}'s {ax} suspension is a trailing arm: its travel curves and the whole car show it, this drawing doesn't.</span>}
         {base && base.candidate && <span className="note">Showing the optimizer result{compare ? ' instead of the compared design' : ''} until you apply or discard it.</span>}
         <Message>{msg}</Message>
       </figcaption>

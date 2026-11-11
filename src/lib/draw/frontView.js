@@ -3,6 +3,7 @@
 import { FRONT_HANDLES, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { mir, rollCenter, tireRect } from '../geometry.js';
+import { modelMembers } from '../suspensionModel.js';
 import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
 
 export function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
@@ -116,9 +117,12 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
       const r = tireRect(s.wc, s.axis, ghostG.tireDia, ghostG.tireW).map(Q);
       ctx.beginPath(); r.forEach((c, i) => (i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]))); ctx.closePath();
       ctx.strokeStyle = alpha(C.muted, 0.75); ctx.lineWidth = 1.25; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
-      [[s.lcaF, s.lbj], [s.lcaR, s.lbj], [s.ucaF, s.ubj], [s.ucaR, s.ubj], [s.lbj, s.ubj], [s.tri, s.tro], [s.shkL, s.shkU]]
+      // a trailing arm (a compared car's rear): its arm, lateral links and shock (lib/suspensionModel modelMembers)
+      const members = s.arch === 'trailing-links' ? modelMembers(s, s).map((m) => m.points) : null;
+      (members ? members.flatMap((pts) => pts.slice(1).map((p, i) => [pts[i], p]))
+        : [[s.lcaF, s.lbj], [s.lcaR, s.lbj], [s.ucaF, s.ubj], [s.ucaR, s.ubj], [s.lbj, s.ubj], [s.tri, s.tro], [s.shkL, s.shkU]])
         .forEach(([a, b]) => line(P(a), P(b), gc, gw, dash));
-      [s.lbj, s.ubj, s.tro, s.tri, s.shkL, s.shkU, s.lcaF, s.ucaF].forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });
+      (members ? [...new Set(members.flat())] : [s.lbj, s.ubj, s.tro, s.tri, s.shkL, s.shkU, s.lcaF, s.ucaF]).forEach((p) => { const q = P(p); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.strokeStyle = gc; ctx.lineWidth = 1.25; ctx.stroke(); });
     });
   }
 
