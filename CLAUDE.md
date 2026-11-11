@@ -428,7 +428,9 @@ actions without rendering. `npm run test:e2e` (Playwright, e2e/) drives the buil
 `npm run lint` (eslint.config.js, about 2 s, no warnings allowed): ESLint's recommended rules everywhere and React's
 hooks rules on src/, the React Compiler's checks included (no refs read or written during render: `useEffectEvent`
 for the latest callback, a layout effect for values the listeners read; no state reset in an effect: adjust it while
-rendering, as DriveWorkspace does). No formatting rules. A rule disabled on a line says why.
+rendering, as DriveWorkspace does). Then Stylelint on src/**/*.css (stylelint.config.js): the recommended rules (unknown
+properties, units and pseudo-classes, invalid values, a selector repeated in one file: add to its first rule instead),
+without no-descending-specificity. No formatting rules. A rule disabled on a line says why.
 
 The merge gate runs on the machine that pushes, not on GitHub. Git hooks in .githooks/ (npm install turns them on:
 package.json `prepare` sets core.hooksPath unless it is already set): pre-commit runs `npm run lint` and `npm test`; pre-push runs
