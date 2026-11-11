@@ -62,9 +62,9 @@ function Cars({ columns }) {
       <div className="compare-cars">
         <section className="compare-car" aria-label="Car on screen">
           <p className="compare-car__role"><i className="legend__line" />Car on screen<span className="visually-hidden">, drawn solid</span></p>
-          <p className="compare-car__name">{from ? from.name : 'Not saved as a profile'}</p>
+          <p className="compare-car__name">{from ? from.name : 'Not saved'}</p>
           <div className="compare-car__about">
-            <p className="compare-car__meta">{!from ? 'Save it from the Profiles menu to keep it.' : changed ? 'Changed since it was saved or loaded.' : 'As saved.'}</p>
+            {from && <p className="compare-car__meta">{changed ? 'Changed since saved' : 'As saved'}</p>}
           </div>
           <Checks state={state(onScreen)} />
         </section>
@@ -85,9 +85,8 @@ function Cars({ columns }) {
               </p>
             )}
             {chosen && chosen.note && <blockquote className="compare-car__note">{chosen.note}</blockquote>}
-            {!chosen && !offline && !!list.length && <p className="compare-car__meta">Pick a saved car to compare.</p>}
-            {offline && <p className="compare-car__meta" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
-            {!offline && !loading && !list.length && <p className="compare-car__meta">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
+            {offline && <p className="compare-car__meta" role="status">Can't reach the server</p>}
+            {!offline && !loading && !list.length && <p className="compare-car__meta">No saved profiles yet</p>}
           </div>
           {chosen && <Checks state={state(other)} />}
         </section>
@@ -200,7 +199,7 @@ function Table({ columns }) {
   );
 }
 
-const HINT = 'The car on screen against one saved car (or an agent\'s proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
+const HINT = 'The car on screen against one saved car (or an agent\'s proposal); cars are saved from the Profiles menu. Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
 
 // The navbar's Compare button: opens or closes the drawer. While a car is compared, its dashed line shows on the button.
 export function CompareButton() {
