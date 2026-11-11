@@ -39,7 +39,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
-  linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer,
+  linkage, roll center, spring and damper, road response, drop, cornering, link loads, frame, design checks, optimizer,
   whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
 
