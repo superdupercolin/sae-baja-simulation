@@ -291,6 +291,10 @@ scripts/verify.mjs      the merge gate (the pre-push hook, npm run verify): see 
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
 test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js: drive inputs and reading older saves;
+                        golden.test.js: every Compare row of the default car (the numbers evaluate_car gives agents)
+                        against test/golden/default-car.json, within 1e-6 relative; a failure lists each number that
+                        moved, old -> new. A change meant to move them: npm run golden:update, commit the file with it
+                        (its diff is the record of what moved, for the pull request);
                         compare.test.js: compared numbers equal the pages' own, move the right way, best as shown;
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
@@ -441,7 +445,9 @@ one. A tree that passed is remembered in .git/verified-trees. .github/workflows/
 each merge into main, on Linux and Windows, as suite.yml's parallel jobs (lint and unit, and the end-to-end tests in four parts
 by Playwright project: a new project needs a part there), plus the Docker image; a failure there means main is broken.
 
-`npm test` checks the default-design numbers above. The React port was checked in Chrome (Playwright) against the old
+`npm test` checks the default-design numbers above, and test/golden.test.js holds every other number the default car
+shows: a change that moves any of them fails until test/golden/default-car.json is rewritten (npm run golden:update)
+and committed with it, so a pull request's diff shows every number it moved. The React port was checked in Chrome (Playwright) against the old
 single-file page: readouts, drop, cornering and link-load tables match exactly; interaction checks cover play, sliders,
 roll mode, views, orbit, chart scrub, field edits, optimizer and undo, bump steer, shock presets, copy/load JSON, sim
 playback, sim settings, load table pinning, tabs and persistence. Screenshots at 1360 px light, 900 px dark and 390 px
