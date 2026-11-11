@@ -135,6 +135,13 @@ test('superposition: a test\'s stress is the unit cases summed, whatever the uni
   });
 });
 
+test('stress along a tube: its larger end is stress()\'s, and no point is above it', () => {
+  const t = Frame.tube(1.25, 0.065), f = [3, 40, -25, 120, 900, -400, -3, -40, 25, -120, 300, 1100];
+  const along = Frame.stressAlong(f, t, 8), s = Frame.stress(f, t);
+  near(Math.max(along[0], along[8]), s.vonMises, 1e-9, 'the larger end is stress()\'s');
+  for (const v of along) assert.ok(v <= s.vonMises + 1e-9, 'never above the larger end (a straight moment line)');
+});
+
 test('torsional stiffness is torque over twist', () => {
   near(Frame.torsionalStiffness(12000, 0.05, -0.05, 20), 1000 / (Math.atan2(0.1, 20) * 180 / Math.PI), 1e-9, 'k');
 });
@@ -168,6 +175,27 @@ describe('the default frame through OpenSees', { skip: !up && `the frame solver 
     direct.cases = [{ id: 'direct', loads: [...relief.map((f, i) => ({ node: placed.nodes[i].id, F: f })), ...nodeLoads.map((l) => ({ node: placed.nodes[l.node].id, F: l.F, M: l.M }))] }];
     const res = (await solveFrame(direct)).cases[0];
     placed.members.forEach((m, i) => near(env.members[i].vonMises, Frame.stress(res.members[m.id], m.tube).vonMises, 1e-6 * Math.max(1, env.members[i].vonMises), `member ${m.id}`));
+  });
+
+  test('stress along a tube: the solver, with every tube split in four, agrees with the straight moment line between its ends', async () => {
+    const req = unitRequest(placed, masses), n = 4;
+    req.cases = req.cases.filter((c) => /^front-shkU-L|^rear-lcaF-R|^front-lcaR-L/.test(c.id));   // a bracketed pickup's moments among them
+    const whole = await solveFrame(req);
+    const at = new Map(req.nodes.map((nd) => [nd.id, [nd.x, nd.y, nd.z]]));
+    const split = { ...req, nodes: [...req.nodes], members: [] };
+    for (const m of req.members) {
+      const a = at.get(m.i), b = at.get(m.j), ids = [m.i];
+      for (let s = 1; s < n; s++) { const id = `${m.id}~${s}`, p = a.map((v, k) => v + (s / n) * (b[k] - v)); split.nodes.push({ id, x: p[0], y: p[1], z: p[2] }); ids.push(id); }
+      ids.push(m.j);
+      for (let s = 0; s < n; s++) split.members.push({ ...m, id: `${m.id}~e${s}`, i: ids[s], j: ids[s + 1] });
+    }
+    const parts = await solveFrame(split);
+    const vm = (f, t, end) => { const sigma = Math.abs(f[6]) / t.A + Math.hypot(f[end], f[end + 1]) * t.c / t.I, tau = Math.abs(f[9]) * t.c / t.J; return Math.sqrt(sigma ** 2 + 3 * tau ** 2); };
+    whole.cases.forEach((c, ci) => placed.members.forEach((m) => {
+      const along = Frame.stressAlong(c.members[m.id], m.tube, n);
+      for (let s = 0; s < n; s++) near(along[s], vm(parts.cases[ci].members[`${m.id}~e${s}`], m.tube, 4), 1e-6 * Math.max(1, along[s]), `${c.id} ${m.id} at ${s}/${n}`);
+      near(along[n], vm(parts.cases[ci].members[`${m.id}~e${n - 1}`], m.tube, 10), 1e-6 * Math.max(1, along[n]), `${c.id} ${m.id} at its end j`);
+    }));
   });
 
   test('twist test: a plausible stiffness; a mirror-symmetric frame twists as far up on one side as down on the other', async () => {

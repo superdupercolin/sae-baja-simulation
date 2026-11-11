@@ -41,6 +41,20 @@ export default (function () {
     return { ...m, sigma, tau, shearStress: 2 * m.shear / t.A, vonMises: Math.sqrt(sigma ** 2 + 3 * tau ** 2) };
   }
 
+  // Von Mises stress at stations along a member, at t = 0, 1/n, ..., 1 from end i to end j: with loads only at nodes N
+  // and T are constant and the bending moment is linear between the ends. The moment the rest of the member puts on the
+  // part from end i to the cut at t is (1 - t)(-M_i) + t M_j, each of its local y and z components: the end moments as
+  // stress() reads them at t = 0 and 1. Returns a Float64Array of n + 1 stresses (psi).
+  function stressAlong(f, t, n) {
+    const out = new Float64Array(n + 1), sa = Math.abs(f[6]) / t.A, tau = Math.abs(f[9]) * t.c / t.J;
+    for (let k = 0; k <= n; k++) {
+      const s = k / n, my = -(1 - s) * f[4] + s * f[10], mz = -(1 - s) * f[5] + s * f[11];
+      const sigma = sa + Math.hypot(my, mz) * t.c / t.I;
+      out[k] = Math.sqrt(sigma * sigma + 3 * tau * tau);
+    }
+    return out;
+  }
+
   // ---- the frame as a free body ----
   // The frame is never held still on the car: the pickup loads accelerate the sprung body. Inertia relief puts that
   // back as loads: a rigid-body acceleration a_i = a0 + alpha x r_i of every node, from
@@ -136,5 +150,5 @@ export default (function () {
   // (in) of points a lateral distance span (in) apart. Returns lb*ft per degree.
   const torsionalStiffness = (T, uL, uR, span) => (T / 12) / (Math.atan2(uL - uR, span) * 180 / Math.PI);
 
-  return { tube, section, memberForces, stress, inertiaRelief, sprungCG, nodeMasses, torsionalStiffness, solve };
+  return { tube, section, memberForces, stress, stressAlong, inertiaRelief, sprungCG, nodeMasses, torsionalStiffness, solve };
 })();

@@ -545,7 +545,7 @@ export const REFERENCE = [
       {
         name: 'Tube stress',
         tex: T`\sigma = \frac{\lvert N\rvert}{A} + \frac{M c}{I} \qquad \tau = \frac{T c}{J} \qquad \sigma_{vm} = \sqrt{\sigma^2 + 3\tau^2} \qquad \text{margin} = \frac{\sigma_y}{\sigma_{vm}}`,
-        where: T`At the worst point of the tube's outer wall ($c = D/2$): $N$ the axial force, $M$ the larger end's bending moment (the vector sum of both components; with loads only at nodes the largest is at an end), $T$ the torque. A test's peak is the largest $\sigma_{vm}$ over its moments, each the unit cases summed: $\mathbf{f}(t) = \sum_{p,k} F_{p,k}(t)\,\mathbf{f}_{p,k}$.`,
+        where: T`At the worst point of the tube's outer wall ($c = D/2$): $N$ the axial force, $M$ the larger end's bending moment (the vector sum of both components; with loads only at nodes the largest is at an end), $T$ the torque. The drawing colors each tube along its length: at 9 points, the moment there is the straight line between the end moments, $\mathbf{M}(s) = (1-s)(-\mathbf{M}_i) + s\,\mathbf{M}_j$, as the solver's elements assume (a test splits every tube in four and checks the solver agrees). A test's peak is the largest $\sigma_{vm}$ over its moments, each the unit cases summed: $\mathbf{f}(t) = \sum_{p,k} F_{p,k}(t)\,\mathbf{f}_{p,k}$.`,
         home: 'src/engine/frame.js#stress',
       },
       {

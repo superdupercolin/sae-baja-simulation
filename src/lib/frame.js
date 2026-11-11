@@ -341,13 +341,16 @@ export function unitTable(placed, response) {
 }
 
 // One test's peak stress in every tube, by superposition: at each sample, every pickup load times its unit case.
+// Stations along each tube where its stress is worked out: STATIONS + 1 of them, end i to end j (engine stressAlong).
+export const STATIONS = 8;
+
 // samples: [{ t, loads: [{ axle, side, point, F }] }] (lib/sims frameLoadSampler). A load at a point that isn't a
 // node of the frame (free in space, as the default frame's tie rod ends) isn't applied. Returns { members: [{ vonMises,
-// t, axial, moment, torque, margin }] by member, worst: index of the least margin, samples, free: the loaded points
+// t, axial, moment, torque, margin, along: the peak stress at each station }] by member, worst: index of the least margin, samples, free: the loaded points
 // left off the frame, as 'axle|point' } or { error }.
 export function testStress(placed, table, samples) {
   const coef = new Float64Array(table.n), f = new Float64Array(12);
-  const out = placed.members.map(() => ({ vonMises: 0, t: null, axial: 0, moment: 0, torque: 0, margin: Infinity }));
+  const out = placed.members.map(() => ({ vonMises: 0, t: null, axial: 0, moment: 0, torque: 0, margin: Infinity, along: new Float64Array(STATIONS + 1) }));
   const free = new Set();
   let used = 0;
   for (const { t, loads } of samples) {
@@ -366,7 +369,8 @@ export function testStress(placed, table, samples) {
         const a = coef[c];
         if (a) for (let e = 0; e < 12; e++) f[e] += a * U[12 * c + e];
       }
-      const s = Frame.stress(f, m.tube);
+      const s = Frame.stress(f, m.tube), along = Frame.stressAlong(f, m.tube, STATIONS), o = out[k].along;
+      for (let i = 0; i <= STATIONS; i++) if (along[i] > o[i]) o[i] = along[i];
       if (s.vonMises > out[k].vonMises) Object.assign(out[k], { vonMises: s.vonMises, t, axial: s.axial, moment: s.moment, torque: s.torque });
     });
   }
@@ -377,21 +381,33 @@ export function testStress(placed, table, samples) {
 }
 
 // Every test together: per member its least margin and the test it comes from, and the least of all. results: test ->
-// testStress result. { members: [{ margin, vonMises, test, t }], worst (member index or null), tests: [{ test,
+// testStress result. { members: [{ margin, vonMises, test, t, along: each station's peak stress over every test }], worst (member index or null), tests: [{ test,
 // member, margin, vonMises, t } | { test, error }], free: the loaded points left off the frame in any test }.
 export function frameSummary(placed, results) {
-  const members = placed.members.map(() => ({ margin: Infinity, vonMises: 0, test: null, t: null }));
+  const members = placed.members.map(() => ({ margin: Infinity, vonMises: 0, test: null, t: null })), along = placed.members.map(() => new Float64Array(STATIONS + 1));
   const tests = [], free = new Set();
   for (const [test, r] of Object.entries(results)) {
     if (r.error) { tests.push({ test, error: r.error }); continue; }
     for (const p of r.free || []) free.add(p);
     const w = r.members[r.worst];
     tests.push({ test, member: r.worst, margin: w.margin, vonMises: w.vonMises, t: w.t });
-    r.members.forEach((m, k) => { if (m.margin < members[k].margin) members[k] = { margin: m.margin, vonMises: m.vonMises, test, t: m.t }; });
+    r.members.forEach((m, k) => {
+      if (m.margin < members[k].margin) members[k] = { margin: m.margin, vonMises: m.vonMises, test, t: m.t };
+      for (let i = 0; i <= STATIONS; i++) if (m.along[i] > along[k][i]) along[k][i] = m.along[i];
+    });
   }
+  members.forEach((m, k) => { m.along = along[k]; });
   const any = members.some((m) => m.test !== null);
   return { members, worst: any ? members.reduce((w, m, k) => (m.margin < members[w].margin ? k : w), 0) : null, tests, free: [...free].sort() };
 }
+
+// Each tube's margin at each station (yield over the station's peak stress), from a testStress or frameSummary member
+// list; null where a tube has no result.
+export const marginsAlong = (placed, members) => members.map((m, k) => {
+  if (!m.along || m.test === null) return null;   // frameSummary: no test reached it
+  const y = placed.types[placed.members[k].type].yield;
+  return Array.from(m.along, (s) => (s > 0 ? y / s : Infinity));
+});
 
 // ---- files ----
 // A frame as CSV, one row per tube type, node, pickup node and member, for a spreadsheet or a CAD export:

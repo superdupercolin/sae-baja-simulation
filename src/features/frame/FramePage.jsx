@@ -12,7 +12,7 @@ import { usePalette } from '../../hooks/useTheme.js';
 import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
 import { pickDot, pickMember, renderFrame } from '../../lib/draw/frame3d.js';
 import { fmt } from '../../lib/format.js';
-import { frameSummary, placeFrame } from '../../lib/frame.js';
+import { frameSummary, marginsAlong, placeFrame } from '../../lib/frame.js';
 import { RULEBOOK, frameRules } from '../../lib/frameRules.js';
 import { seatReference } from '../../lib/driver.js';
 import { useDriver } from '../../state/driver.js';
@@ -30,8 +30,13 @@ export function FrameNav() {
 
 // What the pointer is over in the drawing, named: a tube (its group, id and ends) or a node (its id, what it is, where).
 const xyzText = (p) => `(${p.map((v) => fmt(v, 1)).join(', ')}) in`;
-function hoverText(placed, h) {
-  if (h.kind === 'member') { const m = placed.members[h.k]; return `${m.group || 'Tube'} ${m.id}: ${placed.nodes[m.i].id} to ${placed.nodes[m.j].id}, ${fmt(m.length, 1)} in, ${m.type}`; }
+// margins: the drawing's (lib/frame marginsAlong); a tube's is read at the station nearest the pointer (h.u, 0 at end i).
+function hoverText(placed, h, margins) {
+  if (h.kind === 'member') {
+    const m = placed.members[h.k], along = margins?.[h.k];
+    const here = along ? `; ${fmt(h.u * m.length, 1)} in from ${placed.nodes[m.i].id}, margin ${fmt(along[Math.round(h.u * (along.length - 1))], 2)}×` : '';
+    return `${m.group || 'Tube'} ${m.id}: ${placed.nodes[m.i].id} to ${placed.nodes[m.j].id}, ${fmt(m.length, 1)} in, ${m.type}${here}`;
+  }
   const n = h.kind === 'node' ? placed.nodes[h.k] : placed.brackets[h.k];
   const what = n.pickup ? `${n.pickup.axle} ${n.pickup.point}, ${n.pickup.side}${h.kind === 'bracket' ? `, on a bracket to ${placed.nodes[n.on].id}` : ''}` : 'free node';
   return `${n.id}${n.point ? ` (point ${n.point[0]})` : ''}: ${what} ${xyzText(n.xyz)}`;
@@ -71,7 +76,7 @@ function statusText({ status, message, current, placed }) {
 export function FramePage() {
   return <main className="page frame-page" id="frame-content" aria-label="Frame">
     <PageHeader title="Frame" hint="The chassis frame as a 3D frame of round steel tubes, solved by OpenSees (the frame solver container). The suspension's pickups are frame nodes, loaded by the link loads of every simulation test at all four corners and held by the body's own inertia. Edit the tubes and nodes in Settings." />
-    <Section id="frame-view" title="Stress" hint="Each tube colored by its least margin to yield over the test shown: yield stress over its peak von Mises stress. Primary tubes are drawn heavier. Dots are suspension pickups.">
+    <Section id="frame-view" title="Stress" hint="Each tube colored along its length by its margin to yield over the test shown: yield stress over the peak von Mises stress at each point (the bending moment runs straight between the tube's two end moments, as the solver's beam elements assume). Paler is more margin. Primary tubes are drawn heavier. Dots are suspension pickups.">
       <Bento>
         <FrameView />
         {/* beside the drawing on a wide screen, its height (frame.css); else the summary beside it, the tables under */}
@@ -98,9 +103,9 @@ function FrameView() {
   const [hover, setHover] = useState(null);   // { kind, k, x, y }
   const margins = useMemo(() => {
     if (!current || placed.error) return null;
-    if (shown === 'all') return summary?.members.map((m) => (m.test ? m.margin : null)) ?? null;
+    if (shown === 'all') return summary ? marginsAlong(placed, summary.members) : null;
     const r = results[shown];
-    return r && !r.error ? r.members.map((m) => m.margin) : null;
+    return r && !r.error ? marginsAlong(placed, r.members) : null;
   }, [current, placed, shown, summary, results]);
   const pickIndex = placed.error ? -1 : placed.members.findIndex((m) => m.id === pick);
   const hoverOn = hover && !placed.error && (hover.kind === 'member' ? hover.k < placed.members.length : hover.kind === 'node' ? hover.k < placed.nodes.length : hover.k < (placed.brackets?.length ?? 0)) ? hover : null;
@@ -110,7 +115,9 @@ function FrameView() {
   const over = (e) => {
     if (!e) { setHover(null); return; }
     const [x, y] = local(e), d = pickDot(drawn.current.dots, x, y), k = d ? null : pickMember(drawn.current.segs, x, y);
-    const next = d ? { kind: d.kind, k: d.k, x, y } : k !== null ? { kind: 'member', k, x, y } : null;
+    let u = 0;
+    if (k !== null) { const s = drawn.current.segs.find((g) => g.k === k), dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; u = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1))); }
+    const next = d ? { kind: d.kind, k: d.k, x, y } : k !== null ? { kind: 'member', k, x, y, u } : null;
     setHover((h) => (h && next && h.kind === next.kind && h.k === next.k && Math.abs(h.x - x) < 2 && Math.abs(h.y - y) < 2) || (!h && !next) ? h : next);
   };
   useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, onHover: over, onTap: (e) => { const k = at(e); setPick(k === null ? null : placed.members[k].id); } });
@@ -128,7 +135,7 @@ function FrameView() {
     hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
     <div className="viewport viewport--fill">
       <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="The frame in 3D, tubes colored by margin to yield" />
-      {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn)}</div>}
+      {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
       <div className="viewport__tools glass" role="group" aria-label="Zoom">
         <IconButton size="sm" icon="plus" label="Zoom in" disabled={zoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
         <IconButton size="sm" icon="minus" label="Zoom out" disabled={zoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />

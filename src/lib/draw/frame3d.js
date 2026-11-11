@@ -1,7 +1,7 @@
 // The frame in 3D (Frame page): tubes as lines, primary heavier, colored by their margin to yield in the test shown;
 // pickup nodes dotted in their axle's color. Same orbit camera as the whole-car view (scene3d). Returns the tubes'
 // screen segments, for picking one by pointer (pickMember).
-import { checkFrame } from '../checks.js';
+import { FRAME_WARN, checkFrame } from '../checks.js';
 import { alpha, fitCanvas, font } from './canvas.js';
 
 // The color of a tube by its margin to yield, as lib/checks checkFrame judges it (lighter when lightly stressed, a
@@ -9,10 +9,12 @@ import { alpha, fitCanvas, font } from './canvas.js';
 export function marginColor(margin, C) {
   if (margin === null || margin === undefined) return C.frame;
   const state = checkFrame(margin)[1];
-  return state === 'good' && margin > 3 ? alpha(C.good, 0.45) : C[state];
+  // with margin: fading from full at the warning line to faint at 4x and over, so the stress along a tube shows
+  return state === 'good' ? alpha(C.good, Math.max(0.3, Math.min(1, 1 - 0.7 * (margin - FRAME_WARN) / (4 - FRAME_WARN)))) : C[state];
 }
 
-// placed: lib/frame placeFrame; margins: per member (or null); opts: { zoom, pick (member index), hover ({ kind: 'member'
+// placed: lib/frame placeFrame; margins: per member, its margin at each station end i to end j (lib/frame marginsAlong;
+// or null); opts: { zoom, pick (member index), hover ({ kind: 'member'
 // | 'node' | 'bracket', k }), ratio }. Returns { segs (tubes on screen), dots (nodes and bracketed pickups on screen) }.
 export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8);
@@ -43,13 +45,22 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   const tw = Math.max(1.5, Math.min(6, sc * 0.9));
   const segs = placed.members.map((m, k) => {
     const a = P(xyz[m.i]), b = P(xyz[m.j]);
-    return { k, a, b, d: (a[2] + b[2]) / 2, col: marginColor(margins ? margins[k] : null, C), wd: m.type === 'primary' ? tw : tw * 0.6 };
+    const along = margins?.[k] ?? null;
+    return { k, a, b, d: (a[2] + b[2]) / 2, along, col: marginColor(along ? Math.min(...along) : null, C), wd: m.type === 'primary' ? tw : tw * 0.6 };
   });
   ctx.lineCap = 'round';
   for (const s of [...segs].sort((p, q) => p.d - q.d)) {
     const picked = s.k === opts.pick || (opts.hover?.kind === 'member' && opts.hover.k === s.k);
     if (picked) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = C.accent; ctx.lineWidth = s.wd + 5; ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke();
+    if (!s.along) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke(); continue; }
+    // the stress along the tube: a piece around each station in that station's color
+    const n = s.along.length - 1, at = (u) => [s.a[0] + u * (s.b[0] - s.a[0]), s.a[1] + u * (s.b[1] - s.a[1])];
+    ctx.lineCap = 'butt';
+    for (let i = 0; i <= n; i++) {
+      const p = at(Math.max(0, (i - 0.5) / n)), q = at(Math.min(1, (i + 0.5) / n));
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = marginColor(s.along[i], C); ctx.lineWidth = s.wd; ctx.stroke();
+    }
+    ctx.lineCap = 'round';
   }
   // pickups (on a bracket: a thin line to its node)
   for (const b of placed.brackets || []) {
