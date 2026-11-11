@@ -1,6 +1,6 @@
 // What each part of the Design tab assumes, and where the numbers come from (the text: lib/assumptions).
 import { DrivetrainNotes } from './DrivetrainNotes.jsx';
-import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
 import { ASSUMPTIONS } from '../../lib/assumptions.js';
 import { AssumptionText } from './AssumptionText.jsx';
 
@@ -8,7 +8,8 @@ import { AssumptionText } from './AssumptionText.jsx';
 export function Notes() {
   return (
     <div className="page page__body">
-    <Section title="Assumptions and sources" hint="Model assumptions and references for suspension and drivetrain.">
+    <PageHeader title="Assumptions and sources" hint="Model assumptions and references for suspension and drivetrain." />
+    <Section title="Car and suspension">
       <Bento>
         {ASSUMPTIONS.map((g) => (
           <Tile key={g.title} span={g.span} title={g.title} className="prose">

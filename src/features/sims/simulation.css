@@ -1,4 +1,4 @@
-.simulation-page { display: flex; flex-direction: column; gap: 28px; container: simulation / inline-size; }
+.simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .simulation-views > .tile { grid-column: auto; }
 .simulation-views .car-view { height: clamp(280px, 40svh, 380px); min-height: 0; }
@@ -20,17 +20,18 @@
 
 /* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window. The
    animated car, and the powertrain on powered runs, are pinned in the left column at the window's height, between
-   the navbar and the dock (it starts level with the heading, which sits over the right column); the charts and link
-   loads scroll in the right column. */
+   the navbar and the dock, under the page title, which spans both columns; the charts and link loads scroll in the
+   right column. */
 @container workspace (min-width: 1800px) {
   .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
-  .simulation-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 28px; }
-  .simulation-page > .drive-heading { grid-column: 2; grid-row: 1; }
+  .simulation-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--page-gap); }
+  .simulation-page > .page__head { grid-column: 1 / -1; grid-row: 1; }
   .simulation-side {
-    grid-column: 1; grid-row: 1 / span 2;
+    grid-column: 1; grid-row: 2;
     display: flex; flex-direction: column; min-width: 0;
-    /* 94px: the navbar and the page's top padding; 96px: the dock and a gap above it */
-    position: sticky; top: 84px; height: calc(100svh - 94px - 96px); min-height: 520px;
+    /* 94px: the navbar and the page's top padding; 51px: the page title (35px) and the 16px under it; 96px: the dock
+       and a gap above it. So the car clears the dock before the page scrolls (after, it has 51px to spare) */
+    position: sticky; top: 84px; height: calc(100svh - 94px - 51px - 96px); min-height: 520px;
   }
   .simulation-main { grid-column: 2; grid-row: 2; }
   .simulation-side > .section { flex: 1 1 auto; min-height: 0; }

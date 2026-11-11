@@ -3,6 +3,16 @@ import { InfoTip } from '../ui/InfoTip.jsx';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
+// The page's title, the one h1: first on every page and full width, named as in the navbar. hint as on Section.
+export function PageHeader({ title, hint }) {
+  return (
+    <header className="page__head">
+      <h1>{title}</h1>
+      {hint && <InfoTip label={title}>{hint}</InfoTip>}
+    </header>
+  );
+}
+
 // A titled page section. hint is the explanation behind the title's info button; actions sit to the right.
 export function Section({ id, title, hint, actions, children, label }) {
   return (
