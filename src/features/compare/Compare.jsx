@@ -40,8 +40,9 @@ function useColumns() {
     .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
 }
 
-// The two cars side by side, each with the line it is drawn in on the charts, its name, where it came from and its
-// worst check (lib/compare overallState, as in the Results header); then the objective both are scored against.
+// The two cars side by side (one above the other in a narrow drawer), each with the line it is drawn in on the
+// charts, its name, where it came from and its worst check (lib/compare overallState, as in the Results header);
+// then the objective both are scored against.
 function Cars({ columns }) {
   const id = useOverlay((s) => s.id);
   const list = useProfiles((s) => s.list), offline = useProfiles((s) => s.offline), loading = useProfiles((s) => s.loading);
@@ -57,16 +58,18 @@ function Cars({ columns }) {
   const options = [['', 'Nothing'], ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
   return (
     <div className="compare-picker">
+      {/* each car is four rows (role, name, about, checks) that line up across the two when they sit side by side */}
       <div className="compare-cars">
         <section className="compare-car" aria-label="Car on screen">
-          <p className="compare-car__role"><i className="legend__line" />Car on screen<span className="compare-car__drawn">, drawn solid</span></p>
+          <p className="compare-car__role"><i className="legend__line" />Car on screen<span className="visually-hidden">, drawn solid</span></p>
           <p className="compare-car__name">{from ? from.name : 'Not saved as a profile'}</p>
-          <p className="compare-car__meta">{!from ? 'Save it from the Profiles menu to keep it.' : changed ? 'Changed since it was saved or loaded.' : 'As saved.'}</p>
+          <div className="compare-car__about">
+            <p className="compare-car__meta">{!from ? 'Save it from the Profiles menu to keep it.' : changed ? 'Changed since it was saved or loaded.' : 'As saved.'}</p>
+          </div>
           <Checks state={state(onScreen)} />
         </section>
-        <span className="compare-cars__vs" aria-hidden="true">vs</span>
         <section className="compare-car" aria-label="Compared car">
-          <p className="compare-car__role"><i className="legend__dash" /><label htmlFor={pickId}>Compared with</label><span className="compare-car__drawn">, drawn dashed or dotted</span></p>
+          <p className="compare-car__role"><i className="legend__dash" /><label htmlFor={pickId}>Compared with</label><span className="visually-hidden">, drawn dashed or dotted</span></p>
           {/* the picked name wraps (a select can't): it is shown as text, with the select laid over it, invisible but
               still the control that is clicked, focused and read out */}
           <span className="ctl-wrap ctl-wrap--select compare-car__pick">
@@ -75,15 +78,18 @@ function Cars({ columns }) {
               {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </span>
-          {chosen && (
-            <p className="compare-car__meta">
-              {chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}
-            </p>
-          )}
-          {chosen && chosen.note && <blockquote className="compare-car__note">{chosen.note}</blockquote>}
+          <div className="compare-car__about">
+            {chosen && (
+              <p className="compare-car__meta">
+                {chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}
+              </p>
+            )}
+            {chosen && chosen.note && <blockquote className="compare-car__note">{chosen.note}</blockquote>}
+            {!chosen && !offline && !!list.length && <p className="compare-car__meta">Pick a saved car to compare.</p>}
+            {offline && <p className="compare-car__meta" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
+            {!offline && !loading && !list.length && <p className="compare-car__meta">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
+          </div>
           {chosen && <Checks state={state(other)} />}
-          {offline && <p className="compare-car__meta" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
-          {!offline && !loading && !list.length && <p className="compare-car__meta">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
         </section>
       </div>
       <ObjectivePicker />
@@ -100,7 +106,7 @@ function Cell({ row, m, base, isBase, best }) {
     return <td>{row.show(v, fmt)}<Status size="sm" state={state} /></td>;
   }
   const v = row.get(m);
-  if (typeof v !== 'number') return <td>{v ?? (row.none || '–')}</td>;
+  if (typeof v !== 'number') return <td className="compare__text">{v ?? (row.none || '–')}</td>;
   const b = base && !base.error ? row.get(base) : null;
   const d = !isBase && typeof b === 'number' ? v - b : null;
   const shown = d !== null && Math.abs(d) >= 0.5 * 10 ** -row.dec;
@@ -162,9 +168,10 @@ function Table({ columns }) {
           <tr>
             <th scope="col"><span className="visually-hidden">Result</span></th>
             {columns.map((c, i) => (
-              <th scope="col" key={c.key}>
+              <th scope="col" key={c.key} title={i ? c.name : undefined}>
                 {ms[i] && !ms[i].error && <Status size="sm" state={overallState(ms[i])} />}
-                {c.name}
+                {/* the Cars card above names the compared car; here its name is for screen readers and the tooltip */}
+                {i ? <>Compared car<span className="visually-hidden">: {c.name}</span></> : c.name}
               </th>
             ))}
           </tr>

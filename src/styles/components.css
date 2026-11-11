@@ -440,6 +440,10 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 /* ---- an agent's request to load a car (features/agent): over every page, below the navbar, until answered ---- */
 .agent-request { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 24px));
   display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+/* beside an open drawer, not under it: centered on the page that is left, as the dock is */
+@media (min-width: 1100px) {
+  :root:has(.vehicle-workspace--open) .agent-request { left: calc(50% - var(--drawer-w, 420px) / 2); width: min(520px, calc(100vw - var(--drawer-w, 420px) - 24px)); }
+}
 .agent-request p { margin: 0; }
 .agent-request__title { font-size: 15px; }
 .agent-request__title b { font: 600 15px var(--display); }
