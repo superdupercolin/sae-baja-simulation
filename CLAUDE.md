@@ -67,7 +67,11 @@ The older module descriptions below describe the original design and may mention
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
 src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #compare, #assumptions) under one Navbar
-                        and their section anchors (#sec-* and #drive-*); drivetrain wraps page and drawer in DriveWorkspace
+                        and their section anchors (#sec-* and #drive-*); drivetrain wraps page and drawer in DriveWorkspace.
+                        A page change is a view transition (turnPage; layout.css "page transitions"): the page slides
+                        toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
+                        drawer have their own transition names and stay put. Section links, reduced motion and browsers
+                        without document.startViewTransition change at once
 src/App.jsx             suspension page sections and the motion dock; exports SuspensionNav (section links), shown as
                         the navbar's second row
 
@@ -195,7 +199,9 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
-src/features/compare/   Compare page: Cars (Compare the car on screen with: a dropdown of saved cars; Score against) and
+src/features/compare/   Compare page: Cars (the car on screen and the compared car side by side, each with the line it is
+                        drawn in, its name, where it came from and its worst check; the compared car is picked from a
+                        dropdown of saved cars, an agent proposal shows its note; Score against under them) and
                         Results (two columns, differences from the car on screen; on phones the row labels stay put). Its Settings drawer has Vehicle and Sims tabs
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
@@ -240,7 +246,8 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the car on screen against a saved car from the dropdown, differences, the charts follow, kept across a reload), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
-                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
+                        page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
+                        without errors, reduced motion changes at once), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start

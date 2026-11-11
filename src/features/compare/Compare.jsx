@@ -2,7 +2,7 @@
 // (or Compare in the Profiles menu) is the one choice that also draws it on every chart and drawing (state/overlay);
 // each number shows its difference from the car on screen, and the better of the two is marked where more or less is
 // clearly better. The results come from lib/compare (the same models, sims and checks the pages use), in state/compare.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { Bento, PageHeader, Tile } from '../../components/layout/Bento.jsx';
 import { SelectField } from '../../components/ui/fields.jsx';
 import { Status } from '../../components/ui/display.jsx';
@@ -10,7 +10,7 @@ import { bestColumns, COMPARE_GROUPS, overallState, signature } from '../../lib/
 import { scoreMetrics } from '../../lib/evaluate.js';
 import { useObjectives } from '../../state/objectives.js';
 import { fmt } from '../../lib/format.js';
-import { profileOf } from '../../lib/profiles.js';
+import { profileOf, sameProfile } from '../../lib/profiles.js';
 import { useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useOverlay, useOverlayEntry } from '../../state/overlay.js';
@@ -19,6 +19,11 @@ import { useStore } from '../../state/store.js';
 
 const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const CURRENT = 'current';
+// a car's worst check (lib/compare overallState) in words, beside its marker
+const CHECKS = { good: 'Passes every check', warn: 'Warns on a check', crit: 'Fails a check' };
+function Checks({ state }) {
+  return state ? <p className="compare-car__checks"><Status size="sm" state={state} />{CHECKS[state]}</p> : null;
+}
 
 // The columns: the car on screen, then the compared car if one is picked. [{ key, name, profile, sig }]
 function useColumns() {
@@ -30,18 +35,52 @@ function useColumns() {
     .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
 }
 
-function Picker() {
+// The two cars side by side, each with the line it is drawn in on the charts, its name, where it came from and its
+// worst check (lib/compare overallState, as in the Results header); then the objective both are scored against.
+function Cars({ columns }) {
   const id = useOverlay((s) => s.id);
   const list = useProfiles((s) => s.list), offline = useProfiles((s) => s.offline), loading = useProfiles((s) => s.loading);
+  const loadedId = useProfiles((s) => s.current);
+  const results = useCompare((s) => s.results);
+  const pickId = useId();
+  const [onScreen, other] = columns;
+  // the car on screen: the profile last saved or loaded, and whether it has changed since (as the Profiles menu says)
+  const from = list.find((p) => p.id === loadedId);
+  const changed = useMemo(() => !!from && !sameProfile(from.profile, onScreen.profile), [from, onScreen.profile]);
   const chosen = list.find((p) => p.id === id);
+  const state = (c) => { const m = c && results[c.sig]; return m && !m.error ? overallState(m) : null; };
   const options = [['', 'Nothing'], ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
   return (
     <div className="compare-picker">
-      <SelectField row label="Compare the car on screen with" value={chosen ? chosen.id : ''} options={options} onChange={(v) => useOverlay.getState().show(v || null)} />
-      {chosen && <p className="note">{chosen.author === 'agent' ? 'Agent proposal' : 'Saved'} {when(chosen.at)}. Drawn dashed and dotted on every chart and drawing too.</p>}
-      {chosen && chosen.note && <p className="saved-menu__note" title={chosen.note}>{chosen.note}</p>}
-      {offline && <p className="saved-menu__offline" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
-      {!offline && !loading && !list.length && <p className="note">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
+      <div className="compare-cars">
+        <section className="compare-car" aria-label="Car on screen">
+          <p className="compare-car__role"><i className="legend__line" />Car on screen<span className="compare-car__drawn">, drawn solid</span></p>
+          <p className="compare-car__name">{from ? from.name : 'Not saved as a profile'}</p>
+          <p className="compare-car__meta">{!from ? 'Save it from the Profiles menu to keep it.' : changed ? 'Changed since it was saved or loaded.' : 'As saved.'}</p>
+          <Checks state={state(onScreen)} />
+        </section>
+        <span className="compare-cars__vs" aria-hidden="true">vs</span>
+        <section className="compare-car" aria-label="Compared car">
+          <p className="compare-car__role"><i className="legend__dash" /><label htmlFor={pickId}>Compared with</label><span className="compare-car__drawn">, drawn dashed or dotted</span></p>
+          {/* the picked name wraps (a select can't): it is shown as text, with the select laid over it, invisible but
+              still the control that is clicked, focused and read out */}
+          <span className="ctl-wrap ctl-wrap--select compare-car__pick">
+            <span className="compare-car__picked" aria-hidden="true">{chosen ? chosen.name : 'Nothing'}</span>
+            <select className="ctl" id={pickId} value={chosen ? chosen.id : ''} onChange={(e) => useOverlay.getState().show(e.target.value || null)}>
+              {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </span>
+          {chosen && (
+            <p className="compare-car__meta">
+              {chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}
+            </p>
+          )}
+          {chosen && chosen.note && <blockquote className="compare-car__note">{chosen.note}</blockquote>}
+          {chosen && <Checks state={state(other)} />}
+          {offline && <p className="compare-car__meta" role="status">Can't reach the server, so saved profiles can't be listed.</p>}
+          {!offline && !loading && !list.length && <p className="compare-car__meta">No saved profiles yet. Save one from the Profiles menu, change the car, and compare the two here.</p>}
+        </section>
+      </div>
       <ObjectivePicker />
     </div>
   );
@@ -75,11 +114,11 @@ function ObjectivePicker() {
   if (!list.length) return null;
   const o = list.find((x) => x.name === chosen);
   return (
-    <>
+    <div className="compare-objective">
       <SelectField row label="Score against" value={o ? o.name : ''} options={[['', 'No objective'], ...list.map((x) => [x.name, x.name])]}
         onChange={(v) => useCompare.getState().setObjective(v)} />
       {o && o.note && <p className="note">{o.note}</p>}
-    </>
+    </div>
   );
 }
 
@@ -160,7 +199,7 @@ export function Compare() {
     <main className="page compare-page" id="compare-content" aria-label="Compare">
       <PageHeader title="Compare" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off." />
       <Bento>
-        <Tile span={12} title="Cars"><Picker /></Tile>
+        <Tile span={12} title="Cars"><Cars columns={columns} /></Tile>
         <Tile span={12} title="Results" flush>
           <Table columns={columns} />
           <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>

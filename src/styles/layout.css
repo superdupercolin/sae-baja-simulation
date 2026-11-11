@@ -264,11 +264,37 @@
 }
 
 /* ---- Compare page: cars to pick, then one column per car ---- */
-.compare-picker { display: flex; flex-direction: column; gap: 12px; }
-.compare-picker .field { max-width: 640px; }
-/* a profile's whole name fits */
-.compare-picker select { min-width: min(100%, 24rem); }
-.compare-picker .note { margin: 0; }
+/* Cars: the car on screen and the compared car side by side (stacked in a narrow tile), each with the line it is
+   drawn in; the objective under a rule */
+.compare-picker { display: flex; flex-direction: column; gap: 16px; container: compare-picker / inline-size; }
+.compare-picker p { margin: 0; }
+.compare-cars { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; }
+.compare-cars__vs { align-self: center; font: 600 15px var(--display); color: var(--muted); }
+.compare-car { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--card-r); }
+.compare-car__role { display: flex; align-items: center; gap: 10px; font: 500 12px/1.3 var(--body); color: var(--ink-2); }
+.compare-car__role label { color: inherit; }
+.compare-car__role .legend__line { width: 28px; height: 2.5px; background: var(--ink); }
+.compare-car__role .legend__dash { width: 28px; border-top-width: 2.5px; border-top-color: var(--ink); }
+.compare-car__drawn { margin-left: -10px; } /* ", drawn …" follows the role with no gap */
+.compare-car__name { font: 600 17px/1.25 var(--body); overflow-wrap: anywhere; }
+.compare-car__checks { display: flex; align-items: center; gap: 6px; padding-top: 2px; font: 500 13px var(--body); }
+.compare-car__checks .status { margin: 0; }
+/* the compared car's name is the picker itself: the whole width, the name at the same weight, wrapping */
+.compare-car__pick { width: 100%; height: auto; min-height: var(--ctl-h); }
+.compare-car__picked { padding: 7px 34px 7px 12px; font: 600 15px/1.35 var(--body); overflow-wrap: anywhere; }
+.compare-car__pick select.ctl { position: absolute; inset: 0; opacity: 0; }
+.compare-car__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.compare-car__tag { margin-right: 6px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 99px; font: 600 11.5px/1.5 var(--body); color: var(--ink-2); }
+/* an agent proposal's reasoning, the thing to read before trusting it */
+.compare-car__note { margin: 2px 0 0; padding: 4px 0 4px 12px; border-left: 2px solid var(--rule); font-size: 13.5px; line-height: 1.45; }
+.compare-objective { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.compare-objective .field--row { justify-content: flex-start; gap: 14px; }
+.compare-objective .ctl-wrap--select { width: 240px; }
+.compare-objective .note { margin: 0; }
+@container compare-picker (max-width: 640px) {
+  .compare-cars { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .compare-cars__vs { justify-self: center; }
+}
 /* columns share the width; a wide comparison scrolls inside its tile */
 .compare-table { table-layout: auto; min-width: calc(220px + var(--cols, 1) * 112px); }
 /* (.table thead th, in components.css, loads later and keeps headers on one line) */
@@ -286,3 +312,23 @@
   .compare-table th[scope=row], .compare-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   .compare__group { position: sticky; left: var(--tile-pad); }
 }
+
+/* ---- page transitions (Pages turnPage): a page change slides the page a little toward the page it goes to and
+   cross-fades (the same easing on both, so the backdrop keeps its brightness). The navbar, motion dock and Settings
+   drawer have names of their own, so they stay in place; the dock rises in and sinks out with Simulation. ---- */
+.navbar-wrap { view-transition-name: navbar; }
+.dock { view-transition-name: dock; }
+.vehicle-drawer { view-transition-name: settings; }
+:root[data-page-turn]::view-transition-old(root),
+:root[data-page-turn]::view-transition-new(root) { animation: 220ms cubic-bezier(.2, 0, 0, 1) both page-fade-out; }
+:root[data-page-turn]::view-transition-new(root) { animation-name: page-fade-in; }
+:root[data-page-turn="forward"] { --page-turn-out: -28px; --page-turn-in: 28px; }
+:root[data-page-turn="back"] { --page-turn-out: 28px; --page-turn-in: -28px; }
+@keyframes page-fade-out { to { opacity: 0; transform: translateX(var(--page-turn-out)); } }
+@keyframes page-fade-in { from { opacity: 0; transform: translateX(var(--page-turn-in)); } }
+::view-transition-group(navbar) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+::view-transition-old(dock):only-child { animation: 160ms ease-in both dock-sink; }
+::view-transition-new(dock):only-child { animation: 220ms cubic-bezier(.2, 0, 0, 1) both dock-rise; }
+@keyframes dock-sink { to { opacity: 0; transform: translateY(24px); } }
+@keyframes dock-rise { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
