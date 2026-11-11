@@ -9,7 +9,7 @@ import { DRIVE_SCENARIO_HINT, DRIVE_SCENARIOS, HILL_TIME } from '../../lib/drive
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { useStore } from '../../state/store.js';
 import { useDriveSims } from '../../state/driveSims.js';
-import { comparedSeries, DRIVE_H } from './DrivePlots.jsx';
+import { comparedSeries, SIM_PLOT_MIN } from './DrivePlots.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
 
 const xFmt = (t) => `${fmt(t, 2)} s`;
@@ -55,10 +55,13 @@ export function DriveSimulations() {
       {METRICS.map((metric) => <RunChart key={metric.key} metric={metric} run={empty ? null : run} empty={empty} scenario={scenario} c={c} fixedX={fixedX} hoverX={hoverX} onHoverX={setHoverX}
         unit={metric.key === 'feet' && scenario === 'hill' ? `ft up a ${fmt(inputs.grade, 0)}% grade` : metric.unit} />)}
     </Bento>
-    {problem && <Message>{problem}</Message>}
-    {!problem && run?.stall && <Message>The car stops {fmt(run.stall.feet, 0)} ft up the hill after {fmt(run.stall.time, 1)} s: {why}.</Message>}
-    {!problem && scenario === 'hill' && run?.reason === 'duration' && <Message>The car has not reached the top after {HILL_TIME} s.</Message>}
-    {!problem && run?.reason === 'engine-data-limit' && <Message>The run stopped at the end of the engine data. Extend the torque curve to simulate further.</Message>}
+    {/* one row of the Simulation page's grid (simulation.css), however many messages there are */}
+    <div className="sim-notes">
+      {problem && <Message>{problem}</Message>}
+      {!problem && run?.stall && <Message>The car stops {fmt(run.stall.feet, 0)} ft up the hill after {fmt(run.stall.time, 1)} s: {why}.</Message>}
+      {!problem && scenario === 'hill' && run?.reason === 'duration' && <Message>The car has not reached the top after {HILL_TIME} s.</Message>}
+      {!problem && run?.reason === 'engine-data-limit' && <Message>The run stopped at the end of the engine data. Extend the torque curve to simulate further.</Message>}
+    </div>
   </Section>;
 }
 
@@ -84,7 +87,7 @@ function RunChart({ metric, unit, run, empty, scenario, c, fixedX, hoverX, onHov
     return { ...metric, zero: true, series, refs, marks: metric.key === 'feet' ? distanceMarks(scenario, run) : [] };
   }, [metric, run, scenario, c.shift, c.engagement, other, compared]);
   return <Tile span={6} className="drive-chart-tile drive-sim-chart" title={metric.title} unit={unit} hint={metric.hint}>
-    {plot ? <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fixedX={fixedX} xFmt={xFmt}
+    {plot ? <Chart fill height={SIM_PLOT_MIN} label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fixedX={fixedX} xFmt={xFmt}
       cursorX={t} onScrub={useStore.getState().pbSeek} hoverX={hoverX} onHoverX={onHoverX} />
       : <div className="chart-empty"><Note>{empty}</Note></div>}
   </Tile>;

@@ -4,57 +4,90 @@
 .simulation-views .car-view { height: clamp(280px, 40svh, 380px); min-height: 0; }
 .simulation-views .viewport { flex: 1 1 0; min-height: 0; }
 .simulation-views .viewport > canvas { position: absolute; inset: 0; height: 100%; }
-.simulation-page .drive-sim-grid > * { grid-column: span 12; }
+/* Both chart sections follow the same rules, so the eight plots are always the same size: one column, then two,
+   then four in a row. A tile is as tall as one with a 170 px plot (DRIVE_H): 74 px of padding, title and gap, and the
+   chart's 66 px readout strip and time axis; the plot fills it (its own least height is SIM_PLOT_MIN, for the wide
+   window's rows below). A powertrain tile with no run is the same height. */
+.simulation-page :is(.response-chart, .drive-sim-chart) { min-height: 310px; }
+.simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 12; }
 @container simulation (min-width: 700px) {
-  .simulation-page .drive-sim-grid > * { grid-column: span 6; }
+  .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 6; }
 }
 @container simulation (min-width: 1000px) {
   .simulation-page .simulation-views:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  /* the powertrain beside the car takes the car's height */
+  .simulation-views .drive-gear-fit { aspect-ratio: auto; }
 }
 @container simulation (min-width: 1400px) {
-  .simulation-page .drive-sim-grid > * { grid-column: span 3; }
+  .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 3; }
 }
+/* A section's messages (under its charts) are one block, so they take one row of the wide grid below. */
+.sim-notes { display: flex; flex-direction: column; gap: 14px; }
+.sim-notes:empty { display: none; }
 
 /* The two columns only exist on wide screens; below that the sections stack as one column. */
 .simulation-columns, .simulation-side, .simulation-main { display: contents; }
 
-/* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window. The
-   animated car, and the powertrain on powered runs, are pinned in the left column at the window's height, between
-   the navbar and the dock and no taller than the charts, under the page title, which spans both columns; the charts
-   scroll in the right column. Link loads follow underneath at the whole width: the columns are their own grid,
-   because a sticky grid item may move anywhere in its grid, and the car would otherwise slide down over them. */
+/* Wide screens (available width, Settings drawer excluded): the page and its navbar take the whole window, the
+   animated views on the left and the charts on the right, on one grid of rows so the tiles line up across it. Rows:
+   1 section titles, 2 and 3 Suspension response charts, 4 its messages, 5 the Speed and powertrain title, 6 and 7 its
+   charts, 8 its messages. Every level between the grid and the tiles is a subgrid, so a tile spans the grid's own rows:
+   the car rows 2 to 6 (its top level with the first charts, its bottom with the third row), the powertrain row 7.
+   The chart rows share the window's height, so on a 32-inch monitor (2560 x 1440, a window about 1300 px tall) all
+   four rows are in view above the dock: 371 px is the 188 px above the first row (navbar, page title, section title),
+   the second section's title and the gaps between the rows (99 px) and the dock with a gap above it (84 px). They are
+   never taller than a stacked chart (310 px) nor shorter than an 88 px plot (228 px; SIM_PLOT_MIN).
+   One row gap, the tiles' gap, everywhere: rows 4 and 8 are empty without a message, so the gap above the second
+   section's title is two gaps, the page's. The rows are sized by the charts; the car and the powertrain fill what
+   they span. Link loads follow underneath at the whole width. */
 @container workspace (min-width: 1800px) {
   .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
   .simulation-columns {
+    --sim-row: clamp(228px, calc((100svh - 371px) / 4), 310px);
     display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start; gap: var(--page-gap);
+    grid-template-rows: auto var(--sim-row) var(--sim-row) auto auto var(--sim-row) var(--sim-row) auto;
+    column-gap: var(--page-gap); row-gap: var(--gap);
   }
-  .simulation-side {
-    grid-column: 1; grid-row: 1;
-    display: flex; flex-direction: column; min-width: 0;
-    /* as tall as the charts beside it, so a short set of charts leaves no blank space under them, but never taller
-       than the window allows: 94px: the navbar and the page's top padding; 51px: the page title (35px) and the 16px
-       under it; 96px: the dock and a gap above it. So the car clears the dock before the page scrolls (after, it has
-       51px to spare). Pinned while longer charts scroll */
-    align-self: stretch; max-height: calc(100svh - 94px - 51px - 96px);
-    position: sticky; top: 84px;
+  .simulation-columns :is(.simulation-side, .simulation-main, .section, .bento) {
+    display: grid; grid-template-rows: subgrid; row-gap: normal; min-width: 0;
   }
-  .simulation-main { grid-column: 2; grid-row: 1; }
-  .simulation-side > .section { flex: 1 1 auto; min-height: 0; }
-  .simulation-page .simulation-side .simulation-views {
-    flex: 1 1 auto; min-height: 0;
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto;
-  }
-  .simulation-side .simulation-views .car-view { height: auto; min-height: 320px; }
-  .simulation-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; container: simulation-main / inline-size; }
-  .simulation-page .simulation-main .drive-sim-grid > * { grid-column: span 6; }
+  .simulation-columns :is(.simulation-side, .simulation-main, .section) { grid-template-columns: minmax(0, 1fr); }
+  /* a size container is laid out on its own and can't be a subgrid (#drive-sims is one for the Drivetrain page) */
+  .simulation-columns .section, .simulation-main > #drive-sims { container-type: normal; }
+  .simulation-side { grid-column: 1; grid-row: 1 / 8; }
+  .simulation-main { grid-column: 2; grid-row: 1 / 9; }
+  .simulation-columns .section { grid-row: 1 / -1; }
+  .simulation-columns .section > .section__head { grid-row: 1; }
+  .simulation-columns .section > .bento { grid-row: 2 / -1; }
+  .simulation-main > #sec-sims { grid-row: 1 / 5; }
+  .simulation-main > #drive-sims { grid-row: 5 / 9; }
+  .simulation-main > .section > .bento { grid-row: 2 / 4; }
+  .simulation-main > .section > .sim-notes { grid-row: 4; }
+  .simulation-main > .note { grid-row: 2 / 4; } /* no suspension response: the reason, where its charts would be */
+  .simulation-page .simulation-side .simulation-views { grid-template-columns: minmax(0, 1fr); }
+  .simulation-views > .car-view { grid-row: 1 / 6; height: auto; min-height: 0; }
+  .simulation-views > .tile:last-child { grid-row: 6 / 7; }
+  .simulation-page :is(.response-chart, .drive-sim-chart) { min-height: 0; }
+  .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 6; }
+  .simulation-views .drive-gear-fit { aspect-ratio: auto; }
 }
-/* A very wide right column (a 4K screen) has room for each set of four charts in one row. */
-@container simulation-main (min-width: 2000px) {
-  .simulation-page .simulation-main .drive-sim-grid > *, .simulation-page .simulation-main .simulation-grid > * { grid-column: span 3; }
+/* A very wide chart column (2000+ px, a 4K screen) has room for each set of four charts in one row: the rows are
+   1 titles, 2 charts, 3 messages, 4 title, 5 charts, 6 messages, and the car sits beside the suspension response, the
+   powertrain beside its own charts. 3362 px of page: the chart column is 3/5 of it after the column gap. */
+@container simulation (min-width: 3362px) {
+  .simulation-columns { --sim-row: 310px; grid-template-rows: auto var(--sim-row) auto auto var(--sim-row) auto; }
+  .simulation-side { grid-row: 1 / 6; }
+  .simulation-main { grid-row: 1 / 7; }
+  .simulation-main > #sec-sims { grid-row: 1 / 4; }
+  .simulation-main > #drive-sims { grid-row: 4 / 7; }
+  .simulation-main > .section > .bento { grid-row: 2 / 3; }
+  .simulation-main > .section > .sim-notes { grid-row: 3; }
+  .simulation-main > .note { grid-row: 2 / 3; }
+  .simulation-views > .car-view { grid-row: 1 / 2; }
+  .simulation-views > .tile:last-child { grid-row: 4 / 5; }
+  .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 3; }
 }
 
-/* A powertrain plot with no run (a test that doesn't drive the wheels) keeps a drawn plot's height (DRIVE_H plus its
-   readout strip, time axis and its title), so the page doesn't move when the test changes. */
+/* A powertrain plot with no run (a test that doesn't drive the wheels) fills its tile, which is as tall as a drawn
+   plot's, so the page doesn't move when the test changes. */
 .chart-empty { flex: 1 1 auto; display: grid; place-items: center; text-align: center; padding: 0 16px; }
-.drive-sim-chart .chart-empty { min-height: 236px; }

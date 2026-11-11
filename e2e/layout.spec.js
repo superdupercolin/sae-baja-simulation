@@ -103,9 +103,9 @@ test('powered simulation views have usable widths with and without the settings 
       expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
     }
     const car = await page.locator('.simulation-views .car-view').boundingBox();
-    // stacked (one column) the car stays short; pinned beside the charts (1800+ px available) it fills the column
-    const pinned = await page.locator('.simulation-side').evaluate((e) => getComputedStyle(e).display !== 'contents');
-    if (!pinned) expect(car.height).toBeLessThanOrEqual(380);
+    // stacked (one column) the car stays short; beside the charts (1800+ px available) it spans their rows
+    const columns = await page.locator('.simulation-side').evaluate((e) => getComputedStyle(e).display !== 'contents');
+    if (!columns) expect(car.height).toBeLessThanOrEqual(380);
     const canvas = await page.locator('.simulation-views .car-view canvas').first().boundingBox();
     expect(canvas.height).toBeGreaterThan(150);
     expect(canvas.y + canvas.height).toBeLessThan(car.y + car.height);
@@ -127,40 +127,40 @@ test('simulation car fits a 14-inch laptop viewport', async ({ page }) => {
   }
 });
 
-test('simulation uses the whole of a large monitor, with the car pinned beside the charts', async ({ page }) => {
-  await page.setViewportSize({ width: 2560, height: 1440 }); // a 32-inch monitor
-  await open(page, 'simulation');
-  const vw = 2560, box = (s) => page.locator(s).first().boundingBox();
-  // the page and the navbar span the window, not the 1440 / 2800 px column of the other pages
-  expect((await box('.navbar')).width).toBeGreaterThan(vw - 60);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vw);
-  for (const name of ['Drop', 'Acceleration']) {
-    await page.getByRole('button', { name, exact: true }).click();
-    // measured again until the page has settled after the switch (the powertrain tile comes and goes)
-    await expect(async () => {
-      const side = await box('.simulation-side'), main = await box('.simulation-main'), dock = await box('.dock');
-      expect(side.x + side.width).toBeLessThan(main.x); // the car on the left, the charts on the right
-      expect(main.x + main.width).toBeGreaterThan(vw - 40);
-      expect(side.y + side.height).toBeLessThan(dock.y); // clear of the dock
-      // as tall as the charts beside it (no blank space under them), unless that is taller than the window allows
-      const full = side.height >= 1440 - 94 - 51 - 96 - 1;
-      if (!full) expect(Math.abs(side.y + side.height - (main.y + main.height))).toBeLessThanOrEqual(1);
-      expect(side.y + side.height).toBeLessThanOrEqual(main.y + main.height + 1);
-      expect((await box('.simulation-views .car-view')).height).toBeGreaterThan(400);
-      expect((await box('#sec-sims .tile')).x).toBeGreaterThanOrEqual(main.x);
-    }).toPass();
+test('simulation fits a large monitor: views lined up with the rows of charts, all of them in the window', async ({ page }) => {
+  // a 32-inch monitor (a 1300 px window, plots two to a row): the car beside the first three rows, the powertrain
+  // beside the last, every row above the dock; a 4K screen (four to a row): the car beside the suspension response,
+  // the powertrain beside its own plots
+  for (const [vw, vh, carRows] of [[2560, 1300, [0, 2]], [3840, 2160, [0, 0]]]) {
+    await page.setViewportSize({ width: vw, height: vh });
+    await open(page, 'simulation');
+    const box = (s) => page.locator(s).first().boundingBox();
+    // the page and the navbar span the window, not the 1440 / 2800 px column of the other pages
+    expect((await box('.navbar')).width).toBeGreaterThan(vw - 60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vw);
+    for (const name of ['Drop', 'Acceleration']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(async () => {
+        const side = await box('.simulation-side'), main = await box('.simulation-main');
+        expect(side.x + side.width).toBeLessThan(main.x); // the views on the left, the charts on the right
+        expect(main.x + main.width).toBeGreaterThan(vw - 40);
+        // the eight plots are one size, in rows (tops, in order)
+        const charts = await page.locator('#sec-sims .tile, #drive-sims .tile').evaluateAll((all) => all.map((t) => t.getBoundingClientRect().toJSON()));
+        expect(charts).toHaveLength(8);
+        expect(Math.max(...charts.map((c) => c.height)) - Math.min(...charts.map((c) => c.height))).toBeLessThanOrEqual(1);
+        const rows = [...new Set(charts.map((c) => Math.round(c.top)))].map((top) => charts.find((c) => Math.round(c.top) === top));
+        const car = await box('.simulation-views .car-view'), power = await box('.simulation-views > .tile:last-child');
+        const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+        near(car.y, rows[carRows[0]].top);
+        near(car.y + car.height, rows[carRows[1]].bottom);
+        near(power.y, rows.at(-1).top);
+        near(power.y + power.height, rows.at(-1).bottom);
+        expect(car.height).toBeGreaterThan(280);
+        // all of it in the window, above the dock, without scrolling
+        expect(rows.at(-1).bottom).toBeLessThan((await box('.dock')).y);
+      }).toPass();
+    }
   }
-  // a shorter window: the car column stops at the window's height, and scrolling the longer charts leaves it in view,
-  // under the navbar
-  await page.setViewportSize({ width: 2560, height: 1000 });
-  await expect(async () => expect((await box('.simulation-side')).height).toBeLessThanOrEqual(1000 - 94 - 51 - 96 + 1)).toPass();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
-  await expect(async () => {
-    const side = await box('.simulation-side'), nav = await box('.navbar');
-    expect(side.y).toBeGreaterThan(nav.y + nav.height);
-    expect(side.y).toBeLessThan(120);
-  }).toPass();
 });
 
 test('link loads show front and rear together: rows of two, one row of four on the widest screens', async ({ page }) => {
@@ -189,7 +189,7 @@ test('link loads show front and rear together: rows of two, one row of four on t
         expect(spilled, `ranges spill out of their cells at ${width} px`).toBe(0);
       }
       if (width >= 1900) {
-        // the pinned car stops above the link loads, never over them
+        // the car's column stops above the link loads, never over them
         await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
         await expect(async () => {
           const side = await page.locator('.simulation-side').boundingBox(), loads = await page.locator('#sec-loads').boundingBox();

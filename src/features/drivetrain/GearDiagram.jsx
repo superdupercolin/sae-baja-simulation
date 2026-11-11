@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { useElementWidth } from '../../hooks/useElementWidth.js';
+import { useElementSize, useElementWidth } from '../../hooks/useElementWidth.js';
 import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
 
 // The gearbox seen from the side, shafts into the page, laid out along one line: (engine, CVT,) the gear stages, (the
@@ -8,6 +8,8 @@ import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
 // beltRadii): `ratio` is the ratio to draw, a run's at the playback time, and the lowest ratio without one. Text and strokes keep one screen size whatever the gears' size (k: millimeters per screen pixel, set on
 // the svg as --k for the stylesheet). Labels sit in rows above and below the drawing, pushed apart so none overlap,
 // with a leader to their circle; stage center distances get their own row under everything.
+// fit: drawn inside a box (.drive-gear-fit) that the page sizes, e.g. a tile stretched to a row of charts beside it,
+// at the scale that fits both its width and its height, text still at its screen size.
 const PAD = 6, MAX_H = 440, FONT = 12, CHAR = 6.6, GAP = 10;
 const CVT_CENTER = 1.05; // CVT center distance over the largest gear radius
 const f = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '–');
@@ -82,26 +84,27 @@ function layout(box, c, context, k, live) {
   return { gears, pos, ctx, above, below, dims, yA, yB, yD, vb: [lo, vy0, hi - lo, vy1 - vy0] };
 }
 
-export function GearDiagram({ box, c, showDrivetrain = false, ratio }) {
-  const ref = useRef(null);
-  const width = useElementWidth(ref) || 600;
+export function GearDiagram({ box, c, showDrivetrain = false, ratio, fit = false }) {
+  const ref = useRef(null), fitRef = useRef(null);
+  const own = useElementWidth(ref), area = useElementSize(fitRef);
+  const width = (fit ? area.width : own) || 600, maxH = (fit && area.height) || MAX_H;
   const live = Number.isFinite(ratio);
   const { L, k } = useMemo(() => {
-    // the scale that fills the width; if that is taller than MAX_H, the scale that fits the height instead
+    // the scale that fills the width; if that is taller than maxH, the scale that fits the height instead
     let k = 1, L = null;
     for (let i = 0; i < 3; i++) {
       L = layout(box, c, showDrivetrain, k, live);
-      k = Math.max(L.vb[2] / width, L.vb[3] / MAX_H);
+      k = Math.max(L.vb[2] / width, L.vb[3] / maxH);
     }
     return { L: layout(box, c, showDrivetrain, k, live), k };
-  }, [box, c, showDrivetrain, width, live]);
+  }, [box, c, showDrivetrain, width, maxH, live]);
   const { gears, pos, ctx } = L;
   const belt = ctx?.cvt ? beltRadii(live ? ratio : c.low) : null;
   const leader = (l, s) => {
     const y0 = s < 0 ? L.yA + 4 * k : L.yB - FONT * k, y1 = l.ty + s * 3 * k;
     return Math.abs(y1 - y0) > 4 * k ? <line className="drive-leader" x1={l.lx} y1={y0} x2={l.x} y2={y1} /> : null;
   };
-  return <svg ref={ref} className={`drive-gear-svg${showDrivetrain ? ' drive-diagram--context' : ''}`} viewBox={L.vb.join(' ')} style={{ '--k': k }} role="img"
+  const svg = <svg ref={ref} className={`drive-gear-svg${showDrivetrain ? ' drive-diagram--context' : ''}`} viewBox={L.vb.join(' ')} style={{ '--k': k }} role="img"
     aria-label={showDrivetrain ? `Drivetrain layout: engine, ${c.cvt ? 'CVT' : 'fixed coupling'}, ${gears.length}-stage gearbox and driven wheels` : 'Gearbox pitch circles drawn to a common millimeter scale'}>
     {ctx && <g className="drive-context">
       <path className="drive-connection" d={`M${ctx.link[0]} 0 H${ctx.link[1]} M${ctx.out[0]} 0 H${ctx.out[1]}`} />
@@ -129,4 +132,5 @@ export function GearDiagram({ box, c, showDrivetrain = false, ratio }) {
     {L.below.map(l => <g key={`b${l.text}${l.x}`}>{leader(l, 1)}<text x={l.lx} y={L.yB} textAnchor="middle">{live && l.key === 'cvt' ? `CVT ${f(ratio, 2)}:1` : l.text}</text></g>)}
     {L.dims.map(l => <text key={`d${l.a}`} x={l.lx} y={L.yD + 15 * k} textAnchor="middle">{l.text}</text>)}
   </svg>;
+  return fit ? <div ref={fitRef} className="drive-gear-fit">{svg}</div> : svg;
 }

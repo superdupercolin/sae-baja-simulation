@@ -42,12 +42,16 @@ sections and link loads (the only place they are shown; Static is the ride-heigh
 its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
-With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
-car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, as tall as the charts beside it but no
-taller than between the page title and the dock) and the charts
-scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); the page title (above) and link
-loads (underneath) span both columns, outside `.simulation-columns` (a sticky grid item may move anywhere in its grid). Below that the wrappers
-are `display: contents` and the sections stack.
+The eight plots (Suspension response, then Speed and powertrain) are one size (tiles as tall as a DRIVE_H plot's;
+SIM_PLOT_MIN is their least height) and follow the same column rules. With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the
+animated views in a left column (`.simulation-side`) and the charts in the right one (`.simulation-main`) share one grid
+of rows (`.simulation-columns`; every level down to the tiles is a subgrid, so `#drive-sims` drops its size
+containment there): plots two to a row, Whole car spans the first three rows of plots and Powertrain the last (its
+GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 228 to 310 px), so on
+a 32-inch monitor every row is in view above the dock. Past 3362 px of page (a 2000 px chart column) plots are four to a
+row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
+row. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
+`display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
 landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
