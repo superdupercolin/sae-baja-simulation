@@ -332,7 +332,11 @@ are never flagged off-step). New styling goes in the global stylesheets, as a co
 - Kinematics: lower arm rotated by theta (Rodrigues); upper ball joint by circle–sphere intersection; tie rod end by a circle about the kingpin axis. Camber = −asin(a_z), toe = atan2(a_x, a_y) from the spin axis. Motion ratio = −d(shock)/d(wheel).
 - Sign conventions shown to users: camber negative = top in; toe positive = toe-in; loads + = tension, − = compression; wheel travel + = bump.
 - Known check: default front static shock force is 228.7 lb, matching a virtual-work check of 228.6 lb. Keep a test for this.
-- Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈11.8 in, RC 5.2 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 3.0° roll; drivetrain: 100 ft in ≈4.75 s, 150 ft in ≈6.1 s, steepest launch grade ≈48% (engine-limited), 2 ft landing ≈4.2× the engine's output torque.
+- Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈11.8 in, RC 5.2 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 3.0° roll; drivetrain: 100 ft in ≈4.77 s, 150 ft in ≈6.13 s, steepest launch grade ≈47% (engine-limited), 2 ft landing ≈4.3× the engine's output torque.
+- The default car passes every design check (test/defaults.test.js): front spring progression 1.7 keeps the 2 ft drop under 90% of
+  stroke (88.8%); the gearbox (20:66 at module 2, 41 mm face; 18:48 at module 4, 39 mm; 8.8:1) in a 380 MPa carburized steel has
+  a 2.2× bending and 1.08× landing shock margin. A change to the defaults keeps them passing. Shared drivetrain `module` /
+  `face` are both stages' (setting one sets module1 and module2); a save without per-stage values keeps its shared ones.
 - State (geometry, vehicle, sim settings, optimizer settings, saved designs) persists in localStorage keys `baja-aarm-*` (same keys as the old single-file version); drivetrain `baja-drivetrain-*`. Profiles are the one thing kept on the server (SQLite, server/db.js).
 
 ## Design system

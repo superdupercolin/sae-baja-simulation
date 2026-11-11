@@ -39,17 +39,16 @@ test('changes: set, add, one coordinate of a point, shock presets; refused chang
     [[{ path: '__proto__.x', value: 1 }], /not a setting path/],
   ]) assert.throws(() => applyChanges(base, changes), why);
   // every listed setting exists on a profile
-  for (const p of PARAMETERS) {
-    if (/\.(module|face)[12]$/.test(p.path)) continue; // optional per-stage sizes, set below
-    assert.notEqual(valueAt(base, p.path), undefined, p.path);
-  }
-  // a stage's own size starts from the shared one, and only that stage changes
+  for (const p of PARAMETERS) assert.notEqual(valueAt(base, p.path), undefined, p.path);
+  // a stage's own size changes only that stage; the shared one sets both stages
   const s2 = applyChanges(base, [{ path: 'drive.settings.face2', value: 60 }]);
-  assert.deepEqual([s2.drive.settings.face, s2.drive.settings.face2], [30, 60]);
+  assert.deepEqual([s2.drive.settings.face1, s2.drive.settings.face2], [base.drive.settings.face1, 60]);
   const m = evaluateCar(s2, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
   const m0 = evaluateCar(base, SIM_DEF, { metrics: ['bending-1', 'bending-2'] }).metrics.map((x) => x.value);
   near(m[0], m0[0], 1e-9, 'stage 1 unchanged');
-  near(m[1], m0[1] * 2, 1e-9, 'stage 2 margin doubles with its face width');
+  near(m[1], m0[1] * 60 / base.drive.settings.face2, 1e-9, 'stage 2 margin grows with its face width');
+  const both = applyChanges(base, [{ path: 'drive.settings.module', value: 5 }, { path: 'drive.settings.face', value: 50 }]).drive.settings;
+  assert.deepEqual([both.module1, both.module2, both.face1, both.face2], [5, 5, 50, 50], 'module and face are both stages\'');
 });
 
 test('evaluate and compare give the Compare page\'s numbers; deltas and best follow the baseline', () => {
@@ -93,14 +92,20 @@ test('sweep: one setting through its values, the rest held; a value the car can\
 });
 
 test('gears: their checks count in a car\'s status, and bigger gears show their size and mass', () => {
-  const e = evaluateCar(base, SIM_DEF, { metrics: ['gearcheck', 'landingcheck', 'gearsize', 'gearspan', 'gearmass'] });
+  const ids = ['gearcheck', 'landingcheck', 'gearsize', 'gearspan', 'gearmass'];
+  const ok = Object.fromEntries(evaluateCar(base, SIM_DEF, { metrics: ids }).metrics.map((m) => [m.id, m]));
+  assert.deepEqual([ok.gearcheck.state, ok.landingcheck.state], ['good', 'good'], 'the default gearbox passes both gear checks');
+  // the gearbox the app shipped with before: 18:54 twice, module 3, 30 mm faces, a 180 MPa steel
+  const old = applyChanges(base, [{ path: 'drive.settings.p1', value: 18 }, { path: 'drive.settings.g1', value: 54 }, { path: 'drive.settings.p2', value: 18 },
+    { path: 'drive.settings.g2', value: 54 }, { path: 'drive.settings.module', value: 3 }, { path: 'drive.settings.face', value: 30 }, { path: 'drive.settings.allowable', value: 180 }]);
+  const e = evaluateCar(old, SIM_DEF, { metrics: ids });
   const v = Object.fromEntries(e.metrics.map((m) => [m.id, m]));
-  assert.equal(v.gearcheck.state, 'crit', 'the default gears are under their bending allowable (0.51×)');
+  assert.equal(v.gearcheck.state, 'crit', 'the old gears are under their bending allowable (0.51×)');
   assert.equal(v.landingcheck.state, 'warn');
   assert.equal(e.status, 'crit', 'a failed gear check fails the car');
   assert.equal(v.gearsize.value, (54 + 2) * 3, 'the 54-tooth gear on module 3');
   assert.equal(v.gearspan.value, 2 * (18 + 54) * 3 / 2);
-  const big = evaluateCar(applyChanges(base, [{ path: 'drive.settings.module', value: 5 }, { path: 'drive.settings.face', value: 60 }]), SIM_DEF, { metrics: ['gearcheck', 'landingcheck', 'gearsize', 'gearmass'] });
+  const big = evaluateCar(applyChanges(old, [{ path: 'drive.settings.module', value: 5 }, { path: 'drive.settings.face', value: 60 }]), SIM_DEF, { metrics: ['gearcheck', 'landingcheck', 'gearsize', 'gearmass'] });
   const b = Object.fromEntries(big.metrics.map((m) => [m.id, m]));
   assert.deepEqual([b.gearcheck.state, b.landingcheck.state], ['good', 'good']);
   assert.equal(b.gearsize.value, 280);
@@ -171,7 +176,8 @@ test('optimize: the Optimize tab\'s search on a profile, its targets before and 
 
 test('objectives: the optimizer\'s cost formula over the comparison\'s metrics; hard terms and failed checks are broken limits', () => {
   const ob = readObjective({ terms: [{ metric: 'weight', kind: 'max', goal: 600, tol: 10, priority: 'high', hard: true }, { metric: 'dropg', kind: 'goal', goal: 5, tol: 0.5 }], checks: 'pass' });
-  const at = (w) => evaluateCar(applyChanges(base, [{ path: 'vehicle.weight', value: w }]), SIM_DEF, { metrics: [], objective: ob }).objective;
+  // a soft gear steel fails the bending check, so checks: pass has a failed check to count
+  const at = (w) => evaluateCar(applyChanges(base, [{ path: 'drive.settings.allowable', value: 100 }, { path: 'vehicle.weight', value: w }]), SIM_DEF, { metrics: [], objective: ob }).objective;
   const light = at(590), heavy = at(620);
   near(light.terms[0].cost, 0, 1e-12, 'under a max costs nothing');
   near(heavy.terms[0].cost, 16 * (20 / 10) ** 2, 1e-9, 'high priority × (miss ÷ tol)²');
@@ -197,8 +203,8 @@ test('what the tool-only agents asked for: variables as changes, geometry detail
   const ev = evaluateCar(base, SIM_DEF, { metrics: ['geo-shockClear-rear', 'geo-camB-front'] });
   near(ev.metrics[0].value, 0.107, 0.001, 'the default rear shock is 0.107 in from the upper arm');
   assert.match(describeModel().metrics.find((m) => m.id === 'geo-shockClear-rear').about, /at least 1\.25 in/);
-  // status by part: the default gears fail, the rear passes
-  assert.deepEqual(ev.statusBy, { front: 'warn', rear: 'good', drivetrain: 'crit' });
+  // status by part: the default car passes every check
+  assert.deepEqual(ev.statusBy, { front: 'good', rear: 'good', drivetrain: 'good' });
   // the optimizer says a hard limit was already broken, why follower points moved, and where they went
   const r = optimizeCar(base, 'rear', {});
   assert.deepEqual(r.startBroken, ['shockClear']);

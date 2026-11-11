@@ -77,7 +77,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     const spec = { terms: [{ metric: 'landing', kind: 'min', goal: 1, tol: 0.2, hard: true, priority: 'high' }, { metric: 't150', kind: 'max', goal: 6.2, tol: 0.1 }], checks: 'pass' };
     assert.equal(data(await client.callTool({ name: 'save_objective', arguments: { name: 'Endurance', objective: spec, note: 'from the user' } })).name, 'Endurance');
     const scored = data(await client.callTool({ name: 'compare_cars', arguments: { objective: 'Endurance', metrics: ['weight'],
-      cars: [{ car: 'default' }, { car: 'default', name: 'gears', changes: [{ path: 'drive.settings.module', value: 4 }, { path: 'drive.settings.face', value: 70 }] }] } }));
+      cars: [{ car: 'default', name: 'soft steel', changes: [{ path: 'drive.settings.allowable', value: 100 }] }, { car: 'default', name: 'gears', changes: [{ path: 'drive.settings.module', value: 4 }, { path: 'drive.settings.face', value: 70 }] }] } }));
     assert.deepEqual(scored.cars[0].broken, ['landing', 'gearcheck']);
     assert.deepEqual(scored.cars[1].broken, []);
     assert.equal(scored.best, 1, 'the only car that breaks no limit');
