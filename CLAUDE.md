@@ -136,6 +136,9 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         sprung() (sprung weight and its CG) and tireDamping(), shared with response.js
   response.js           seven-degree-of-freedom response (bump, roll, brake, static); START and brakeLevel(p, t)
   loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
+  frame.js              the frame's round tubes around the frame solver (frame/): tube (A, I, J = 2I from OD and wall),
+                        section (what the solver takes), memberForces (a member's local end forces read as axial + tension,
+                        torque, shear, larger end moment) and stress (|N|/A + Mc/I with Tc/J, von Mises)
   drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), gearMass (the gears as solid steel discs), operatingPoint / performance (ideal CVT, force
                         against speed), sizeGears, shaftPoints; full-throttle runs: acceleration(c, curve, { duration,
                         grade, entry, until, splits, ratio }) is the one run model (launchState: rotating inertia,
@@ -371,6 +374,10 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         a full run; jobs outlive a restart;
                         size-gears.test.js: the sizing tool's candidates hold their targets, filters, refusals, route, MCP;
                         mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
+                        frame.test.js: the frame solver against hand-worked answers (each of A, E, G, J, Iy, Iz in its
+                        place, cantilevers at any angle, a bent cantilever in bending and torsion, a fixed-fixed beam, a
+                        symmetric frame's reactions, superposition) and the frames it must refuse; skipped without the
+                        service unless FRAME_REQUIRED (verify and CI start the container and set it);
                         acceleration.test.js: the full-throttle run against closed forms (load transfer, rotating
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
@@ -442,7 +449,18 @@ server/db.js            SQLite via node:sqlite (Node >= 22.13, no native module)
                         car on screen), jobs (the newest 200); migrations by PRAGMA user_version, WAL; server/backup.js: VACUUM INTO
 Dockerfile              two stages on node:24-alpine (build dist/, then prod deps + server + src/lib + src/engine);
                         runs as node, HOST=0.0.0.0, data on the /data volume, health check on /api/health. docker-compose.yml:
-                        one service published on 127.0.0.1 only, volume baja-data. CI builds the image and checks its health
+                        app published on 127.0.0.1 only, volume baja-data; frame beside it. CI builds the image and checks its health
+                        Run the whole thing with docker compose (up -d --build), not the app image alone with docker run: the
+                        frame solver is a second container, which compose starts and connects (FRAME_URL)
+frame/                  the frame solver, its own container (`frame` in docker-compose.yml, linux/amd64: OpenSeesPy ships
+                        x86-64 Linux only, emulated on Apple silicon): OpenSees 3.8 (OpenSeesPy, pinned by hash in
+                        requirements.txt; free for education and internal use) behind a standard-library HTTP service
+                        (server.py: GET /health, POST /solve; load cases in parallel, one process each). solver.py is the
+                        whole mapping between the app's frame and OpenSees, documented at its top for review; it refuses
+                        frames it can't solve honestly (a part its supports don't hold against all six rigid-body motions,
+                        coincident nodes, loose nodes, ...) and checks every result's equilibrium (overall and at each node,
+                        1e-6 of the loads). The app reaches it at FRAME_URL (compose: http://frame:8080; else 127.0.0.1:3010,
+                        where compose publishes it) through server/frame.js (solveFrame, frameHealth)
 ```
 
 MotionDock is a fixed bar at the bottom of the suspension page: one selector for bump / roll / drop / corner, play/pause for
@@ -529,8 +547,8 @@ without no-descending-specificity. No formatting rules. A rule disabled on a lin
 The merge gate runs on the machine that pushes, not on GitHub. Git hooks in .githooks/ (npm install turns them on:
 package.json `prepare` sets core.hooksPath unless it is already set): pre-commit runs `npm run lint` and `npm test`; pre-push runs
 scripts/verify.mjs, which tests the pushed commit merged with origin/main (a tree exported to a temporary folder, never
-the working files): lint, unit tests, end-to-end tests on a free port, and the Docker image when Docker is running, about
-80 s. It then records the `local` check on the commit (`gh`, once the push lands; .git/verify.log), the one check the
+the working files): lint, unit tests, end-to-end tests on a free port, and when Docker is running the Docker image and the frame
+solver (its image built, test/frame.test.js against it), about 80 s. It then records the `local` check on the commit (`gh`, once the push lands; .git/verify.log), the one check the
 "main pr" ruleset requires. So: push, and the pull request can merge as soon as `local` shows (there is no CI to wait
 for on a pull request). A commit pushed with --no-verify or made on GitHub has no check: `npm run verify` on it records
 one. A tree that passed is remembered in .git/verified-trees. .github/workflows/test.yml runs every test again after

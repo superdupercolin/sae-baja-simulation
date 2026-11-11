@@ -10,9 +10,9 @@
 //
 // What is tested is a tree, never the working files: the commit merged with the remote's main (what the pull
 // request would merge; the commit alone when it already holds main, or conflicts with it), exported to a temporary
-// folder. There: lint, the unit tests, the end-to-end tests on a free port, and the Docker image built and answering
-// /api/health when Docker is running. A tree that passed is remembered (.git/verified-trees), so pushing it again,
-// or a commit with the same content, runs nothing.
+// folder. There: lint, the unit tests, the end-to-end tests on a free port, and when Docker is running, the Docker image
+// built and answering /api/health and the frame solver's image (frame/) passing test/frame.test.js. A tree that passed
+// is remembered (.git/verified-trees), so pushing it again, or a commit with the same content, runs nothing.
 //
 // The check can only be recorded once GitHub has the commit, which is after the hook returns: the hook leaves a
 // short-lived process behind that waits for the push to land (.git/verify.log says what it did).
@@ -123,6 +123,33 @@ async function dockerImage(dir, tree) {
   }
 }
 
+// The frame solver's image (frame/) builds, and test/frame.test.js passes against it: its answers match the hand-worked
+// cases. null: Docker isn't running here.
+async function frameSolver(dir, tree) {
+  if (spawnSync('docker', ['info'], { stdio: 'ignore', timeout: 20_000 }).status !== 0) return null;
+  const name = `baja-verify-frame-${tree.slice(0, 12)}-${process.pid}`;
+  const port = await freePort();
+  try {
+    return await step('frame solver', async () => {
+      const built = await run(`docker build -q -t ${name} frame`, { cwd: dir });
+      if (!built.ok) return built;
+      const started = await run(`docker run -d --name ${name} -p 127.0.0.1:${port}:8080 ${name}`, { cwd: dir, minutes: 2 });
+      if (!started.ok) return started;
+      const url = `http://127.0.0.1:${port}`;
+      let up = false;
+      for (let i = 0; i < 60 && !up; i++) {
+        try { up = (await fetch(`${url}/health`)).ok; } catch { /* not up yet */ }
+        if (!up) await new Promise((r) => setTimeout(r, 1000));
+      }
+      if (!up) return { ok: false, out: `no answer from /health in 60 s\n${(await run(`docker logs ${name}`, { cwd: dir, minutes: 1 })).out}` };
+      return run('node --test test/frame.test.js', { cwd: dir, env: { FRAME_URL: url, FRAME_REQUIRED: '1' } });
+    });
+  } finally {
+    spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
+    spawnSync('docker', ['rmi', '-f', name], { stdio: 'ignore' });
+  }
+}
+
 // Every test on one tree. Returns what was checked, in words for the check's description, or null if any failed.
 async function verifyTree(tree) {
   const known = remembered(tree);
@@ -134,15 +161,15 @@ async function verifyTree(tree) {
     const archive = spawnSync('git', ['archive', '--format=tar', tree], { maxBuffer: 2 ** 31 - 1 });
     if (archive.status !== 0 || spawnSync('tar', ['-x', '-f', '-', '-C', dir], { input: archive.stdout }).status !== 0) { say('could not export the tree'); return null; }
     if (!await dependencies(tree, dir)) return null;
-    // the image builds while the tests run; the two test suites take turns (both use every core)
-    const image = dockerImage(dir, tree);
+    // the images build while the tests run; the two test suites take turns (both use every core)
+    const images = (async () => { const app = await dockerImage(dir, tree); return [app, app === null ? null : await frameSolver(dir, tree)]; })();
     const tests = (async () => await step('lint', () => run('npm run lint --silent', { cwd: dir }))
       && await step('unit tests', () => run('npm test --silent', { cwd: dir }))
       && await step('end-to-end tests', async () => run('npx playwright test --reporter=line', { cwd: dir, env: { E2E_PORT: String(await freePort()) }, minutes: 15 })))();
-    const [imageOk, testsOk] = await Promise.all([image, tests]);
-    if (imageOk === null) say('Docker is not running: the image was not built (the run on main after the merge builds it)');
-    if (!testsOk || imageOk === false) return null;
-    const what = imageOk ? 'lint, unit, end-to-end and Docker image' : 'lint, unit and end-to-end (Docker not running)';
+    const [[imageOk, frameOk], testsOk] = await Promise.all([images, tests]);
+    if (imageOk === null) say('Docker is not running: the images were not built nor the frame solver tested (the run on main after the merge does both)');
+    if (!testsOk || imageOk === false || frameOk === false) return null;
+    const what = imageOk ? 'lint, unit, end-to-end, Docker image and frame solver' : 'lint, unit and end-to-end (Docker not running)';
     fs.appendFileSync(cacheFile(), `${tree}\t${what}\t${new Date().toLocaleString('sv').slice(0, 16)}\n`);
     return what;
   } finally {

@@ -29,6 +29,7 @@ git clone https://github.com/superdupercolin/sae-baja-simulation.git
 cd sae-baja-simulation
 npm install
 npm run dev        # http://localhost:3000 with hot reload
+docker compose up -d frame   # the frame solver (OpenSees), for its tests and the frame analysis; needs Docker
 ```
 
 | Command | What it does |
@@ -177,6 +178,7 @@ flowchart LR
 | `src/features` | The page sections. They format numbers and never derive them. |
 | `src/components` | Layout, fields, tables and the chart component. |
 | `server.js` | Express 5. Vite middleware in development, static `dist/` in production, `GET /api/health`. |
+| `frame/` | The frame solver, in its own container: [OpenSees](https://opensees.berkeley.edu) behind a small HTTP service. `solver.py` is the whole translation between the app's frame (nodes, round tubes, supports, loads) and OpenSees, documented at its top for review. The server reaches it through `server/frame.js`; `src/engine/frame.js` holds the tube formulas (section properties, stress). Backend only for now: no page uses it yet. |
 
 Design decisions that hold the codebase together:
 
@@ -197,6 +199,7 @@ assistants and is accurate for people too.
 | Suite | Command | Covers |
 | --- | --- | --- |
 | Unit and integration | `npm test` | The engines and `src/lib` directly, and the store's actions without rendering. |
+| Frame solver | `node --test test/frame.test.js` | OpenSees in the `frame` container against hand-worked answers (each stiffness term in its place, cantilevers at any angle, bending with torsion, a fixed-fixed beam, a symmetric frame's reactions, superposition) and the frames it must refuse. Part of `npm test`; skipped when the container isn't running. |
 | End to end | `npm run test:e2e` | The built app in Chromium at desktop, wide and phone widths: every page loads without errors or sideways scroll, settings, design editing and undo, an optimizer run. |
 
 The physics tests check each calculation against an independent method rather than against a stored number:
@@ -225,8 +228,8 @@ requests.
 
 - **On `git push`:** the pre-push hook (`scripts/verify.mjs`) takes the commit being pushed, merges it with `main` as
   the pull request would, and exports that to a temporary folder, so uncommitted work is never what gets tested. There
-  it runs the unit tests, the end-to-end tests, and builds the Docker image and checks it answers (skipped with a note
-  when Docker isn't running). All of it takes about 80 seconds. If anything fails, the push stops.
+  it runs the unit tests, the end-to-end tests, builds the Docker image and checks it answers, and builds the frame
+  solver's image and runs its tests against it (both skipped with a note when Docker isn't running). All of it takes about 80 seconds. If anything fails, the push stops.
 - **The check:** once the push lands, the `local` check appears on the commit. Content that has already passed is
   remembered, so pushing it again runs nothing.
 - **A commit without the check** (pushed with `--no-verify`, or made on GitHub, such as with "Update branch") can't
@@ -249,12 +252,19 @@ The `local` check is recorded by whoever pushes, so it is as trustworthy as the 
 
 ## Deployment and data
 
-Run it with Docker (the image builds the app and serves it with the API on port 3000):
+Run it with Docker Compose, not a bare `docker build` / `docker run`: it is two containers, the app (the page and the
+API on port 3000) and the frame solver (`frame`, OpenSees; the app finds it at `FRAME_URL`), and compose starts both
+and connects them.
 
 ```sh
-docker compose up -d --build                 # http://localhost:3000
+docker compose up -d --build                 # http://localhost:3000, and the frame solver beside it
+docker compose up -d frame                   # just the frame solver, on 127.0.0.1:3010, for npm run dev and npm test
 docker compose exec app node server/backup.js # copy of the profiles database to /data/backups/
 ```
+
+The frame solver image is `linux/amd64`, because OpenSeesPy only ships x86-64 Linux builds; on Apple silicon Docker
+runs it emulated, which is fast enough for a frame. OpenSeesPy is free for research, education and internal use; a
+commercial product or service built on it needs a licence from its authors.
 
 Profiles are shared by everyone using the same server. They are kept in SQLite at `/data/baja.db` in the container, on
 the `baja-data` volume, so they survive rebuilds. Without Docker, `npm start` keeps them in `./data/` (set `DATA_DIR`

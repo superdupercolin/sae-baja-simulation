@@ -11,6 +11,7 @@ e2e
 test-results
 playwright-report
 docs
+frame
 *.md
 .env
 .env.*
