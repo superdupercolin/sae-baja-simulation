@@ -36,7 +36,7 @@ Simulation owns the only playback dock and the Tests settings tab (suspension an
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
 (no tile or section appears or disappears with the test): outside Acceleration and Hill climb the powertrain is drawn at
-its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
+its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary (#sim-landing, for old links and agents, still opens Simulation on Drop). Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
@@ -229,9 +229,13 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         scenario picked in DriveDock (acceleration run or hill climb), with one crosshair and the
                         dock's playback cursor; it spans both columns as a row of four on wide screens. The shaft
                         layout's CVT follows the same clock: its belt is drawn at the selected run's ratio at the
-                        playback time (GearDiagram `ratio`), and its label reads that ratio. Event times
-                        and the steepest launch grade are rows of the architecture comparison, the landing check a
-                        warn / pass row of the strength checks, and ReductionSweep (event time against gearbox
+                        playback time (GearDiagram `ratio`), and its label reads that ratio. The Design summary
+                        (GearReadouts) has per stage the strength checks (full-throttle and landing margins, landing
+                        torque, undercut) and packaging, then this design's Performance (reduction, top speed, launch
+                        force, 100 / 150 ft, steepest launch grade and its limit): Size gears compares other gearboxes.
+                        Each stage's bending stress is its tooth-loads tile's unit; ToothLoads draws the tooth to its
+                        tile in screen pixels (text one size). Gear sizing sensitivity is one plot: each stage's module
+                        (solid) and face width (dashed) scaled 0.5–2× from this design, against the 1× allowable line, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
 src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
                         components.css; index.css imports them in that order

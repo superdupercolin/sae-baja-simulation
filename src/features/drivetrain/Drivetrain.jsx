@@ -5,7 +5,6 @@ import { loadJSON, saveJSON } from '../../lib/format.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { CompareTable, Group, Row } from '../../components/ui/CompareTable.jsx';
 import { Status } from '../../components/ui/display.jsx';
-import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { useStore } from '../../state/store.js';
 import { useDriveAnalysis } from '../../hooks/useDriveAnalysis.js';
 import { ReductionSweep } from './ReductionSweep.jsx';
@@ -26,43 +25,36 @@ export function DrivetrainNav() {
 }
 
 const LIMITED_BY = { engine: 'Engine', grip: 'Tire grip' };
+// Per stage: the strength checks and the gear sizes. Then the whole design's performance (one value each, from the
+// same runs as Simulation's acceleration test); the Size gears tab compares other gearboxes.
 function GearReadouts({ gears, comparisons, landing, c }) {
   const { curve, suspension } = useDrive();
   const analysis = useDriveAnalysis('events', c, curve, suspension);
-  const events = analysis?.result || [{}, {}];
+  const events = analysis?.result?.[c.stages - 1];
+  const perf = comparisons[c.stages - 1];
   const dropHeight = useStore(s => s.sim.H);
   const columns = gears.map((_, index) => [`Stage ${index + 1}`, index === 0 ? 'var(--front)' : 'var(--rear)']);
   const row = (label, value) => <Row label={label} values={gears.map(value)} />;
-  return <Tile title="Design summary" className="drive-readouts" flush hint="Preliminary Lewis bending screen at full throttle: peak engine torque and, when enabled, maximum CVT reduction. Stress includes the load factor. Margin is allowable stress divided by bending stress, and passes at 1× or more. Contact fatigue, bearings, shafts, keys and housing need separate checks.">
+  const pending = analysis?.error ? '—' : 'Calculating…';
+  const grade = events?.steepest && `${events.steepest.capped ? 'Over ' : ''}${f(events.steepest.grade, 0)} (${LIMITED_BY[events.steepest.limit]?.toLowerCase() ?? '—'} limit)`;
+  return <Tile title="Design summary" className="drive-readouts" flush hint={`Strength: a preliminary Lewis bending screen. Margin is the allowable bending stress divided by the tooth's bending stress, and passes at 1× or more; each stage's stress is on its tooth loads. Full throttle is peak engine torque (and, with the CVT, its largest reduction), with the load factor. Landing: the car lands with the driven wheels turning at a different speed from the ground, so the tires slip under the peak tire load of the suspension's ${f(dropHeight, 1)} ft drop simulation and drive the gearbox backwards with grip × load × rolling radius: an upper bound, with no load factor because the shock is the load. Landing torque is on the gearbox output shaft, against the most the engine puts there at full throttle. Contact fatigue, bearings, shafts, keys and housing need separate checks. Performance: this design at full throttle on level ground, from the acceleration run; Size gears (Settings) searches other gearboxes, single or double reduction.`}>
     <CompareTable columns={columns}>
       <Group colSpan={gears.length + 1}>Strength checks</Group>
       {row('Margin at full throttle', g => { const low = g.safety < 1; return <span className="drive-check">{f(g.safety, 2)}×<Status size="sm" state={low ? 'crit' : 'good'} label={low ? 'Bending stress above the allowable' : 'Bending stress within the allowable'} /></span>; })}
-      {row(`Bending stress (MPa), ${f(c.allowable, 0)} max`, g => f(g.sigma))}
       {landing && row(`Margin at ${f(dropHeight, 1)} ft landing`, (g, i) => { const low = landing.stages[i].safety < 1; return <span className="drive-check">{f(landing.stages[i].safety, 2)}×<Status size="sm" state={low ? 'warn' : 'good'} label={low ? 'Landing shock above the allowable' : 'Landing shock within the allowable'} /></span>; })}
       {landing && <Row label="Landing torque (N·m)" wide={`${f(landing.torque, 0)} (${f(landing.ratio, 1)}× full throttle)`} />}
       {row('Undercut risk', g => <span className="drive-check">{g.undercut ? 'Yes' : 'No'}<Status size="sm" state={g.undercut ? 'warn' : 'good'} label={g.undercut ? 'Undercut risk: under 18 teeth' : 'No undercut: 18 teeth or more'} /></span>)}
       <Group colSpan={gears.length + 1}>Packaging</Group>
       {row('Pinion outside Ø (mm)', g => f(g.outerP))}
       {row('Gear outside Ø (mm)', g => f(g.outerG))}
+      <Group colSpan={gears.length + 1}>Performance</Group>
+      <Row label="Gearbox reduction" wide={`${f(perf.box.ratio, 2)}:1`} />
+      <Row label="Top speed (mph)" wide={f(perf.top)} />
+      <Row label="Launch force (N)" wide={c.cvt && perf.launch.valid ? f(perf.launch.force, 0) : '—'} />
+      <Row label="100 ft from rest (s)" wide={events ? f(events.t100, 2) : pending} />
+      <Row label="150 ft from rest (s)" wide={events ? f(events.t150, 2) : pending} />
+      <Row label="Steepest launch grade (%)" wide={events ? grade ?? '—' : pending} />
     </CompareTable>
-    <p className="drive-landing-note note">
-      <a href="#sim-landing">View landing simulation</a>
-      <InfoTip label="Landing margin">The car lands with the driven wheels turning at a different speed from the ground: the tires slip under the peak tire load of the suspension's drop simulation and drive the gearbox backwards with grip × load × rolling radius. The margin is the same bending screen for that torque. It is an upper bound (all of it is taken to reach every stage) and carries no load factor, because the shock is the load. Landing torque is on the gearbox output shaft, against the most the engine puts there at full throttle.</InfoTip>
-    </p>
-    <section className="drive-architecture" aria-label="Architecture comparison">
-      <div className="drive-architecture__head"><h4>Architecture comparison</h4><InfoTip label="Architecture comparison">Single and double reduction using the current tooth counts. This comparison does not resize either design.</InfoTip></div>
-      {!analysis && <p role="status">Calculating event times…</p>}
-      {analysis?.error && <p role="status">{analysis.error}</p>}
-      <CompareTable columns={comparisons.map((_, index) => [`${index + 1} stage${index ? 's' : ''}${c.stages === index + 1 ? ' (current)' : ''}`, 'var(--muted)'])}>
-        <Row label="Reduction" values={comparisons.map(r => `${f(r.box.ratio, 2)}:1`)} />
-        <Row label="Top speed (mph)" values={comparisons.map(r => f(r.top))} />
-        <Row label="Launch force (N)" values={comparisons.map(r => c.cvt && r.launch.valid ? f(r.launch.force, 0) : '—')} />
-        <Row label="100 ft from rest (s)" values={events.map(e => f(e.t100, 2))} />
-        <Row label="150 ft from rest (s)" values={events.map(e => f(e.t150, 2))} />
-        <Row label="Steepest launch grade (%)" values={events.map(e => e.steepest ? `${e.steepest.capped ? 'Over ' : ''}${f(e.steepest.grade, 0)}` : '—')} />
-        <Row label="Launch grade set by" values={events.map(e => LIMITED_BY[e.steepest?.limit] ?? '—')} />
-      </CompareTable>
-    </section>
   </Tile>;
 }
 
@@ -83,7 +75,7 @@ export default function Drivetrain() {
             <GearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
           </Tile>
           <div className="drive-tooth-loads">
-            {result.box.gears.map((gear, index) => <Tile key={index} title={`Stage ${index + 1} tooth loads`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
+            {result.box.gears.map((gear, index) => <Tile key={index} title={`Stage ${index + 1} tooth loads`} unit={`${f(gear.sigma, 0)} MPa bending, ${f(c.allowable, 0)} allowable`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page. Bending stress is the Lewis stress at full throttle with the load factor; the allowable is in Settings (Design tab)."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
           </div>
           <GearReadouts gears={result.box.gears} comparisons={comparisons} landing={landing} c={c} />
         </Bento>
