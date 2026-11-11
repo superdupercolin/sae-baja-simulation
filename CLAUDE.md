@@ -25,7 +25,10 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   dotted on every chart and drawing, so the drawer stays open across pages, beside them. Opening Settings closes it
   and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
   page compare) opens it over the page in use and the address goes back to that page's.
-- A further tab, **Assumptions and sources**, documents every model assumption.
+- A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
+  linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine
+  and CVT, acceleration, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
+  doesn't model and its sources; the navbar's second row links to the sections.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
@@ -72,7 +75,7 @@ The older module descriptions below describe the original design and may mention
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
 src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #simulation, #assumptions; #compare opens the Compare drawer) under one Navbar
-                        and their section anchors (#sec-* and #drive-*); drivetrain wraps page and drawer in DriveWorkspace.
+                        and their section anchors (#sec-*, #drive-* and the Assumptions page's #ref-*); drivetrain wraps page and drawer in DriveWorkspace.
                         A page change is a view transition (turnPage; layout.css "page transitions"): the page slides
                         toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
                         drawer have their own transition names and stay put. Section links, reduced motion and browsers
@@ -109,9 +112,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         steepest launch grade of one design), landingLoad / landingCheck (the suspension drop sim's
                         peak tire load back through the gears), playback clock (advance, rowAt), the shaft layout's
                         CVT belt (beltRadii: one belt length at every ratio, schematic proportions; sheaveRadii)
-  assumptions.js        the model's assumptions and sources as plain text ([label](url) for a source): the Assumptions
-                        page (features/notes Notes and DrivetrainNotes, AssumptionText for the links) renders it and
-                        describe_model hands it to agents: ASSUMPTIONS (car, suspension) and DRIVETRAIN_ASSUMPTIONS
+  assumptions.js        the model reference, REFERENCE: per model { id, nav, title, summary, one body (terms = definitions,
+                        table = the design checks' thresholds from lib/checks, or equations: { name, tex (LaTeX; \qquad
+                        separates the parts the page may wrap), where (what the symbols are), home (file#function that
+                        holds the calculation) }), assumes, omits, sources }. Text is plain: [label](url) for a source,
+                        $LaTeX$ for inline math (textParts). The Assumptions page (features/notes: Notes, ReferenceNav;
+                        Tex.jsx sets the math with KaTeX) renders it and describe_model hands it to agents
+                        (referenceText). It documents the equations; it never computes with them. A change to a
+                        model's equation or constant changes its entry here too (test/reference.test.js)
   profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
@@ -238,7 +246,8 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         (solid) and face width (dashed) scaled 0.5–2× from this design, against the 1× allowable line, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
 src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
-                        components.css; index.css imports them in that order
+                        components.css; index.css imports them in that order, after KaTeX's stylesheet (the math on
+                        the Assumptions page)
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
@@ -246,6 +255,8 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         compare.test.js: compared numbers equal the pages' own, move the right way, best as shown;
                         profiles.test.js: profile files, the store against a real API (save / load / put back,
                         conflicts, server down); server.test.js: the API routes and the SQLite store;
+                        reference.test.js: the model reference (every equation sets in KaTeX and names a function that
+                        exists; the thresholds and constants it quotes are the code's own);
                         study.test.js: changes by path, evaluate / compare / sweep against the Compare numbers, /api/study;
                         size-gears.test.js: the sizing tool's candidates hold their targets, filters, refusals, route, MCP;
                         mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
@@ -261,7 +272,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
-                        without errors, reduced motion changes at once), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
+                        without errors, reduced motion changes at once), reference (the Assumptions page: each model's equations set as math beside its assumptions, the navbar's section links, a section link opens the page there, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start

@@ -251,10 +251,11 @@ test('the model description: every metric says what it is and where it is calcul
   for (const m of d.metrics) { assert.ok(m.about && m.source, m.id); }
   assert.ok(d.guidance.length >= 8);
   assert.ok(d.optimizer.cost.includes('priority') && d.optimizer.targets.rear.find((t) => t.id === 'clearance').default.goal === 1.75);
-  const all = d.assumptions.flatMap((g) => g.items);
-  assert.ok(all.some((t) => /Landing check: if the car lands/.test(t)), 'the drivetrain notes too');
-  assert.ok(all.some((t) => /pitch-plane half-car/.test(t)), 'the drop model is described');
-  assert.ok(all.every((t) => !/[<>]|\]\(/.test(t)), 'plain text, sources as label (url)');
+  const drop = d.assumptions.find((g) => g.id === 'drop'), gears = d.assumptions.find((g) => g.id === 'gears');
+  assert.match(drop.summary, /pitch-plane half-car/, 'the drop model is described');
+  assert.ok(drop.equations.some((e) => e.latex.includes('\\sqrt{2\\,g\\,H}')), 'with its equations');
+  assert.ok(gears.assumes.some((t) => /landing shock is an upper bound/.test(t)), 'the drivetrain too');
+  assert.ok(d.assumptions.flatMap((g) => [...g.assumes, ...g.notModeled, ...g.sources]).every((t) => !/[<>]|\]\(/.test(t)), 'plain text, sources as label (url)');
   assert.ok(d.parameters.some((p) => p.path === 'designs.rear.pts.shkU'));
   assert.equal(readTests({ H: 3 }).H, 3);
   assert.throws(() => readTests({ H: 30 }), /from 0.1 to 8/);

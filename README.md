@@ -124,8 +124,10 @@ predicted top speed and the RPM speed ceiling directly.
 
 ### Assumptions and sources
 
-A third page states every model assumption and links the source of every default number (shock dimensions, CG heights
-from published Baja reports, tire rate, the width rule). Read it before relying on a result.
+A reference page with one section per model, from the linkage solver to the gear checks. Each section shows the
+equations the tool uses, typeset, beside short lists of what the model assumes, what it leaves out, and the source of
+every default number (shock dimensions, CG heights from published Baja reports, tire rate, the width rule). The design
+checks' pass, warning and fail thresholds are listed there too. Read it before relying on a result.
 
 ## How far to trust it
 
@@ -286,4 +288,4 @@ only, and refuses browser requests from other sites.
 
 - [`CLAUDE.md`](CLAUDE.md): module map, conventions and invariants
 - [`docs/optimizer-plan.md`](docs/optimizer-plan.md): the optimizer's design and what remains
-- The Assumptions and sources page in the app: model assumptions and references
+- The Assumptions and sources page in the app: each model's equations, assumptions and references
