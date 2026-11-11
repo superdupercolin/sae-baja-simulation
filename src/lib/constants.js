@@ -24,9 +24,10 @@ export const DEFAULTS = {
   },
   rear: {
     pts: {
-      lcaF: [5, 7, 10.2], lcaR: [-5, 7, 10.2], ucaF: [4.5, 9.5, 17.9], ucaR: [-4.5, 9.5, 17.9],
-      lbj: [0, 23.6, 7.8], ubj: [0, 22.6, 16.8], tri: [-4.5, 8.4, 14.05], tro: [-4.5, 22.9, 12.4],
-      shkL: [3.5, 15, 9.6], shkU: [3.5, 10.5, 25.62],
+      // the front pivots on the rear roll hoop's side legs (lib/frame), the rear ones on the rear vertical
+      lcaF: [13.07, 15, 10.2], lcaR: [-5, 7, 10.2], ucaF: [10.56, 15, 17.9], ucaR: [-4.5, 9.5, 17.9],
+      lbj: [0, 23.6, 7.8], ubj: [0, 22.6, 16.8], tri: [-4.5, 9.88, 14.07], tro: [-4.5, 22.9, 12.4],
+      shkL: [3.5, 17.65, 9.6], shkU: [3.5, 13.15, 25.62],
     },
     wc: [0, 27, 11.5], tireDia: 23, tireW: 8, rimDia: 10, staticCamber: -1, staticToe: 0.5,
     shockId: 'f3-1824', shock: { ext: 18.24, stroke: 5.35 }, shockOn: 'lower', sagTarget: 30, prog: 1.6, zetaC: 0.3, zetaR: 0.6,

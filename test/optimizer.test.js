@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { maxMove, pointMoves } from '../src/lib/designs.js';
+import { ENGINE_BAY_REAR } from './fixtures/engine-bay-rear.js';
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 0);
 const { useStore } = await import('../src/state/store.js');
@@ -125,8 +126,10 @@ test('new metrics agree with the full sweep and the ride-height facts on the def
     assert.equal(m.shockEye, P.shkU[2]);
     assert.equal(m.unused, 0, `${ax}: the shock sets the travel`);
     assert.ok(m.armGap > 5 && m.armGap < 8, `${ax} arm gap ${m.armGap}`);
-    // pivot axes parallel to X: the wheel moves straight up in side view
-    near(m.anti, 0, 1, `${ax} anti-dive / anti-squat`);
+    // front pivot axes parallel to X: the wheel moves straight up in side view; the rear's front pivots are higher up
+    // the roll hoop's leg, out and forward, which tilts the arms for anti-squat
+    if (ax === 'front') near(m.anti, 0, 1, 'front anti-dive');
+    else assert.ok(m.anti > 10 && m.anti < 25, `rear anti-squat ${m.anti}`);
   }
 });
 
@@ -138,8 +141,10 @@ test('shock force at ride height matches the sims (front 228.7 lb)', () => {
   near(m.shockForce, sims.ax.front.Fsag, 1, 'matches the sim model');
 });
 
-test('the default rear shock runs too close to the upper arm', () => {
-  const m = OPT.metrics(structuredClone(DEFAULTS.rear), optContext('rear', S().veh, S().sim));
+test('a rear shock too close to the upper arm is flagged by the hard limit', () => {
+  const g = structuredClone(DEFAULTS.rear);
+  Object.assign(g.pts, structuredClone(ENGINE_BAY_REAR));
+  const m = OPT.metrics(g, optContext('rear', S().veh, S().sim));
   assert.ok(m.shockClear < 0.5, `rear shock clearance ${m.shockClear}`);
   const t = S().opt.rear.targets.find((x) => x.id === 'shockClear');
   assert.ok(t.hard && !OPT.met(t, m.shockClear), 'flagged by the default hard limit');

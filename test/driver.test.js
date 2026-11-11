@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
 import { DRIVER_DEFAULTS, readDriver, seatedDriver } from '../src/lib/driver.js';
+import { FRAME_DEF } from '../src/lib/frame.js';
 
 test('driver CG translates with the seat and moves down and rearward with recline', () => {
   const base = seatedDriver(DRIVER_DEFAULTS);
@@ -47,12 +48,15 @@ test('the default driver sits in the default car: seat on the floor rails, nothi
   const { shapes, cg } = seatedDriver(DRIVER_DEFAULTS);
   // the lower frame rails run between the lower arms' inner pivots, rear axle's front pivot to front axle's rear pivot
   const rail = Math.min(DEFAULTS.rear.pts.lcaF[2], DEFAULTS.front.pts.lcaR[2]);
-  const front = VEH_DEF.wb + DEFAULTS.front.pts.lcaR[0], rear = DEFAULTS.rear.pts.lcaF[0];
+  const front = VEH_DEF.wb + DEFAULTS.front.pts.lcaR[0];
+  // behind: the rear roll hoop, A up to B in side view (the rear arms' front pivots are on it)
+  const node = (id) => FRAME_DEF.nodes.find((n) => n.id === id), A = node('AL'), B = node('BL');
+  const hoopX = (z) => A.x + (B.x - A.x) * (z - A.z) / (B.z - A.z);
   const low = (part) => Math.min(...shapes.filter((s) => s.part === part).flatMap((s) => s.points.map((p) => p[2])));
   const seat = shapes.find((s) => s.part === 'seat').points.map((p) => p[2]);
   assert.ok(Math.abs(Math.min(...seat) - rail) < 1, `seat bottom ${Math.min(...seat).toFixed(1)} in, rails ${rail} in`);
   for (const part of ['body', 'head', 'arm']) assert.ok(low(part) >= rail, `${part} under the floor: ${low(part).toFixed(1)} in`);
-  const xs = shapes.flatMap((s) => s.points.map((p) => p[0]));
-  assert.ok(Math.min(...xs) > rear && Math.max(...xs) < front, 'between the rear and front suspension');
-  assert.ok(cg[2] > rail && cg[0] > rear && cg[0] < front);
+  const pts = shapes.flatMap((s) => s.points);
+  assert.ok(pts.every((p) => p[0] > hoopX(p[2]) && p[0] < front), 'ahead of the rear roll hoop, behind the front suspension');
+  assert.ok(cg[2] > rail && cg[0] > hoopX(cg[2]) && cg[0] < front);
 });

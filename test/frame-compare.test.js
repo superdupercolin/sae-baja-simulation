@@ -22,16 +22,16 @@ const base = defaultProfile();
 const car = buildCar(base, TESTS);
 const lengthOf = (frame, id) => { const p = placeFrame(frame, car.geo, car.veh.wb); return p.members.find((m) => m.id === id).length; };
 const tube = (frame, a, b) => frame.members.find((m) => (m.i === a && m.j === b) || (m.i === b && m.j === a));
-// the rear roll hoop's lower tube on the left, A to S, and a point on it
-const RRH = tube(FRAME_DEF, 'AL', 'SL');
+// the rear roll hoop's tube on the left from S to the shoulder belt bar, and a point on it
+const RRH = tube(FRAME_DEF, 'SL', 'beltL');
 const nodeAt = (id) => FRAME_DEF.nodes.find((n) => n.id === id);
-const MID = ['x', 'y', 'z'].map((k) => (nodeAt('AL')[k] + nodeAt('SL')[k]) / 2);
+const MID = ['x', 'y', 'z'].map((k) => (nodeAt('SL')[k] + nodeAt('beltL')[k]) / 2);
 
 test('twins: a pickup\'s is the same point on the other side, a free node\'s the one at y mirrored, a tube\'s joins the twins', () => {
   assert.equal(mirrorNode(FRAME_DEF, 'rear-lcaF-L'), 'rear-lcaF-R');
   assert.equal(mirrorNode(FRAME_DEF, 'AL'), 'AR');
   assert.equal(mirrorNode(FRAME_DEF, 'nowhere'), null);
-  assert.equal(mirrorTube(FRAME_DEF, RRH.id), tube(FRAME_DEF, 'AR', 'SR').id);
+  assert.equal(mirrorTube(FRAME_DEF, RRH.id), tube(FRAME_DEF, 'SR', 'beltR').id);
   // a tube across the car is its own twin
   assert.equal(mirrorTube(FRAME_DEF, tube(FRAME_DEF, 'AL', 'AR').id), tube(FRAME_DEF, 'AL', 'AR').id);
 });
@@ -41,7 +41,7 @@ test('a node added on both sides, and a tube split at it: two tubes the length o
   assert.deepEqual(f1.nodes.slice(-2).map((n) => [n.id, n.y]), [['n1L', MID[1]], ['n1R', -MID[1]]]);
   const f2 = splitTube(f1, RRH.id, 'n1L');
   assert.equal(f2.members.length, FRAME_DEF.members.length + 2);
-  for (const [a, b] of [['AL', 'SL'], ['AR', 'SR']]) {
+  for (const [a, b] of [['SL', 'beltL'], ['SR', 'beltR']]) {
     const s = a.at(-1), mid = `n1${s}`;
     assert.equal(tube(f2, a, b), undefined, `${a}-${b} is split`);
     const one = tube(f2, a, mid), two = tube(f2, mid, b);
@@ -75,7 +75,7 @@ test('adding and removing tubes on both sides; a free node left joined to nothin
 
 test('editing refuses what it can\'t do, saying why', () => {
   assert.throws(() => splitTube(FRAME_DEF, 'nope', 'AL'), /no tube nope/);
-  assert.throws(() => splitTube(FRAME_DEF, RRH.id, 'AL'), /already an end/);
+  assert.throws(() => splitTube(FRAME_DEF, RRH.id, 'SL'), /already an end/);
   // a tube across the car can't be split at a node off the centerline on both sides
   assert.throws(() => splitTube(placeNode(FRAME_DEF, [13, 5, 9.5]), tube(FRAME_DEF, 'AL', 'AR').id, 'n1L'), /crosses the car/);
   assert.throws(() => placeNode(FRAME_DEF, [1, 2]), /\[x, y, z\]/);

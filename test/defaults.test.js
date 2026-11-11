@@ -19,8 +19,8 @@ test('front axle: wheel travel and roll center', () => {
 });
 
 test('rear axle: wheel travel and roll center', () => {
-  near(wheelTravel(models.rear), 11.8, 0.05, 'rear travel (in)');
-  near(rideRC('rear'), 5.2, 0.06, 'rear roll center (in)');
+  near(wheelTravel(models.rear), 12.0, 0.05, 'rear travel (in)');
+  near(rideRC('rear'), 6.05, 0.06, 'rear roll center (in)');
 });
 
 test('overall width is 62.4 in, under the 64 in rule', () => {
@@ -38,10 +38,10 @@ test('2 ft drop peaks at about 5.0 g', () => {
   near(sims.drop.nz.max, 5.0, 0.05, 'peak chassis load (g)');
 });
 
-test('30 ft radius at 20 mph: 0.89 g and 3.0° roll', () => {
+test('30 ft radius at 20 mph: 0.89 g and 2.95° roll', () => {
   const last = sims.corner.rows.at(-1);
   near(last.ay, 0.89, 0.005, 'lateral g');
-  near(last.phi, 3.0, 0.05, 'body roll (deg)');
+  near(last.phi, 2.95, 0.05, 'body roll (deg)');
 });
 
 // The app ships a car that passes its own checks: every per-axle check, gear bending and the landing shock.

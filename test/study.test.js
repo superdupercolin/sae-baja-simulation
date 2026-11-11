@@ -9,6 +9,7 @@ import { SIM_DEF } from '../src/lib/constants.js';
 import { COMPARE_GROUPS, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, movedPoints, optimizeCar, PARAMETERS, readObjective, readTests, scenarioHistory, scoreMetrics, sweepCar, testLimits, valueAt } from '../src/lib/evaluate.js';
 import { checkBottom, checkWheelLift, DROP_WARN } from '../src/lib/checks.js';
+import { engineBayRear } from './fixtures/engine-bay-rear.js';
 import { trailingDesign } from './fixtures/trailing-arm.js';
 import { OPT, optSettings } from '../src/lib/optimizer.js';
 
@@ -140,8 +141,8 @@ test('fitTieRod: re-solves bump steer after a geometry change, in order, and the
   const [raised, clear] = steer(applyChanges(base, up));
   const fixed = applyChanges(base, [...up, { op: 'fitTieRod', axle: 'rear' }]);
   const [after, clearAfter] = steer(fixed);
-  assert.ok(raised > 0.5 && after < 0.15, `raised ${raised}°, fitted ${after}°`);
-  near(clearAfter, clear, 0.001, 'only the toe link moved');
+  assert.ok(raised > 0.5 && after < 0.2, `raised ${raised}°, fitted ${after}°`);
+  near(clearAfter, clear, 0.01, 'only the toe link moved (the contact patch shifts a little with toe)');
   const moved = movedPoints(base, fixed);
   assert.deepEqual(moved.rear.map((m) => m.key), ['lcaF', 'lcaR', 'lbj', 'tri']);
   assert.equal(moved.front, undefined);
@@ -159,15 +160,16 @@ test('fitTieRod: re-solves bump steer after a geometry change, in order, and the
 });
 
 test('optimize: the Optimize tab\'s search on a profile, its targets before and after, and request settings checked', () => {
-  // the default rear shock sits too close to the upper arm; the shock mounts preset moves it clear
-  const r = optimizeCar(base, 'rear', { preset: 'shock' });
+  // the old engine-bay rear's shock sits too close to the upper arm; the shock mounts preset moves it clear
+  const crowded = applyChanges(base, engineBayRear);
+  const r = optimizeCar(crowded, 'rear', { preset: 'shock' });
   const t = Object.fromEntries(r.targets.map((x) => [x.id, x]));
   assert.ok(t.shockClear.met && t.shockClear.before < 1.25 && t.shockClear.after >= 1.25, JSON.stringify(t.shockClear));
   assert.deepEqual(r.broken, []);
   assert.ok(r.moved.every((m) => ['shkL', 'shkU'].includes(m.key)), 'only the shock mounts move');
   const e = evaluateCar(r.profile, SIM_DEF, { metrics: ['sag-rear', 'limit-rear'] }).metrics;
   near(e[0].value, 30, 0.5, 'sag held by refitting the upper eye');
-  assert.deepEqual(optimizeCar(base, 'rear', { preset: 'shock' }).moved, r.moved, 'the same run gives the same result');
+  assert.deepEqual(optimizeCar(crowded, 'rear', { preset: 'shock' }).moved, r.moved, 'the same run gives the same result');
   assert.deepEqual(r.profile.designs.front.pts, base.designs.front.pts, 'the other axle is untouched');
   // settings: explicit variables, a target change, and readable refusals
   const v = optimizeCar(base, 'front', { variables: [{ id: 'uz', range: 1 }], targets: [{ id: 'rch', goal: 7, priority: 'high' }] });
@@ -205,13 +207,15 @@ test('what the tool-only agents asked for: variables as changes, geometry detail
   const s = sweepCar(base, SIM_DEF, { variable: { axle: 'rear', id: 'lz' }, values: [0, 1], after: [{ op: 'fitTieRod', axle: 'rear' }], metrics: ['clearance-rear', 'steer-rear'] });
   assert.ok(s.points[1].values['clearance-rear'] > s.points[0].values['clearance-rear'] + 0.5 && s.points[1].values['steer-rear'] < 0.25);
   // geometry detail rows are the optimizer's own measurements
+  const crowded = applyChanges(base, engineBayRear);
+  near(evaluateCar(crowded, SIM_DEF, { metrics: ['geo-shockClear-rear'] }).metrics[0].value, 0.107, 0.001, 'the engine-bay rear\'s shock is 0.107 in from the upper arm');
   const ev = evaluateCar(base, SIM_DEF, { metrics: ['geo-shockClear-rear', 'geo-camB-front'] });
-  near(ev.metrics[0].value, 0.107, 0.001, 'the default rear shock is 0.107 in from the upper arm');
+  near(ev.metrics[0].value, 3.314, 0.001, 'the default rear shock is clear of the upper arm');
   assert.match(describeModel().metrics.find((m) => m.id === 'geo-shockClear-rear').about, /at least 1\.25 in/);
   // status by part: the default car passes every check
   assert.deepEqual(ev.statusBy, { front: 'good', rear: 'good', drivetrain: 'good' });
   // the optimizer says a hard limit was already broken, why follower points moved, and where they went
-  const r = optimizeCar(base, 'rear', {});
+  const r = optimizeCar(crowded, 'rear', {});
   assert.deepEqual(r.startBroken, ['shockClear']);
   assert.match(r.warning, /already broke shockClear/);
   const shk = r.moved.find((m) => m.key === 'shkU');

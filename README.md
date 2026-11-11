@@ -227,11 +227,11 @@ The physics tests check each calculation against an independent method rather th
 
 | Default design | Front | Rear |
 | --- | --- | --- |
-| Wheel travel | 10.3 in | 11.8 in |
-| Roll center height | 6.6 in | 5.2 in |
+| Wheel travel | 10.3 in | 12.0 in |
+| Roll center height | 6.6 in | 6.05 in |
 | Overall width | 62.4 in | 62.4 in |
 
-A 2 ft drop peaks near 5.0 g, and a 30 ft radius at 20 mph gives 0.89 g and 3.0° of roll.
+A 2 ft drop peaks near 5.0 g, and a 30 ft radius at 20 mph gives 0.89 g and 2.95° of roll.
 
 ### The merge gate runs on your machine
 
