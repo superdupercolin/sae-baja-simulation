@@ -1,6 +1,7 @@
 // What agents may do to the user's screen, for server/mcp.js: push a view change to every open page (show_on_screen),
-// and ask the user to load a saved car in place of theirs (load_car), which only the user's click does. Both go out on
-// the live event stream (server/live.js) and are applied by the page (state/live).
+// and ask the user to load a saved car in place of theirs (load_car), which only the user's click does, or with force,
+// load it at once (when the user has asked the agent to): every open page loads it and says so, with Undo load. Both go
+// out on the live event stream (server/live.js) and are applied by the page (state/live, state/agent).
 import { SCENARIOS } from '../src/lib/scenarios.js';
 import { DRIVE_SCENARIOS } from '../src/lib/driveSims.js';
 import { carDiff } from '../src/lib/evaluate.js';
@@ -52,8 +53,9 @@ export function readView(v, store) {
   return out;
 }
 
-// The request a load_car call makes: the saved profile and what it would change in the car on screen.
-export function loadRequest(live, id, note = '') {
+// The request a load_car call makes: the saved profile and what it would change in the car on screen. force: the pages
+// load it without asking (they still say what was loaded), so a page has to be open to do it.
+export function loadRequest(live, id, note = '', force = false) {
   const e = live.store.get(id);
   if (!e) throw bad(`No saved profile has the id "${id}". Save the design first (propose_car), then ask to load it.`, 404);
   const arch = Object.entries(e.profile.designs).find(([, g]) => g.arch && g.arch !== 'aarm');
@@ -63,5 +65,6 @@ export function loadRequest(live, id, note = '') {
   const d = carDiff(cur.profile, e.profile);
   const moved = Object.entries(d.moved).flatMap(([ax, ms]) => ms.map((m) => ({ axle: ax, key: m.key, d: m.d })));
   if (!moved.length && !d.settings.length && !d.curve) throw bad(`"${e.name}" is the same as the car on screen, so there is nothing to load.`, 409);
-  return live.requestLoad({ profileId: id, name: e.name, note: String(note || e.note || '').slice(0, 2000), summary: { moved, settings: d.settings, curve: d.curve } });
+  if (force && !live.pages()) throw bad('No page is open to load it on. Ask the user to open the app.', 404);
+  return live.requestLoad({ profileId: id, name: e.name, note: String(note || e.note || '').slice(0, 2000), summary: { moved, settings: d.settings, curve: d.curve }, ...(force ? { force: true } : {}) });
 }

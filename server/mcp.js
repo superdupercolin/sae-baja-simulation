@@ -30,7 +30,7 @@ How to work:
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
 - When you design on the user's screen while they watch, say so: show_on_screen working "<what you are doing>" puts a pulsing border and that note on their screen so they keep hands off; working false when you hand back. If show_on_screen answers tookOver, the user has taken the screen back: stop and ask them.
-- show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); focus pulses the one chart or Compare row you are talking about, so when you say "the front wheel travel in the drop", show it (focus sim-wheel-travel, scenario drop). load_car asks them to load a design, which only their click does; check_request says what they chose.
+- show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); focus pulses the one chart or Compare row you are talking about, so when you say "the front wheel travel in the drop", show it (focus sim-wheel-travel, scenario drop). load_car asks them to load a design, which only their click does; check_request says what they chose. Only when the user has asked you to load cars for them, load_car force loads it at once: their screen says what was loaded and offers Undo load.
 - A car you put on the user's screen is saved: propose_car, then show_on_screen show with its id. Then say in the chat that you saved it, its name, and what it changes and costs (with numbers): the chat is where you explain, the screen only draws the car. Only save cars you show, not every one you evaluate.
 - When the user wants to watch you work, optimize_car and optimize_axle with show draw the search's best car beside theirs as it goes; when it ends, a better car is saved as a proposal (propose's name and note, else label and note) and shown in its place. Tell them its name in the chat. They can stop a search from the navbar (check_job then says so); its best car so far is still saved and shown.
 - optimize_car searches the whole car against an objective over the variables you choose (geometry on both axles and number settings), in the background; check_job reads its progress and result.
@@ -300,12 +300,19 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }));
   server.registerTool('load_car', {
     title: 'Ask the user to load a car',
-    description: 'Asks the user to load a saved car (usually your proposal) in place of the one on their screen. Their open pages show a banner with the name, your note and exactly what would change; nothing changes unless they click Load, and they can put the previous setup back. Returns the request id and the change summary; check_request tells you what they decided. Save the design first with propose_car.',
-    inputSchema: { id: z.string().describe('The saved profile to load'), note: z.string().max(2000).optional().describe('Why, for the banner (defaults to the profile\'s note)') },
+    description: 'Asks the user to load a saved car (usually your proposal) in place of the one on their screen. Their open pages show a banner with the name, your note and exactly what would change; nothing changes unless they click Load, and they can put the previous setup back. Returns the request id and the change summary; check_request tells you what they decided. With force (only when the user has asked you to load cars for them), every open page loads it at once and shows what was loaded, with Undo load; the answer says whether a page has loaded it. Save the design first with propose_car.',
+    inputSchema: {
+      id: z.string().describe('The saved profile to load'),
+      note: z.string().max(2000).optional().describe('Why, for the banner (defaults to the profile\'s note)'),
+      force: z.boolean().optional().describe('Load it at once, without the user\'s click: only when the user has asked you to load cars for them'),
+    },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ id, note }) => run(() => {
-    const r = loadRequest(live, id, note);
-    return { requestId: r.id, status: r.status, pages: live.pages(), summary: r.summary, next: 'Tell the user to look at their screen; call check_request to see whether they loaded it.' };
+  }, ({ id, note, force }) => runAsync(async () => {
+    const r = loadRequest(live, id, note, force);
+    if (!force) return { requestId: r.id, status: r.status, pages: live.pages(), summary: r.summary, next: 'Tell the user to look at their screen; call check_request to see whether they loaded it.' };
+    const done = await live.awaitRequest(r.id, 5000);
+    return { requestId: r.id, status: done.status, forced: true, pages: live.pages(), summary: r.summary,
+      next: done.status === 'loaded' ? 'Loaded on their screen, which says so (with Undo load). Tell the user in the chat what you loaded and what it changes.' : 'No page has loaded it yet; check_request says when one has.' };
   }));
   server.registerTool('check_request', {
     title: 'Check a load request',

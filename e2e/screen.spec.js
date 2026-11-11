@@ -1,6 +1,7 @@
 // An agent and the user's screen, end to end over /mcp: show_on_screen moves the open page (a page, a car shown beside
 // the user's, a scenario); load_car puts a banner up that says what would change, and only the user's click loads the
-// car (or dismisses it); check_request reports the answer. Runs alone (its own project), since these reach every page.
+// car (or dismisses it); check_request reports the answer. With force the page loads it at once and a modal says so,
+// with what changed and Undo load. Runs alone (its own project), since these reach every page.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
 import { FOCUS } from '../src/lib/focus.js';
@@ -42,6 +43,38 @@ test('the agent points the page at its proposal, then the user loads it from the
   await openSettings(page, 'Vehicle');
   await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('570');
   await page.keyboard.press('Escape');
+  errors.check();
+});
+
+test('a forced load changes the car at once, and a modal says what was loaded, with Undo load', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await open(page, 'suspension');
+  await expect.poll(async () => (await request.get('/api/current')).status()).toBe(200);
+  const p = await tool(request, 'propose_car', { name: unique('forced'), note: 'Loaded for you.', changes: [{ path: 'vehicle.weight', value: 580 }] });
+  const r = await tool(request, 'load_car', { id: p.id, force: true });
+  expect([r.status, r.forced]).toEqual(['loaded', true]);
+  const modal = page.getByRole('dialog', { name: p.name });
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText('Loaded on your screen by an agent');
+  await expect(modal).toContainText('Loaded for you.');
+  await expect(modal).toContainText(/Weight with driver: \d+ → 580/);
+  await expect(page.getByRole('region', { name: 'An agent\'s request' })).toHaveCount(0); // no banner to click
+  await modal.getByRole('button', { name: 'OK' }).click();
+  await expect(modal).toHaveCount(0);
+  await openSettings(page, 'Vehicle');
+  await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('580');
+  await page.keyboard.press('Escape');
+  // a reload doesn't load it again; Undo load from a second forced load puts back what was there
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: p.name })).toHaveCount(0);
+  const q = await tool(request, 'propose_car', { name: unique('forced again'), note: 'And back.', changes: [{ path: 'vehicle.weight', value: 590 }] });
+  await tool(request, 'load_car', { id: q.id, force: true });
+  const again = page.getByRole('dialog', { name: q.name });
+  await again.getByRole('button', { name: 'Undo load' }).click();
+  await expect(again).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Put back the setup from before' })).toBeVisible();
+  await openSettings(page, 'Vehicle');
+  await expect(drawer(page).getByLabel('Weight with driver')).toHaveValue('580');
   errors.check();
 });
 
