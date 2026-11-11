@@ -37,61 +37,86 @@ export const PICKUPS = {
 const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I', 'link2I'];
 
 // ---- the default frame ----
-// A representative Baja frame built around the default car's pickups, for the tools to work with until the team's own
-// frame is imported. Left side; the right is its mirror. Free nodes in car coordinates.
+// A simple rear-braced Baja SAE roll cage (2026 rules, lib/frameRules) around the default car and its default seated
+// driver, with a box ahead of the front bulkhead and an engine bay behind the rear roll hoop for the suspension pickups.
+// It is a starting point, not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
+//   RRH: from A (x 13.3, just behind the seat back's foot) up and back at 18 deg (parallel to the seat back), 30 in wide,
+//        to B at 54 in (42 in over the seat bottom); S where the SIM meets it, a shoulder belt bar at 35 in
+//   RHO: B to C (x 34, 15 in ahead of the seat's template point); FBM up: C to D (37 deg from vertical, 39 in); FBM low:
+//        D to F; D and F ahead of the default driver's toes and heels
+//   LFS: A to F and SIM: S to D are over 40 in, so each has an additional support tube from its middle to a named point
+//   rear bracing: the triangle B, S, R behind the RRH, R tied to A; LDB corner to corner across the RRH
 const FREE = {
-  noseLo: [72, 6.5, 11], noseHi: [71, 8, 21], bulkHi: [56, 9, 24],     // front box and bulkhead
-  lfsMid: [44, 12, 9], simMid: [44, 13.5, 23], dash: [48, 11.5, 36], rhoF: [36, 11, 50],   // cockpit
-  rrhLo: [20, 13, 9], rrhSim: [20, 14, 23], rrhSh: [20, 13.5, 40], rrhTop: [20, 11, 48],    // rear roll hoop
-  tailLo: [-9, 7, 10.2], tailHi: [-9, 9, 21],                          // rear of the engine bay
+  AL: [13.3, 15, 9.5], SL: [8.9, 15, 23], beltL: [5.0, 15, 35], BL: [-1.15, 15, 54],   // rear roll hoop
+  CL: [34, 12, 54], DL: [57.5, 12, 23], FL: [56, 10, 10], RL: [-9, 11, 25],             // named points
+  seatL: [19.5, 14.3, 9.6], lfsMidL: [34.65, 12.5, 9.75], simMidL: [33.2, 13.5, 23],    // on the LFS and the SIM
+  noseLoL: [70, 6.5, 11], noseHiL: [69, 8, 21], tailL: [-10, 7, 10.2],                  // front box, engine bay
 };
-// [i, j, type, group] on each side; F. / R. are the front / rear pickups
+// named points (the rules' A, B, C, D, F, S, R)
+const NAMED = ['A', 'B', 'C', 'D', 'F', 'S', 'R'];
+// [i, j, role, label]: role is the rules' member (lib/frameRules ROLES) or 'frame' for the rest; F. / R. are the
+// front / rear suspension pickups. Type follows the role (primary or secondary).
 const SIDE_MEMBERS = [
-  ['noseLo', 'F.lcaF', 'secondary', 'Front box'], ['F.lcaF', 'F.lcaR', 'primary', 'Lower frame side'], ['F.lcaR', 'lfsMid', 'primary', 'Lower frame side'],
-  ['lfsMid', 'rrhLo', 'primary', 'Lower frame side'], ['noseLo', 'noseHi', 'secondary', 'Front box'], ['F.lcaF', 'F.ucaF', 'secondary', 'Front box'],
-  ['F.ucaF', 'F.ucaR', 'secondary', 'Front box'], ['F.ucaR', 'F.lcaR', 'secondary', 'Front box'], ['F.ucaF', 'noseHi', 'secondary', 'Front box'],
-  ['F.lcaF', 'noseHi', 'secondary', 'Front box'], ['noseHi', 'F.shkU', 'secondary', 'Front box'], ['F.shkU', 'bulkHi', 'secondary', 'Front box'],
-  ['F.ucaR', 'F.shkU', 'secondary', 'Front box'], ['F.ucaR', 'bulkHi', 'secondary', 'Front bulkhead'], ['F.lcaR', 'F.tri', 'secondary', 'Steering rack mount'],
-  ['F.ucaR', 'F.tri', 'secondary', 'Steering rack mount'], ['bulkHi', 'simMid', 'primary', 'Side impact member'], ['simMid', 'rrhSim', 'primary', 'Side impact member'],
-  ['lfsMid', 'simMid', 'secondary', 'Side panel'], ['F.lcaR', 'simMid', 'secondary', 'Side panel'], ['rrhLo', 'simMid', 'secondary', 'Side panel'],
-  ['bulkHi', 'dash', 'primary', 'Front bracing member'], ['dash', 'rhoF', 'primary', 'Front bracing member'], ['simMid', 'dash', 'secondary', 'Side panel'],
-  ['rhoF', 'rrhTop', 'primary', 'Roll hoop overhead'], ['rrhLo', 'rrhSim', 'primary', 'Rear roll hoop'], ['rrhSim', 'rrhSh', 'primary', 'Rear roll hoop'],
-  ['rrhSh', 'rrhTop', 'primary', 'Rear roll hoop'], ['rrhLo', 'R.lcaF', 'secondary', 'Rear lower'], ['R.lcaF', 'R.lcaR', 'secondary', 'Rear lower'],
-  ['R.lcaR', 'tailLo', 'secondary', 'Rear lower'], ['tailLo', 'tailHi', 'secondary', 'Rear box'], ['rrhSim', 'R.shkU', 'secondary', 'Rear upper'],
-  ['R.shkU', 'tailHi', 'secondary', 'Rear upper'], ['rrhSh', 'R.shkU', 'primary', 'Fore-aft bracing'], ['R.lcaF', 'R.ucaF', 'secondary', 'Rear box'],
-  ['R.ucaF', 'R.ucaR', 'secondary', 'Rear box'], ['R.ucaR', 'R.lcaR', 'secondary', 'Rear box'], ['R.ucaF', 'R.shkU', 'secondary', 'Rear box'],
-  ['R.ucaR', 'tailHi', 'secondary', 'Rear box'], ['R.lcaR', 'R.tri', 'secondary', 'Toe link mount'], ['R.ucaR', 'R.tri', 'secondary', 'Toe link mount'],
-  ['rrhLo', 'R.ucaF', 'secondary', 'Rear box'],
+  ['AL', 'SL', 'RRH'], ['SL', 'beltL', 'RRH'], ['beltL', 'BL', 'RRH'],
+  ['BL', 'CL', 'RHO'], ['CL', 'DL', 'FBM-up'], ['DL', 'FL', 'FBM-low'],
+  ['AL', 'seatL', 'LFS'], ['seatL', 'lfsMidL', 'LFS'], ['lfsMidL', 'FL', 'LFS'],
+  ['SL', 'simMidL', 'SIM'], ['simMidL', 'DL', 'SIM'],
+  ['simMidL', 'CL', 'support', 'SIM support'], ['lfsMidL', 'DL', 'support', 'LFS support'],
+  ['BL', 'RL', 'FAB'], ['SL', 'RL', 'FAB'], ['AL', 'RL', 'FAB'],
+  // front box
+  ['FL', 'F.lcaR', 'frame', 'Front box'], ['F.lcaR', 'F.lcaF', 'frame', 'Front box'], ['F.lcaF', 'noseLoL', 'frame', 'Front box'],
+  ['noseLoL', 'noseHiL', 'frame', 'Front box'], ['F.lcaF', 'F.ucaF', 'frame', 'Front box'], ['F.ucaF', 'F.ucaR', 'frame', 'Front box'],
+  ['F.ucaR', 'F.lcaR', 'frame', 'Front box'], ['F.ucaF', 'noseHiL', 'frame', 'Front box'], ['F.lcaF', 'noseHiL', 'frame', 'Front box'],
+  ['DL', 'F.shkU', 'frame', 'Front box'], ['F.shkU', 'noseHiL', 'frame', 'Front box'], ['F.ucaR', 'F.shkU', 'frame', 'Front box'],
+  ['F.ucaR', 'DL', 'frame', 'Front box'], ['FL', 'F.ucaR', 'frame', 'Front box'],
+  ['F.lcaR', 'F.tri', 'frame', 'Steering rack mount'], ['F.ucaR', 'F.tri', 'frame', 'Steering rack mount'],
+  // engine bay
+  ['AL', 'R.lcaF', 'frame', 'Engine bay'], ['R.lcaF', 'R.lcaR', 'frame', 'Engine bay'], ['R.lcaR', 'tailL', 'frame', 'Engine bay'],
+  ['tailL', 'RL', 'frame', 'Engine bay'], ['R.lcaF', 'R.ucaF', 'frame', 'Engine bay'], ['R.ucaF', 'R.ucaR', 'frame', 'Engine bay'],
+  ['R.ucaR', 'R.lcaR', 'frame', 'Engine bay'], ['R.ucaF', 'R.shkU', 'frame', 'Engine bay'], ['R.shkU', 'SL', 'frame', 'Engine bay'],
+  ['R.shkU', 'RL', 'frame', 'Engine bay'], ['R.ucaR', 'RL', 'frame', 'Engine bay'], ['AL', 'R.ucaF', 'frame', 'Engine bay'],
+  ['R.lcaR', 'R.tri', 'frame', 'Toe link mount'], ['R.ucaR', 'R.tri', 'frame', 'Toe link mount'],
 ];
-// [node, type, group]: a tube joining a left node to its right twin
+// [node, role, label]: a tube joining a left node to its right twin
 const CROSS = [
-  ['noseLo', 'secondary', 'Front box'], ['noseHi', 'secondary', 'Front box'], ['F.lcaR', 'secondary', 'Front bulkhead'], ['bulkHi', 'secondary', 'Front bulkhead'],
-  ['F.shkU', 'secondary', 'Front box'], ['dash', 'secondary', 'Front bracing member'], ['rhoF', 'primary', 'Roll hoop overhead'], ['rrhTop', 'primary', 'Rear roll hoop'],
-  ['rrhLo', 'primary', 'Rear roll hoop'], ['rrhSh', 'secondary', 'Rear roll hoop'], ['lfsMid', 'secondary', 'Floor'], ['R.lcaF', 'secondary', 'Rear lower'],
-  ['R.shkU', 'secondary', 'Rear upper'], ['tailLo', 'secondary', 'Rear box'], ['tailHi', 'secondary', 'Rear box'],
+  ['AL', 'ALC'], ['BL', 'BLC'], ['CL', 'CLC'], ['DL', 'DLC'], ['FL', 'FLC'], ['RL', 'RLC'],
+  ['beltL', 'belt', 'Shoulder belt bar'], ['seatL', 'UST', 'Under seat tube'], ['lfsMidL', 'frame', 'Floor'],
+  ['noseLoL', 'frame', 'Front box'], ['noseHiL', 'frame', 'Front box'], ['F.shkU', 'frame', 'Front shock bar'],
+  ['tailL', 'frame', 'Engine bay'], ['R.lcaF', 'frame', 'Engine bay'],
 ];
-// [left node, right node, type, group]: diagonals across the frame
-const DIAGONALS = [
-  ['rrhLo', 'rrhSh', 'primary', 'Lateral diagonal bracing'], ['lfsMid', 'rrhLo', 'secondary', 'Floor'], ['F.lcaR', 'lfsMid', 'secondary', 'Floor'],
-  ['rrhLo', 'R.lcaF', 'secondary', 'Rear lower'],
-];
+// [left node, right node, role, label]: diagonals across the frame
+const DIAGONALS = [['AL', 'BL', 'LDB'], ['FL', 'DL', 'frame', 'Front bulkhead diagonal'], ['seatL', 'lfsMidL', 'frame', 'Floor diagonal']];
+
+// The rules' members (lib/frameRules), each with its tube type and the name shown.
+export const ROLE_INFO = {
+  RRH: ['primary', 'Rear roll hoop'], RHO: ['primary', 'Roll hoop overhead'], 'FBM-up': ['primary', 'Front bracing, upper'],
+  'FBM-low': ['primary', 'Front bracing, lower'], LFS: ['primary', 'Lower frame side'], ALC: ['primary', 'Aft lateral cross member'],
+  BLC: ['primary', 'Overhead lateral cross member'], CLC: ['primary', 'Upper lateral cross member'], DLC: ['primary', 'SIM lateral cross member'],
+  FLC: ['primary', 'Front lateral cross member'], LDB: ['secondary', 'Lateral diagonal bracing'], SIM: ['secondary', 'Side impact member'],
+  FAB: ['secondary', 'Fore-aft bracing'], RLC: ['secondary', 'Rear lateral cross member'], UST: ['secondary', 'Under seat tube'],
+  support: ['secondary', 'Additional support tube'], belt: ['secondary', 'Shoulder belt bar'], frame: ['secondary', 'Frame'],
+};
+export const ROLES = Object.keys(ROLE_INFO);
 
 function defaultFrame() {
   const sideId = (name, side) => {
     const s = side === 'left' ? 'L' : 'R';
     if (name.startsWith('F.') || name.startsWith('R.')) return `${name[0] === 'F' ? 'front' : 'rear'}-${name.slice(2)}-${s}`;
-    return `${name}-${s}`;
+    return name.replace(/L$/, s);
   };
   const nodes = [];
   for (const side of SIDES) {
     for (const ax of AXES) for (const point of PICKUPS.aarm) nodes.push({ id: sideId(`${ax === 'front' ? 'F' : 'R'}.${point}`, side), pickup: { axle: ax, point, side } });
-    for (const [name, [x, y, z]] of Object.entries(FREE)) nodes.push({ id: sideId(name, side), x, y: side === 'left' ? y : -y, z });
+    for (const [name, [x, y, z]] of Object.entries(FREE)) {
+      const id = sideId(name, side), named = NAMED.includes(name.slice(0, -1)) ? id : null;
+      nodes.push({ id, x, y: side === 'left' ? y : -y, z, ...(named ? { point: named } : {}) });
+    }
   }
   const members = [];
-  const add = (i, j, type, group) => members.push({ id: `m${members.length + 1}`, i, j, type, group });
-  for (const side of SIDES) for (const [a, b, type, group] of SIDE_MEMBERS) add(sideId(a, side), sideId(b, side), type, group);
-  for (const [a, type, group] of CROSS) add(sideId(a, 'left'), sideId(a, 'right'), type, group);
-  for (const [a, b, type, group] of DIAGONALS) add(sideId(a, 'left'), sideId(b, 'right'), type, group);
+  const add = (i, j, role, label) => members.push({ id: `m${members.length + 1}`, i, j, type: ROLE_INFO[role][0], group: label || ROLE_INFO[role][1], role });
+  for (const side of SIDES) for (const [a, b, role, label] of SIDE_MEMBERS) add(sideId(a, side), sideId(b, side), role, label);
+  for (const [a, role, label] of CROSS) add(sideId(a, 'left'), sideId(a, 'right'), role, label);
+  for (const [a, b, role, label] of DIAGONALS) add(sideId(a, 'left'), sideId(b, 'right'), role, label);
   return { types: clone(TYPES_DEF), nodes, members };
 }
 export const FRAME_DEF = defaultFrame();
@@ -125,7 +150,7 @@ export function readFrame(o) {
       nodes.push({ id: n.id, pickup: { axle, point, side } });
     } else {
       if (![n.x, n.y, n.z].every(finite)) throw new Error(`frame node ${n.id} needs x, y and z.`);
-      nodes.push({ id: n.id, x: n.x, y: n.y, z: n.z });
+      nodes.push({ id: n.id, x: n.x, y: n.y, z: n.z, ...(typeof n.point === 'string' && /^[A-Z][LR]$/.test(n.point) ? { point: n.point } : {}) });
     }
   }
   const mids = new Set(), members = [];
@@ -134,7 +159,7 @@ export function readFrame(o) {
     if (mids.has(m.id)) throw new Error(`frame member ${m.id} is listed twice.`);
     mids.add(m.id);
     if (!ids.has(m.i) || !ids.has(m.j)) throw new Error(`frame member ${m.id} joins a node that isn't in the frame.`);
-    members.push({ id: m.id, i: m.i, j: m.j, type: TUBE_TYPES.includes(m.type) ? m.type : 'secondary', group: typeof m.group === 'string' ? m.group.slice(0, 60) : '' });
+    members.push({ id: m.id, i: m.i, j: m.j, type: TUBE_TYPES.includes(m.type) ? m.type : 'secondary', group: typeof m.group === 'string' ? m.group.slice(0, 60) : '', ...(ROLES.includes(m.role) ? { role: m.role } : {}) });
   }
   if (!members.length) throw new Error('the frame has no members.');
   return { types, nodes, members };
@@ -157,7 +182,7 @@ export function placeFrame(frame, geo, wb) {
     const xyz = n.pickup ? pickupAt(geo, wb, n.pickup) : [n.x, n.y, n.z];
     if (!xyz) return { error: `Frame node ${n.id} is the ${n.pickup.axle} ${n.pickup.point}, which the ${n.pickup.axle} suspension doesn't have.` };
     index.set(n.id, nodes.length);
-    nodes.push({ id: n.id, xyz, pickup: n.pickup || null });
+    nodes.push({ id: n.id, xyz, pickup: n.pickup || null, point: n.point || null });
   }
   const tubes = Object.fromEntries(TUBE_TYPES.map((t) => [t, Frame.tube(frame.types[t].od, frame.types[t].wall)]));
   const members = [];
@@ -166,7 +191,7 @@ export function placeFrame(frame, geo, wb) {
     const length = Math.hypot(...nodes[i].xyz.map((v, k) => v - nodes[j].xyz[k]));
     if (!(length > 1e-3)) return { error: `Frame member ${m.id} has no length (nodes ${m.i} and ${m.j} are at the same point).` };
     const tube = tubes[m.type];
-    members.push({ id: m.id, i, j, type: m.type, group: m.group, length, tube, weight: tube.A * length * frame.types[m.type].density });
+    members.push({ id: m.id, i, j, type: m.type, group: m.group, role: m.role || null, length, tube, weight: tube.A * length * frame.types[m.type].density });
   }
   return { nodes, members, index, weight: members.reduce((a, m) => a + m.weight, 0), types: frame.types };
 }
@@ -322,18 +347,18 @@ export function frameSummary(placed, results) {
 // ---- files ----
 // A frame as CSV, one row per tube type, node, pickup node and member, for a spreadsheet or a CAD export:
 //   type,<primary|secondary>,<label>,<od>,<wall>,<E>,<G>,<yield>,<density>
-//   node,<id>,<x>,<y>,<z>                     car coordinates, in
+//   node,<id>,<x>,<y>,<z>[,<named point>]     car coordinates, in; the rules' named point (AL, BR, …) if it is one
 //   pickup,<id>,<front|rear>,<point>,<left|right>
-//   member,<id>,<node id>,<node id>,<primary|secondary>,<group>
+//   member,<id>,<node id>,<node id>,<primary|secondary>,<group>[,<role>]   role: the rules' member (RRH, RHO, …)
 // Lines starting with # and blank lines are skipped.
 const TYPE_COLS = ['od', 'wall', 'E', 'G', 'yield', 'density'];
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function frameCSV(frame) {
   const rows = [
-    ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in), pickup nodes (at a suspension hardpoint), members. E, G, yield in psi; density in lb/in^3.'],
+    ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in; then the rules\' named point, if any), pickup nodes (at a suspension hardpoint), members (then the rules\' member: RRH, RHO, FBM-up, FBM-low, LFS, SIM, LDB, FAB, ALC, BLC, CLC, DLC, FLC, RLC, UST, support, belt or frame). E, G, yield in psi; density in lb/in^3.'],
     ...TUBE_TYPES.map((t) => ['type', t, frame.types[t].label, ...TYPE_COLS.map((k) => frame.types[t][k])]),
-    ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side] : ['node', n.id, n.x, n.y, n.z])),
-    ...frame.members.map((m) => ['member', m.id, m.i, m.j, m.type, m.group]),
+    ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side] : ['node', n.id, n.x, n.y, n.z, ...(n.point ? [n.point] : [])])),
+    ...frame.members.map((m) => ['member', m.id, m.i, m.j, m.type, m.group, ...(m.role ? [m.role] : [])]),
   ];
   return rows.map((r) => (r.length === 1 ? r[0] : r.map(csvCell).join(','))).join('\n') + '\n';
 }
@@ -362,9 +387,9 @@ export function readFrameCSV(text) {
     } else if (c[0] === 'node') {
       const [x, y, z] = c.slice(2, 5).map(num);
       if (![x, y, z].every(Number.isFinite)) throw new Error(`${at}: a node needs x, y and z.`);
-      frame.nodes.push({ id: c[1], x, y, z });
+      frame.nodes.push({ id: c[1], x, y, z, ...(c[5] ? { point: c[5] } : {}) });
     } else if (c[0] === 'pickup') frame.nodes.push({ id: c[1], pickup: { axle: c[2], point: c[3], side: c[4] } });
-    else if (c[0] === 'member') frame.members.push({ id: c[1], i: c[2], j: c[3], type: c[4], group: c[5] || '' });
+    else if (c[0] === 'member') frame.members.push({ id: c[1], i: c[2], j: c[3], type: c[4], group: c[5] || '', ...(c[6] ? { role: c[6] } : {}) });
     else throw new Error(`${at}: a row starts with type, node, pickup or member.`);
   });
   for (const t of TUBE_TYPES) for (const key of TYPE_COLS) {

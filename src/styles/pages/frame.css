@@ -14,3 +14,4 @@
 .frame-table tbody th { text-align: left; }
 .frame-tubes .table-wrap { max-height: 560px; overflow: auto; }
 .frame-tubes thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.frame-rules td:first-child { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }

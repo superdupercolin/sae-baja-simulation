@@ -568,12 +568,12 @@ export const REFERENCE = [
       'Buckling of a tube in compression, and the frame\'s own buckling.',
       'Crash and rollover loads, and the rules\' required strength of roll cage members.',
       'Fatigue: a peak is one stress, at the recorded samples only.',
-      'The default frame is representative, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
+      'The default frame is a simple rear-braced cage built to the 2026 Baja SAE rules around the default car and driver, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
     ],
     sources: [
       'Solver: [OpenSees](https://opensees.berkeley.edu), through [OpenSeesPy](https://openseespydoc.readthedocs.io).',
       'Inertia relief: the standard free-body method for unsupported structures, as in MSC Nastran\'s INREL.',
-      'Tube groups: the Baja SAE rules\' primary and secondary frame members. Steel: AISI 4130, normalized (yield about 63 ksi).',
+      'Roll cage rules: [Baja SAE Rules 2026, Revision A](https://www.bajasae.net/cdsweb/gen/DownloadDocument.aspx?DocumentID=cd82c643-bb41-4c95-8cca-cbb19d8f2d95), Article B.3 (checked on the Frame page). Steel: AISI 4130, normalized (yield about 63 ksi).',
     ],
   },
   {

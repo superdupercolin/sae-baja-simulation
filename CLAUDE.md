@@ -33,8 +33,10 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   label is one line beside both cars' values. A text value wraps inside its own column.
 - **Frame** – the chassis frame (lib/frame, state/frame) as a 3D frame of round tubes solved by OpenSees in the frame
   container: the frame in 3D colored by each tube's margin to yield (a test, or all), a summary (tubes, nodes, tube
-  weight, torsional stiffness, least margin and where), each test's most stressed tube, and every tube. The default
-  frame is representative (built around the default car's pickups), not the team's. Its Settings tab (Frame | Vehicle)
+  weight, torsional stiffness, least margin and where, the rules), the roll cage rules (lib/frameRules: the 2026 Baja
+  SAE Rules' Article B.3, each check pass / can't check / fail), each test's most stressed tube, and every tube. The
+  default frame is a simple rear-braced cage built to those rules around the default car and seated driver, not the
+  team's: it meets every check. Its Settings tab (Frame | Vehicle)
   holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
   files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
@@ -176,7 +178,12 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         Tex.jsx sets the math with KaTeX) renders it and describe_model hands it to agents
                         (referenceText). It documents the equations; it never computes with them. A change to a
                         model's equation or constant changes its entry here too (test/reference.test.js)
-  frame.js              the chassis frame: FRAME_DEF (the default frame), TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
+  frameRules.js         the Baja SAE roll cage rules (2026, Rev A; RULEBOOK, RULES: one home for their numbers) checked on a
+                        placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
+                        …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points,
+                        cross members, RRH lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
+                        D and F past the feet, FBM angle, rear bracing, UST; the seat from lib/driver seatReference
+  frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
                         stress per tube by superposition over its samples), frameSummary, frameCSV / readFrameFile

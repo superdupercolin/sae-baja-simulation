@@ -13,12 +13,15 @@ import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
 import { pickMember, renderFrame } from '../../lib/draw/frame3d.js';
 import { fmt } from '../../lib/format.js';
 import { frameSummary, placeFrame } from '../../lib/frame.js';
+import { RULEBOOK, frameRules } from '../../lib/frameRules.js';
+import { seatReference } from '../../lib/driver.js';
+import { useDriver } from '../../state/driver.js';
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { resultsCurrent, useFrame } from '../../state/frame.js';
 import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { useStore } from '../../state/store.js';
 
-export const FRAME_SECTIONS = [['frame-view', 'Stress'], ['frame-tests', 'Tests'], ['frame-tubes', 'Tubes']];
+export const FRAME_SECTIONS = [['frame-view', 'Stress'], ['frame-rules', 'Rules'], ['frame-tests', 'Tests'], ['frame-tubes', 'Tubes']];
 export function FrameNav() {
   return <nav className="subnav subnav__links" aria-label="Frame sections">
     {FRAME_SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
@@ -39,6 +42,12 @@ function useFrameState() {
   return { frame, status, message, analysis, results, placed, current, summary };
 }
 
+// The rules checks for the frame on screen, with the seat as drawn.
+function useRules(placed) {
+  const driver = useDriver((s) => s.settings);
+  return useMemo(() => (placed.error ? null : frameRules(placed, seatReference(driver))), [placed, driver]);
+}
+
 // What the page says when there are no results to show (yet).
 function statusText({ status, message, current, placed }) {
   if (placed.error) return placed.error;
@@ -55,6 +64,9 @@ export function FramePage() {
         <FrameView />
         <FrameSummaryTile />
       </Bento>
+    </Section>
+    <Section id="frame-rules" title="Rules" hint={`The roll cage rules of the ${RULEBOOK.title} (${RULEBOOK.revision}), Article B.3, checked on this frame with the seat and driver as drawn (Settings, Vehicle: driver illustration). A rule that can't be checked because a named point or member isn't marked in the frame is a warning. Not checked: driver clearances, gussets at point C, welds and joints, material paperwork.`}>
+      <Bento><FrameRules /></Bento>
     </Section>
     <Section id="frame-tests" title="Tests" hint="Each simulation test's most stressed tube, over every recorded moment of the test. The loads are the link loads at the frame pickups of all four corners; inertia relief balances them with the sprung mass's acceleration, so no support carries load.">
       <Bento><FrameTests /></Bento>
@@ -113,7 +125,10 @@ function FrameSummaryTile() {
   const worst = summary?.worst ?? null;
   const w = worst !== null ? summary.members[worst] : null;
   const [margin, state] = checkFrame(w ? w.margin : null);
+  const rules = useRules(placed);
+  const failing = rules ? rules.filter((r) => r.state !== 'good').length : 0;
   const items = placed.error ? [] : [
+    ['Baja SAE rules', rules ? <>{failing ? `${failing} of ${rules.length} not met` : `All ${rules.length} checks met`} <Status size="sm" state={rules.some((r) => r.state === 'crit') ? 'crit' : failing ? 'warn' : 'good'} /></> : '–'],
     ['Tubes', `${placed.members.length} (${placed.members.filter((m) => m.type === 'primary').length} primary)`],
     ['Nodes', `${placed.nodes.length} (${placed.nodes.filter((n) => n.pickup).length} suspension pickups)`],
     ['Tube weight', `${fmt(placed.weight, 1)} lb`],
@@ -176,6 +191,21 @@ function FrameTubes() {
             <td className="num">{has ? <>{fmt(r.margin, 2)}× <Status size="sm" state={checkFrame(r.margin)[1]} /></> : '–'}</td>
           </tr>;
         })}
+      </tbody>
+    </Table>
+  </Tile>;
+}
+
+function FrameRules() {
+  const frame = useFrame((s) => s.frame), geo = useStore((s) => s.geo), veh = useStore((s) => s.veh);
+  const placed = useMemo(() => placeFrame(frame, geo, veh.wb), [frame, geo, veh.wb]);
+  const rules = useRules(placed);
+  return <Tile span={12} title="Roll cage rules" unit={`${RULEBOOK.title}, ${RULEBOOK.revision}`} flush>
+    <Table className="frame-table frame-rules">
+      <thead><tr><th scope="col">Rule</th><th scope="col">Check</th><th scope="col" className="num">This frame</th><th scope="col" className="num">Required</th><th scope="col"><span className="visually-hidden">Status</span></th></tr></thead>
+      <tbody>
+        {rules ? rules.map((r) => <tr key={r.id}><td>{r.rule}</td><th scope="row">{r.label}</th><td className="num">{r.value}</td><td className="num">{r.limit}</td><td><Status size="sm" state={r.state} /></td></tr>)
+          : <tr><td colSpan={5}>{placed.error}</td></tr>}
       </tbody>
     </Table>
   </Tile>;

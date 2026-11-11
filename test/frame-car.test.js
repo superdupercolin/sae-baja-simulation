@@ -150,8 +150,12 @@ describe('the default frame through OpenSees', { skip: !up && `the frame solver 
     const k = readTwist(tw, (await solveFrame(tw.request)).cases[0]);
     assert.ok(k > 100 && k < 1e5, `stiffness ${k} lb*ft/deg`);
     // the default frame's cross diagonals run one way only; without them it is its own mirror image
-    const base = (id) => String(id).slice(0, -2);
-    const symmetric = { ...FRAME_DEF, members: FRAME_DEF.members.filter((m) => m.i.slice(-1) === m.j.slice(-1) || base(m.i) === base(m.j)) };
+    // keep a tube when both ends are on one side, or are mirror twins (same x and z, opposite y)
+    const all = placeFrame(FRAME_DEF, geo, VEH_DEF.wb);
+    const at = (id) => all.nodes[all.index.get(id)].xyz;
+    const twins = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[2] - b[2]) < 1e-9 && Math.abs(a[1] + b[1]) < 1e-9;
+    const sameSide = (a, b) => a[1] * b[1] >= 0;
+    const symmetric = { ...FRAME_DEF, members: FRAME_DEF.members.filter((m) => sameSide(at(m.i), at(m.j)) || twins(at(m.i), at(m.j))) };
     const sp = placeFrame(symmetric, geo, VEH_DEF.wb), st = twistRequest(sp);
     const r = (await solveFrame(st.request)).cases[0];
     const avg = (ids) => ids.reduce((a, id) => a + r.displacements[id][2], 0) / ids.length;
