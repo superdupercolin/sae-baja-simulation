@@ -57,6 +57,6 @@ jobs:
           for i in $(seq 1 30); do curl -fs localhost:3010/health && exit 0; sleep 1; done
           docker logs frame; exit 1
       - name: Frame tests (the solver, and the frame on the car)
-        run: node --test test/frame.test.js test/frame-car.test.js
+        run: node --test test/frame.test.js test/frame-car.test.js test/frame-compare.test.js
         env:
           FRAME_REQUIRED: '1'

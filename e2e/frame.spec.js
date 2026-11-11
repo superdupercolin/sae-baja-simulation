@@ -1,7 +1,7 @@
 // The Frame page: the frame drawn with its summary, tests and tubes; the Settings drawer's Frame tab edits it; with
 // no frame solver running (the end-to-end server has none) the page says so, without errors.
 import { expect, test } from '@playwright/test';
-import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openCompare, openSettings, watchErrors } from './helpers.js';
 
 test('the frame page: the default frame, its tubes, and what to do without a solver', async ({ page }) => {
   const errors = watchErrors(page);
@@ -38,4 +38,46 @@ test('the frame tab: a thicker primary tube weighs more, and the default frame c
 test('the whole car view draws the frame', async ({ page }) => {
   await open(page, 'suspension');
   await expect(page.locator('.car-view canvas').first()).toBeVisible();
+});
+
+test('the frame tab\'s layout: a node added and the roll hoop split at it, on both sides; a tube removed', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'frame');
+  await openSettings(page, 'Frame');
+  const d = drawer(page), summary = page.locator('.frame-summary');
+  for (const [axis, v] of [['x', 11.1], ['y', 15], ['z', 16.25]]) {
+    const input = d.getByLabel(`New node ${axis}`, { exact: true });
+    await input.fill(String(v));
+    await input.press('Enter');
+  }
+  await d.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(d.getByText('Added a node at (11.1, 15, 16.25) in and its twin')).toBeVisible();
+  await d.getByLabel('Tube to split').selectOption('m1');
+  await d.getByLabel('Node to split it at').selectOption('n1L');
+  await d.getByRole('button', { name: 'Split' }).click();
+  await expect(summary).toContainText('77 (33 primary)');
+  await expect(summary).toContainText('55.9 lb');   // the same tube, in two pieces
+  await d.getByText(/^Tubes \(77\)$/).click();
+  await d.getByRole('button', { name: 'Remove m76 and its twin' }).click();
+  await expect(summary).toContainText('75 (31 primary)');
+  // a refused edit says why
+  await d.getByLabel('Node to split it at').selectOption('AL');
+  await d.getByLabel('Tube to split').selectOption('m1');
+  await d.getByRole('button', { name: 'Split' }).click();
+  await expect(d.getByText('Node AL is already an end of tube m1.')).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Default frame' }).click();
+  errors.check();
+});
+
+test('Compare judges the car\'s frame: its weight, tubes and rules, and why there are no stresses without a solver', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'frame');
+  const d = await openCompare(page);
+  const row = (label) => d.locator('.compare-table tr', { has: page.getByRole('rowheader', { name: label }) });
+  await expect(row('Frame tube weight (lb)')).toContainText('55.9');
+  await expect(row('Frame tubes')).toContainText('75');
+  await expect(row('Roll cage rules')).toContainText('All met');
+  await expect(row('Frame torsional stiffness (lb·ft/°)')).toContainText('–');
+  await expect(d.locator('.compare-table')).toContainText('docker compose up -d frame');
+  errors.check();
 });

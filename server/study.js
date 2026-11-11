@@ -23,16 +23,28 @@
 // defaults when no page has sent them or testBase is "defaults"; every result says which in testsFrom.
 // evaluate, compare and sweep take objective: a saved objective's name or one inline (lib/evaluate readObjective); each
 // car (or point) then gets its score and the limits it breaks.
+// evaluate and compare judge each car's frame too (lib/frameCar frameMetrics on the frame solver's answer, server/frame
+// analyzeFrame) when metrics is left out or names a frame row, so they answer asynchronously; the frame's results are
+// kept by car and test inputs. The rules measure from the default seat (the user's drawn seat is a view setting the
+// server doesn't have).
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, scenarioHistory, sweepCar, testLimits } from '../src/lib/evaluate.js';
 import { BUDGET, readCarVariables } from '../src/lib/carOptimizer.js';
+import { buildCar, COMPARE_GROUPS, signature } from '../src/lib/compare.js';
+import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
+import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
+import { analyzeFrame } from './frame.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { asLive } from './live.js';
 
-const MAX_CARS = 8, OPTIMIZE_MS = 30000;
+const MAX_CARS = 8, OPTIMIZE_MS = 30000, FRAMES_KEPT = 50;
+// the rows that need the frame solver, and whether a request's metrics name one (all of them when left out)
+const FRAME_IDS = new Set(COMPARE_GROUPS.flatMap((g) => g.rows).filter((r) => r.frame).map((r) => r.id));
+const wantsFrame = (metrics) => metrics === undefined || (Array.isArray(metrics) && metrics.some((id) => FRAME_IDS.has(id)));
+const SEAT = seatReference(DRIVER_DEFAULTS);
 
 // lib/evaluate optimizeCar in a worker thread. Resolves to its result or { error }.
 function inWorker(data) {
@@ -64,6 +76,26 @@ function jobView(j, withProfile = false) {
 export function studyHandlers(x) {
   const live = asLive(x), store = live.store;
   const run = metricsCache();
+  // A car's frame judged under the test inputs (lib/frameCar frameMetrics), kept by signature; an answer that the
+  // solver isn't running isn't kept, so the next request tries again.
+  const frames = new Map();
+  const frameOf = async (profile, t) => {
+    const sig = signature(profile, t);
+    if (frames.has(sig)) return frames.get(sig);
+    const car = buildCar(profile, t);
+    if (car.error) return null;
+    let answer;
+    try { answer = await analyzeFrame(frameRequest(profile.frame, car)); } catch (e) { answer = { error: e.expose ? e.message : 'The frame analysis failed.', offline: e.status === 503 }; }
+    const f = frameMetrics(profile.frame, car, t, answer, SEAT);
+    if (!f.offline) { frames.set(sig, f); if (frames.size > FRAMES_KEPT) frames.delete(frames.keys().next().value); }
+    return f;
+  };
+  // run, with each car's frame merged in when the metrics need it
+  const runWithFrames = async (profiles, t, metrics) => {
+    if (!wantsFrame(metrics)) return run;
+    const fs = new Map(await Promise.all(profiles.map(async (p) => [signature(p, t), await frameOf(p, t)])));
+    return (p, tt) => { const m = run(p, tt), f = fs.get(signature(p, tt)); return f && !m.error ? { ...m, frame: f } : m; };
+  };
   // { name, profile, moved? } of a car reference, with its changes made
   const car = (ref, changes) => {
     let name, profile;
@@ -128,16 +160,17 @@ export function studyHandlers(x) {
     model: () => describeModel(),
     // a car reference's profile: "current", "default" or a saved id, with optional changes
     profile: (ref, changes) => { const c = car(ref, changes); return { name: c.name, profile: c.profile }; },
-    evaluate: (b) => {
+    evaluate: async (b) => {
       b = body(b);
-      const c = car(b.car, b.changes), { t, from } = tests(b);
-      const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, objective: objective(b.objective), run }));
+      const c = car(b.car, b.changes), { t, from } = tests(b), ob = objective(b.objective);
+      const judge = await runWithFrames([c.profile], t, b.metrics);
+      const out = study(() => evaluateCar(c.profile, t, { metrics: b.metrics, objective: ob, run: judge }));
       if (b.history !== undefined) out.history = study(() => scenarioHistory(c.profile, t, b.history));
       if (b.limits !== undefined && typeof b.limits !== 'boolean') throw bad('limits is true or false.');
       if (b.limits) out.limits = study(() => testLimits(c.profile, t));
       return { name: c.name, testsFrom: from, ...(c.moved ? { moved: c.moved } : {}), ...out, ...(b.withProfile ? { profile: c.profile } : {}) };
     },
-    compare: (b) => {
+    compare: async (b) => {
       b = body(b);
       if (!Array.isArray(b.cars) || !b.cars.length) throw bad('Give cars: [{ car, changes?, name? }].');
       if (b.cars.length > MAX_CARS) throw bad(`Compare at most ${MAX_CARS} cars at a time.`);
@@ -145,8 +178,9 @@ export function studyHandlers(x) {
         const c = car(x && typeof x === 'object' && !x.vehicle ? x.car : x, x && x.changes);
         return { name: (x && typeof x.name === 'string' && x.name.trim()) || c.name || `Car ${i + 1}`, profile: c.profile, moved: c.moved };
       });
-      const { t, from } = tests(b);
-      const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, objective: objective(b.objective), run }));
+      const { t, from } = tests(b), ob = objective(b.objective);
+      const judge = await runWithFrames(cars.map((x) => x.profile), t, b.metrics);
+      const out = study(() => compareCars(cars, t, { baseline: b.baseline ?? 0, metrics: b.metrics, objective: ob, run: judge }));
       out.cars.forEach((x, i) => { if (cars[i].moved) x.moved = cars[i].moved; });
       return { testsFrom: from, ...out };
     },
@@ -231,7 +265,7 @@ export function studyRouter(live) {
   const r = express.Router();
   r.use(express.json({ limit: '1mb' }));
   r.get('/model', (req, res) => res.json(h.model()));
-  for (const k of ['evaluate', 'compare', 'sweep']) r.post(`/${k}`, (req, res) => res.json(h[k](req.body)));
+  for (const k of ['evaluate', 'compare', 'sweep']) r.post(`/${k}`, async (req, res) => res.json(await h[k](req.body)));
   r.post('/optimize-car', (req, res) => res.status(202).json(h.optimizeCar(req.body)));
   r.get('/jobs', (req, res) => res.json(h.jobs()));
   r.get('/jobs/:id', (req, res) => res.json(h.job(req.params.id, { withProfile: req.query.profile === '1' })));

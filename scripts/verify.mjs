@@ -142,7 +142,7 @@ async function frameSolver(dir, tree) {
         if (!up) await new Promise((r) => setTimeout(r, 1000));
       }
       if (!up) return { ok: false, out: `no answer from /health in 60 s\n${(await run(`docker logs ${name}`, { cwd: dir, minutes: 1 })).out}` };
-      return run('node --test test/frame.test.js test/frame-car.test.js', { cwd: dir, env: { FRAME_URL: url, FRAME_REQUIRED: '1' } });
+      return run('node --test test/frame.test.js test/frame-car.test.js test/frame-compare.test.js', { cwd: dir, env: { FRAME_URL: url, FRAME_REQUIRED: '1' } });
     });
   } finally {
     spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });

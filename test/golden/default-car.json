@@ -606,6 +606,36 @@
       "unit": "",
       "value": "Shock, drop"
     },
+    "frameweight": {
+      "label": "Frame tube weight",
+      "unit": "lb",
+      "value": null
+    },
+    "frametubes": {
+      "label": "Frame tubes",
+      "unit": "",
+      "value": null
+    },
+    "framestiff": {
+      "label": "Frame torsional stiffness",
+      "unit": "lb·ft/°",
+      "value": null
+    },
+    "framemargin": {
+      "label": "Frame least margin to yield",
+      "unit": "×",
+      "value": null
+    },
+    "framewhere": {
+      "label": "Frame least margin at",
+      "unit": "",
+      "value": null
+    },
+    "framefree": {
+      "label": "Loads off the frame",
+      "unit": "",
+      "value": null
+    },
     "width-front": {
       "label": "Width, front",
       "unit": "in",
@@ -707,6 +737,16 @@
       "unit": "×",
       "value": 2.213178973717146,
       "state": "good"
+    },
+    "framecheck": {
+      "label": "Frame yield",
+      "unit": "×",
+      "value": null
+    },
+    "rulescheck": {
+      "label": "Roll cage rules",
+      "unit": "",
+      "value": null
     },
     "landingcheck": {
       "label": "Gear landing shock",

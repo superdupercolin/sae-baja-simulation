@@ -36,6 +36,11 @@
 .frame-nodes th, .frame-members th { font-weight: 500; white-space: nowrap; }
 .frame-members td:nth-child(2) { font-size: var(--fs-small); color: var(--ink-2); }
 .frame-file { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+/* the Settings Frame tab's layout card: a row's selects, inputs and its button side by side */
+.frame-edit { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.frame-edit > .ctl-wrap { flex: 1 1 0; min-width: 0; }
+.frame-edit .ctl { min-width: 0; }
+.field--row:has(> .frame-edit) > .field__label { white-space: nowrap; }
 .frame-table tbody th { text-align: left; }
 .frame-tubes .table-wrap { max-height: 560px; overflow: auto; }
 .frame-tubes thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }

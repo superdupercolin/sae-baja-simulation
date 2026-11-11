@@ -30,7 +30,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
   page compare) opens it over the page in use and the address goes back to that page's. It is wider than Settings
   (`--compare-w` in styles/pages/compare.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
-  label is one line beside both cars' values. A text value wraps inside its own column.
+  label is one line beside both cars' values. A text value wraps inside its own column. Each car's frame is judged
+  after its other numbers (state/compare: the frame solver through /api/frame/analyze, then lib/frameCar
+  frameMetrics): its Frame rows wait with "…", and a solver that isn't running is said under the Frame heading.
 - **Frame** – the chassis frame (lib/frame, state/frame) as a 3D frame of round tubes solved by OpenSees in the frame
   container: the frame in 3D colored by each tube's margin to yield (a test, or all), a summary (tubes, nodes, tube
   weight, torsional stiffness, least margin and where, the rules), the roll cage rules (lib/frameRules: the 2026 Baja
@@ -46,8 +48,10 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   inner ends aren't frame nodes: free in space, their loads aren't applied (lib/frame testStress `free`, listed on
   the page). Each tube is colored along its length (lib/frame testStress `along`: the stress at 9 stations, the moment
   linear between the end moments; engine stressAlong). Pointing at a tube or node in the drawing names it, and a tube's margin there. Its Settings tab (Frame | Vehicle)
-  holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
-  files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
+  holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, the layout (split a tube at a
+  node, add a tube or a free node; both sides at once by default, at the twin node or tube), each tube's type and a
+  delete button, and frame files (CSV or JSON: open, download, default frame). Every saved car carries its frame, and
+  Compare judges each car's (lib/frameCar): its Frame rows and the frame yield and roll cage rules checks. Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, frame, design checks, optimizer,
@@ -195,7 +199,13 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
-                        stress per tube by superposition over its samples), frameSummary, frameCSV / readFrameFile
+                        stress per tube by superposition over its samples), frameSummary, frameCSV / readFrameFile;
+                        the layout's edits (splitTube, addTube, removeTube, placeNode, with mirrorNode / mirrorTube for
+                        both sides), the Settings Frame tab's and agents' frame ops alike
+  frameCar.js           a saved car's frame judged as the Frame page judges the car on screen: frameRequest (the
+                        /api/frame/analyze body for a buildCar car), frameMetrics (tube weight, tubes, rules verdict, and
+                        from the solver's answer torsional stiffness, least margin and where, loads off the frame, the
+                        checkFrame state; the layout's numbers alone when the solver isn't running), freeLabel
   profiles.js           profile format { vehicle, designs (no tires), drive, frame (default when missing) }: profileOf, readProfile, sameProfile, files
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
@@ -209,6 +219,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         test and moment of each); Checks has bottomout and wheellift over every test.
                         Rates: wheel rate and ride frequency per axle (simcore axleModel), roll gradient and front
                         share of load transfer (simcore corner).
+                        Frame (frameweight, frametubes, framestiff, framemargin, framewhere, framefree: `frame: true`,
+                        read from m.frame, which profileMetrics leaves out: lib/frameCar adds it once the solver
+                        answers; keepCar returns the built car for it) and the checks framecheck and rulescheck.
                         Groups include Geometry detail (geo-*: engine/optcore metrics per axle, with each axle's Optimize
                         tab default in the about text), Link loads (load-<member>-<axle>: each member's peak force over
                         every sample of every test, peakLoads on lib/sims scenarioLoadRanges; loadtest-<axle>: the
@@ -410,6 +423,9 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         frame-car.test.js: the frame on the car (pickups at the hardpoints, node masses at the sprung CG,
                         inertia relief in equilibrium, four-corner loads against the link loads and the tires, superposition
                         against a direct solve, the twist test); its solver part skips like frame.test.js;
+                        frame-compare.test.js: the frame's layout edits (twins, split, add, remove, nodes, refusals), the
+                        same as agents' frame ops, frameMetrics without a solver, and with one: the default car judged,
+                        evaluate / compare judging each car's frame (its solver part skips like frame.test.js);
                         frame.test.js: the frame solver against hand-worked answers (each of A, E, G, J, Iy, Iz in its
                         place, cantilevers at any angle, a bent cantilever in bending and torsion, a fixed-fixed beam, a
                         symmetric frame's reactions, superposition) and the frames it must refuse; skipped without the
@@ -420,7 +436,8 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         designs and files; optimizer.test.js: result preview, apply / discard, stale results
 e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e; the server has no
                         frame solver, FRAME_URL port 9, unless E2E_FRAME_URL): frame (the page without a solver, a tube
-                        type edit kept across a reload, the default frame back), layout
+                        type edit kept across a reload, the default frame back, the layout card's split and remove on
+                        both sides, Compare's frame rows without a solver), layout
                         (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, the suspension curves beside / under Geometry or stacked, and so does the Compare drawer over each, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
@@ -465,7 +482,11 @@ server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep
                         (else, or with testBase "defaults", the defaults; `testsFrom` says which), for every car, so
                         results match the screen. POST /optimize runs optimizeCar in a worker
                         thread (server/optimize-worker.js, 30 s limit). POST /optimize-car starts lib/carOptimizer as a
-                        job (202); GET /jobs, GET / DELETE /jobs/:id read and cancel jobs. studyHandlers is shared with MCP
+                        job (202); GET /jobs, GET / DELETE /jobs/:id read and cancel jobs. studyHandlers is shared with MCP.
+                        evaluate and compare are async: when metrics is left out or names a frame row they judge each
+                        car's frame (analyzeFrame, lib/frameCar; kept by car and tests; the default seat for the rules),
+                        and statusBy.frame and the status count it. Changes take the frame ops (frameSplit, frameAdd,
+                        frameRemove, frameNode; lib/evaluate FRAME_OPS on lib/frame's edits)
 server/jobs.js          background jobs (createJobs, on server/live as `jobs`): each in a worker thread
                         (server/car-optimize-worker.js), at most 2 at once and 8 waiting, progress about once a second,
                         cancel through a shared flag (the best car so far is the result); written to the jobs table

@@ -1,7 +1,7 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
-import { BENDING_MIN, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
+import { BENDING_MIN, FRAME_WARN, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
@@ -10,6 +10,8 @@ import { axleEnvelope, runSims, scenarioLimits, scenarioLoad, scenarioLoadRanges
 import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
 import { initOpt, OPT, optContext } from './optimizer.js';
+import { freeLabel } from './frameCar.js';
+import { RULEBOOK } from './frameRules.js';
 import { ARCHITECTURES, architectureOf, assertDesignAxle, TRAILING_POINTS } from './suspensionArchitecture.js';
 
 // The point that sets the clearance, by name; an arm's two pivots at one height are named together.
@@ -82,7 +84,9 @@ function needs(ids) {
 // sim: the suspension sims' test inputs (store `sim`). Numbers are null where a result doesn't exist.
 // need: the metric ids (COMPARE_GROUPS rows) wanted, or null for all: the rest may be left out (null) to save time,
 // e.g. an optimizer whose objective needs no event times skips the full-throttle runs. What is computed is the same.
-export function profileMetrics(profile, sim, { need = null } = {}) {
+// keepCar: also return the car as built (buildCar), for the frame's numbers (lib/frameCar frameMetrics), which need the
+// frame solver and so come later, as `frame` (the Frame rows and checks are empty until then).
+export function profileMetrics(profile, sim, { need = null, keepCar = false } = {}) {
   const want = needs(need);
   const car = buildCar(profile, sim, undefined, { runs: want.runs, responses: want.responses });
   if (car.error) return { error: car.error };
@@ -126,7 +130,7 @@ export function profileMetrics(profile, sim, { need = null } = {}) {
   const landingMargin = landing ? Math.min(...landing.stages.map((s) => s.safety)) : null;
 
   return {
-    veh, axle, limits,
+    veh, axle, limits, ...(keepCar ? { car } : {}),
     rollArm: ra ? ra.arm : null,
     dropG: ok ? sims.drop.nz.max : null,
     cornerG: corner ? corner.ay : null,
@@ -264,6 +268,16 @@ export const COMPARE_GROUPS = [
       return k ? `${ALL_MEMBERS.find(([m]) => m === k)[1]}, ${SCENARIOS.find((x) => x.value === v.test)?.label.toLowerCase() ?? v.test}` : null;
     }, 'The member with the largest peak load and the test it happens in.', 'engine/loads via lib/sims scenarioLoadRanges'),
   ] },
+  // the frame (lib/frameCar frameMetrics): m.frame, set once the frame solver has answered; frame: true marks the rows
+  // that wait for it
+  { title: 'Frame', rows: [
+    { id: 'frameweight', frame: true, label: 'Frame tube weight', unit: 'lb', dec: 1, better: 'lower', get: (m) => m.frame?.weight ?? null, about: 'The frame\'s tubes alone (no welds, tabs or brackets): each tube\'s length × wall area × density. Not added to vehicle.weight.', source: 'lib/frame placeFrame' },
+    { id: 'frametubes', frame: true, label: 'Frame tubes', unit: '', dec: 0, better: null, get: (m) => m.frame?.tubes ?? null, about: 'How many tubes the frame has (primary and secondary).', source: INPUT },
+    { id: 'framestiff', frame: true, label: 'Frame torsional stiffness', unit: 'lb·ft/°', dec: 0, better: 'higher', get: (m) => m.frame?.stiffness ?? null, about: 'Torque per degree of twist: the rear pivots and shock tops held, the front ones pushed up on one side and down on the other (the frame solver, OpenSees).', source: 'lib/frame twistRequest, readTwist' },
+    { id: 'framemargin', frame: true, label: 'Frame least margin to yield', unit: '×', dec: 2, better: 'higher', get: (m) => m.frame?.margin ?? null, about: 'Yield stress over the peak von Mises stress in the most stressed tube\'s wall, over every recorded moment of every test (the link loads at the frame\'s pickups, held by the sprung mass\'s inertia). framewhere says which tube and test.', source: 'lib/frame testStress, frameSummary' },
+    { id: 'framewhere', frame: true, label: 'Frame least margin at', get: (m) => m.frame?.where ?? null, about: 'The tube with the least margin to yield (its group and id) and the test it happens in.', source: 'lib/frame frameSummary' },
+    { id: 'framefree', frame: true, label: 'Loads off the frame', get: (m) => (m.frame?.free ? (m.frame.free.length ? m.frame.free.map(freeLabel).join(', ') : 'None') : null), about: 'Loaded suspension points with no frame node, free in space, so their loads aren\'t applied to the frame (e.g. tie rod inner ends on a rack).', source: 'lib/frame testStress' },
+  ] },
   { title: 'Checks', rows: [
     ...checkRow('width', 'Width', 'width', 'in', (v, f) => `${f(v, 1)} in`, `Overall width at ride height; fails over ${WIDTH_MAX} in (Baja SAE rule).`, 1),
     ...checkRow('sag', 'Sag', 'sag', '%', (v, f) => `${f(v, 0)}%`, 'Shock stroke used at ride height; passes from 18% to 45%, fails outside the stroke.', 0),
@@ -274,6 +288,8 @@ export const COMPARE_GROUPS = [
     ...checkRow('wheellift', 'Wheel lift, not the drop', 'wheelLift', 'lb', (v, f) => (v === null ? '–' : v <= 0 ? 'Wheel lifts' : `${f(v, 0)} lb`), 'Least tire load in any test but the drop; warns if a wheel leaves the ground (the test turn\'s inside wheel also fails Cornering).', 0),
     ...checkRow('liftcheck', 'Cornering', 'lift', '', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift'), 'Fails if this axle\'s inside wheel lifts in the test turn.'),
     { id: 'gearcheck', label: 'Gear bending', unit: '×', check: (m) => m.bendingCheck, show: (v, f) => `${f(v, 2)}×`, about: `Smallest gear bending margin at the engine's peak torque; fails under ${BENDING_MIN}×.`, source: 'lib/checks checkBending' },
+    { id: 'framecheck', frame: true, label: 'Frame yield', unit: '×', check: (m) => m.frame?.check ?? [null, null], show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `The frame's least margin to yield in any test; fails under 1× (a tube yields), warns under ${FRAME_WARN}×.`, source: 'lib/checks checkFrame', num: true, dec: 2 },
+    { id: 'rulescheck', frame: true, label: 'Roll cage rules', unit: '', check: (m) => (m.frame?.rules ? [m.frame.rules.failing, m.frame.rules.state] : [null, null]), show: (v) => (v === null ? '–' : v ? `${v} not met` : 'All met'), about: `The ${RULEBOOK.title} (${RULEBOOK.revision}) roll cage rules of Article B.3 that can be checked on the frame, with the seat as drawn (the default seat for agents): fails if a rule is broken, warns if one can't be checked (a named point or member isn't marked). The value is how many aren't met.`, source: 'lib/frameRules frameRules', num: true, dec: 0 },
     { id: 'landingcheck', label: 'Gear landing shock', unit: '×', check: (m) => m.landingCheck, show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `Smallest gear margin under the drop's landing shock; warns under ${BENDING_MIN}×.`, source: 'lib/checks checkLanding' },
   ] },
 ];
@@ -281,12 +297,15 @@ export const COMPARE_GROUPS = [
 // Every per-axle check of profileMetrics (bottom and wheelLift only when the tests were run: null states don't count)
 const AXLE_CHECKS = ['width', 'sag', 'limit', 'steer', 'drop', 'lift', 'bottom', 'wheelLift'];
 // The worst check of each part of the car: { front, rear, drivetrain }, so a question about one isn't hidden by another.
+// frame: once the frame has been judged (m.frame), its yield and rules checks.
+const frameStates = (m) => (m.frame ? [m.frame.check?.[1], m.frame.rules?.state] : []);
 export const statusBy = (m) => ({
   ...Object.fromEntries(AXES.map((ax) => [ax, worst(...AXLE_CHECKS.map((k) => m.axle[ax][k][1]))])),
   drivetrain: worst(m.bendingCheck[1], m.landingCheck[1]),
+  ...(m.frame ? { frame: worst(...frameStates(m)) } : {}),
 });
-// The worst check state of one profile (suspension and gear checks), for its column header.
-export const overallState = (m) => worst(...AXES.flatMap((ax) => AXLE_CHECKS.map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1]);
+// The worst check state of one profile (suspension, gear and, once judged, frame checks), for its column header.
+export const overallState = (m) => worst(...AXES.flatMap((ax) => AXLE_CHECKS.map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1], ...frameStates(m));
 
 // The best columns of a row, compared as shown (rounded to `dec` places), so ties are all marked and a difference
 // too small to show marks nothing. Empty when the row has no better direction, fewer than two numbers, or every
