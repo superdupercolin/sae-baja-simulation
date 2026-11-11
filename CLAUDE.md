@@ -73,6 +73,13 @@ test, using `lib/sims.scenarioLoadRanges`; ranges recalculate for design/test/ax
 
 The older module descriptions below describe the original design and may mention the former per-page docks.
 
+Whole car's Show driver toggle opens the Side camera with a flat seated silhouette (also follows orbit and the
+Roll axis view). Driver position opens Vehicle settings at Driver illustration: hip position ahead of the rear axle,
+hip height at ride height, and recline from vertical. `lib/driver.seatedDriver` supplies the shapes and an explicitly
+illustrative segment-weighted CG; gold diamond = estimated driver CG, quartered circle = whole-car CG. The driver
+and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only
+(`baja-driver-view-v1`); they do not change vehicle weight/CG, profiles or simulation results.
+
 ## Layout
 
 ```
