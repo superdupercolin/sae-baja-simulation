@@ -33,7 +33,7 @@ How to work:
 - size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
-- These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
+- These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them and their equations with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
 - Units: inches, pounds, degrees; drivetrain forces in N and gear sizes in mm. Axes: X forward, Y outboard (left corner), Z up, origin on the ground at the axle centerline.
 
 How the settings behave:
@@ -79,8 +79,8 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   const server = new McpServer({ name: 'baja-design', version: '1.2.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
-    description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the model\'s assumptions and sources. Call this first.',
-    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests', 'guidance', 'assumptions', 'optimizer']).optional().describe('Only part of it. Default: all. optimizer: the search\'s cost function, presets, variables and targets (with each axle\'s defaults).') },
+    description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
+    inputSchema: { part: z.enum(['all', 'parameters', 'metrics', 'tests', 'guidance', 'assumptions', 'optimizer']).optional().describe('Only part of it. Default: all. assumptions: per model, its equations (LaTeX), what it assumes, what it leaves out and its sources. optimizer: the search\'s cost function, presets, variables and targets (with each axle\'s defaults).') },
     annotations: READ,
   }, ({ part = 'all' }) => run(() => {
     const d = h.model();

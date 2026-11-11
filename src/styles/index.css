@@ -1,4 +1,6 @@
-/* Global stylesheet: tokens first, then element defaults, layout and components. */
+/* Global stylesheet: tokens first, then element defaults, layout and components. KaTeX: the math on the
+   Assumptions page (features/notes Tex). */
+@import "katex/dist/katex.min.css";
 @import "./tokens.css";
 @import "./base.css";
 @import "./layout.css";

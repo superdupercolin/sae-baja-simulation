@@ -11,7 +11,7 @@ import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIM
 import { bestColumns, buildCar, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
 import { DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS } from './driveSims.js';
 import { SCENARIO_INPUTS, SCENARIOS } from './scenarios.js';
-import { ASSUMPTIONS, DRIVETRAIN_ASSUMPTIONS, textParts } from './assumptions.js';
+import { referenceText } from './assumptions.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign } from './geometry.js';
@@ -467,12 +467,6 @@ export const GUIDANCE = [
   'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it in Compare (the navbar) or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
 ];
 
-// The assumptions as plain text, a source as "label (url)".
-export const assumptionsText = () => [...ASSUMPTIONS, ...DRIVETRAIN_ASSUMPTIONS].map((g) => ({
-  title: g.title,
-  items: g.items.map((t) => textParts(t).map((p) => (typeof p === 'string' ? p : `${p.label} (${p.href})`)).join('')),
-}));
-
 // What a study can name and what each number means, for GET /api/study/model.
 export function describeModel() {
   return {
@@ -488,7 +482,7 @@ export function describeModel() {
     guidance: GUIDANCE,
     optimizer: describeOptimizer(),
     objectives: 'An objective scores a whole car: { terms: [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal, tol, priority (low | medium | high), hard }], checks?: "pass" }. Each term costs priority (1, 4, 16) × (miss ÷ tol)², with the optimizer\'s meaning of each kind; lower totals are better. A hard term, and with checks "pass" any failed design check, is reported as a broken limit. The team\'s saved objectives: list_objectives (GET /api/objectives).',
-    assumptions: assumptionsText(),
-    assumptionsNote: 'Every assumption and source on the app\'s Assumptions page: the whole car, geometry, shocks, the optimizer, travel curves, simulations, link loads, and the drivetrain (engine and CVT sources, the full-throttle run, the landing check).',
+    assumptions: referenceText(),
+    assumptionsNote: 'The app\'s Assumptions and sources page, one entry per model (conventions, vehicle, linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine and CVT, acceleration, gears): a summary, its equations (LaTeX, with what the symbols are and the function that holds each), what it assumes, what it does not model, and its sources.',
   };
 }

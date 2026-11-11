@@ -32,7 +32,7 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
     const { assumptions } = data(await client.callTool({ name: 'describe_model', arguments: { part: 'assumptions' } }));
-    assert.ok(assumptions.find((g) => g.title === 'Simulations').items.length > 3);
+    assert.ok(assumptions.find((g) => g.title === 'Drop').equations.length > 3, 'each model with its equations');
     assert.deepEqual(data(await client.callTool({ name: 'list_profiles', arguments: {} })).map((x) => x.name), ['Endurance']);
 
     const e = data(await client.callTool({ name: 'evaluate_car', arguments: { car: saved.id, metrics: ['travel-front', 'dropg'] } }));

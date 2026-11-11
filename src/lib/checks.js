@@ -8,11 +8,13 @@ export const worst = (...states) => states.filter(Boolean).reduce((a, b) => (RAN
 export const WIDTH_MAX = 64; // in, Baja SAE overall width rule
 export const STEER_OK = 0.5;   // deg of toe swing, droop to bump, that passes the bump steer check
 export const STEER_FAIL = 1.5; // deg of toe swing that fails it
+export const SAG_OK = [18, 45]; // % of stroke used at ride height that passes the sag check
+export const DROP_WARN = 90;    // % of stroke used in the drop that warns (past full stroke fails)
 
 export const checkWidth = (g, M) => { const W = axleWidth(g, M); return [W, W <= WIDTH_MAX ? 'good' : 'crit']; };
 export const checkSag = (g, M) => {
   const s = strokeUsedPct(g, M.S.shockStatic);
-  return [s, s < 0 || s > 100 ? 'crit' : s < 18 || s > 45 ? 'warn' : 'good'];
+  return [s, s < 0 || s > 100 ? 'crit' : s < SAG_OK[0] || s > SAG_OK[1] ? 'warn' : 'good'];
 };
 // The ends of travel where the linkage stops before the shock does: [{ end: 'droop' | 'bump', why }]. why is
 // 'geometry' (the links can't reach any further) or 'angle' (the arm swings right round without the shock getting there).
@@ -34,7 +36,7 @@ export const checkSteer = (g, M) => [M.toeRange, M.toeRange < STEER_OK ? 'good' 
 // Peak stroke used in the drop sim, % (null without a drop result)
 export const checkDrop = (sims, ax) => {
   const d = sims && sims.drop && sims.drop[ax];
-  return d ? [d.xMaxPct, d.overtravel > 0.005 ? 'crit' : d.xMaxPct > 90 ? 'warn' : 'good'] : [null, 'warn'];
+  return d ? [d.xMaxPct, d.overtravel > 0.005 ? 'crit' : d.xMaxPct > DROP_WARN ? 'warn' : 'good'] : [null, 'warn'];
 };
 // Whether this axle's inside wheel lifts in the steady turn (null without a cornering result)
 export const checkLift = (sims, ax) => {

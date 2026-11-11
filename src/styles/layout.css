@@ -222,7 +222,37 @@
 .hp-panel__facts { margin-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .setting-group__action { display: flex; justify-content: flex-end; margin-top: 4px; }
 
-.prose ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 90ch; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+/* ---- Assumptions and sources (features/notes): per model, a lead line, then its equations beside what it assumes ---- */
+.ref-lead { margin-top: -6px; max-width: 105ch; line-height: 1.5; color: var(--ink-2); }
+/* named rows: an equation (or a definition) beside its name; under it in a narrow tile */
+.eqs { margin: 0; display: flex; flex-direction: column; }
+.eq { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 4px 18px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.eq:first-child { padding-top: 2px; }
+.eq:last-child { padding-bottom: 2px; border-bottom: 0; }
+.eq dt { font: 600 13.5px/1.35 var(--body); padding-top: 3px; }
+.eq dd { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+/* an equation's parts wrap; one part too wide for the tile scrolls inside it */
+.eq__math { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; padding: 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.eq__math .katex-display { margin: 0; }
+.eq__math .katex { font-size: 1.1em; }
+.eq__where, .eq__text { max-width: 78ch; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.eq__text { font-size: 14px; padding-top: 2px; }
+.eq__where .katex { font-size: 1.04em; }
+@container (max-width: 520px) {
+  .eq { grid-template-columns: minmax(0, 1fr); }
+  .eq dt { padding-top: 0; }
+}
+.eqs--terms .eq { padding: 8px 0; }
+.ref-notes { gap: 16px; }
+/* beside the equations, what they assume stays in view while the longer tile scrolls past (under the two-row navbar) */
+@media (min-width: 1100px) {
+  .reference-page .bento { align-items: start; }
+  .ref-notes { position: sticky; top: 124px; }
+}
+.ref-notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; max-width: 78ch; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.ref-table th[scope=row] { font-weight: 600; text-align: left; white-space: nowrap; }
+.ref-table td { color: var(--ink-2); }
+.ref-table__none { color: var(--muted); }
 
 /* Available width excludes the open Settings drawer. */
 .vehicle-workspace { container: workspace / inline-size; }
