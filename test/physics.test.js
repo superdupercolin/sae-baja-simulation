@@ -31,6 +31,8 @@ const Wu = { front: VEH_DEF.wuF, rear: VEH_DEF.wuR };
 // view, lower axis `top`° in top view.
 function tilted(side, top) {
   const g = clone(DEFAULTS.front), P = g.pts;
+  // pivots 8 in (upper) and 10 in (lower) apart, centred on the axle: the tilt is about each pair's midpoint
+  P.ucaF[0] = 4; P.ucaR[0] = -4; P.lcaF[0] = 5; P.lcaR[0] = -5;
   const dz = 4 * Math.tan(side * K.D2R), dy = 5 * Math.tan(top * K.D2R);
   P.ucaF[2] += dz; P.ucaR[2] -= dz; P.lcaF[1] += dy; P.lcaR[1] -= dy;
   groundDesign(g);

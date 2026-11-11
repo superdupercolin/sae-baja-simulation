@@ -527,7 +527,7 @@ export const REFERENCE = [
       {
         name: 'Pickup loads',
         tex: T`\mathbf{F}_{p}(t) = \text{the link loads at the frame mount } p \text{ of each corner}`,
-        where: T`From the link load solver at each recorded moment of a test, at the left corners and at the right corners solved as their mirror image (each with its own tire load, travel and the lateral force turned round). The arms' pivots, the shock tops and the tie rod or toe link ends are frame nodes.`,
+        where: T`From the link load solver at each recorded moment of a test, at the left corners and at the right corners solved as their mirror image (each with its own tire load, travel and the lateral force turned round). Each point with a frame node takes its load there; a point the frame leaves out is free in space and its load isn't applied (the default frame's tie rod and toe link inner ends: the page lists them).`,
         home: 'src/lib/sims.js#frameLoadSampler',
       },
       {
@@ -545,7 +545,7 @@ export const REFERENCE = [
       {
         name: 'Tube stress',
         tex: T`\sigma = \frac{\lvert N\rvert}{A} + \frac{M c}{I} \qquad \tau = \frac{T c}{J} \qquad \sigma_{vm} = \sqrt{\sigma^2 + 3\tau^2} \qquad \text{margin} = \frac{\sigma_y}{\sigma_{vm}}`,
-        where: T`At the worst point of the tube's outer wall ($c = D/2$): $N$ the axial force, $M$ the larger end's bending moment (the vector sum of both components; with loads only at nodes the largest is at an end), $T$ the torque. A test's peak is the largest $\sigma_{vm}$ over its moments, each the unit cases summed: $\mathbf{f}(t) = \sum_{p,k} F_{p,k}(t)\,\mathbf{f}_{p,k}$.`,
+        where: T`At the worst point of the tube's outer wall ($c = D/2$): $N$ the axial force, $M$ the larger end's bending moment (the vector sum of both components; with loads only at nodes the largest is at an end), $T$ the torque. The drawing colors each tube along its length: at 9 points, the moment there is the straight line between the end moments, $\mathbf{M}(s) = (1-s)(-\mathbf{M}_i) + s\,\mathbf{M}_j$, as the solver's elements assume (a test splits every tube in four and checks the solver agrees). A test's peak is the largest $\sigma_{vm}$ over its moments, each the unit cases summed: $\mathbf{f}(t) = \sum_{p,k} F_{p,k}(t)\,\mathbf{f}_{p,k}$.`,
         home: 'src/engine/frame.js#stress',
       },
       {
@@ -567,6 +567,7 @@ export const REFERENCE = [
       'Stress concentration and the weaker heat-affected metal at welds; tube wall crushing at a pickup.',
       'Buckling of a tube in compression, and the frame\'s own buckling.',
       'Crash and rollover loads, and the rules\' required strength of roll cage members.',
+      'Loads at suspension points that aren\'t frame nodes: in the default frame, the tie rod forces into the steering rack\'s mounts and the toe link forces.',
       'Fatigue: a peak is one stress, at the recorded samples only.',
       'The default frame is a simple rear-braced cage built to the 2026 Baja SAE rules around the default car and driver, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
     ],

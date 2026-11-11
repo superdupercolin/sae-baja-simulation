@@ -36,9 +36,16 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   weight, torsional stiffness, least margin and where, the rules), the roll cage rules (lib/frameRules: the 2026 Baja
   SAE Rules' Article B.3, each check pass / can't check / fail), each test's most stressed tube, and every tube. The
   default frame is a simple rear-braced cage built to those rules around the default car and seated driver, not the
-  team's: it meets every check. Its front bulkhead corners are pickups (point F the front lower arm's rear pivot, D the
-  shock top: a node may be both a pickup and a named point), its support tubes stay out of the footwell, and its engine
-  bay keeps only the tubes the drop test needs. Its Settings tab (Frame | Vehicle)
+  team's: it meets every check. Its front is a box: the front arms' rear pivots on the bulkhead's straight vertical
+  (FBM-low, point F the lower rear pivot: a node may be both a pickup and a named point, up to D); the lower front
+  pivot is the box's bottom front corner and its front vertical leans forward through the upper front pivot; the
+  front shock top is on a rigid bracket to a node of the top rail (a pickup with `on`: its force and the moment of
+  its offset go into that node, no tube). The rear arms' rear pivots are on one straight rear vertical up to R; the rear
+  shock top is on a short post to the S–R bar (primary). The RRH flares out to the shoulder belt bar and angles in to
+  B; the SIM flares out at its middle for the knees, with posts up to C and down to the LFS. The tie rod and toe link
+  inner ends aren't frame nodes: free in space, their loads aren't applied (lib/frame testStress `free`, listed on
+  the page). Each tube is colored along its length (lib/frame testStress `along`: the stress at 9 stations, the moment
+  linear between the end moments; engine stressAlong). Pointing at a tube or node in the drawing names it, and a tube's margin there. Its Settings tab (Frame | Vehicle)
   holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
   files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.

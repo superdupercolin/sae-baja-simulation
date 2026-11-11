@@ -238,9 +238,9 @@ test("presets switch variables, and pivot tilts only count while an arm's pivots
 
 test('pivot tilt moves the pivots apart and changes the side-view geometry', () => {
   const g0 = structuredClone(DEFAULTS.front), g = at('front', ['lSide', 'lTop'], [0.5, 0.5]);
-  const P = g.pts, d = (a, b) => (P[a][2] - P[b][2]) - (g0.pts[a][2] - g0.pts[b][2]);
-  near(d('lcaF', 'lcaR'), 10 * Math.tan(4 * Math.PI / 180), 1e-9, 'side-view tilt: front pivot up by 10 in × tan 4°');
-  near((P.lcaF[1] - P.lcaR[1]), 10 * Math.tan(4 * Math.PI / 180), 1e-9, 'top-view angle');
+  const P = g.pts, d = (a, b) => (P[a][2] - P[b][2]) - (g0.pts[a][2] - g0.pts[b][2]), span = g0.pts.lcaF[0] - g0.pts.lcaR[0];
+  near(d('lcaF', 'lcaR'), span * Math.tan(4 * Math.PI / 180), 1e-9, 'side-view tilt: front pivot up by the span × tan 4°');
+  near((P.lcaF[1] - P.lcaR[1]), span * Math.tan(4 * Math.PI / 180), 1e-9, 'top-view angle');
   near((P.lcaF[2] + P.lcaR[2]) / 2, (g0.pts.lcaF[2] + g0.pts.lcaR[2]) / 2, 1e-9, 'about the midpoint');
   const m0 = OPT.metrics(g0, ctxOf('front')), m = OPT.metrics(g, ctxOf('front'));
   assert.ok(Math.abs(m.anti - m0.anti) > 5, `anti-dive ${m0.anti} -> ${m.anti}`);

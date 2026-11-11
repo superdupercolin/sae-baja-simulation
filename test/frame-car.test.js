@@ -37,7 +37,7 @@ test('pickup nodes are the hardpoints: front shifted by the wheelbase, right mir
   for (const p of pickupNodes(placed)) {
     const h = geo[p.axle].pts[p.point];
     const want = [h[0] + (p.axle === 'front' ? VEH_DEF.wb : 0), p.side === 'right' ? -h[1] : h[1], h[2]];
-    assert.deepEqual(placed.nodes[p.index].xyz, want, `${p.axle} ${p.side} ${p.point}`);
+    assert.deepEqual(p.xyz, want, `${p.axle} ${p.side} ${p.point}`);
   }
   const moved = structuredClone(geo);
   moved.front.pts.lcaF = [6, 7, 12];
@@ -97,6 +97,21 @@ test('cornering: the frame takes the tires\' lateral force, from both sides', ()
   near(sum3(loads.map((l) => l.F))[1], tires, 1e-6 * Math.abs(tires), 'net lateral force');
 });
 
+test('the default frame: each pivot pair sits on one straight tube, and the tie rod ends are off the frame', () => {
+  const at = (id) => placed.nodes[placed.index.get(id)].xyz;
+  const tubeJoins = (a, b) => placed.members.some((m) => [m.i, m.j].sort().join() === [placed.index.get(a), placed.index.get(b)].sort().join());
+  for (const s of ['L', 'R']) {
+    // the front bulkhead's vertical (F, the upper rear pivot, D), the front box's front vertical, the rear vertical up to R
+    for (const ids of [[`front-lcaR-${s}`, `front-ucaR-${s}`, `D${s}`], [`front-lcaF-${s}`, `front-ucaF-${s}`, `boxTop${s}`], [`rear-lcaR-${s}`, `rear-ucaR-${s}`, `R${s}`]]) {
+      const [a, b, c] = ids.map(at), u = a.map((v, k) => b[k] - v), w = b.map((v, k) => c[k] - v);
+      const cos = (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / Math.hypot(...u) / Math.hypot(...w);
+      assert.ok(cos > Math.cos(0.05 * Math.PI / 180), `${ids.join(', ')} bend ${Math.acos(Math.min(1, cos)) * 180 / Math.PI} deg`);
+      assert.ok(tubeJoins(ids[0], ids[1]) && tubeJoins(ids[1], ids[2]) && !tubeJoins(ids[0], ids[2]), `${ids.join(', ')}: one tube through the middle node`);
+    }
+  }
+  assert.ok(!placed.nodes.some((n) => n.pickup?.point === 'tri'), 'no tie rod or toe link node');
+});
+
 test('superposition: a test\'s stress is the unit cases summed, whatever the unit results are', () => {
   // made-up unit results: each member's forces in each unit case
   let seed = 3;
@@ -105,15 +120,26 @@ test('superposition: a test\'s stress is the unit cases summed, whatever the uni
   const table = unitTable(placed, fake);
   const loads = frameLoadSampler('static', sims, geo, models, SIM_DEF)(0);
   const r = testStress(placed, table, [{ t: 0, loads }]);
+  // the default frame's tie rod and toe link inner ends are free in space: their loads aren't applied, and it says so
+  assert.deepEqual(r.free, ['front|tri', 'rear|tri']);
+  assert.ok(loads.some((l) => l.point === 'tri' && Math.hypot(...l.F) > 1), 'the tie rods carry load');
   const byId = new Map(fake.cases.map((c) => [c.id, c]));
   placed.members.forEach((m, k) => {
     const f = Array(12).fill(0);
     for (const l of loads) {
-      const node = placed.nodes.find((n) => n.pickup && n.pickup.axle === l.axle && n.pickup.side === l.side && n.pickup.point === l.point);
+      const node = pickupNodes(placed).find((n) => n.axle === l.axle && n.side === l.side && n.point === l.point);
+      if (!node) { assert.equal(l.point, 'tri'); continue; }
       ['x', 'y', 'z'].forEach((d, c) => byId.get(`${node.id}:${d}`).members[m.id].forEach((v, e) => { f[e] += l.F[c] * v; }));
     }
     near(r.members[k].vonMises, Frame.stress(f, m.tube).vonMises, 1e-6 * Math.max(1, r.members[k].vonMises), `member ${m.id}`);
   });
+});
+
+test('stress along a tube: its larger end is stress()\'s, and no point is above it', () => {
+  const t = Frame.tube(1.25, 0.065), f = [3, 40, -25, 120, 900, -400, -3, -40, 25, -120, 300, 1100];
+  const along = Frame.stressAlong(f, t, 8), s = Frame.stress(f, t);
+  near(Math.max(along[0], along[8]), s.vonMises, 1e-9, 'the larger end is stress()\'s');
+  for (const v of along) assert.ok(v <= s.vonMises + 1e-9, 'never above the larger end (a straight moment line)');
 });
 
 test('torsional stiffness is torque over twist', () => {
@@ -137,12 +163,39 @@ describe('the default frame through OpenSees', { skip: !up && `the frame solver 
     const loads = sample(r.t[k]);
     const env = testStress(placed, table, [{ t: r.t[k], loads }]);
     // the same loads as one case, with their inertia relief, solved at once
-    const nodeLoads = loads.map((l) => ({ node: placed.nodes.findIndex((n) => n.pickup && n.pickup.axle === l.axle && n.pickup.side === l.side && n.pickup.point === l.point), F: l.F }));
+    // a pickup on a bracket loads its node with the force and the moment of the offset
+    const nodeLoads = loads.flatMap((l) => {
+      const p = pickupNodes(placed).find((n) => n.axle === l.axle && n.side === l.side && n.point === l.point);
+      if (!p) return [];
+      const r = p.xyz.map((v, k) => v - xyz[p.index][k]);
+      return [{ node: p.index, F: l.F, M: [r[1] * l.F[2] - r[2] * l.F[1], r[2] * l.F[0] - r[0] * l.F[2], r[0] * l.F[1] - r[1] * l.F[0]] }];
+    });
     const relief = Frame.inertiaRelief(xyz, masses, nodeLoads);
     const direct = unitRequest(placed, masses);
-    direct.cases = [{ id: 'direct', loads: [...relief.map((f, i) => ({ node: placed.nodes[i].id, F: f })), ...nodeLoads.map((l) => ({ node: placed.nodes[l.node].id, F: l.F }))] }];
+    direct.cases = [{ id: 'direct', loads: [...relief.map((f, i) => ({ node: placed.nodes[i].id, F: f })), ...nodeLoads.map((l) => ({ node: placed.nodes[l.node].id, F: l.F, M: l.M }))] }];
     const res = (await solveFrame(direct)).cases[0];
     placed.members.forEach((m, i) => near(env.members[i].vonMises, Frame.stress(res.members[m.id], m.tube).vonMises, 1e-6 * Math.max(1, env.members[i].vonMises), `member ${m.id}`));
+  });
+
+  test('stress along a tube: the solver, with every tube split in four, agrees with the straight moment line between its ends', async () => {
+    const req = unitRequest(placed, masses), n = 4;
+    req.cases = req.cases.filter((c) => /^front-shkU-L|^rear-lcaF-R|^front-lcaR-L/.test(c.id));   // a bracketed pickup's moments among them
+    const whole = await solveFrame(req);
+    const at = new Map(req.nodes.map((nd) => [nd.id, [nd.x, nd.y, nd.z]]));
+    const split = { ...req, nodes: [...req.nodes], members: [] };
+    for (const m of req.members) {
+      const a = at.get(m.i), b = at.get(m.j), ids = [m.i];
+      for (let s = 1; s < n; s++) { const id = `${m.id}~${s}`, p = a.map((v, k) => v + (s / n) * (b[k] - v)); split.nodes.push({ id, x: p[0], y: p[1], z: p[2] }); ids.push(id); }
+      ids.push(m.j);
+      for (let s = 0; s < n; s++) split.members.push({ ...m, id: `${m.id}~e${s}`, i: ids[s], j: ids[s + 1] });
+    }
+    const parts = await solveFrame(split);
+    const vm = (f, t, end) => { const sigma = Math.abs(f[6]) / t.A + Math.hypot(f[end], f[end + 1]) * t.c / t.I, tau = Math.abs(f[9]) * t.c / t.J; return Math.sqrt(sigma ** 2 + 3 * tau ** 2); };
+    whole.cases.forEach((c, ci) => placed.members.forEach((m) => {
+      const along = Frame.stressAlong(c.members[m.id], m.tube, n);
+      for (let s = 0; s < n; s++) near(along[s], vm(parts.cases[ci].members[`${m.id}~e${s}`], m.tube, 4), 1e-6 * Math.max(1, along[s]), `${c.id} ${m.id} at ${s}/${n}`);
+      near(along[n], vm(parts.cases[ci].members[`${m.id}~e${n - 1}`], m.tube, 10), 1e-6 * Math.max(1, along[n]), `${c.id} ${m.id} at its end j`);
+    }));
   });
 
   test('twist test: a plausible stiffness; a mirror-symmetric frame twists as far up on one side as down on the other', async () => {

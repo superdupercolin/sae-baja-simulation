@@ -1,8 +1,8 @@
 // The Frame page: the chassis frame in 3D colored by each tube's margin to yield, what it weighs and how stiff it is
 // in twist, every test's most stressed tube, and every tube. The frame's tubes and nodes are edited in the Settings
 // drawer's Frame tab; the analysis is the frame solver's (state/frame).
-import { useMemo, useRef } from 'react';
-import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
+import { useMemo, useRef, useState } from 'react';
+import { Bento, PageHeader, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { KeyValues, Legend, Message, Status } from '../../components/ui/display.jsx';
 import { Select } from '../../components/ui/fields.jsx';
@@ -10,9 +10,9 @@ import { Table } from '../../components/ui/Table.jsx';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
-import { pickMember, renderFrame } from '../../lib/draw/frame3d.js';
+import { pickDot, pickMember, renderFrame } from '../../lib/draw/frame3d.js';
 import { fmt } from '../../lib/format.js';
-import { frameSummary, placeFrame } from '../../lib/frame.js';
+import { frameSummary, marginsAlong, placeFrame } from '../../lib/frame.js';
 import { RULEBOOK, frameRules } from '../../lib/frameRules.js';
 import { seatReference } from '../../lib/driver.js';
 import { useDriver } from '../../state/driver.js';
@@ -21,15 +21,32 @@ import { resultsCurrent, useFrame } from '../../state/frame.js';
 import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { useStore } from '../../state/store.js';
 
-export const FRAME_SECTIONS = [['frame-view', 'Stress'], ['frame-rules', 'Rules'], ['frame-tests', 'Tests'], ['frame-tubes', 'Tubes']];
+export const FRAME_SECTIONS = [['frame-view', 'Stress'], ['frame-tests', 'Tests'], ['frame-rules', 'Rules'], ['frame-tubes', 'Tubes']];
 export function FrameNav() {
   return <nav className="subnav subnav__links" aria-label="Frame sections">
     {FRAME_SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
   </nav>;
 }
 
+// What the pointer is over in the drawing, named: a tube (its group, id and ends) or a node (its id, what it is, where).
+const xyzText = (p) => `(${p.map((v) => fmt(v, 1)).join(', ')}) in`;
+// margins: the drawing's (lib/frame marginsAlong); a tube's is read at the station nearest the pointer (h.u, 0 at end i).
+function hoverText(placed, h, margins) {
+  if (h.kind === 'member') {
+    const m = placed.members[h.k], along = margins?.[h.k];
+    const here = along ? `; ${fmt(h.u * m.length, 1)} in from ${placed.nodes[m.i].id}, margin ${fmt(along[Math.round(h.u * (along.length - 1))], 2)}×` : '';
+    return `${m.group || 'Tube'} ${m.id}: ${placed.nodes[m.i].id} to ${placed.nodes[m.j].id}, ${fmt(m.length, 1)} in, ${m.type}${here}`;
+  }
+  const n = h.kind === 'node' ? placed.nodes[h.k] : placed.brackets[h.k];
+  const what = n.pickup ? `${n.pickup.axle} ${n.pickup.point}, ${n.pickup.side}${h.kind === 'bracket' ? `, on a bracket to ${placed.nodes[n.on].id}` : ''}` : 'free node';
+  return `${n.id}${n.point ? ` (point ${n.point[0]})` : ''}: ${what} ${xyzText(n.xyz)}`;
+}
+
 const testLabel = (test) => SCENARIOS.find((s) => s.value === test)?.label || test;
 const ksi = (psi) => fmt(psi / 1000, 1);
+// a loaded suspension point the frame leaves out ('axle|point', lib/frame testStress free)
+const FREE_LABEL = { 'front|tri': 'Tie rod inner ends', 'rear|tri': 'Toe link inner ends' };
+const freeLabel = (key) => FREE_LABEL[key] || `${key.replace('|', ' ')} (both sides)`;
 
 // The frame on the car on screen, its analysis and results (current or not), and every test together.
 function useFrameState() {
@@ -59,17 +76,16 @@ function statusText({ status, message, current, placed }) {
 export function FramePage() {
   return <main className="page frame-page" id="frame-content" aria-label="Frame">
     <PageHeader title="Frame" hint="The chassis frame as a 3D frame of round steel tubes, solved by OpenSees (the frame solver container). The suspension's pickups are frame nodes, loaded by the link loads of every simulation test at all four corners and held by the body's own inertia. Edit the tubes and nodes in Settings." />
-    <Section id="frame-view" title="Stress" hint="Each tube colored by its least margin to yield over the test shown: yield stress over its peak von Mises stress. Primary tubes are drawn heavier. Dots are suspension pickups.">
+    <Section id="frame-view" title="Stress" hint="Each tube colored along its length by its margin to yield over the test shown: yield stress over the peak von Mises stress at each point (the bending moment runs straight between the tube's two end moments, as the solver's beam elements assume). Paler is more margin. Primary tubes are drawn heavier. Dots are suspension pickups.">
       <Bento>
         <FrameView />
-        <FrameSummaryTile />
+        {/* beside the drawing on a wide screen, its height (frame.css); else the summary beside it, the tables under */}
+        <Stack span={4} className="frame-side">
+          <FrameSummaryTile />
+          <FrameTests />
+          <FrameRules />
+        </Stack>
       </Bento>
-    </Section>
-    <Section id="frame-rules" title="Rules" hint={`The roll cage rules of the ${RULEBOOK.title} (${RULEBOOK.revision}), Article B.3, checked on this frame with the seat and driver as drawn (Settings, Vehicle: driver illustration). A rule that can't be checked because a named point or member isn't marked in the frame is a warning. Not checked: driver clearances, gussets at point C, welds and joints, material paperwork.`}>
-      <Bento><FrameRules /></Bento>
-    </Section>
-    <Section id="frame-tests" title="Tests" hint="Each simulation test's most stressed tube, over every recorded moment of the test. The loads are the link loads at the frame pickups of all four corners; inertia relief balances them with the sprung mass's acceleration, so no support carries load.">
-      <Bento><FrameTests /></Bento>
     </Section>
     <Section id="frame-tubes" title="Tubes" hint="Every tube's peak stress over all tests, least margin first. Pick a row to find the tube in the drawing.">
       <Bento><FrameTubes /></Bento>
@@ -83,17 +99,28 @@ function FrameView() {
   const shown = useFrame((s) => s.shown), pick = useFrame((s) => s.pick), cam = useFrame((s) => s.cam), zoom = useFrame((s) => s.zoom);
   const { setShown, setPick, setCam, setZoom } = useFrame.getState();
   const C = usePalette();
-  const segs = useRef([]);
+  const drawn = useRef({ segs: [], dots: [] });
+  const [hover, setHover] = useState(null);   // { kind, k, x, y }
   const margins = useMemo(() => {
     if (!current || placed.error) return null;
-    if (shown === 'all') return summary?.members.map((m) => (m.test ? m.margin : null)) ?? null;
+    if (shown === 'all') return summary ? marginsAlong(placed, summary.members) : null;
     const r = results[shown];
-    return r && !r.error ? r.members.map((m) => m.margin) : null;
+    return r && !r.error ? marginsAlong(placed, r.members) : null;
   }, [current, placed, shown, summary, results]);
   const pickIndex = placed.error ? -1 : placed.members.findIndex((m) => m.id === pick);
-  const ref = useCanvas((cv) => { segs.current = placed.error ? [] : renderFrame(cv, cam, placed, margins, C, { zoom, pick: pickIndex }); }, [placed, margins, cam, zoom, C, pickIndex]);
-  const at = (e) => { const r = ref.current.getBoundingClientRect(); return pickMember(segs.current, e.clientX - r.left, e.clientY - r.top); };
-  useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, onTap: (e) => { const k = at(e); setPick(k === null ? null : placed.members[k].id); } });
+  const hoverOn = hover && !placed.error && (hover.kind === 'member' ? hover.k < placed.members.length : hover.kind === 'node' ? hover.k < placed.nodes.length : hover.k < (placed.brackets?.length ?? 0)) ? hover : null;
+  const ref = useCanvas((cv) => { drawn.current = placed.error ? { segs: [], dots: [] } : renderFrame(cv, cam, placed, margins, C, { zoom, pick: pickIndex, hover: hoverOn }); }, [placed, margins, cam, zoom, C, pickIndex, hoverOn]);
+  const local = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const at = (e) => pickMember(drawn.current.segs, ...local(e));
+  const over = (e) => {
+    if (!e) { setHover(null); return; }
+    const [x, y] = local(e), d = pickDot(drawn.current.dots, x, y), k = d ? null : pickMember(drawn.current.segs, x, y);
+    let u = 0;
+    if (k !== null) { const s = drawn.current.segs.find((g) => g.k === k), dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; u = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1))); }
+    const next = d ? { kind: d.kind, k: d.k, x, y } : k !== null ? { kind: 'member', k, x, y, u } : null;
+    setHover((h) => (h && next && h.kind === next.kind && h.k === next.k && Math.abs(h.x - x) < 2 && Math.abs(h.y - y) < 2) || (!h && !next) ? h : next);
+  };
+  useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, onHover: over, onTap: (e) => { const k = at(e); setPick(k === null ? null : placed.members[k].id); } });
   const zoomBy = (f) => { const cv = ref.current; setZoom(zoomAbout(zoom, f, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };
   const tests = Object.keys(results).length ? Object.keys(results) : SCENARIOS.map((s) => s.value);
   const options = [['all', 'All tests'], ...tests.map((t) => [t, testLabel(t)])];
@@ -105,9 +132,10 @@ function FrameView() {
   const note = statusText(st);
   return <Tile span={8} className="frame-view" data-focus="frame-view" as="figure" title="Frame"
     actions={<>{legend}<Select label="Test shown" size="sm" value={shown} onChange={setShown} options={options} /></>}
-    hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
+    hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
     <div className="viewport viewport--fill">
       <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="The frame in 3D, tubes colored by margin to yield" />
+      {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
       <div className="viewport__tools glass" role="group" aria-label="Zoom">
         <IconButton size="sm" icon="plus" label="Zoom in" disabled={zoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
         <IconButton size="sm" icon="minus" label="Zoom out" disabled={zoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />
@@ -135,11 +163,12 @@ function FrameSummaryTile() {
     ['Torsional stiffness', current && analysis?.twist ? `${fmt(analysis.twist.stiffness, 0)} lb·ft/°` : '–'],
     ['Least margin to yield', w ? <>{fmt(margin, 2)}× <Status size="sm" state={state} /></> : '–'],
     ['Where', w ? `${placed.members[worst].group || 'Tube'} ${placed.members[worst].id}, ${testLabel(w.test)}` : '–'],
+    ['Off the frame', summary ? (summary.free.length ? summary.free.map(freeLabel).join(', ') : 'None') : '–'],
     ['Solver', analysis?.solver ? `${analysis.solver.name} ${analysis.solver.version}` : '–'],
   ];
   const open = () => { useSettingsDrawer.getState().setSection('frame'); useSettingsDrawer.getState().setOpen(true); };
   return <Tile span={4} title="Frame summary" className="frame-summary"
-    hint="Tube weight is the tubes alone (no welds, tabs or brackets). Torsional stiffness: the rear pivots and shock tops held, the front ones pushed up on one side and down on the other. The margin is yield over the peak von Mises stress in the tube's wall, in any test."
+    hint="Tube weight is the tubes alone (no welds, tabs or brackets). Torsional stiffness: the rear pivots and shock tops held, the front ones pushed up on one side and down on the other. The margin is yield over the peak von Mises stress in the tube's wall, in any test. Off the frame: loaded suspension points with no frame node, free in space, so their loads aren't applied to the frame."
     actions={<IconButton size="sm" icon="settings" label="Edit the frame" onClick={open} />}>
     {placed.error ? <Message>{placed.error}</Message> : <KeyValues items={items} />}
     {!placed.error && note && <Message>{note}</Message>}
@@ -151,7 +180,7 @@ function FrameTests() {
   const { placed, summary } = st;
   const setPick = useFrame((s) => s.setPick), setShown = useFrame((s) => s.setShown);
   const note = statusText(st);
-  return <Tile span={12} title="Most stressed tube in each test" unit="ksi" flush>
+  return <Tile span={12} id="frame-tests" title="Most stressed tube in each test" unit="ksi" hint="Each simulation test's most stressed tube, over every recorded moment of the test. The loads are the link loads at the frame pickups of all four corners; inertia relief balances them with the sprung mass's acceleration, so no support carries load. Pick a row to show that test in the drawing." flush>
     <Table className="frame-table">
       <thead><tr><th scope="col">Test</th><th scope="col">Tube</th><th scope="col">Group</th><th scope="col" className="num">Peak stress</th><th scope="col" className="num">At</th><th scope="col" className="num">Margin</th></tr></thead>
       <tbody>
@@ -200,7 +229,7 @@ function FrameRules() {
   const frame = useFrame((s) => s.frame), geo = useStore((s) => s.geo), veh = useStore((s) => s.veh);
   const placed = useMemo(() => placeFrame(frame, geo, veh.wb), [frame, geo, veh.wb]);
   const rules = useRules(placed);
-  return <Tile span={12} title="Roll cage rules" unit={`${RULEBOOK.title}, ${RULEBOOK.revision}`} flush>
+  return <Tile span={12} id="frame-rules" className="frame-rules-tile" title="Roll cage rules" unit={`${RULEBOOK.title}, ${RULEBOOK.revision}`} hint={`The roll cage rules of the ${RULEBOOK.title} (${RULEBOOK.revision}), Article B.3, checked on this frame with the seat and driver as drawn (Settings, Vehicle: driver illustration). A rule that can't be checked because a named point or member isn't marked in the frame is a warning. Not checked: driver clearances, gussets at point C, welds and joints, material paperwork.`} flush>
     <Table className="frame-table frame-rules">
       <thead><tr><th scope="col">Rule</th><th scope="col">Check</th><th scope="col" className="num">This frame</th><th scope="col" className="num">Required</th><th scope="col"><span className="visually-hidden">Status</span></th></tr></thead>
       <tbody>
