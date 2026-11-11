@@ -187,10 +187,10 @@ test('wheel travel and tire load say how close each axle comes to its limits in 
   const errors = watchErrors(page);
   await open(page, 'simulation');
   const limits = (name) => page.locator('.response-chart', { has: page.getByRole('heading', { name, exact: true }) }).locator('.sim-limit');
-  // the drop: each axle's most stroke used is the drop's own (89% and 88% on the default car); its tires start in
+  // the drop: each axle's most stroke used is the drop's own (89% and 87% on the default car); its tires start in
   // the air, so 0 lb isn't flagged
   await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
-  await expect(limits('Wheel travel')).toHaveText(['89%', '88%']);
+  await expect(limits('Wheel travel')).toHaveText(['89%', '87%']);
   await expect(limits('Wheel travel').first()).toHaveAttribute('title', /^Front: most shock stroke used in this test, 88\.8% \(left wheel, [\d.]+ s\)/);
   await expect(limits('Tire load')).toHaveText(['0 lb', '0 lb']);
   await expect(limits('Tire load').getByRole('img')).toHaveCount(0);

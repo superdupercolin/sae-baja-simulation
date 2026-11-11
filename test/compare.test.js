@@ -17,14 +17,14 @@ const m = profileMetrics(base, SIM_DEF);
 
 test('the default car gives the reference numbers', () => {
   near(m.axle.front.travel, 10.3, 0.05, 'front travel (in)');
-  near(m.axle.rear.travel, 11.8, 0.05, 'rear travel (in)');
+  near(m.axle.rear.travel, 12.0, 0.05, 'rear travel (in)');
   near(m.axle.front.rc, 6.6, 0.05, 'front roll center (in)');
-  near(m.axle.rear.rc, 5.2, 0.06, 'rear roll center (in)');
+  near(m.axle.rear.rc, 6.05, 0.06, 'rear roll center (in)');
   near(m.axle.front.width[0], 62.4, 0.05, 'width (in)');
   near(m.axle.front.shockForce, 228.7, 0.05, 'static front shock force (lb)');
   near(m.dropG, 5.0, 0.05, '2 ft drop (g)');
   near(m.cornerG, 0.89, 0.005, 'lateral g');
-  near(m.cornerRoll, 3.0, 0.05, 'roll (deg)');
+  near(m.cornerRoll, 2.95, 0.05, 'roll (deg)');
   assert.equal(m.liftG, null, 'no wheel lifts');
 });
 

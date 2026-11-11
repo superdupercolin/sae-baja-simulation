@@ -91,7 +91,7 @@ test('suspension page shows every section and the default results', async ({ pag
   const row = (name) => page.locator('#sec-geo tr', { hasText: name });
   await expect(row('Width (in), 64 max')).toContainText('62.4');
   await expect(row('Total wheel travel (in)')).toContainText('10.3');
-  await expect(row('Total wheel travel (in)')).toContainText('11.8');
+  await expect(row('Total wheel travel (in)')).toContainText('12.0');
 });
 
 // Travel curves (2 × 2) beside Geometry on wide screens, the same height, with Ride and roll's row of four under both;

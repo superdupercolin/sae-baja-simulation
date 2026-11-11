@@ -54,9 +54,9 @@ const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I',
 //        the bottom, the upper pivots and the top; the shock top sits on two short tubes off the top rail's ends
 //   LFS: A to F and SIM: S to D are over 40 in, so each has an additional support tube from its middle to a named
 //        point, kept out of the footwell: the SIM's up to C, the LFS's back to S
-//   rear bracing: the triangle B, S, R behind the RRH. The rear arms' rear pivots are on the rear vertical, one straight
-//        tube from the lower rear pivot through the upper one up to R; the engine bay's lower rail runs from A through
-//        the lower pivots to it, tying R to A
+//   rear bracing: the triangle B, S, R behind the RRH. The rear arms' front pivots are on the RRH's side legs, between
+//        A and S (on the firewall); their rear pivots on the rear vertical, one straight tube from the lower rear pivot
+//        through the upper one up to R; the engine bay's rails run back from the front pivots to it, tying R to A
 //   the tie rod and toe link inner ends aren't on the frame
 // D, the box's top corner and R are on the lines through the default car's pivots, so those tubes are straight on it.
 const pivot = (axle, point) => { const p = DEFAULTS[axle].pts[point]; return [p[0] + (axle === 'front' ? VEH_DEF.wb : 0), p[1], p[2]]; };
@@ -85,7 +85,7 @@ const BRACKETED = { 'F.shkU': 'boxShkL' };
 // [i, j, role, label]: role is the rules' member (ROLE_INFO) or 'frame' for the rest; F. / R. are the front / rear
 // suspension pickups. Type follows the role (primary or secondary).
 const SIDE_MEMBERS = [
-  ['AL', 'SL', 'RRH'], ['SL', 'beltL', 'RRH'], ['beltL', 'BL', 'RRH'],
+  ['AL', 'R.lcaF', 'RRH'], ['R.lcaF', 'R.ucaF', 'RRH'], ['R.ucaF', 'SL', 'RRH'], ['SL', 'beltL', 'RRH'], ['beltL', 'BL', 'RRH'],
   ['BL', 'CL', 'RHO'], ['CL', 'DL', 'FBM-up'], ['DL', 'F.ucaR', 'FBM-low'], ['F.ucaR', 'F.lcaR', 'FBM-low'],
   ['AL', 'seatL', 'LFS'], ['seatL', 'lfsMidL', 'LFS'], ['lfsMidL', 'F.lcaR', 'LFS'],
   ['SL', 'simMidL', 'SIM'], ['simMidL', 'DL', 'SIM'],
@@ -97,18 +97,17 @@ const SIDE_MEMBERS = [
   // designed later), with a post from there down to the upper rear pivot
   ['F.lcaR', 'F.lcaF', 'frame', 'Front box'], ['F.lcaF', 'F.ucaF', 'frame', 'Front box'], ['F.ucaF', 'boxTopL', 'frame', 'Front box'],
   ['DL', 'boxShkL', 'frame', 'Front box'], ['boxShkL', 'boxTopL', 'frame', 'Front box'],
-  // rear box: the lower rail from A through the lower pivots; the rear vertical up through the upper rear pivot to R
-  // (B.3.2.13.2: R tied to A); the front vertical up through the upper front pivot to the top rail, tied to S; the shock
-  // top on a bracket
-  ['AL', 'R.lcaF', 'frame', 'Engine bay'], ['R.lcaF', 'R.lcaR', 'frame', 'Engine bay'],
+  // rear box: the front pivots are on the RRH (above); rails from them back to the rear vertical, which runs up through
+  // the upper rear pivot to R (B.3.2.13.2: R tied to A); a tube from the upper front pivot to the shock top
+  ['R.lcaF', 'R.lcaR', 'frame', 'Engine bay'],
   ['R.lcaR', 'R.ucaR', 'frame', 'Rear vertical'], ['R.ucaR', 'RL', 'frame', 'Rear vertical'],
-  ['R.lcaF', 'R.ucaF', 'frame', 'Engine bay'], ['R.ucaF', 'R.ucaR', 'frame', 'Engine bay'], ['R.ucaF', 'R.shkU', 'frame', 'Engine bay'],
+  ['R.ucaF', 'R.ucaR', 'frame', 'Engine bay'], ['R.ucaF', 'R.shkU', 'frame', 'Engine bay'],
 ];
 // [node, role, label]: a tube joining a left node to its right twin
 const CROSS = [
   ['AL', 'ALC'], ['BL', 'BLC'], ['CL', 'CLC'], ['DL', 'DLC'], ['F.lcaR', 'FLC'], ['RL', 'RLC'],
   ['beltL', 'belt', 'Shoulder belt bar'], ['seatL', 'UST', 'Under seat tube'], ['lfsMidL', 'frame', 'Floor'],
-  ['F.lcaF', 'frame', 'Front box'], ['boxTopL', 'frame', 'Front box'], ['R.lcaF', 'frame', 'Engine bay'], ['R.lcaR', 'frame', 'Engine bay'],
+  ['F.lcaF', 'frame', 'Front box'], ['boxTopL', 'frame', 'Front box'], ['R.lcaR', 'frame', 'Engine bay'],
 ];
 // [left node, right node, role, label]: diagonals across the frame
 const DIAGONALS = [['AL', 'BL', 'LDB'], ['AL', 'lfsMidL', 'frame', 'Floor diagonal']];

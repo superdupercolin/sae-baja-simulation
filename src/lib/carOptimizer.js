@@ -236,10 +236,12 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
   const fullStart = full(profile, start.m), fullEnd = better ? full(p, m) : fullStart;
   const changes = [];
   vars.forEach((v, k) => { if (v.kind === 'path' && u[k] !== 0) { const value = valueAt(p, v.path); if (value !== v.base) changes.push({ path: v.path, value }); } });
+  // every point that moved at all, so the changes rebuild the car exactly (a shock eye refit to hold sag can move under
+  // `moved`'s 0.005 in); `moved` lists the moves worth reading
   const moved = movedPoints(profile, p);
-  for (const ax of Object.keys(moved)) for (const { key } of moved[ax]) {
-    const path = key === 'wc' ? `designs.${ax}.wc` : `designs.${ax}.pts.${key}`;
-    changes.push({ path, value: valueAt(p, path) });
+  for (const ax of AXES) for (const key of [...Object.keys(p.designs[ax].pts), 'wc']) {
+    const path = key === 'wc' ? `designs.${ax}.wc` : `designs.${ax}.pts.${key}`, value = valueAt(p, path);
+    if (JSON.stringify(value) !== JSON.stringify(valueAt(profile, path))) changes.push({ path, value });
   }
   return {
     profile: p, changes, moved,
