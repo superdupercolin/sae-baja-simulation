@@ -10,10 +10,12 @@
 //   POST /agent/stop       the user takes over: the agent's work ends and a search shown on the pages stops
 //   GET /requests, POST /requests/:id { decision: loaded | dismissed }   agents' load requests and the user's answer
 //   /objectives   the team's objectives (server/objectives.js)
+//   /frame        the frame analysis through the frame solver container (server/frame.js)
 //   GET /current  the car on screen in the page that last sent it, kept in the database ({ profile, opt, tests, at }) | 404
 //   PUT /current  { profile, opt?, tests? }: what the browser shows now, its Optimize tab settings and its test inputs
 //                 (state/live), so agents can use the car "current", the user's own optimizer targets and test conditions
 import express from 'express';
+import { frameRouter } from './frame.js';
 import { asLive } from './live.js';
 import { objectivesRouter } from './objectives.js';
 import { profilesRouter } from './profiles.js';
@@ -26,6 +28,7 @@ export function apiRouter(store) {
   api.get('/health', (req, res) => res.json({ ok: true }));
   api.use('/profiles', profilesRouter(live.store));
   api.use('/objectives', objectivesRouter(live.store));
+  api.use('/frame', frameRouter());
   api.use('/study', studyRouter(live));
   api.use('/study/size-gears', sizingRouter(live));
   api.get('/events', (req, res) => {

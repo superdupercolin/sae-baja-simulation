@@ -185,10 +185,12 @@ export function scenarioLoad(kind, t, sims, geo, models, sp, axle) {
 }
 
 // Prepare time channels once when sampling a complete run, rather than rebuilding them at every time step.
-function loadSampler(kind, sims, geo, models, sp, axle) {
+// side 'right' solves the right corner as the left corner's mirror image (its tire load, travel and the lateral force
+// turned round); the result is in that mirrored frame, as the right corner's own loads seen from the left.
+function loadSampler(kind, sims, geo, models, sp, axle, side = 'left') {
   const r = sims?.scenarios?.[kind];
   if (!r) return () => null;
-  const k = axle === 'front' ? 'fl' : 'rl';
+  const k = (axle === 'front' ? 'f' : 'r') + (side === 'right' ? 'r' : 'l');
   const rows = sims.corner?.rows;
   const lateral = kind === 'corner' && rows?.length ? rows.map(w => w.ay) : null;
   const run = sims.runs?.[kind];
@@ -204,7 +206,7 @@ function loadSampler(kind, sims, geo, models, sp, axle) {
     const ay = lateral ? lerpArr(r.t, lateral, t) : 0;
     const total = times ? lerpArr(times, forces, t) / 4.4482216152605 : 0;
     const normal = drivenLoad.reduce((sum, k) => sum + at(r.tireLoad[k]), 0);
-    const F = [normal > 0 && total ? total * fz / normal : -fz * brake, -fz * ay, fz];
+    const F = [normal > 0 && total ? total * fz / normal : -fz * brake, (side === 'right' ? 1 : -1) * fz * ay, fz];
     const M = models[axle], s = solveModelTravel(M, at(r.wheelTravel[k]), { clamp: true });
     const Wu = sims.Wu[axle];
     if (M.arch === 'trailing-links') {
@@ -219,6 +221,33 @@ function loadSampler(kind, sims, geo, models, sp, axle) {
       return { F, s, Wu, L: { arch: M.arch, members, shock: load.shockCompression } };
     }
     return { F, s, Wu, L: s ? LOADS.linkLoads(s, geo[axle], F, Wu) : null };
+  };
+}
+
+// What a corner's links put on the frame, by the design's frame-mounted point: [{ point, vec }] (lb, in the corner's
+// own left-hand frame). L: a corner's link loads (scenarioLoad's L).
+function frameMounts(L) {
+  if (L.arch === 'trailing-links') {
+    const point = { pivot: 'pivot', link1: 'link1I', link2: 'link2I', shock: 'shkU' };
+    return L.members.map((m) => ({ point: point[m.key], vec: m.vec }));
+  }
+  const arm = (name, end) => (name === 'Lower' ? 'lca' : 'uca') + end;
+  const point = { shock: 'shkU', tie: 'tri', legF: arm(L.twoName, 'F'), legR: arm(L.twoName, 'R'), pivF: arm(L.rigName, 'F'), pivR: arm(L.rigName, 'R') };
+  return L.members.filter((m) => point[m.key]).map((m) => ({ point: point[m.key], vec: m.vec }));
+}
+
+// The loads on the frame through a test, at all four corners: (t) -> [{ axle, side, point, F }] in car axes (the
+// right corners mirrored back), or null where a corner's links can't be solved. For the frame's unit cases.
+export function frameLoadSampler(kind, sims, geo, models, sp) {
+  const samplers = AXES.flatMap((axle) => ['left', 'right'].map((side) => ({ axle, side, sample: loadSampler(kind, sims, geo, models, sp, axle, side) })));
+  return (t) => {
+    const out = [];
+    for (const { axle, side, sample } of samplers) {
+      const c = sample(t);
+      if (!c?.L) return null;
+      for (const { point, vec } of frameMounts(c.L)) out.push({ axle, side, point, F: side === 'right' ? [vec[0], -vec[1], vec[2]] : vec });
+    }
+    return out;
   };
 }
 

@@ -81,3 +81,8 @@ export function axleChecks(ax, g, M, sims, fmt) {
   ];
   return rows.map(([id, label, [v, state], show]) => ({ id, label, value: show(v), state }));
 }
+
+// Frame tubes: the margin to yield (yield over the peak von Mises stress, lib/frame testStress). Under 1 the tube
+// yields and fails; under FRAME_WARN warns.
+export const FRAME_WARN = 1.5;
+export const checkFrame = (margin) => (margin === null || margin === undefined ? [null, 'warn'] : [margin, margin < 1 ? 'crit' : margin < FRAME_WARN ? 'warn' : 'good']);

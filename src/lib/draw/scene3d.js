@@ -5,7 +5,9 @@ import { modelMembers } from '../suspensionModel.js';
 import { font, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverStyle, drawCGLabel } from './driver.js';
 
-// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts }
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts, frame }
+// frame: { xyz, members: [[i, j, primary]] } (lib/frame placeFrame), the chassis frame's tubes in car coordinates,
+// drawn in place of the outline joining the pickups.
 // ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
 export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
@@ -16,6 +18,10 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     yMax = Math.max(yMax, B.yMax); zMin = Math.min(zMin, B.zMin); zMax = Math.max(zMax, B.zMax);
     xMin = Math.min(xMin, it.xo - 11); xMax = Math.max(xMax, it.xo + 11);
   });
+  if (opts.frame) for (const p of opts.frame.xyz) {
+    xMin = Math.min(xMin, p[0] - 2); xMax = Math.max(xMax, p[0] + 2);
+    yMax = Math.max(yMax, Math.abs(p[1]) + 2); zMax = Math.max(zMax, p[2] + 2);
+  }
   if (opts.driver) for (const p of opts.driver.bounds) {
     xMin = Math.min(xMin, p[0] - 4); xMax = Math.max(xMax, p[0] + 4);
     zMin = Math.min(zMin, p[2] - 4); zMax = Math.max(zMax, p[2] + 4);
@@ -60,14 +66,14 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     const sidePts = (sgn) => { const m = sgn < 0 ? mir : (p) => p; return { lcaF: T(m(Lp.lcaF)), lcaR: T(m(Lp.lcaR)), ucaF: T(m(Lp.ucaF)), ucaR: T(m(Lp.ucaR)), shkU: T(m(Lp.shkU)) }; };
     const FL = sidePts(1), FR = sidePts(-1);
     frames.push({ ax, FL, FR });
-    [FL, FR].forEach((F) => {
+    if (!opts.frame) [FL, FR].forEach((F) => {
       addLine(F.lcaF, F.lcaR, C.frame, fw); addLine(F.ucaF, F.ucaR, C.frame, fw);
       addLine(F.lcaF, F.ucaF, C.frame, fw); addLine(F.lcaR, F.ucaR, C.frame, fw);
       const near = Math.abs(F.shkU[0] - F.ucaF[0]) < Math.abs(F.shkU[0] - F.ucaR[0]) ? F.ucaF : F.ucaR;
       addLine(near, F.shkU, C.frame, fw);
       addLine([F.shkU[0], F.shkU[1], F.lcaF[2]], F.shkU, C.frame, fw * 0.8);
     });
-    ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU'].forEach((k) => addLine(FL[k], FR[k], C.frame, fw));
+    if (!opts.frame) ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU'].forEach((k) => addLine(FL[k], FR[k], C.frame, fw));
     if (ax === 'front') addLine(T(cur.L.tri), T(cur.R.tri), C.frame, fw * 1.2);
     [cur.L, cur.R].forEach((s0) => {
       const s = {};
@@ -129,7 +135,8 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     });
   });
   // tie the two axle frames together on the whole-car view
-  if (frames.length === 2) {
+  if (opts.frame) for (const [i, j, primary] of opts.frame.members) addLine(opts.frame.xyz[i], opts.frame.xyz[j], C.frame, primary ? fw * 0.8 : fw * 0.5);
+  else if (frames.length === 2) {
     const f = frames.find((x) => x.ax === 'front'), r = frames.find((x) => x.ax === 'rear');
     ['FL', 'FR'].forEach((side) => {
       addLine(f[side].lcaR, r[side].lcaF, C.frame, fw * 0.9);

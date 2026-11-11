@@ -11,7 +11,7 @@
 // What is tested is a tree, never the working files: the commit merged with the remote's main (what the pull
 // request would merge; the commit alone when it already holds main, or conflicts with it), exported to a temporary
 // folder. There: lint, the unit tests, the end-to-end tests on a free port, and when Docker is running, the Docker image
-// built and answering /api/health and the frame solver's image (frame/) passing test/frame.test.js. A tree that passed
+// built and answering /api/health and the frame solver's image (frame/) passing test/frame*.test.js. A tree that passed
 // is remembered (.git/verified-trees), so pushing it again, or a commit with the same content, runs nothing.
 //
 // The check can only be recorded once GitHub has the commit, which is after the hook returns: the hook leaves a
@@ -142,7 +142,7 @@ async function frameSolver(dir, tree) {
         if (!up) await new Promise((r) => setTimeout(r, 1000));
       }
       if (!up) return { ok: false, out: `no answer from /health in 60 s\n${(await run(`docker logs ${name}`, { cwd: dir, minutes: 1 })).out}` };
-      return run('node --test test/frame.test.js', { cwd: dir, env: { FRAME_URL: url, FRAME_REQUIRED: '1' } });
+      return run('node --test test/frame.test.js test/frame-car.test.js', { cwd: dir, env: { FRAME_URL: url, FRAME_REQUIRED: '1' } });
     });
   } finally {
     spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });

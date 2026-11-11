@@ -1,0 +1,382 @@
+// The chassis frame: its tubes and nodes, the default frame, and everything between the car and the frame solver
+// (frame/, OpenSees): where the nodes are (pickup nodes follow the suspension's hardpoints), how much each weighs, the
+// solver requests (unit loads at the pickups held by inertia relief, and a twist test), and the results read back:
+// every test's peak stress in every tube, by superposition of the unit cases over every sample of the test.
+//
+// Car coordinates: x forward from the rear axle (front axle at x = wheelbase), y left, z up from the ground; inches,
+// pounds, psi. Equations: src/engine/frame.js. A frame: {
+//   types:   { primary, secondary }: { label, od, wall, E, G, yield, density }   in, psi, lb/in^3
+//   nodes:   [{ id, x, y, z }] or [{ id, pickup: { axle, point, side } }]          a pickup takes the design's hardpoint
+//   members: [{ id, i, j, type, group }]                                         type: primary | secondary
+// }
+import Frame from '../engine/frame.js';
+import Sim from '../engine/simcore.js';
+import { AXES } from './constants.js';
+import { clone } from './format.js';
+
+export const TUBE_TYPES = ['primary', 'secondary'];
+export const SIDES = ['left', 'right'];
+export const FRAME_KEY = 'baja-frame-v1';
+
+// Steel tube defaults: 4130 chromoly, normalized. Two sizes, as the Baja SAE rules group a frame's members. These are
+// a starting point to review, not the team's tubes: check them against the current rules and the tube bought.
+//   E 29.7e6 psi, G 11.6e6 psi, yield 63,100 psi (normalized 4130), density 0.284 lb/in^3
+const STEEL_4130 = { E: 29.7e6, G: 11.6e6, yield: 63100, density: 0.284 };
+export const TYPES_DEF = {
+  primary: { label: 'Primary', od: 1.25, wall: 0.065, ...STEEL_4130 },
+  secondary: { label: 'Secondary', od: 1.0, wall: 0.035, ...STEEL_4130 },
+};
+export const TYPE_LIMITS = { od: [0.25, 3], wall: [0.01, 0.5], E: [1e6, 5e7], G: [1e6, 2e7], yield: [1e3, 3e5], density: [0.01, 1] };
+
+// The frame-mounted points of each suspension layout: the loads come in there.
+export const PICKUPS = {
+  aarm: ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'tri'],
+  'trailing-links': ['pivot', 'link1I', 'link2I', 'shkU'],
+};
+// the twist test's loaded and held points (the arm pivots and shock tops)
+const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I', 'link2I'];
+
+// ---- the default frame ----
+// A representative Baja frame built around the default car's pickups, for the tools to work with until the team's own
+// frame is imported. Left side; the right is its mirror. Free nodes in car coordinates.
+const FREE = {
+  noseLo: [72, 6.5, 11], noseHi: [71, 8, 21], bulkHi: [56, 9, 24],     // front box and bulkhead
+  lfsMid: [44, 12, 9], simMid: [44, 13.5, 23], dash: [48, 11.5, 36], rhoF: [36, 11, 50],   // cockpit
+  rrhLo: [20, 13, 9], rrhSim: [20, 14, 23], rrhSh: [20, 13.5, 40], rrhTop: [20, 11, 48],    // rear roll hoop
+  tailLo: [-9, 7, 10.2], tailHi: [-9, 9, 21],                          // rear of the engine bay
+};
+// [i, j, type, group] on each side; F. / R. are the front / rear pickups
+const SIDE_MEMBERS = [
+  ['noseLo', 'F.lcaF', 'secondary', 'Front box'], ['F.lcaF', 'F.lcaR', 'primary', 'Lower frame side'], ['F.lcaR', 'lfsMid', 'primary', 'Lower frame side'],
+  ['lfsMid', 'rrhLo', 'primary', 'Lower frame side'], ['noseLo', 'noseHi', 'secondary', 'Front box'], ['F.lcaF', 'F.ucaF', 'secondary', 'Front box'],
+  ['F.ucaF', 'F.ucaR', 'secondary', 'Front box'], ['F.ucaR', 'F.lcaR', 'secondary', 'Front box'], ['F.ucaF', 'noseHi', 'secondary', 'Front box'],
+  ['F.lcaF', 'noseHi', 'secondary', 'Front box'], ['noseHi', 'F.shkU', 'secondary', 'Front box'], ['F.shkU', 'bulkHi', 'secondary', 'Front box'],
+  ['F.ucaR', 'F.shkU', 'secondary', 'Front box'], ['F.ucaR', 'bulkHi', 'secondary', 'Front bulkhead'], ['F.lcaR', 'F.tri', 'secondary', 'Steering rack mount'],
+  ['F.ucaR', 'F.tri', 'secondary', 'Steering rack mount'], ['bulkHi', 'simMid', 'primary', 'Side impact member'], ['simMid', 'rrhSim', 'primary', 'Side impact member'],
+  ['lfsMid', 'simMid', 'secondary', 'Side panel'], ['F.lcaR', 'simMid', 'secondary', 'Side panel'], ['rrhLo', 'simMid', 'secondary', 'Side panel'],
+  ['bulkHi', 'dash', 'primary', 'Front bracing member'], ['dash', 'rhoF', 'primary', 'Front bracing member'], ['simMid', 'dash', 'secondary', 'Side panel'],
+  ['rhoF', 'rrhTop', 'primary', 'Roll hoop overhead'], ['rrhLo', 'rrhSim', 'primary', 'Rear roll hoop'], ['rrhSim', 'rrhSh', 'primary', 'Rear roll hoop'],
+  ['rrhSh', 'rrhTop', 'primary', 'Rear roll hoop'], ['rrhLo', 'R.lcaF', 'secondary', 'Rear lower'], ['R.lcaF', 'R.lcaR', 'secondary', 'Rear lower'],
+  ['R.lcaR', 'tailLo', 'secondary', 'Rear lower'], ['tailLo', 'tailHi', 'secondary', 'Rear box'], ['rrhSim', 'R.shkU', 'secondary', 'Rear upper'],
+  ['R.shkU', 'tailHi', 'secondary', 'Rear upper'], ['rrhSh', 'R.shkU', 'primary', 'Fore-aft bracing'], ['R.lcaF', 'R.ucaF', 'secondary', 'Rear box'],
+  ['R.ucaF', 'R.ucaR', 'secondary', 'Rear box'], ['R.ucaR', 'R.lcaR', 'secondary', 'Rear box'], ['R.ucaF', 'R.shkU', 'secondary', 'Rear box'],
+  ['R.ucaR', 'tailHi', 'secondary', 'Rear box'], ['R.lcaR', 'R.tri', 'secondary', 'Toe link mount'], ['R.ucaR', 'R.tri', 'secondary', 'Toe link mount'],
+  ['rrhLo', 'R.ucaF', 'secondary', 'Rear box'],
+];
+// [node, type, group]: a tube joining a left node to its right twin
+const CROSS = [
+  ['noseLo', 'secondary', 'Front box'], ['noseHi', 'secondary', 'Front box'], ['F.lcaR', 'secondary', 'Front bulkhead'], ['bulkHi', 'secondary', 'Front bulkhead'],
+  ['F.shkU', 'secondary', 'Front box'], ['dash', 'secondary', 'Front bracing member'], ['rhoF', 'primary', 'Roll hoop overhead'], ['rrhTop', 'primary', 'Rear roll hoop'],
+  ['rrhLo', 'primary', 'Rear roll hoop'], ['rrhSh', 'secondary', 'Rear roll hoop'], ['lfsMid', 'secondary', 'Floor'], ['R.lcaF', 'secondary', 'Rear lower'],
+  ['R.shkU', 'secondary', 'Rear upper'], ['tailLo', 'secondary', 'Rear box'], ['tailHi', 'secondary', 'Rear box'],
+];
+// [left node, right node, type, group]: diagonals across the frame
+const DIAGONALS = [
+  ['rrhLo', 'rrhSh', 'primary', 'Lateral diagonal bracing'], ['lfsMid', 'rrhLo', 'secondary', 'Floor'], ['F.lcaR', 'lfsMid', 'secondary', 'Floor'],
+  ['rrhLo', 'R.lcaF', 'secondary', 'Rear lower'],
+];
+
+function defaultFrame() {
+  const sideId = (name, side) => {
+    const s = side === 'left' ? 'L' : 'R';
+    if (name.startsWith('F.') || name.startsWith('R.')) return `${name[0] === 'F' ? 'front' : 'rear'}-${name.slice(2)}-${s}`;
+    return `${name}-${s}`;
+  };
+  const nodes = [];
+  for (const side of SIDES) {
+    for (const ax of AXES) for (const point of PICKUPS.aarm) nodes.push({ id: sideId(`${ax === 'front' ? 'F' : 'R'}.${point}`, side), pickup: { axle: ax, point, side } });
+    for (const [name, [x, y, z]] of Object.entries(FREE)) nodes.push({ id: sideId(name, side), x, y: side === 'left' ? y : -y, z });
+  }
+  const members = [];
+  const add = (i, j, type, group) => members.push({ id: `m${members.length + 1}`, i, j, type, group });
+  for (const side of SIDES) for (const [a, b, type, group] of SIDE_MEMBERS) add(sideId(a, side), sideId(b, side), type, group);
+  for (const [a, type, group] of CROSS) add(sideId(a, 'left'), sideId(a, 'right'), type, group);
+  for (const [a, b, type, group] of DIAGONALS) add(sideId(a, 'left'), sideId(b, 'right'), type, group);
+  return { types: clone(TYPES_DEF), nodes, members };
+}
+export const FRAME_DEF = defaultFrame();
+
+// ---- reading a saved frame ----
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const idOk = (v) => (typeof v === 'string' && v.trim() !== '') || (finite(v) && Number.isInteger(v));
+
+// A frame from parsed JSON (localStorage, a profile, an import). Missing → the default frame; a bad one throws with a
+// readable message. Tube types fill in from the defaults value by value.
+export function readFrame(o) {
+  if (o === undefined || o === null) return clone(FRAME_DEF);
+  if (typeof o !== 'object') throw new Error('the frame isn\'t an object.');
+  const types = {};
+  for (const t of TUBE_TYPES) {
+    const src = o.types && typeof o.types[t] === 'object' && o.types[t] ? o.types[t] : {};
+    types[t] = { ...TYPES_DEF[t] };
+    for (const [k, [lo, hi]] of Object.entries(TYPE_LIMITS)) if (finite(src[k]) && src[k] >= lo && src[k] <= hi) types[t][k] = src[k];
+    if (typeof src.label === 'string' && src.label.trim()) types[t].label = src.label.trim().slice(0, 40);
+    if (2 * types[t].wall >= types[t].od) throw new Error(`the ${t} tube's wall is too thick for its diameter.`);
+  }
+  if (!Array.isArray(o.nodes) || !Array.isArray(o.members)) throw new Error('the frame needs nodes and members.');
+  const ids = new Set(), nodes = [];
+  for (const n of o.nodes) {
+    if (!n || !idOk(n.id)) throw new Error('every frame node needs an id.');
+    if (ids.has(n.id)) throw new Error(`frame node ${n.id} is listed twice.`);
+    ids.add(n.id);
+    if (n.pickup) {
+      const { axle, point, side } = n.pickup;
+      if (!AXES.includes(axle) || !SIDES.includes(side) || typeof point !== 'string') throw new Error(`frame node ${n.id}: its pickup needs an axle, a point and a side.`);
+      nodes.push({ id: n.id, pickup: { axle, point, side } });
+    } else {
+      if (![n.x, n.y, n.z].every(finite)) throw new Error(`frame node ${n.id} needs x, y and z.`);
+      nodes.push({ id: n.id, x: n.x, y: n.y, z: n.z });
+    }
+  }
+  const mids = new Set(), members = [];
+  for (const m of o.members) {
+    if (!m || !idOk(m.id)) throw new Error('every frame member needs an id.');
+    if (mids.has(m.id)) throw new Error(`frame member ${m.id} is listed twice.`);
+    mids.add(m.id);
+    if (!ids.has(m.i) || !ids.has(m.j)) throw new Error(`frame member ${m.id} joins a node that isn't in the frame.`);
+    members.push({ id: m.id, i: m.i, j: m.j, type: TUBE_TYPES.includes(m.type) ? m.type : 'secondary', group: typeof m.group === 'string' ? m.group.slice(0, 60) : '' });
+  }
+  if (!members.length) throw new Error('the frame has no members.');
+  return { types, nodes, members };
+}
+
+// ---- the frame on a car ----
+// Pickup point of an axle design in car coordinates (front: shifted by the wheelbase; right: mirrored).
+const pickupAt = (geo, wb, { axle, point, side }) => {
+  const p = geo[axle]?.pts?.[point];
+  if (!p) return null;
+  return [p[0] + (axle === 'front' ? wb : 0), side === 'right' ? -p[1] : p[1], p[2]];
+};
+
+// The frame with every node placed: { nodes: [{ id, xyz, pickup }], members: [{ id, i, j (indices), type, group,
+// length, tube, weight }], index (id -> node), weight, error }. A pickup the design doesn't have (another suspension
+// layout) is an error, so is a tube of no length.
+export function placeFrame(frame, geo, wb) {
+  const index = new Map(), nodes = [];
+  for (const n of frame.nodes) {
+    const xyz = n.pickup ? pickupAt(geo, wb, n.pickup) : [n.x, n.y, n.z];
+    if (!xyz) return { error: `Frame node ${n.id} is the ${n.pickup.axle} ${n.pickup.point}, which the ${n.pickup.axle} suspension doesn't have.` };
+    index.set(n.id, nodes.length);
+    nodes.push({ id: n.id, xyz, pickup: n.pickup || null });
+  }
+  const tubes = Object.fromEntries(TUBE_TYPES.map((t) => [t, Frame.tube(frame.types[t].od, frame.types[t].wall)]));
+  const members = [];
+  for (const m of frame.members) {
+    const i = index.get(m.i), j = index.get(m.j);
+    const length = Math.hypot(...nodes[i].xyz.map((v, k) => v - nodes[j].xyz[k]));
+    if (!(length > 1e-3)) return { error: `Frame member ${m.id} has no length (nodes ${m.i} and ${m.j} are at the same point).` };
+    const tube = tubes[m.type];
+    members.push({ id: m.id, i, j, type: m.type, group: m.group, length, tube, weight: tube.A * length * frame.types[m.type].density });
+  }
+  return { nodes, members, index, weight: members.reduce((a, m) => a + m.weight, 0), types: frame.types };
+}
+
+// The sprung weight on the frame's nodes (lb each). veh: the store's vehicle; zwc: { front, rear } wheel center heights.
+export function frameMasses(placed, veh, zwc) {
+  const tubeAt = placed.nodes.map(() => 0);
+  for (const m of placed.members) { tubeAt[m.i] += m.weight / 2; tubeAt[m.j] += m.weight / 2; }
+  const cg = Frame.sprungCG({ W: veh.weight, fpct: veh.fpct, wb: veh.wb, cgh: veh.cgh }, { front: veh.wuF, rear: veh.wuR }, zwc, Sim.sprung);
+  return { masses: Frame.nodeMasses(placed.nodes.map((n) => n.xyz), tubeAt, cg), cg };
+}
+
+// Three nodes that hold the frame against rigid motion and nothing more (3-2-1): the first node in x, y and z; the
+// node farthest from it in the two directions across the line between them; the node farthest from that line in the
+// direction square to the plane of the three. Under inertia relief they carry no load (their reactions are a check).
+function threeTwoOne(xyz) {
+  const sub = (a, b) => a.map((v, k) => v - b[k]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = (v) => Math.hypot(...v);
+  const A = 0;
+  const B = xyz.reduce((best, p, k) => (len(sub(p, xyz[A])) > len(sub(xyz[best], xyz[A])) ? k : best), 0);
+  const ab = sub(xyz[B], xyz[A]);
+  const C = xyz.reduce((best, p, k) => (len(cross(ab, sub(p, xyz[A]))) > len(cross(ab, sub(xyz[best], xyz[A]))) ? k : best), 0);
+  const along = (v) => [0, 1, 2].reduce((m, k) => (Math.abs(v[k]) > Math.abs(v[m]) ? k : m), 0);
+  const fixB = [1, 1, 1, 0, 0, 0]; fixB[along(ab)] = 0;
+  const fixC = [0, 0, 0, 0, 0, 0]; fixC[along(cross(ab, sub(xyz[C], xyz[A])))] = 1;
+  return [{ node: A, fix: [1, 1, 1, 0, 0, 0] }, { node: B, fix: fixB }, { node: C, fix: fixC }];
+}
+
+// The pickup nodes, each with its corner: [{ index, axle, point, side }].
+export const pickupNodes = (placed) => placed.nodes.flatMap((n, index) => (n.pickup ? [{ index, ...n.pickup }] : []));
+
+const DIRS = ['x', 'y', 'z'];
+const memberRequest = (placed) => placed.members.map((m) => {
+  const t = placed.types[m.type];
+  return { id: m.id, i: placed.nodes[m.i].id, j: placed.nodes[m.j].id, ...Frame.section(m.tube, { E: t.E, G: t.G }) };
+});
+
+// The unit cases: one per pickup and direction, a 1 lb force there with the inertia relief loads that balance it, on
+// 3-2-1 supports. Any test's loads are then a sum of them (superposition). Ids: `<pickup node id>:<x|y|z>`.
+export function unitRequest(placed, masses) {
+  const xyz = placed.nodes.map((n) => n.xyz);
+  const cases = [];
+  for (const p of pickupNodes(placed)) for (let d = 0; d < 3; d++) {
+    const F = [0, 0, 0]; F[d] = 1;
+    const relief = Frame.inertiaRelief(xyz, masses, [{ node: p.index, F }]);
+    const loads = relief.map((f, k) => ({ node: placed.nodes[k].id, F: k === p.index ? f.map((v, c) => v + F[c]) : f }));
+    cases.push({ id: `${placed.nodes[p.index].id}:${DIRS[d]}`, loads });
+  }
+  return {
+    nodes: placed.nodes.map((n) => ({ id: n.id, x: n.xyz[0], y: n.xyz[1], z: n.xyz[2] })),
+    members: memberRequest(placed),
+    supports: threeTwoOne(xyz).map((s) => ({ node: placed.nodes[s.node].id, fix: s.fix })),
+    cases,
+  };
+}
+
+// The twist test: the rear pickups (pivots and shock tops) held, the front ones pushed up on the left and down on the
+// right, TWIST_LOAD lb a side shared among them. Returns the request and what reading it needs.
+export const TWIST_LOAD = 500;
+export function twistRequest(placed) {
+  const picks = pickupNodes(placed).filter((p) => TWIST_POINTS.includes(p.point));
+  const front = picks.filter((p) => p.axle === 'front'), rear = picks.filter((p) => p.axle === 'rear');
+  const sideOf = (side) => front.filter((p) => p.side === side);
+  const L = sideOf('left'), R = sideOf('right');
+  if (!L.length || !R.length || !rear.length) return null;
+  const id = (p) => placed.nodes[p.index].id;
+  const loads = [...L.map((p) => ({ node: id(p), F: [0, 0, TWIST_LOAD / L.length] })), ...R.map((p) => ({ node: id(p), F: [0, 0, -TWIST_LOAD / R.length] }))];
+  const yOf = (list) => list.reduce((a, p) => a + placed.nodes[p.index].xyz[1], 0) / list.length;
+  return {
+    request: {
+      nodes: placed.nodes.map((n) => ({ id: n.id, x: n.xyz[0], y: n.xyz[1], z: n.xyz[2] })),
+      members: memberRequest(placed),
+      supports: rear.map((p) => ({ node: id(p), fix: [1, 1, 1, 0, 0, 0] })),
+      cases: [{ id: 'twist', loads }],
+    },
+    left: L.map(id), right: R.map(id), span: yOf(L) - yOf(R), torque: TWIST_LOAD * (yOf(L) - yOf(R)),
+  };
+}
+
+// Torsional stiffness (lb*ft/deg) from the twist case's result.
+export function readTwist(twist, result) {
+  const avg = (ids) => ids.reduce((a, id) => a + result.displacements[id][2], 0) / ids.length;
+  return Frame.torsionalStiffness(twist.torque, avg(twist.left), avg(twist.right), twist.span);
+}
+
+// ---- results ----
+// The unit cases' member forces as one table: for member m, its 12 local end forces per unit case, in the order of
+// cols (`<axle>|<side>|<point>|<0-2>`). response: the solver's answer to unitRequest.
+export function unitTable(placed, response) {
+  const cols = new Map(), byId = new Map(response.cases.map((c) => [c.id, c]));
+  const n = pickupNodes(placed).length * 3;
+  const forces = placed.members.map(() => new Float64Array(12 * n));
+  let col = 0;
+  for (const p of pickupNodes(placed)) for (let d = 0; d < 3; d++) {
+    const c = byId.get(`${placed.nodes[p.index].id}:${DIRS[d]}`);
+    if (!c) throw new Error(`The frame solver didn't return the unit case for ${placed.nodes[p.index].id} ${DIRS[d]}.`);
+    cols.set(`${p.axle}|${p.side}|${p.point}|${d}`, col);
+    placed.members.forEach((m, k) => { const f = c.members[m.id]; for (let e = 0; e < 12; e++) forces[k][12 * col + e] = f[e]; });
+    col++;
+  }
+  return { cols, n, forces, checks: response.cases.map((c) => c.checks) };
+}
+
+// One test's peak stress in every tube, by superposition: at each sample, every pickup load times its unit case.
+// samples: [{ t, loads: [{ axle, side, point, F }] }] (lib/sims frameLoadSampler). Returns { members: [{ vonMises,
+// t, axial, moment, torque, margin }] by member, worst: index of the least margin, samples } or { error }.
+export function testStress(placed, table, samples) {
+  const coef = new Float64Array(table.n), f = new Float64Array(12);
+  const out = placed.members.map(() => ({ vonMises: 0, t: null, axial: 0, moment: 0, torque: 0, margin: Infinity }));
+  let used = 0;
+  for (const { t, loads } of samples) {
+    if (!loads) continue;
+    coef.fill(0);
+    for (const l of loads) for (let d = 0; d < 3; d++) {
+      const c = table.cols.get(`${l.axle}|${l.side}|${l.point}|${d}`);
+      if (c === undefined) return { error: `The ${l.axle} ${l.side} ${l.point} carries load but isn't a node of the frame.` };
+      coef[c] += l.F[d];
+    }
+    used++;
+    placed.members.forEach((m, k) => {
+      const U = table.forces[k];
+      f.fill(0);
+      for (let c = 0; c < table.n; c++) {
+        const a = coef[c];
+        if (a) for (let e = 0; e < 12; e++) f[e] += a * U[12 * c + e];
+      }
+      const s = Frame.stress(f, m.tube);
+      if (s.vonMises > out[k].vonMises) Object.assign(out[k], { vonMises: s.vonMises, t, axial: s.axial, moment: s.moment, torque: s.torque });
+    });
+  }
+  if (!used) return { error: 'None of the test\'s moments could be solved for link loads.' };
+  out.forEach((o, k) => { o.margin = o.vonMises > 0 ? placed.types[placed.members[k].type].yield / o.vonMises : Infinity; });
+  const worst = out.reduce((w, o, k) => (o.margin < out[w].margin ? k : w), 0);
+  return { members: out, worst, samples: used };
+}
+
+// Every test together: per member its least margin and the test it comes from, and the least of all. results: test ->
+// testStress result. { members: [{ margin, vonMises, test, t }], worst (member index or null), tests: [{ test,
+// member, margin, vonMises, t } | { test, error }] }.
+export function frameSummary(placed, results) {
+  const members = placed.members.map(() => ({ margin: Infinity, vonMises: 0, test: null, t: null }));
+  const tests = [];
+  for (const [test, r] of Object.entries(results)) {
+    if (r.error) { tests.push({ test, error: r.error }); continue; }
+    const w = r.members[r.worst];
+    tests.push({ test, member: r.worst, margin: w.margin, vonMises: w.vonMises, t: w.t });
+    r.members.forEach((m, k) => { if (m.margin < members[k].margin) members[k] = { margin: m.margin, vonMises: m.vonMises, test, t: m.t }; });
+  }
+  const any = members.some((m) => m.test !== null);
+  return { members, worst: any ? members.reduce((w, m, k) => (m.margin < members[w].margin ? k : w), 0) : null, tests };
+}
+
+// ---- files ----
+// A frame as CSV, one row per tube type, node, pickup node and member, for a spreadsheet or a CAD export:
+//   type,<primary|secondary>,<label>,<od>,<wall>,<E>,<G>,<yield>,<density>
+//   node,<id>,<x>,<y>,<z>                     car coordinates, in
+//   pickup,<id>,<front|rear>,<point>,<left|right>
+//   member,<id>,<node id>,<node id>,<primary|secondary>,<group>
+// Lines starting with # and blank lines are skipped.
+const TYPE_COLS = ['od', 'wall', 'E', 'G', 'yield', 'density'];
+const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+export function frameCSV(frame) {
+  const rows = [
+    ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in), pickup nodes (at a suspension hardpoint), members. E, G, yield in psi; density in lb/in^3.'],
+    ...TUBE_TYPES.map((t) => ['type', t, frame.types[t].label, ...TYPE_COLS.map((k) => frame.types[t][k])]),
+    ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side] : ['node', n.id, n.x, n.y, n.z])),
+    ...frame.members.map((m) => ['member', m.id, m.i, m.j, m.type, m.group]),
+  ];
+  return rows.map((r) => (r.length === 1 ? r[0] : r.map(csvCell).join(','))).join('\n') + '\n';
+}
+
+function splitCSV(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+// A frame from CSV (frameCSV's format). Throws with the line that doesn't read.
+export function readFrameCSV(text) {
+  const frame = { types: clone(TYPES_DEF), nodes: [], members: [] };
+  text.split(/\r?\n/).forEach((raw, k) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const c = splitCSV(line), num = (v) => Number(v), at = `line ${k + 1}`;
+    if (c[0] === 'type') {
+      if (!TUBE_TYPES.includes(c[1])) throw new Error(`${at}: the tube type is primary or secondary.`);
+      frame.types[c[1]] = { label: c[2] || TYPES_DEF[c[1]].label, ...Object.fromEntries(TYPE_COLS.map((key, i) => [key, num(c[3 + i])])) };
+    } else if (c[0] === 'node') {
+      const [x, y, z] = c.slice(2, 5).map(num);
+      if (![x, y, z].every(Number.isFinite)) throw new Error(`${at}: a node needs x, y and z.`);
+      frame.nodes.push({ id: c[1], x, y, z });
+    } else if (c[0] === 'pickup') frame.nodes.push({ id: c[1], pickup: { axle: c[2], point: c[3], side: c[4] } });
+    else if (c[0] === 'member') frame.members.push({ id: c[1], i: c[2], j: c[3], type: c[4], group: c[5] || '' });
+    else throw new Error(`${at}: a row starts with type, node, pickup or member.`);
+  });
+  for (const t of TUBE_TYPES) for (const key of TYPE_COLS) {
+    const [lo, hi] = TYPE_LIMITS[key], v = frame.types[t][key];
+    if (!(v >= lo && v <= hi)) throw new Error(`the ${t} tube's ${key} must be ${lo}–${hi}.`);
+  }
+  return readFrame(frame);
+}
+
+// A frame file's text (JSON: a frame, or { frame }; else CSV) as a frame. Throws with a readable message.
+export function readFrameFile(text) {
+  const t = text.trim();
+  if (t.startsWith('{')) { const o = JSON.parse(t); return readFrame(o.frame && typeof o.frame === 'object' ? o.frame : o); }
+  return readFrameCSV(t);
+}

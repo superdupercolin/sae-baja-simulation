@@ -19,6 +19,8 @@ import { useBaseline } from '../../hooks/useBaseline.js';
 import { useStore } from '../../state/store.js';
 import { useDriver } from '../../state/driver.js';
 import { seatedDriver } from '../../lib/driver.js';
+import { placeFrame } from '../../lib/frame.js';
+import { useFrame } from '../../state/frame.js';
 
 const VIEWS = [
   { value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' },
@@ -41,6 +43,12 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const driver = useMemo(() => driverSettings.show ? seatedDriver(driverSettings) : null, [driverSettings]);
 
   const frame = usePlaybackFrame();
+  // the chassis frame's tubes (state/frame), when it fits the suspensions on the car
+  const frameDesign = useFrame((s) => s.frame);
+  const chassis = useMemo(() => {
+    const p = placeFrame(frameDesign, geo, veh.wb);
+    return p.error ? null : { xyz: p.nodes.map((n) => n.xyz), members: p.members.map((m) => [m.i, m.j, m.type === 'primary']) };
+  }, [frameDesign, geo, veh.wb]);
   // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
   // during playback)
   const baseF = useBaseline('front'), baseR = useBaseline('rear');
@@ -52,13 +60,13 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const sceneRef = useCanvas((cv) => {
     const item = (ax, c, xo) => ({ ax, g: geo[ax], M: models[ax], cur: c, xo });
     const ratio = Math.min(0.56, 360 / Math.max(1, cv.clientWidth));
-    const driverOptions = { driver, vehicleCG: [veh.wb * veh.fpct / 100, 0, veh.cgh] };
+    const driverOptions = { driver, vehicleCG: [veh.wb * veh.fpct / 100, 0, veh.cgh], frame: chassis };
     if (frame) {
       renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, zoom: carZoom, ghosts, ...driverOptions });
     } else {
       renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, ratio, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom, ghosts, ...driverOptions });
     }
-  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView, baseF, baseR, driver]);
+  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView, baseF, baseR, driver, chassis]);
   useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10, view: carZoom, onZoom: setCarZoom });
   // buttons zoom about the canvas center
   const zoomBy = (factor) => { const cv = sceneRef.current; setCarZoom(zoomAbout(carZoom, factor, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };

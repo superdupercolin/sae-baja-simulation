@@ -31,6 +31,13 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   page compare) opens it over the page in use and the address goes back to that page's. It is wider than Settings
   (`--compare-w` in styles/pages/compare.css: 600 px from a 1430 px window, never under 420 px): the width at which the longest row
   label is one line beside both cars' values. A text value wraps inside its own column.
+- **Frame** – the chassis frame (lib/frame, state/frame) as a 3D frame of round tubes solved by OpenSees in the frame
+  container: the frame in 3D colored by each tube's margin to yield (a test, or all), a summary (tubes, nodes, tube
+  weight, torsional stiffness, least margin and where), each test's most stressed tube, and every tube. The default
+  frame is representative (built around the default car's pickups), not the team's. Its Settings tab (Frame | Vehicle)
+  holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
+  files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
+  wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer,
   whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
@@ -110,7 +117,7 @@ and both markers follow the chassis transform in simulations. `state/driver` per
 ```
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
-src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #simulation, #assumptions; #compare opens the Compare drawer) under one Navbar
+src/Pages.jsx           hash routing between pages (#suspension, #frame, #drivetrain, #simulation, #assumptions; #compare opens the Compare drawer) under one Navbar
                         and their section anchors (#sec-*, #drive-* and the Assumptions page's #ref-*); drivetrain wraps page and drawer in DriveWorkspace.
                         A page change is a view transition (turnPage; layout.css "page transitions"): the page slides
                         toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
@@ -138,7 +145,9 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
   loads.js              link loads: 6x6 linear system on the upright, then the shock-carrying arm about its pivot axis
   frame.js              the frame's round tubes around the frame solver (frame/): tube (A, I, J = 2I from OD and wall),
                         section (what the solver takes), memberForces (a member's local end forces read as axial + tension,
-                        torque, shear, larger end moment) and stress (|N|/A + Mc/I with Tc/J, von Mises)
+                        torque, shear, larger end moment) and stress (|N|/A + Mc/I with Tc/J, von Mises);
+                        inertiaRelief (the rigid-body acceleration that balances loads on a free frame), sprungCG,
+                        nodeMasses (the sprung weight on the nodes, centered on the sprung CG), torsionalStiffness
   drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), gearMass (the gears as solid steel discs), operatingPoint / performance (ideal CVT, force
                         against speed), sizeGears, shaftPoints; full-throttle runs: acceleration(c, curve, { duration,
                         grade, entry, until, splits, ratio }) is the one run model (launchState: rotating inertia,
@@ -167,7 +176,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         Tex.jsx sets the math with KaTeX) renders it and describe_model hands it to agents
                         (referenceText). It documents the equations; it never computes with them. A change to a
                         model's equation or constant changes its entry here too (test/reference.test.js)
-  profiles.js           profile format { vehicle, designs (no tires), drive }: profileOf, readProfile, sameProfile, files
+  frame.js              the chassis frame: FRAME_DEF (the default frame), TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
+                        from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
+                        inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
+                        stress per tube by superposition over its samples), frameSummary, frameCSV / readFrameFile
+  profiles.js           profile format { vehicle, designs (no tires), drive, frame (default when missing) }: profileOf, readProfile, sameProfile, files
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
                         inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
@@ -233,7 +246,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
-                        (orbit view), sideView (roll axis), loadsDiagram; canvas.js helpers
+                        (orbit view; the frame's tubes when given), sideView (roll axis), loadsDiagram, frame3d (the Frame
+                        page's view, pickMember); canvas.js helpers
 
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
                         playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
@@ -244,6 +258,9 @@ src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (sav
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
                         tag `profile`) / put back what was there before / delete / file export and import
+src/state/frame.js      the frame (`baja-frame-v1`, and in profiles), its edits, and its analysis: startFrame (main.jsx) posts
+                        to /api/frame/analyze half a second after the frame, a hardpoint or the vehicle changes, then sums
+                        each test (lib/frame testStress) one per tick off the render; resultsCurrent says if they fit the car
 src/state/compare.js    Compare page results by signature (the car on screen and the compared car, state/overlay), worked out
                         one per tick off the render, rerun only when a profile or the test inputs change; the objective
 src/state/live.js       started by main.jsx: sends the car on screen with its Optimize settings and test inputs (PUT
@@ -374,6 +391,9 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         a full run; jobs outlive a restart;
                         size-gears.test.js: the sizing tool's candidates hold their targets, filters, refusals, route, MCP;
                         mcp.test.js: an MCP client over /mcp (tools, numbers, tool errors, local-only requests);
+                        frame-car.test.js: the frame on the car (pickups at the hardpoints, node masses at the sprung CG,
+                        inertia relief in equilibrium, four-corner loads against the link loads and the tires, superposition
+                        against a direct solve, the twist test); its solver part skips like frame.test.js;
                         frame.test.js: the frame solver against hand-worked answers (each of A, E, G, J, Iy, Iz in its
                         place, cantilevers at any angle, a bent cantilever in bending and torsion, a fixed-fixed beam, a
                         symmetric frame's reactions, superposition) and the frames it must refuse; skipped without the
@@ -382,7 +402,9 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         inertia, grades, splits); drive-sims.test.js: the page's runs, landing check, dock playback;
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
                         designs and files; optimizer.test.js: result preview, apply / discard, stale results
-e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e): layout
+e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e; the server has no
+                        frame solver, FRAME_URL port 9, unless E2E_FRAME_URL): frame (the page without a solver, a tube
+                        type edit kept across a reload, the default frame back), layout
                         (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, the suspension curves beside / under Geometry or stacked, and so does the Compare drawer over each, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
@@ -401,6 +423,9 @@ server/api.js           /api: GET /health, /profiles, /study, GET /events (serve
                         it), JSON 404 and error handler
 server/objectives.js    /api/objectives: the team's objectives (GET, PUT /:name checked by readObjective, DELETE), in the
                         objectives table (db.js migration 3); a change sends the `objectives` event
+server/frame.js         the solver client (solveFrame, frameHealth) and /api/frame: GET /health, POST /analyze { frame, designs,
+                        vehicle } (unit cases and twist test built here with lib/frame, the last 16 answers kept; no solver or
+                        an unsolvable frame is a 200 { error, offline }, so the pages log no errors)
 server/sizing.js        POST /api/study/size-gears (sizeCarGears), shared with the MCP tool size_gears
 src/lib/focus.js        what an agent can point at (show_on_screen focus): FOCUS, each chart or view by id with its page and
                         section (the element carries data-focus="<id>"; a chart added to Simulation or Drivetrain gets an

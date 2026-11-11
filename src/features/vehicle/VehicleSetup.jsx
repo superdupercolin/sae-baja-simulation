@@ -20,6 +20,7 @@ import { DriveDesign } from '../drivetrain/DriveDesign.jsx';
 import { GearSizing, GearSizingActions } from '../drivetrain/GearSizing.jsx';
 import { DriveSimInputs } from '../drivetrain/DriveSimInputs.jsx';
 import { DriverSettings } from '../car/DriverSettings.jsx';
+import { FrameSettings } from '../frame/FrameSettings.jsx';
 // The one Settings button on a page (in the bottom dock on the suspension and drivetrain pages, the navbar on
 // Assumptions): opens or closes
 // the drawer.
@@ -35,6 +36,7 @@ const TAB_HELP = {
  sim: 'One set of test conditions for the vehicle simulations. Designs are edited on Suspension and Drivetrain.',
  'drive-design': 'Engine curve, CVT, gears and strength settings. Applied design changes save on this device.',
  'drive-sim': 'Test conditions for the drivetrain simulations and the landing check. The car itself comes from the Vehicle and Design tabs.',
+ frame: 'The chassis frame: its two tube sizes and their steel, the nodes and which size each tube is. Pickup nodes are the suspension\'s hardpoints and move with them. The analysis on the page reruns after every change.',
  'drive-sizing': 'Find gears for performance and packaging targets. Preview a candidate on the page, then apply it to save or discard it to return to your design.',
 };
 const HELP = {
@@ -48,6 +50,7 @@ const HELP = {
 const SECTIONS = [{value:'design',label:'Design'},{value:'optimize',label:'Optimize'},{value:'vehicle',label:'Vehicle'}];
 // Simulation: the vehicle and the test inputs every run (and every compared car) uses.
 const TEST_SECTIONS = [{value:'vehicle',label:'Vehicle'},{value:'sim',label:'Tests'}];
+const FRAME_SECTIONS = [{value:'frame',label:'Frame'},{value:'vehicle',label:'Vehicle'}];
 const DRIVE_SECTIONS = [{value:'drive-design',label:'Design'},{value:'drive-sizing',label:'Size gears'},{value:'vehicle',label:'Vehicle'}];
 const VEHICLE_FIELDS = [['weight','Weight with driver','lb',5],['fpct','Front weight','%',.5],['cgh','CG height','in',.5],['wb','Wheelbase','in',.5]];
 const AXLES = [['front','Front','var(--front)'],['rear','Rear','var(--rear)']];
@@ -74,8 +77,9 @@ export function VehicleSetup({ page }){
  const vehNum = (k, label, unit, step) => <Num key={k} label={label} value={veh[k]} unit={unit} limits={VEH_LIMITS[k]} step={step} commit={setVeh(k)} />;
  const suspension = page === 'suspension';
  const drivetrain = page === 'drivetrain';
- const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'simulation' ? TEST_SECTIONS : [];
- const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : page === 'simulation' ? 'sim' : 'vehicle';
+ const framePage = page === 'frame';
+ const sections = suspension ? SECTIONS : drivetrain ? DRIVE_SECTIONS : page === 'simulation' ? TEST_SECTIONS : framePage ? FRAME_SECTIONS : [];
+ const tab = sections.some((o) => o.value === setup.section) ? setup.section : suspension ? 'design' : drivetrain ? 'drive-design' : page === 'simulation' ? 'sim' : framePage ? 'frame' : 'vehicle';
  useEffect(() => {
   const body = bodyRef.current;
   if (!body || !shown || !setup.open) return;
@@ -92,6 +96,7 @@ export function VehicleSetup({ page }){
    {drivetrain && <><div hidden={tab !== 'drive-design'}><DriveDesign /></div><div hidden={tab !== 'drive-sizing'}><GearSizing /></div></>}
    {tab === 'design' && <DesignPanel />}
    {tab === 'optimize' && <OptimizerPanel />}
+   {tab === 'frame' && <FrameSettings />}
    {tab === 'vehicle' && <>
     <SettingGroup title="Whole car" hint={HELP.vehicle}>
      {VEHICLE_FIELDS.map(([k, label, unit, step]) => vehNum(k, label, unit, step))}
