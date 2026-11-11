@@ -19,6 +19,11 @@ export function readDriveSettings(saved) {
     if (DRIVE_VEHICLE_KEYS.includes(k)) continue;
     if (k in defaults ? typeof v === typeof defaults[k] && (typeof v !== 'number' || Number.isFinite(v)) : STAGE_KEYS.includes(k) && Number.isFinite(v)) out[k] = v;
   }
+  // A save without a stage's own module or face width (every save from before the defaults had them) keeps its
+  // gearbox: that stage takes the save's shared value, not the defaults' per-stage one.
+  for (const k of ['module', 'face']) for (const i of [1, 2]) {
+    if (!Number.isFinite(saved[`${k}${i}`]) && Number.isFinite(saved[k])) out[`${k}${i}`] = saved[k];
+  }
   return out;
 }
 

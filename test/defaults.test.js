@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { axleWidth, buildModel, mirrorState, rcOf, wheelTravel } from '../src/lib/geometry.js';
 import { runSims, scenarioLoad } from '../src/lib/sims.js';
+import { defaultProfile, evaluateCar } from '../src/lib/evaluate.js';
+import { readDriveSettings } from '../src/lib/driveSettings.js';
 
 const geo = structuredClone(DEFAULTS);
 const models = { front: buildModel(geo.front), rear: buildModel(geo.rear) };
@@ -40,4 +42,19 @@ test('30 ft radius at 20 mph: 0.89 g and 3.0° roll', () => {
   const last = sims.corner.rows.at(-1);
   near(last.ay, 0.89, 0.005, 'lateral g');
   near(last.phi, 3.0, 0.05, 'body roll (deg)');
+});
+
+// The app ships a car that passes its own checks: every per-axle check, gear bending and the landing shock.
+test('the default car passes every design check', () => {
+  const e = evaluateCar(defaultProfile(), SIM_DEF, { metrics: [] });
+  assert.equal(e.status, 'good');
+  assert.deepEqual(e.statusBy, { front: 'good', rear: 'good', drivetrain: 'good' });
+});
+
+// A save from before the stages had their own module and face width keeps its gearbox, not the new defaults'.
+test('an older drivetrain save keeps its own module and face width on both stages', () => {
+  const s = readDriveSettings({ p1: 18, g1: 54, p2: 18, g2: 54, module: 4, face: 70, allowable: 180 });
+  assert.deepEqual([s.module1, s.module2, s.face1, s.face2, s.allowable], [4, 4, 70, 70, 180]);
+  const own = readDriveSettings({ module: 4, face: 70, module2: 5, face2: 50 });
+  assert.deepEqual([own.module1, own.module2, own.face1, own.face2], [4, 5, 70, 50], 'a stage of its own keeps it');
 });

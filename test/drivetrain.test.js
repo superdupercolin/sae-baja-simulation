@@ -10,7 +10,7 @@ test('torque interpolates without extrapolation',()=>{
  assert.equal(torqueAt(defaultCurve,1000),null);
 });
 test('compound reduction propagates torque through each mesh',()=>{
- const c={...defaults,cvt:false,mesh:1};const b=gearbox(c,[[1800,20],[3800,20]]);
+ const c={...defaults,p1:18,g1:54,p2:18,g2:54,module1:3,module2:3,cvt:false,mesh:1};const b=gearbox(c,[[1800,20],[3800,20]]);
  assert.equal(b.ratio,9);assert.equal(b.torque,180);
  assert.ok(Math.abs(b.gears[1].ft/b.gears[0].ft-3)<1e-10);
 });

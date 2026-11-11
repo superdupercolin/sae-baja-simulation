@@ -19,7 +19,7 @@ test('what a load would change: moved hardpoints, other settings, the engine cur
   const to = applyChanges(base, [{ path: 'vehicle.weight', value: 640 }, { path: 'designs.rear.pts.lbj.z', by: 0.5 }, { path: 'drive.settings.g2', value: 60 }]);
   const d = carDiff(base, to);
   assert.deepEqual(d.moved.rear.map((m) => m.key), ['lbj']);
-  assert.deepEqual(d.settings.map((s) => [s.path, s.from, s.to]), [['vehicle.weight', 600, 640], ['drive.settings.g2', 54, 60]]);
+  assert.deepEqual(d.settings.map((s) => [s.path, s.from, s.to]), [['vehicle.weight', 600, 640], ['drive.settings.g2', base.drive.settings.g2, 60]]);
   assert.equal(d.curve, false);
   assert.deepEqual(carDiff(base, base), { moved: {}, settings: [], curve: false });
 });

@@ -20,7 +20,7 @@ export const DEFAULTS = {
       shkL: [-1.5, 16, 9.8], shkU: [-1.5, 10, 23.65],
     },
     wc: [0, 27.5, 11.5], tireDia: 23, tireW: 7, rimDia: 10, staticCamber: -1, staticToe: 0,
-    shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30, prog: 1.6, zetaC: 0.3, zetaR: 0.6,
+    shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30, prog: 1.7, zetaC: 0.3, zetaR: 0.6, // 1.7: the 2 ft drop uses under 90% of stroke
   },
   rear: {
     pts: {
