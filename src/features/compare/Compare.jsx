@@ -1,9 +1,12 @@
-// Compare: the car on screen against one saved car, under the same tests, for design trade-offs. Picking the car here
-// (or Compare in the Profiles menu) is the one choice that also draws it on every chart and drawing (state/overlay);
-// each number shows its difference from the car on screen, and the better of the two is marked where more or less is
-// clearly better. The results come from lib/compare (the same models, sims and checks the pages use), in state/compare.
+// Compare: the car on screen against one saved car, under the same tests, for design trade-offs. A drawer that slides
+// out at the right edge over any page (in the Settings drawer's slot; opening one closes the other), so the numbers sit
+// beside the charts and drawings the compared car is drawn on. Picking the car here (or Compare in the Profiles menu)
+// is the one choice that also draws it on every chart and drawing (state/overlay); each number shows its difference
+// from the car on screen, and the better of the two is marked where more or less is clearly better. The results come
+// from lib/compare (the same models, sims and checks the pages use), in state/compare.
 import { useEffect, useId, useMemo } from 'react';
-import { Bento, PageHeader, Tile } from '../../components/layout/Bento.jsx';
+import { Button, IconButton } from '../../components/ui/Button.jsx';
+import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { SelectField } from '../../components/ui/fields.jsx';
 import { Status } from '../../components/ui/display.jsx';
 import { bestColumns, COMPARE_GROUPS, overallState, signature } from '../../lib/compare.js';
@@ -12,6 +15,8 @@ import { useObjectives } from '../../state/objectives.js';
 import { fmt } from '../../lib/format.js';
 import { profileOf, sameProfile } from '../../lib/profiles.js';
 import { useCompare } from '../../state/compare.js';
+import { useCompareDrawer } from '../../state/settingsDrawer.js';
+import { useDrawer } from '../../hooks/useDrawer.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useOverlay, useOverlayEntry } from '../../state/overlay.js';
 import { useProfiles } from '../../state/profiles.js';
@@ -188,7 +193,36 @@ function Table({ columns }) {
   );
 }
 
-export function Compare() {
+const HINT = 'The car on screen against one saved car (or an agent\'s proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
+
+// The navbar's Compare button: opens or closes the drawer. While a car is compared, its dashed line shows on the button.
+export function CompareButton() {
+  const open = useCompareDrawer((s) => s.open), comparing = useOverlay((s) => !!s.id);
+  return (
+    <Button size="sm" className="compare-button" aria-expanded={open} aria-controls="compare-drawer" title={comparing ? 'Compare: a saved car is drawn dashed beside the car on screen' : undefined}
+      onClick={() => useCompareDrawer.getState().setOpen(!open)}>
+      {comparing && <i className="legend__dash" aria-hidden="true" />}Compare
+    </Button>
+  );
+}
+
+export function CompareDrawer() {
+  const open = useCompareDrawer((s) => s.open);
+  const close = () => useCompareDrawer.getState().setOpen(false);
+  const { shown, closing, closeRef } = useDrawer(open, close);
+  return (
+    <aside id="compare-drawer" className={`vehicle-drawer compare-drawer glass${open ? ' is-open' : ''}${closing ? ' is-closing' : ''}`} role="dialog" aria-label="Compare" hidden={!shown} inert={closing || undefined}>
+      <header className="vehicle-drawer__head">
+        <div className="vehicle-drawer__title"><h2>Compare</h2><InfoTip label="Compare">{HINT}</InfoTip></div>
+        <IconButton ref={closeRef} icon="close" label="Close compare" onClick={close} />
+      </header>
+      {shown && <CompareBody />}
+    </aside>
+  );
+}
+
+// The drawer's contents, worked out only while it is shown.
+function CompareBody() {
   const columns = useColumns();
   const sim = useStore((s) => s.sim);
   // fetch the saved profiles; then work out each column that isn't known yet
@@ -196,15 +230,16 @@ export function Compare() {
   const sigs = columns.map((c) => c.sig).join();
   useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <main className="page compare-page" id="compare-content" aria-label="Compare">
-      <PageHeader title="Compare" hint="The car on screen against one saved car (or an agent's proposal). Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is in gold where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off." />
-      <Bento>
-        <Tile span={12} title="Cars"><Cars columns={columns} /></Tile>
-        <Tile span={12} title="Results" flush>
-          <Table columns={columns} />
-          <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>
-        </Tile>
-      </Bento>
-    </main>
+    <div className="vehicle-drawer__body">
+      <section className="card setting-group">
+        <header className="setting-group__head"><h3>Cars</h3></header>
+        <Cars columns={columns} />
+      </section>
+      <section className="card setting-group compare-results">
+        <header className="setting-group__head"><h3>Results</h3></header>
+        <Table columns={columns} />
+        <p className="note compare__tests">Tests for every car: a {fmt(sim.H, 1)} ft drop, a {fmt(sim.R, 0)} ft turn at {fmt(sim.V, 0)} mph, and full throttle from rest timed at 100 and 150 ft.</p>
+      </section>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-// The Compare page's results: the car on screen and the car compared with it (state/overlay, the same choice that draws
+// The Compare panel's results: the car on screen and the car compared with it (state/overlay, the same choice that draws
 // it on every chart). A car's results (lib/compare profileMetrics, ~0.1 s) are worked out one at a time, off the
 // render, and kept by signature, so a column only reruns when its profile or the test inputs change. Also the team
 // objective the cars are scored against.
@@ -8,7 +8,7 @@ import { loadJSON, saveJSON } from '../lib/format.js';
 import { useOverlay } from './overlay.js';
 
 const OBJ_KEY = 'baja-compare-objective';
-// The Compare page used to keep its own list of cars (`baja-compare-v1`); its first saved car becomes the compared car
+// The Compare panel used to keep its own list of cars (`baja-compare-v1`); its first saved car becomes the compared car
 // if none is chosen yet, once.
 const OLD_KEY = 'baja-compare-v1';
 const old = loadJSON(OLD_KEY, null);

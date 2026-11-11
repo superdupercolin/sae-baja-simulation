@@ -264,7 +264,19 @@
   .suspension-page .geo-main { align-content: start; }
 }
 
-/* ---- Compare page: cars to pick, then one column per car ---- */
+/* ---- Compare (a drawer): cars to pick, then one column per car ---- */
+/* The Compare drawer (features/compare CompareDrawer): built like the Settings drawer (vehicleSetup.css), with Cars and
+   Results as its cards. The table is the card's full width, its rows at the card's padding. The navbar's Compare
+   button shows the compared car's dashed line while one is compared. */
+.compare-button .legend__dash { width: 16px; margin-right: 6px; border-top-color: currentColor; }
+.compare-results { padding-left: 0; padding-right: 0; padding-bottom: 0; }
+.compare-results .setting-group__head { padding: 0 16px; }
+.compare-results .table-wrap { margin: 0; }
+.compare-drawer .compare-table { min-width: 0; }
+.compare-drawer .compare-table th[scope=row] { white-space: normal; }
+.compare-drawer .compare-table th:first-child { padding-left: 16px; }
+.compare-drawer .compare-table td:last-child, .compare-drawer .compare-table th:last-child { padding-right: 16px; }
+.compare-drawer .compare__tests { padding: 10px 16px 14px; }
 /* Cars: the car on screen and the compared car side by side (stacked in a narrow tile), each with the line it is
    drawn in; the objective under a rule */
 .compare-picker { display: flex; flex-direction: column; gap: 16px; container: compare-picker / inline-size; }
@@ -320,6 +332,7 @@
 .navbar-wrap { view-transition-name: navbar; }
 .dock { view-transition-name: dock; }
 .vehicle-drawer { view-transition-name: settings; }
+.compare-drawer { view-transition-name: compare; }
 :root[data-page-turn]::view-transition-old(root),
 :root[data-page-turn]::view-transition-new(root) { animation: 220ms cubic-bezier(.2, 0, 0, 1) both page-fade-out; }
 :root[data-page-turn]::view-transition-new(root) { animation-name: page-fade-in; }

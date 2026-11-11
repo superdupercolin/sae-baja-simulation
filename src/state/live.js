@@ -14,7 +14,7 @@ import { useStore } from './store.js';
 
 const SEND_AFTER = 500; // ms after the last change
 
-// ?show=<id> or ?compare=current,<id> compares that saved car with the car on screen, on the Compare page and every
+// ?show=<id> or ?compare=current,<id> compares that saved car with the car on screen, on the Compare panel and every
 // chart. Then the address loses them, so a reload or a shared link of the page doesn't repeat them.
 export function applyLink() {
   const q = new URLSearchParams(location.search);

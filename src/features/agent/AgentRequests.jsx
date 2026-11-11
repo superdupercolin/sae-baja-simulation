@@ -1,5 +1,5 @@
 // An agent's request to load a car, over every page: what it is, why (the agent's note) and exactly what would change,
-// with Compare (look first: the Compare page and dashed on the charts, beside the car on screen), Load and Dismiss. Nothing changes without a
+// with Compare (look first: the Compare panel and dashed on the charts, beside the car on screen), Load and Dismiss. Nothing changes without a
 // click here. Mounted once, from main.jsx; requests come from state/agent.
 import { Button } from '../../components/ui/Button.jsx';
 import { HARDPOINTS, NAME } from '../../lib/constants.js';
@@ -7,6 +7,7 @@ import { PARAMETERS } from '../../lib/evaluate.js';
 import { fmt } from '../../lib/format.js';
 import { useAgent } from '../../state/agent.js';
 import { useOverlay } from '../../state/overlay.js';
+import { useCompareDrawer } from '../../state/settingsDrawer.js';
 
 const SHOWN = 8; // change lines before "and n more"
 const pointName = (ax, key) => `${NAME[ax]} ${(HARDPOINTS(ax).find(([k]) => k === key) || [key, key])[1].toLowerCase()}`;
@@ -48,7 +49,7 @@ export function AgentRequests() {
         {lines.length > SHOWN && <li className="note">and {lines.length - SHOWN} more</li>}
       </ul>
       <div className="agent-request__actions">
-        <Button size="sm" aria-pressed={shown === req.profileId} onClick={() => useOverlay.getState().show(shown === req.profileId ? null : req.profileId)}>
+        <Button size="sm" aria-pressed={shown === req.profileId} onClick={() => { if (shown === req.profileId) useOverlay.getState().show(null); else { useOverlay.getState().show(req.profileId); useCompareDrawer.getState().setOpen(true); } }}>
           {shown === req.profileId ? 'Comparing' : 'Compare first'}
         </Button>
         <Button size="sm" variant="primary" onClick={() => a.load(req)}>Load</Button>
