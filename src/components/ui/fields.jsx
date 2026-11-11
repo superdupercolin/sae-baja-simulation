@@ -1,8 +1,8 @@
 // Form controls: label + control field, number input with unit and stepper, text input, select, switch, checkbox,
 // range slider.
 import { useEffect, useId, useRef, useState } from 'react';
+import { cx } from '../../lib/format.js';
 
-const cx = (...c) => c.filter(Boolean).join(' ');
 const show = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : '');
 
 // Label above a control, or beside it with `row` (label left, control right: settings lists).

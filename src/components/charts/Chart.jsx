@@ -14,7 +14,6 @@ import { chipLeft, layoutChart, xAtPointer } from '../../lib/chartLayout.js';
 import { fmt, tickFmt } from '../../lib/format.js';
 import { interp } from '../../lib/geometry.js';
 
-const num = { fontVariantNumeric: 'tabular-nums' };
 const has = (x) => x !== null && x !== undefined;
 // the y axis title: the plot's own, else its units as the readout shows them ('°' reads as deg)
 const unitWord = (u) => (u || '').trim().replace(/^°$/, 'deg');
@@ -47,7 +46,7 @@ export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, 
 
   const yTitle = useMemo(() => yTitleOf(plot), [plot]);
   const yTitleR = useMemo(() => yTitleROf(plot), [plot]);
-  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH, yTitle: !!yTitle, yTitleR: !!yTitleR }, W) : null), [plot, W, height, fixedX, fillH, yTitle, yTitleR]);
+  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH, yTitle: !!yTitle, yTitleR: !!yTitleR, fontPx: C.fs.caption }, W) : null), [plot, W, height, fixedX, fillH, yTitle, yTitleR, C.fs.caption]);
 
   const at = (e) => xAtPointer(layout, e.clientX - svgRef.current.getBoundingClientRect().left);
   const onMove = (e) => {
@@ -145,14 +144,14 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
     <g>
       {/* the y title reads up the left edge, centered on the plot; the x title is centered under it */}
       {yTitle && <text className="chart__axis-title" style={{ fill: titleColor(pn, false) }} transform={`translate(${yTitleX} ${(T + B) / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle">{yTitle}</text>}
-      {ytr && ytr.ticks.map((v) => <text key={`yr${v}`} x={R + 6} y={ytr.Y(v)} textAnchor="start" dominantBaseline="middle" fontSize="11" fill="var(--ink-2)" style={num}>{ytr.text(v)}</text>)}
+      {ytr && ytr.ticks.map((v) => <text key={`yr${v}`} x={R + 6} y={ytr.Y(v)} textAnchor="start" dominantBaseline="middle" className="chart__label">{ytr.text(v)}</text>)}
       {xTitle && <text className="chart__axis-title" x={L + pw / 2} y={B + 34} textAnchor="middle">{xTitle}</text>}
       {/* a second y axis: its title reads down the right edge (after the x title, so the left y and x titles come first) */}
       {ytr && yTitleR && <text className="chart__axis-title" style={{ fill: titleColor(pn, true) }} transform={`translate(${yTitleXR} ${(T + B) / 2}) rotate(90)`} textAnchor="middle" dominantBaseline="middle">{yTitleR}</text>}
       {yt.ticks.filter((v) => v >= y0 && v <= y1).map((v) => (
         <g key={`y${v}`}>
           <line x1={L} x2={L + pw} y1={Y(v)} y2={Y(v)} stroke={Math.abs(v) < 1e-9 && pn.zero !== false ? C.axis : C.line} strokeWidth="1" />
-          <text x={L - 6} y={Y(v)} textAnchor="end" dominantBaseline="middle" fontSize="11" fill="var(--ink-2)" style={num}>{tickFmt(v, yt.step)}</text>
+          <text x={L - 6} y={Y(v)} textAnchor="end" dominantBaseline="middle" className="chart__label">{tickFmt(v, yt.step)}</text>
         </g>
       ))}
       {xt.ticks.filter((v) => v >= x0 - 1e-9 && v <= x1 + 1e-9).map((v) => {
@@ -160,7 +159,7 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
         return (
           <g key={`x${v}`}>
             {Math.abs(v) < 1e-9 && xZero && <line x1={X(v)} x2={X(v)} y1={T} y2={B} stroke={C.axis} strokeWidth="1" />}
-            <text x={anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)} y={B + 16} textAnchor={anc} fontSize="11" fill="var(--ink-2)" style={num}>
+            <text x={anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)} y={B + 16} textAnchor={anc} className="chart__label">
               {tickFmt(v, xt.step)}
             </text>
           </g>
@@ -173,13 +172,13 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
       {(pn.xRefs || []).filter((rf) => Number.isFinite(rf.x) && rf.x >= x0 && rf.x <= x1).map((rf, i) => (
         <g key={`xr${i}`}>
           <line x1={X(rf.x)} x2={X(rf.x)} y1={T} y2={B} stroke={rf.color || C['ink-2']} strokeWidth="1.25" strokeDasharray="6 3" />
-          {rf.label && <text x={X(rf.x) - 6} y={T + 12} textAnchor="end" fontSize="11" fill="var(--ink-2)" style={num}>{rf.label}</text>}
+          {rf.label && <text x={X(rf.x) - 6} y={T + 12} textAnchor="end" className="chart__label">{rf.label}</text>}
         </g>
       ))}
       {(pn.refs || []).filter((rf) => isFinite(rf.y)).map((rf, i) => (
         <g key={`r${i}`}>
           <line x1={L} x2={L + pw} y1={Y(rf.y)} y2={Y(rf.y)} stroke={rf.color} strokeOpacity="0.7" strokeWidth="1.25" strokeDasharray="6 3" />
-          {rf.label && <text x={rf.end ? L + pw - 4 : L + 4} y={Y(rf.y) - 4} textAnchor={rf.end ? 'end' : 'start'} fontSize="10.5" fill="var(--ink-2)">{rf.label}</text>}
+          {rf.label && <text x={rf.end ? L + pw - 4 : L + 4} y={Y(rf.y) - 4} textAnchor={rf.end ? 'end' : 'start'} className="chart__label">{rf.label}</text>}
         </g>
       ))}
       {pn.series.map((se) => {
@@ -198,7 +197,7 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
         return <path key={se.name} d={d} fill="none" stroke={se.color} strokeWidth={width} strokeDasharray={typeof se.dash === 'string' ? se.dash : dash ? '5 4' : undefined} strokeOpacity={opacity} strokeLinejoin="round" strokeLinecap="round" />;
       })}
       {(pn.marks || []).filter((m) => isFinite(m.y)).map((m, i) => <circle key={`m${i}`} cx={X(m.x)} cy={Y(m.y)} r="5" fill={m.color} stroke={C.surface} strokeWidth="2.5" />)}
-      {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} fontSize="11" fill="var(--ink-2)" style={num}>{lb.text}</text>)}
+      {labels.map((lb, i) => <text key={`l${i}`} x={lb.x} y={lb.y} textAnchor={lb.anchor} className="chart__label">{lb.text}</text>)}
     </g>
   );
 });

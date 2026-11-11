@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { useElementSize, useElementWidth } from '../../hooks/useElementWidth.js';
+import { usePalette } from '../../hooks/useTheme.js';
 import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
+import { fixed as f } from '../../lib/format.js';
 
 // The gearbox seen from the side, shafts into the page, laid out along one line: (engine, CVT,) the gear stages, (the
 // driven wheel). Gear pitch circles share one millimeter scale; the engine, CVT and wheel are schematic and sized to
@@ -10,9 +12,9 @@ import { beltRadii, sheaveRadii } from '../../lib/driveSims.js';
 // with a leader to their circle; stage center distances get their own row under everything.
 // fit: drawn inside a box (.drive-gear-fit) that the page sizes, e.g. a tile stretched to a row of charts beside it,
 // at the scale that fits both its width and its height, text still at its screen size.
-const PAD = 6, MAX_H = 440, FONT = 12, CHAR = 6.6, GAP = 10;
+// Labels are --fs-small (styles/tokens.css; `font`, in screen px): CHAR is a character's width in ems.
+const PAD = 6, MAX_H = 440, CHAR = 0.55, GAP = 10;
 const CVT_CENTER = 1.05; // CVT center distance over the largest gear radius
-const f = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '–');
 
 // Spread labels ({x, w}) along a row so neighbors keep GAP pixels apart, inside lo..hi where they fit.
 function spread(items, lo, hi, k) {
@@ -33,7 +35,7 @@ function beltPath(x0, x1, a, b, lean) {
 }
 
 // Everything in millimeters, for a given scale k. live: the CVT's label is one ratio, not the range.
-function layout(box, c, context, k, live) {
+function layout(box, c, context, k, live, font) {
   const gears = box.gears, pos = [0];
   gears.forEach(g => pos.push(pos.at(-1) + g.center));
   const R = Math.max(...gears.map(g => Math.max(g.outerP, g.outerG) / 2));
@@ -41,7 +43,7 @@ function layout(box, c, context, k, live) {
   let x0 = Math.min(...gears.flatMap((g, i) => [pos[i] - g.outerP / 2, pos[i + 1] - g.outerG / 2]));
   let x1 = Math.max(...gears.flatMap((g, i) => [pos[i] + g.outerP / 2, pos[i + 1] + g.outerG / 2]));
   const below = [], above = [];
-  const tw = text => text.length * CHAR * k;
+  const tw = text => text.length * CHAR * font * k;
   const label = (row, text, x, y, key) => row.push({ text, x, w: tw(text), ty: y, key });
   gears.forEach((g, i) => {
     const row = i % 2 ? below : above, s = i % 2 ? 1 : -1;
@@ -80,7 +82,7 @@ function layout(box, c, context, k, live) {
   spread(above, x0, x1, k); spread(below, x0, x1, k); spread(dims, x0, x1, k);
   const all = [...above, ...below, ...dims];
   const lo = Math.min(x0, ...all.map(l => l.lx - l.w / 2)) - PAD * k, hi = Math.max(x1, ...all.map(l => l.lx + l.w / 2)) + PAD * k;
-  const vy0 = (above.length ? yA - FONT * k : -top) - PAD * k, vy1 = yD + 18 * k + PAD * k;
+  const vy0 = (above.length ? yA - font * k : -top) - PAD * k, vy1 = yD + 18 * k + PAD * k;
   return { gears, pos, ctx, above, below, dims, yA, yB, yD, vb: [lo, vy0, hi - lo, vy1 - vy0] };
 }
 
@@ -89,19 +91,20 @@ export function GearDiagram({ box, c, showDrivetrain = false, ratio, fit = false
   const own = useElementWidth(ref), area = useElementSize(fitRef);
   const width = (fit ? area.width : own) || 600, maxH = (fit && area.height) || MAX_H;
   const live = Number.isFinite(ratio);
+  const font = usePalette().fs.small;
   const { L, k } = useMemo(() => {
     // the scale that fills the width; if that is taller than maxH, the scale that fits the height instead
     let k = 1;
     for (let i = 0; i < 3; i++) {
-      const L = layout(box, c, showDrivetrain, k, live);
+      const L = layout(box, c, showDrivetrain, k, live, font);
       k = Math.max(L.vb[2] / width, L.vb[3] / maxH);
     }
-    return { L: layout(box, c, showDrivetrain, k, live), k };
-  }, [box, c, showDrivetrain, width, maxH, live]);
+    return { L: layout(box, c, showDrivetrain, k, live, font), k };
+  }, [box, c, showDrivetrain, width, maxH, live, font]);
   const { gears, pos, ctx } = L;
   const belt = ctx?.cvt ? beltRadii(live ? ratio : c.low) : null;
   const leader = (l, s) => {
-    const y0 = s < 0 ? L.yA + 4 * k : L.yB - FONT * k, y1 = l.ty + s * 3 * k;
+    const y0 = s < 0 ? L.yA + 4 * k : L.yB - font * k, y1 = l.ty + s * 3 * k;
     return Math.abs(y1 - y0) > 4 * k ? <line className="drive-leader" x1={l.lx} y1={y0} x2={l.x} y2={y1} /> : null;
   };
   const svg = <svg ref={ref} className={`drive-gear-svg${showDrivetrain ? ' drive-diagram--context' : ''}`} viewBox={L.vb.join(' ')} style={{ '--k': k }} role="img"

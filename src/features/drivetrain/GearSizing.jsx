@@ -4,6 +4,7 @@ import { KeyValues, Message } from '../../components/ui/display.jsx';
 import { SettingGroup } from '../vehicle/SettingGroup.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
 import { SIZING_LIMITS } from '../../lib/gearSizing.js';
+import { plural } from '../../lib/format.js';
 
 export function GearSizing() {
   const { base: c, target, setTarget, search, stale, preview, setSelected } = useDrive();
@@ -30,7 +31,7 @@ export function GearSizing() {
     </SettingGroup>
     {result && <>
       <Message>{stale ? 'Inputs changed. Find candidates again before previewing a design.' : result.reason || `${result.candidates.length} candidates. Preview one to inspect its layout and performance.`}</Message>
-      {!stale && result.candidates.map((candidate, index) => <SettingGroup key={candidate.key} title={`Candidate ${index + 1}`} current={preview?.key === candidate.key} tag={`${candidate.design.stages} stage${candidate.design.stages === 1 ? '' : 's'}`}>
+      {!stale && result.candidates.map((candidate, index) => <SettingGroup key={candidate.key} title={`Candidate ${index + 1}`} current={preview?.key === candidate.key} tag={plural(candidate.design.stages, 'stage')}>
         <KeyValues items={[
           ['Pinion / gear teeth', candidate.box.gears.map(g => `${g.p} / ${g.g}`).join(' → ')],
           ['Module / face width', candidate.box.gears.map(g => `${g.module} / ${g.face} mm`).join(' · ')],

@@ -1,8 +1,9 @@
 // One-of-many selector. As toggle buttons (aria-pressed) by default, or as tabs (role="tab").
 // options: [{ value, label, title?, ariaLabel?, controls? }]; label may be an icon, then give ariaLabel
+import { cx } from '../../lib/format.js';
 export function Segmented({ options, value, onChange, label, tabs = false, className, id }) {
   return (
-    <div className={['seg', className].filter(Boolean).join(' ')} role={tabs ? 'tablist' : 'group'} aria-label={label} id={id}>
+    <div className={cx('seg', className)} role={tabs ? 'tablist' : 'group'} aria-label={label} id={id}>
       {options.map((o) => {
         const on = o.value === value;
         return (

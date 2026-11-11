@@ -1,0 +1,43 @@
+/* Optimize tab of Settings (features/geometry/optimizer): cards on the drawer's column. A target in use is one item:
+   name and value on the first line, its rule under them; it opens to its fields. */
+.opt-list { list-style: none; margin: 0; padding: 0; }
+.opt-item { border-top: 1px solid var(--line); }
+.opt-item:first-child { border-top: 0; }
+.opt-item__head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px var(--space-6); align-items: baseline;
+  width: 100%; padding: var(--space-4) 0; border: 0; border-radius: var(--radius-sm); background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.opt-item__name { font: 500 var(--fs-ui)/1.35 var(--body); color: var(--ink); }
+.opt-item__val { display: inline-flex; align-items: center; font: 600 var(--fs-ui)/1.35 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.opt-item__rule { font-size: var(--fs-small); line-height: 1.4; color: var(--ink-2); }
+.opt-item__head::after {
+  content: ""; justify-self: end; align-self: center; width: 6px; height: 6px; margin-right: 3px;
+  border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s;
+}
+.opt-item__head:hover::after { border-color: var(--ink); }
+.opt-item.is-open .opt-item__head::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.opt-item.is-fixed .opt-item__name, .opt-item.is-fixed .opt-item__val { color: var(--muted); }
+.opt-item__edit { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-5); padding: var(--space-4) var(--space-6) var(--space-5); border-radius: var(--radius-lg); background: var(--glass-fill); }
+.opt-item__foot { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+.opt-panel .setting-group > .field--row .ctl-wrap--select { width: 214px; }
+.opt-add { margin-top: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.opt-add .ctl-wrap { display: flex; width: 100%; }
+/* variables: checkbox, name (and the result's move), range */
+.opt-vars > .disclosure__body { gap: var(--space-7); padding-left: 0; }
+.opt-vars__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-height: var(--ctl-h-sm); }
+.opt-vars__head h4 { margin: 0; }
+.setting-group .opt-vars__head .switch { flex-direction: row; min-height: 0; font-size: var(--fs-small); font-weight: 400; color: var(--ink-2); }
+.opt-var { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); min-height: var(--ctl-h); }
+.opt-var label { font-size: var(--fs-ui); line-height: 1.35; cursor: pointer; }
+.opt-var.is-off label, .opt-var.is-off .ctl-wrap { opacity: .55; }
+.opt-var__moved { display: flex; align-items: center; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.opt-var .ctl-wrap--sm { width: 96px; }
+/* result card */
+.opt-result__where { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
+.opt-result__where .note { margin: 0; }
+.opt-panel h4 { margin: var(--space-4) 0 0; }
+.opt-table th:first-child, .opt-table td:first-child { padding-left: 0; }
+.opt-table th:last-child, .opt-table td:last-child { padding-right: 0; }
+.opt-table .table__label { white-space: normal; }
+.opt-status { margin: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--ink); }

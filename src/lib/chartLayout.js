@@ -14,11 +14,12 @@ const HEAD = 26, FOOT = 40, RIGHT = 12;
 // Left of the plot: the y tick labels (6 px off the plot, as wide as the widest) and a y axis title on its side, its
 // line box (TITLE_W) as far from the labels as the x title's is from the x labels (TITLE_GAP).
 const TICK_GAP = 6, TITLE_W = 14, TITLE_GAP = 4, EDGE = 2;
-// The width of a tick label at 11 px: figures and the minus sign 0.6 em, a decimal point 0.3 em.
-export const tickWidth = (text) => [...text].reduce((w, ch) => w + (ch === '.' ? 3.3 : 6.6), 0);
+// The width of a tick label at `px` (the chart's labels are --fs-caption, 11 px): figures and the minus sign 0.6 em,
+// a decimal point 0.3 em.
+export const tickWidth = (text, px = 11) => [...text].reduce((w, ch) => w + (ch === '.' ? 3 : 6) * px / 10, 0);
 
 // cfg: { plot, height (natural plot height), fixedX: [x0, x1], fillH (stretch to this total height, never below natural),
-//   yTitle, yTitleR (leave room for the left and right y axis titles) }
+//   yTitle, yTitleR (leave room for the left and right y axis titles), fontPx (the labels' size, default 11) }
 export function layoutChart(cfg, W) {
   const pn = cfg.plot;
   const minPh = cfg.height || 140;
@@ -34,9 +35,9 @@ export function layoutChart(cfg, W) {
   // (and the right margin the right axis's labels need)
   const side = (title) => (title ? TITLE_W + TITLE_GAP : 0);
   const first = place(cfg, W, x0, x1, ph, 44 + side(cfg.yTitle), pn.right ? 44 + side(cfg.yTitleR) : RIGHT);
-  const labelW = Math.max(...first.yt.ticks.filter((v) => v >= first.y0 && v <= first.y1).map((v) => tickWidth(tickFmt(v, first.yt.step))), 0);
+  const labelW = Math.max(...first.yt.ticks.filter((v) => v >= first.y0 && v <= first.y1).map((v) => tickWidth(tickFmt(v, first.yt.step), cfg.fontPx)), 0);
   const L = Math.round(EDGE + side(cfg.yTitle) + labelW + TICK_GAP);
-  const labelWR = first.ytr ? Math.max(...first.ytr.ticks.map((v) => tickWidth(first.ytr.text(v))), 0) : 0;
+  const labelWR = first.ytr ? Math.max(...first.ytr.ticks.map((v) => tickWidth(first.ytr.text(v), cfg.fontPx)), 0) : 0;
   const Rm = first.ytr ? Math.round(TICK_GAP + labelWR + side(cfg.yTitleR) + EDGE) : RIGHT;
   const done = place(cfg, W, x0, x1, ph, L, Rm);
   return { ...done, H, minH, yTitleX: L - TICK_GAP - labelW - TITLE_GAP - TITLE_W / 2,

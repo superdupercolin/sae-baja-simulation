@@ -1,9 +1,9 @@
 // A drawer's life on screen (features/vehicle VehicleSetup, features/compare CompareDrawer): it stays shown while it
-// slides out (vehicleSetup.css .is-closing), then hides; while open, Escape closes it (once no menu is open over it), and focus moves to its close
+// slides out (settings-drawer.css .is-closing), then hides; while open, Escape closes it (once no menu is open over it), and focus moves to its close
 // button and back to where it was afterwards. Returns { shown, closing, closeRef }.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-const CLOSE_MS = 180; // the slide-out (vehicleSetup.css vehicle-leave)
+const CLOSE_MS = 180; // the slide-out (settings-drawer.css vehicle-leave)
 
 export function useDrawer(open, close) {
   const closeRef = useRef(null), onClose = useEffectEvent(() => close());

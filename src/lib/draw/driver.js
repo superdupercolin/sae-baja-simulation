@@ -1,4 +1,4 @@
-import { FONT, alpha, cgSymbol } from './canvas.js';
+import { font, alpha, cgSymbol } from './canvas.js';
 
 export function driverStyle(part, C) {
   return { fill: alpha(part === 'seat' ? C.frame : C['ink-2'], part === 'seat' ? .22 : .38), stroke: alpha(C.ink, .65) };
@@ -19,7 +19,7 @@ export function drawDriver(ctx, driver, project, C) {
 // Leaders separate the nearby CGs. Text stays in the viewport even on a phone or when zoomed.
 export function drawCGLabel(ctx, p, label, driver, C, w, h) {
   ctx.save();
-  ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = font(C); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const width = ctx.measureText(label).width;
   const x = Math.max(6, Math.min(w - width - 6, p[0] + (driver ? 28 : -width - 28)));
   const y = Math.max(12, Math.min(h - 12, p[1] + (driver ? -28 : 28)));

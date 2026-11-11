@@ -1,6 +1,7 @@
 // The Assumptions and sources page (#assumptions): one section per model, from lib/assumptions REFERENCE, each with
 // its equations (or definitions, or a table) beside what it assumes, what it leaves out and its sources.
 import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Table } from '../../components/ui/Table.jsx';
 import { REFERENCE } from '../../lib/assumptions.js';
 import { Equation, RichText } from './Tex.jsx';
 
@@ -36,21 +37,19 @@ function Rows({ equations, terms }) {
   );
 }
 
-function Table({ head, rows }) {
+function RefTable({ head, rows }) {
   return (
-    <div className="table-wrap">
-      <table className="table ref-table">
-        <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.map(([name, ...cells]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              {cells.map((c, i) => <td key={i}>{c || <span className="ref-table__none" aria-label="None">–</span>}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table className="ref-table">
+      <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>
+        {rows.map(([name, ...cells]) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            {cells.map((c, i) => <td key={i}>{c || <span className="ref-table__none" aria-label="None">–</span>}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 
@@ -73,7 +72,7 @@ export function Notes() {
           <p className="ref-lead"><RichText text={s.summary} /></p>
           <Bento>
             <Tile span={7} title={s.terms ? 'Definitions' : s.table ? s.table.title : 'Equations'}>
-              {s.table ? <Table {...s.table} /> : <Rows equations={s.equations} terms={s.terms} />}
+              {s.table ? <RefTable {...s.table} /> : <Rows equations={s.equations} terms={s.terms} />}
             </Tile>
             <Tile span={5} title="Assumptions and limits" className="ref-notes">
               <NoteList title="Assumes" items={s.assumes} />
