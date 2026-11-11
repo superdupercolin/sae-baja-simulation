@@ -684,6 +684,30 @@
       "value": 0.048586003429502145,
       "state": "good"
     },
+    "toeslope-front": {
+      "label": "Toe near ride height, front",
+      "unit": "°/in",
+      "value": 0.008566422453498448,
+      "state": "good"
+    },
+    "toeslope-rear": {
+      "label": "Toe near ride height, rear",
+      "unit": "°/in",
+      "value": 0.01383188644721289,
+      "state": "good"
+    },
+    "rollcamber-front": {
+      "label": "Camber in the corner, front",
+      "unit": "°",
+      "value": 1.2351041175826074,
+      "state": "good"
+    },
+    "rollcamber-rear": {
+      "label": "Camber in the corner, rear",
+      "unit": "°",
+      "value": 1.4387942777143574,
+      "state": "good"
+    },
     "droplimit-front": {
       "label": "Drop bottom-out, front",
       "unit": "%",

@@ -1,6 +1,6 @@
 // Design-check rules (pass / warn / fail), shared by Readouts and the optimizer's
 // before / after comparison. Each per-axle rule returns [value, state]; state is 'good' | 'warn' | 'crit'.
-import { axleWidth, strokeUsedPct } from './geometry.js';
+import { axleWidth, strokeUsedPct, toeNearRide } from './geometry.js';
 
 export const RANK = { good: 0, warn: 1, crit: 2 };
 export const worst = (...states) => states.filter(Boolean).reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'good');
@@ -36,6 +36,36 @@ export const limitText = ({ end, why }) => {
     : `in ${end} the shock is never ${full}, however far the arm swings`;
 };
 export const checkSteer = (g, M) => [M.toeRange, M.toeRange < STEER_OK ? 'good' : M.toeRange < STEER_FAIL ? 'warn' : 'crit'];
+
+// Toe near ride height (lib/geometry toeNearRide, within TOE_SPAN in each way): the steepest toe change per inch of
+// travel passes under TOE_SLOPE_OK and fails from TOE_SLOPE_FAIL. The whole-travel bump steer check misses a curve
+// that is steep where the car spends its time. The rear warns if it toes out going into bump faster than
+// REAR_TOE_OUT: the outside rear wheel then steers the rear out of the turn (roll oversteer) and on landings.
+// Rules of thumb for a dirt car on knobby tires, not rule requirements.
+export const TOE_SLOPE_OK = 0.1;    // °/in
+export const TOE_SLOPE_FAIL = 0.25; // °/in
+export const REAR_TOE_OUT = 0.02;   // °/in of toe-out going into bump that warns on the rear
+export const checkToeSlope = (ax, M) => {
+  const t = toeNearRide(M);
+  if (!t) return [null, 'warn'];
+  const state = t.slope >= TOE_SLOPE_FAIL ? 'crit' : t.slope >= TOE_SLOPE_OK || (ax === 'rear' && t.bump < -REAR_TOE_OUT) ? 'warn' : 'good';
+  return [t.slope, state];
+};
+// The rear toes out going into bump (°/in past REAR_TOE_OUT), for the check's words
+export const rearToesOut = (M) => { const t = toeNearRide(M); return Boolean(t && t.bump < -REAR_TOE_OUT); };
+
+// The outside tire's camber to the ground in the corner test at its end speed (engine/simcore corner camO: the
+// body's roll plus the camber at the outside wheel's travel in the steady turn). Passes from ROLL_CAMBER_OK[0] to [1]°; warns out to ROLL_CAMBER_WARN; fails
+// beyond. Positive (the tire leaning out of the turn) runs the tread onto its outside shoulder; much negative onto its
+// inside one. Knobby tires at low pressure forgive a degree or so either way. Rules of thumb, not rule requirements.
+export const ROLL_CAMBER_OK = [-3, 1.5];   // °
+export const ROLL_CAMBER_WARN = [-5, 3];   // °
+export const checkRollCamber = (sims, ax) => {
+  const c = sims && sims.corner && sims.corner.rows.length ? sims.corner.rows.at(-1)[ax]?.camO ?? null : null;
+  if (c === null || !Number.isFinite(c)) return [null, 'warn'];
+  return [c, c >= ROLL_CAMBER_OK[0] && c <= ROLL_CAMBER_OK[1] ? 'good' : c >= ROLL_CAMBER_WARN[0] && c <= ROLL_CAMBER_WARN[1] ? 'warn' : 'crit'];
+};
+
 // Peak stroke used in the drop sim, % (null without a drop result)
 export const checkDrop = (sims, ax) => {
   const d = sims && sims.drop && sims.drop[ax];
@@ -76,7 +106,9 @@ export function axleChecks(ax, g, M, sims, fmt) {
     ['sag', 'Sag', checkSag(g, M), (v) => `${fmt(v, 0)}%`],
     ['limit', 'Travel limit', checkLimit(g, M), (v) => v],
     ['steer', 'Bump steer', checkSteer(g, M), (v) => `${fmt(v, 2)}°`],
+    ['toeSlope', 'Toe near ride height', checkToeSlope(ax, M), (v) => (v === null ? '–' : `${fmt(v, 2)}°/in${ax === 'rear' && rearToesOut(M) ? ', toes out in bump' : ''}`)],
     ['drop', 'Drop, stroke used', checkDrop(sims, ax), pct],
+    ['rollCamber', 'Camber in the corner', checkRollCamber(sims, ax), (v) => (v === null ? '–' : `${fmt(v, 1)}° outside tire`)],
     ['lift', 'Cornering', checkLift(sims, ax), (v) => (v === null ? '–' : v ? 'Inside wheel lifts' : 'No wheel lift')],
   ];
   return rows.map(([id, label, [v, state], show]) => ({ id, label, value: show(v), state }));

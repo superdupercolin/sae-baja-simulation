@@ -9,7 +9,8 @@
 //   equations: [{ name, tex, where, home }]  tex is LaTeX; where says what the symbols are,
 //   assumes: [text], omits: [text], sources: [text] }]
 // Text is plain: a source is [label](url), inline math is $LaTeX$ (textParts splits them).
-import { BENDING_MIN, DROP_WARN, FRAME_WARN, SAG_OK, STEER_FAIL, STEER_OK, WIDTH_MAX } from './checks.js';
+import { BENDING_MIN, DROP_WARN, FRAME_WARN, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, SAG_OK, STEER_FAIL, STEER_OK, TOE_SLOPE_FAIL, TOE_SLOPE_OK, WIDTH_MAX } from './checks.js';
+import { TOE_SPAN } from './geometry.js';
 
 const T = String.raw;
 
@@ -590,6 +591,8 @@ export const REFERENCE = [
         ['Sag', `${SAG_OK[0]} to ${SAG_OK[1]}% of stroke`, 'Outside that', 'Below 0 or above 100%'],
         ['Travel limit', 'The shock ends the travel both ways', 'The links run out first', ''],
         ['Bump steer', `Under ${STEER_OK}° of toe swing`, `${STEER_OK}° to ${STEER_FAIL}°`, `${STEER_FAIL}° or more`],
+        ['Toe near ride height', `Steepest under ${TOE_SLOPE_OK}°/in within ${TOE_SPAN} in`, `${TOE_SLOPE_OK} to ${TOE_SLOPE_FAIL}°/in, or the rear toeing out into bump faster than ${REAR_TOE_OUT}°/in`, `${TOE_SLOPE_FAIL}°/in or more`],
+        ['Camber in the corner (outside tire, to the ground)', `${ROLL_CAMBER_OK[0]}° to +${ROLL_CAMBER_OK[1]}°`, `Out to ${ROLL_CAMBER_WARN[0]}° or +${ROLL_CAMBER_WARN[1]}°`, 'Beyond that'],
         ['Drop, stroke used', `${DROP_WARN}% or less`, `Over ${DROP_WARN}%`, 'Past full stroke'],
         ['Bottom-out, every test', `${DROP_WARN}% of stroke or less`, `Over ${DROP_WARN}%`, 'Past full stroke'],
         ['Cornering', 'No wheel lifts', '', 'An inside wheel lifts'],
@@ -605,6 +608,7 @@ export const REFERENCE = [
       'A check with no simulation result shows as a warning.',
       'Bottom-out and wheel lift over every test read the recorded samples of every test (static, bump, roll, drop, corner, brake, acceleration, hill climb), each axle\'s worse wheel; stroke used is the shock compression at that wheel travel, past full bump too, as in the drop. The drop is left out of wheel lift: its wheels start in the air.',
       'Wheel lift in any test only warns: a wheel may leave the ground over a bump or in a launch and land again. The test turn\'s inside wheel lifting fails Cornering.',
+      'Toe near ride height and camber in the corner are rules of thumb for a dirt car on knobby tires at low pressure, not rule requirements: tune them with the driver\'s feel and tire wear. Toe near ride height is the steepest slope between neighbouring sweep points, wheels straight. Camber in the corner is the outside tire\'s to the ground at the corner test\'s end speed, as the cornering model gives it (the body\'s roll and the camber at that wheel\'s travel in the turn), so it can differ a little from the Camber in roll chart, which is pure roll with no heave.',
     ],
     sources: [
       'Width rule: [Baja SAE tech sheet B1.1.2](https://www.bajasae.net/content/BSAE_TechSheet_1-12-2017_RevA.pdf).',

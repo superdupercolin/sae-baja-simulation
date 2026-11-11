@@ -1,11 +1,11 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
-import { BENDING_MIN, FRAME_WARN, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
+import { BENDING_MIN, FRAME_WARN, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, TOE_SLOPE_FAIL, TOE_SLOPE_OK, checkRollCamber, checkToeSlope, rearToesOut, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
-import { buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, trailingMetrics, travelSplit, wheelTravel } from './geometry.js';
+import { TOE_SPAN, buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, trailingMetrics, travelSplit, wheelTravel } from './geometry.js';
 import { axleEnvelope, runSims, scenarioLimits, scenarioLoad, scenarioLoadRanges } from './sims.js';
 import { SCENARIOS } from './scenarios.js';
 import { vehicleDriveInputs } from './vehicle.js';
@@ -111,7 +111,8 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
       halfTrack: halfTrackSpan(M),
       shockForce: shock ? -shock.F : null, // lb, compression positive
       loads: ok && want.loads ? peakLoads(sims, geo, models, sim, ax) : null,
-      width: checkWidth(g, M), sag: checkSag(g, M), limit: checkLimit(g, M), steer: checkSteer(g, M),
+      width: checkWidth(g, M), sag: checkSag(g, M), limit: checkLimit(g, M), steer: checkSteer(g, M), toeSlope: checkToeSlope(ax, M),
+      rearToesOut: ax === 'rear' && rearToesOut(M), rollCamber: ok ? checkRollCamber(sims, ax) : [null, 'warn'],
       drop: ok ? checkDrop(sims, ax) : [null, 'warn'], lift: ok ? checkLift(sims, ax) : [null, 'warn'],
       // the worst of every test (lib/sims axleEnvelope) and its checks: null / [null, null] when the tests weren't run
       env, bottom: checkBottom(env, g.shock.stroke), wheelLift: checkWheelLift(env),
@@ -283,6 +284,12 @@ export const COMPARE_GROUPS = [
     ...checkRow('sag', 'Sag', 'sag', '%', (v, f) => `${f(v, 0)}%`, 'Shock stroke used at ride height; passes from 18% to 45%, fails outside the stroke.', 0),
     ...checkRow('limit', 'Travel limited by', 'limit', '', (v) => v, 'What ends the travel: the shock (pass) or the linkage before the shock (warn).'),
     ...checkRow('steer', 'Bump steer', 'steer', '°', (v, f) => `${f(v, 2)}°`, `Toe swing from droop to bump; passes under ${STEER_OK}°, fails from ${STEER_FAIL}°.`, 2),
+    // shown with the rear's toe direction when it toes out going into bump (the check's warning)
+    ...AXES.map((ax) => ({ id: `toeslope-${ax}`, label: `Toe near ride height, ${NAME[ax].toLowerCase()}`, unit: '°/in', num: true, dec: 2,
+      check: (m) => m.axle[ax].toeSlope, show: (v, f, m) => (v === null ? '–' : `${f(v, 2)}°/in${m?.axle[ax].rearToesOut ? ', toes out in bump' : ''}`),
+      about: `The steepest toe change per inch of wheel travel within ${TOE_SPAN} in of ride height, where the car spends most of its time; passes under ${TOE_SLOPE_OK}°/in, fails from ${TOE_SLOPE_FAIL}°/in.${ax === 'rear' ? ` The rear also warns if it toes out going into bump faster than ${REAR_TOE_OUT}°/in (the outside rear wheel steers out of the turn: roll oversteer, and a twitch on landings).` : ''} A rule of thumb for a dirt car, not a rule requirement.`,
+      source: 'lib/checks checkToeSlope (lib/geometry toeNearRide)' })),
+    ...checkRow('rollcamber', 'Camber in the corner', 'rollCamber', '°', (v, f) => (v === null ? '–' : `${f(v, 1)}°`), `The outside tire's camber to the ground in the corner test at its end speed (negative = top in, toward the turn), from the cornering sim: the body's roll and the camber at the outside wheel's travel; passes from ${ROLL_CAMBER_OK[0]}° to +${ROLL_CAMBER_OK[1]}°, warns out to ${ROLL_CAMBER_WARN[0]}° and +${ROLL_CAMBER_WARN[1]}°, fails beyond. Positive runs the tread onto its outside shoulder. A rule of thumb for knobby tires on dirt, not a rule requirement.`, 1),
     ...checkRow('droplimit', 'Drop bottom-out', 'drop', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), `Peak stroke used in the drop; warns over ${DROP_WARN}%, fails if the shock bottoms out.`, 0),
     ...checkRow('bottomout', 'Bottom-out, every test', 'bottom', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), `Most stroke used in any test; warns over ${DROP_WARN}%, fails if the shock bottoms out.`, 0),
     ...checkRow('wheellift', 'Wheel lift, not the drop', 'wheelLift', 'lb', (v, f) => (v === null ? '–' : v <= 0 ? 'Wheel lifts' : `${f(v, 0)} lb`), 'Least tire load in any test but the drop; warns if a wheel leaves the ground (the test turn\'s inside wheel also fails Cornering).', 0),
@@ -295,7 +302,7 @@ export const COMPARE_GROUPS = [
 ];
 
 // Every per-axle check of profileMetrics (bottom and wheelLift only when the tests were run: null states don't count)
-const AXLE_CHECKS = ['width', 'sag', 'limit', 'steer', 'drop', 'lift', 'bottom', 'wheelLift'];
+const AXLE_CHECKS = ['width', 'sag', 'limit', 'steer', 'toeSlope', 'rollCamber', 'drop', 'lift', 'bottom', 'wheelLift'];
 // The worst check of each part of the car: { front, rear, drivetrain }, so a question about one isn't hidden by another.
 // frame: once the frame has been judged (m.frame), its yield and rules checks.
 const frameStates = (m) => (m.frame ? [m.frame.check?.[1], m.frame.rules?.state] : []);

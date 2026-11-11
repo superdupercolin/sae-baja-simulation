@@ -16,7 +16,7 @@ function Cell({ row, m, base, isBase, best }) {
   if (m.error) return <td>–</td>;
   if (row.check) {
     const [v, state] = row.check(m);
-    return <td>{row.show(v, fmt)}<Status size="sm" state={state} /></td>;
+    return <td>{row.show(v, fmt, m)}<Status size="sm" state={state} /></td>;
   }
   const v = row.get(m);
   if (typeof v !== 'number') return <td className="compare__text">{v ?? (row.none || '–')}</td>;
