@@ -144,7 +144,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, () => run(() => (store.objectives ? store.objectives() : [])));
   server.registerTool('save_objective', {
     title: 'Save a team objective',
-    description: 'Saves (or replaces) a team objective under a name, for everyone to score cars against, on the Compare page too. Only save the terms, goals, tolerances and priorities the user gave you or agreed to; never invent the team\'s weights.',
+    description: 'Saves (or replaces) a team objective under a name, for everyone to score cars against, on the Compare panel too. Only save the terms, goals, tolerances and priorities the user gave you or agreed to; never invent the team\'s weights.',
     inputSchema: { name: z.string().min(1).max(60), objective: objectiveSpec, note: z.string().max(2000).optional().describe('What it is for and who set it') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, ({ name, objective: o, note }) => run(() => {
@@ -202,14 +202,14 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, (args) => run(() => size(args)));
   server.registerTool('show_on_screen', {
     title: 'Show something on the user\'s screen',
-    description: 'Changes what the user\'s open pages show, at once: open a page or section, show a saved car dashed and dotted beside theirs (show; null stops), set the Compare page\'s cars, baseline and objective, or pick and play a simulation scenario. It never changes their car or any saved data. Returns how many open pages got it; 0 means the app isn\'t open. Use it to point the user at what you\'re talking about.',
+    description: 'Changes what the user\'s open pages show, at once: open a page or section, show a saved car dashed and dotted beside theirs (show; null stops), set the Compare panel\'s cars, baseline and objective, or pick and play a simulation scenario. It never changes their car or any saved data. Returns how many open pages got it; 0 means the app isn\'t open. Use it to point the user at what you\'re talking about.',
     inputSchema: {
-      page: z.enum(PAGES).optional(),
+      page: z.enum(PAGES).optional().describe('The page to open; compare opens the Compare panel (a drawer) over the page the user is on'),
       section: z.string().optional().describe('A section anchor: sec-travel, sec-geo, sec-loads (suspension); drive-gears, drive-performance, drive-shafts, drive-tradeoffs (drivetrain); sec-sims, drive-sims, sim-landing (simulation)'),
       show: z.string().nullable().optional().describe('A saved profile id to draw beside the user\'s car on the pages, or null to stop'),
-      compare: z.array(z.string()).optional().describe('The car compared with the car on screen, as ["current", id]: the Compare page and every chart show it (same as show)'),
+      compare: z.array(z.string()).optional().describe('The car compared with the car on screen, as ["current", id]: the Compare panel and every chart show it (same as show)'),
       baseline: z.string().optional().describe('No longer used: differences are always from the car on screen'),
-      objective: z.string().nullable().optional().describe('The team objective the Compare page scores against, or null'),
+      objective: z.string().nullable().optional().describe('The team objective the Compare panel scores against, or null'),
       scenario: z.string().optional().describe('A vehicle scenario: static, heave, roll, drop, corner, brake, accel or hill. Opens Simulation.'),
       play: z.boolean().optional().describe('Play the scenario'),
     },
@@ -240,7 +240,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }));
   server.registerTool('propose_car', {
     title: 'Propose a car',
-    description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare page at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
+    description: 'Saves a car (with optional changes) as a new team profile named "Proposal: <name>", marked as an agent\'s proposal with your note, so the user can see it beside their own car: it appears in the Profiles menu and the Compare panel at once. Returns its id, its checks, the hardpoints the changes moved, and links that open the app with it shown on the pages or compared with the car on screen. Evaluate it first; propose only what you would recommend, and give the user the links.',
     inputSchema: {
       name: z.string().min(1).max(48).describe('A short name for the design, e.g. "rear arm up 1 in"'),
       note: z.string().min(1).max(2000).describe('Why: what it changes, what it gains and costs (with numbers), and which results it rests on'),
@@ -251,7 +251,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     const e = h.evaluate({ car: ref, changes: ch, withProfile: true, metrics: [] });
     return {
       ...propose(name, note, e.profile), status: e.status, ...(e.moved ? { moved: e.moved } : {}),
-      next: 'Give the user the links: show draws it dashed and dotted on the suspension and drivetrain pages beside their car; compare opens the Compare page with both.',
+      next: 'Give the user the links: show draws it dashed and dotted on the suspension and drivetrain pages beside their car; compare opens the Compare panel with both.',
     };
   }));
   return server;

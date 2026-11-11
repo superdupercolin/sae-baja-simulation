@@ -101,15 +101,17 @@ front and rear designs, and the drivetrain with its engine curve. Profiles are s
 sees them. Load one (the previous setup can be put back), or download it as a file. Simulation test inputs and optimizer settings are not part of a profile.
 
 Once the team has saved an objective (what a car should do, with weights; see "Working with an AI agent"), the
-Compare page's **Score against** gives every car a score and lists the limits it breaks.
+Compare drawer's **Score against** gives every car a score and lists the limits it breaks.
 
-**Compare** puts the car on screen beside one saved car (or an agent's proposal), picked from a dropdown, for design
-trade-offs. Both run through the same models and tests (the simulations' test inputs and the drivetrain's event runs).
+**Compare** (in the navbar on every page) slides out a drawer at the right edge, beside the page, that puts the car on
+screen beside one saved car (or an agent's proposal), picked from a dropdown, for design trade-offs. It stays open as
+you change page, so the numbers sit next to the charts the compared car is drawn on; Settings takes its place when
+opened, and Escape closes it. Both run through the same models and tests (the simulations' test inputs and the drivetrain's event runs).
 Each number shows its difference from the car on screen, the better of the two is marked, and the design checks pass,
 warn or fail per car. Rows cover the car, suspension geometry, rates, the simulations, drivetrain performance and gear
 margins, and the checks.
 
-Picking the car to compare (on the Compare page, or **Compare** beside it in the Profiles menu) also draws it on the pages themselves: it is
+Picking the car to compare (in the Compare drawer, or **Compare** beside it in the Profiles menu, which opens the drawer) also draws it on the pages themselves: it is
 drawn dashed in the 3D car view, the geometry drawing and the travel curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 
@@ -258,14 +260,14 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 | `optimize_axle` | Runs the app's own hardpoint optimizer on one axle with the targets and variables the agent picks (from the Optimize tab's defaults); returns each target before and after, any hard limit still broken, and the points moved; can save the result as a proposal |
 | `size_gears` | The drivetrain page's Size gears search on a car: gearboxes that meet speed, launch, grade, packaging and bending targets, smallest first, each judged on the whole car including the landing shock check |
 | `list_objectives`, `save_objective` | The team's objectives: what a whole car should do, as weighted terms over the metrics (the optimizer's cost formula). `evaluate_car`, `compare_cars` and `sweep_setting` take `objective` and give each car a score and the limits it breaks. An agent saves one only with the goals and weights you give it |
-| `show_on_screen` | Changes what your open pages show: a page or section, a saved car drawn beside yours, the Compare page's cars, a simulation scenario playing. Never your car |
+| `show_on_screen` | Changes what your open pages show: a page or section, a saved car drawn beside yours, the Compare drawer's cars, a simulation scenario playing. Never your car |
 | `load_car`, `check_request` | Asks you to load a saved car: a banner says what it is, why and exactly what would change, with Show on the pages, Load and Dismiss. Nothing changes unless you click Load (and the previous setup can be put back) |
 | `propose_car` | Saves a design as a new profile, "Proposal: …", marked as an agent's with its reasoning, and returns links that open the app with it beside your car |
 
 A car can be `"current"`, the car on your screen: an open page sends it to the server as it changes and when you
 switch to it, so with several pages open it is the one in use. Every tool but
 `propose_car` only reads; `propose_car` adds a profile and never changes or deletes one, or anything on your screen. A
-proposal shows up in the Profiles menu and on the Compare page at once, marked "Agent proposal" with its note; delete
+proposal shows up in the Profiles menu and in the Compare drawer at once, marked "Agent proposal" with its note; delete
 it there when you're done. The same studies are plain HTTP too:
 `GET /api/study/model`, `POST /api/study/evaluate`, `/compare`, `/sweep` (see `server/study.js`).
 

@@ -19,16 +19,19 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 - **Link loads** – forces at every joint of the front and rear left corners for the selected test, each with a 3D force diagram;
   hovering a member or orbiting picks it out on both. Rows of front then rear (diagram, table); at 1800+ px the section
   spans the page under both Simulation columns, one row of four from a 2190 px section (a 2250 px window: tables at full size, every range on one line).
-- **Compare** – the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference
-  from the car on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car
-  dashed and dotted on every chart and drawing.
+- **Compare** – a drawer (the navbar's Compare button, on every page) in the Settings drawer's slot at the right edge:
+  the car on screen against one saved car (a dropdown), for design trade-offs: each number's difference from the car
+  on screen, the better of the two in gold, checks with pass / warn / fail. The same choice draws the car dashed and
+  dotted on every chart and drawing, so the drawer stays open across pages, beside them. Opening Settings closes it
+  and the other way round (state/settingsDrawer); `#compare` (old links, proposals' compare links, show_on_screen
+  page compare) opens it over the page in use and the address goes back to that page's.
 - A further tab, **Assumptions and sources**, documents every model assumption.
 
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
 ## Shared simulation workspace
 
-The main pages are Suspension (design), Drivetrain (design), Simulation (tests), Compare and Assumptions.
+The main pages are Suspension (design), Drivetrain (design), Simulation (tests) and Assumptions; Compare is a drawer over any of them.
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain for powered runs, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Design pages have navbar Settings and static diagrams;
@@ -66,7 +69,7 @@ The older module descriptions below describe the original design and may mention
 ```
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
-src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #compare, #assumptions) under one Navbar
+src/Pages.jsx           hash routing between pages (#suspension, #drivetrain, #simulation, #assumptions; #compare opens the Compare drawer) under one Navbar
                         and their section anchors (#sec-* and #drive-*); drivetrain wraps page and drawer in DriveWorkspace.
                         A page change is a view transition (turnPage; layout.css "page transitions"): the page slides
                         toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
@@ -154,7 +157,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
                         playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
-src/state/settingsDrawer.js  whether the Settings drawer is open and its tab (UI only)
+src/state/settingsDrawer.js  whether the Settings drawer (and its tab) or the Compare drawer is open: one at a time (UI only)
 src/state/drive.js      the saved drivetrain design (settings, engine curve), shared by the drivetrain page and profiles
 src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (saved; not part of a profile), playback
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
@@ -202,10 +205,11 @@ src/features/           one folder per page section: car (CarView, Readouts, Mot
                         Settings Optimize tab: OptimizerPanel and its footer OptimizerActions), vehicle (the
                         Settings drawer: VehicleSetup, SettingGroup, SimInputs), travel, sims, loads, notes
 src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools`)
-src/features/compare/   Compare page: Cars (the car on screen and the compared car side by side, each with the line it is
+src/features/compare/   Compare drawer (CompareDrawer; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
+                        and focus with VehicleSetup): Cars (the car on screen and the compared car side by side, each with the line it is
                         drawn in, its name, where it came from and its worst check; the compared car is picked from a
                         dropdown of saved cars, an agent proposal shows its note; Score against under them) and
-                        Results (two columns, differences from the car on screen; on phones the row labels stay put). Its Settings drawer has Vehicle and Sims tabs
+                        Results (two columns, differences from the car on screen, fitted to the drawer's width)
 src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive, owns gear search/preview and computes the
                         simulations (`sims`, `events`, `landing`) once per change;
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
@@ -243,14 +247,14 @@ test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js
                         editing.test.js: tire grounding (tires stay with the vehicle), undo/redo, saved
                         designs and files; optimizer.test.js: result preview, apply / discard, stale results
 e2e/                    end-to-end specs (Playwright, *.spec.js so node --test skips them; npm run test:e2e): layout
-                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, sections and
+                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, and so does the Compare drawer over each, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
-                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the car on screen against a saved car from the dropdown, differences, the charts follow, kept across a reload), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
+                        leaves no undo step), charts (hover chips on all four charts of a section, clear of the plots; arrow keys; drivetrain pairs share a crosshair; side-by-side drivetrain sections match in height), vehicle (a tire size is the same on both pages and survives a reload; older saves carry over), compare (the drawer: the car on screen against a saved car from the dropdown, differences, the charts beside it follow, it stays open across pages and gives way to Settings, #compare opens it), overlay (a profile compared on both pages' charts, kept across a reload, stopped),
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
-                        without errors, reduced motion changes at once), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173, with a fresh profiles database in .e2e-data/.
+                        without errors, reduced motion changes at once), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start

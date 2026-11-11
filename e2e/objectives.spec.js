@@ -1,9 +1,9 @@
-// A team objective on the Compare page: saved through the API, it appears in the Score against picker without a
+// A team objective in the Compare drawer: saved through the API, it appears in the Score against picker without a
 // reload, and the cars get a score and the limits they break. Specs share one database, so this uses its own name.
 import { expect, test } from '@playwright/test';
-import { open, watchErrors } from './helpers.js';
+import { open, openCompare, watchErrors } from './helpers.js';
 
-test('the Compare page scores the cars against a team objective', async ({ page, request }) => {
+test('Compare scores the cars against a team objective', async ({ page, request }) => {
   const errors = watchErrors(page);
   const name = `Light ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   await open(page, 'compare');
@@ -22,6 +22,7 @@ test('the Compare page scores the cars against a team objective', async ({ page,
   await expect(row('Limits broken').locator('td').first()).toContainText('weight with driver');
   await expect(row('Score (lower is better)').locator('td').first()).toHaveText(/^\d/);
   await page.reload();
+  await openCompare(page);
   await expect(page.getByLabel('Score against')).toHaveValue(name, { timeout: 10000 });
   await page.getByLabel('Score against').selectOption({ label: 'No objective' });
   await expect(table.getByText(`Objective: ${name}`)).toHaveCount(0);

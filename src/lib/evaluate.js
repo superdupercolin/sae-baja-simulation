@@ -1,6 +1,6 @@
 // Design studies for people and agents: change a car by named settings, evaluate it, compare cars, sweep one setting.
 // Every number comes from lib/compare profileMetrics (the pages' own models, sims, checks and drivetrain runs), and
-// rows are lib/compare COMPARE_GROUPS, so a study and the Compare page can't disagree. Pure; the server's /api/study
+// rows are lib/compare COMPARE_GROUPS, so a study and the Compare panel can't disagree. Pure; the server's /api/study
 // routes (server/study.js) and the MCP tools call these.
 //
 // A change: { path, value } sets a setting, { path, by } adds to a number. Paths name a setting of the profile
@@ -464,7 +464,7 @@ export const GUIDANCE = [
   'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
   'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
-  'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it on the Compare page or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
+  'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it in Compare (the navbar) or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
 ];
 
 // The assumptions as plain text, a source as "label (url)".

@@ -1,5 +1,5 @@
 // /api/objectives: the team's objectives, what a whole car should do (lib/evaluate readObjective's form), scored
-// against on the Compare page and by the study tools. Kept with the profiles (server/db.js).
+// against on the Compare panel and by the study tools. Kept with the profiles (server/db.js).
 //   GET    /         -> [{ name, objective, note, at }]
 //   GET    /:name    -> one | 404
 //   PUT    /:name    { objective, note? } -> the saved one (checked with readObjective; created or replaced)
