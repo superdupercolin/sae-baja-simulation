@@ -11,14 +11,16 @@ import { RULES, frameRules, primaryStrength } from '../src/lib/frameRules.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 const seat = seatReference({});
-const check = (frame) => {
-  const placed = placeFrame(readFrame(frame), DEFAULTS, VEH_DEF.wb);
+const check = (frame, geo = DEFAULTS) => {
+  const placed = placeFrame(readFrame(frame), geo, VEH_DEF.wb);
   assert.ok(!placed.error, placed.error);
   return frameRules(placed, seat);
 };
 const rowOf = (rows, id) => { const r = rows.find((x) => x.id === id); assert.ok(r, `no row ${id}`); return r; };
-// a copy of the default frame with fn applied; node(f, id) is a node to move
-const broken = (fn) => { const f = structuredClone(FRAME_DEF); fn(f); return f; };
+// the default frame and suspension with fn(frame, designs) applied; node(f, id) is a free node to move. Points D and F
+// are the front shock tops and lower rear pivots: they move with the design (front x is ahead of the rear axle by the
+// wheelbase; the right side mirrors the left)
+const broken = (fn) => { const f = structuredClone(FRAME_DEF), g = structuredClone(DEFAULTS); fn(f, g); return [f, g]; };
 const node = (f, id) => { const n = f.nodes.find((x) => x.id === id); assert.ok(n, `no node ${id}`); return n; };
 const both = (f, id, fn) => ['L', 'R'].forEach((s) => fn(node(f, id.replace(/L$/, s)), s === 'L' ? 1 : -1));
 
@@ -78,17 +80,17 @@ const BREAKS = [
   ['rrh-lean', 'points B moved back', (f) => both(f, 'BL', (n) => { n.x = -12; })],
   ['rrh-seat', 'points A moved ahead of the seat back', (f) => both(f, 'AL', (n) => { n.x = 18; })],
   ['rho-ahead', 'points C moved back toward the seat', (f) => both(f, 'CL', (n) => { n.x = 28; })],
-  ['sim-height', 'the SIM raised past 14 in', (f) => ['SL', 'simMidL', 'DL'].forEach((id) => both(f, id, (n) => { n.z = 27; }))],
-  ['fbm-angle', 'the upper front bracing laid flatter than 45 deg', (f) => both(f, 'DL', (n) => { n.x = 68; })],
-  ['sim-reach', 'points D moved behind the toes', (f) => both(f, 'DL', (n) => { n.x = 54; })],
-  ['lfs-reach', 'points F moved behind the heels', (f) => both(f, 'FL', (n) => { n.x = 48; })],
+  ['sim-height', 'the SIM raised past 14 in', (f) => ['SL', 'simMidL'].forEach((id) => both(f, id, (n) => { n.z = 27; }))],
+  ['fbm-angle', 'points C moved back, laying the upper front bracing flatter than 45 deg', (f) => both(f, 'CL', (n) => { n.x = 25; })],
+  ['sim-reach', 'the front shock tops (points D) moved behind the toes', (f, g) => { g.front.pts.shkU[0] = 54 - VEH_DEF.wb; }],
+  ['lfs-reach', 'the front lower rear pivots (points F) moved behind the heels', (f, g) => { g.front.pts.lcaR[0] = 48 - VEH_DEF.wb; }],
   ['primary-members', 'an RRH member in secondary tube', (f) => { f.members.find((m) => m.role === 'RRH').type = 'secondary'; }],
   ['material-secondary', 'a thinner secondary wall', (f) => { f.types.secondary.wall = 0.028; }],
   ['material-sy', 'a primary yield under 365 MPa', (f) => { f.types.primary.yield = 50000; }],
   ['material-kb', 'a smaller primary tube', (f) => { f.types.primary.od = 1.0; }],
   ['material-sb', 'a smaller primary tube', (f) => { f.types.primary.od = 1.0; }],
   ['material-wall', 'a primary wall under 0.062 in', (f) => { f.types.primary.wall = 0.058; }],
-  ['lc-length', 'an FLC under 8 in', (f) => both(f, 'FL', (n, s) => { n.y = 3.5 * s; })],
+  ['lc-length', 'an FLC under 8 in (the front lower rear pivots near the centreline)', (f, g) => { g.front.pts.lcaR[1] = 3; }],
   ['ust', 'no under seat tube', (f) => { f.members = f.members.filter((m) => m.role !== 'UST'); }],
   ['member-length', 'no support tubes, so the LFS and SIM run over 40 in', (f) => { f.members = f.members.filter((m) => m.role !== 'support'); }],
   ['ldb-ends', 'the LDB ending at the shoulder belt bar, not B', (f) => { const m = f.members.find((x) => x.role === 'LDB'); m.j = m.j === 'BR' ? 'beltR' : m.j; m.i = m.i === 'BR' ? 'beltR' : m.i; }],
@@ -98,19 +100,19 @@ const BREAKS = [
 
 for (const [id, what, fn] of BREAKS) {
   test(`${id} fails with ${what}`, () => {
-    const r = rowOf(check(broken(fn)), id);
+    const r = rowOf(check(...broken(fn)), id);
     assert.equal(r.state, 'crit', `${id}: ${r.value} against ${r.limit}`);
   });
 }
 
 test('a missing required member is reported, not failed: it can\'t be checked', () => {
-  const r = rowOf(check(broken((f) => { f.members = f.members.filter((m) => m.role !== 'LDB'); })), 'required');
+  const r = rowOf(check(...broken((f) => { f.members = f.members.filter((m) => m.role !== 'LDB'); })), 'required');
   assert.equal(r.state, 'warn');
   assert.match(r.value, /LDB/);
 });
 
 test('a frame with no named points or roles gives warnings, not errors', () => {
-  const rows = check(broken((f) => {
+  const rows = check(...broken((f) => {
     f.nodes.forEach((n) => { delete n.point; });
     f.members.forEach((m) => { delete m.role; });
   }));

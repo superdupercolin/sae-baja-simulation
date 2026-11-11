@@ -36,7 +36,9 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   weight, torsional stiffness, least margin and where, the rules), the roll cage rules (lib/frameRules: the 2026 Baja
   SAE Rules' Article B.3, each check pass / can't check / fail), each test's most stressed tube, and every tube. The
   default frame is a simple rear-braced cage built to those rules around the default car and seated driver, not the
-  team's: it meets every check. Its Settings tab (Frame | Vehicle)
+  team's: it meets every check. Its front bulkhead corners are pickups (point F the front lower arm's rear pivot, D the
+  shock top: a node may be both a pickup and a named point), its support tubes stay out of the footwell, and its engine
+  bay keeps only the tubes the drop test needs. Its Settings tab (Frame | Vehicle)
   holds the two tube types (shown in in, Msi, ksi; kept in psi), free node coordinates, each tube's type, and frame
   files (CSV or JSON: open, download, default frame). Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
