@@ -6,7 +6,11 @@ export const defaultCurve = [[1800,17],[2200,18.2],[2600,18.8],[3000,18.6],[3400
 // resistance coefficient), cdA (m²), cgRatio (CG height / wheelbase) and transfer (how load moves onto the driven
 // tires under acceleration: 1 rear drive, −1 front drive, 0 all-wheel drive).
 // engineInertia: engine and primary clutch (kg·m²); wheelInertia: one wheel and tire (kg·m²). Both are estimates.
-export const defaults = { stages:2, p1:18, g1:54, p2:18, g2:54, module:3, face:30, allowable:180, service:2, mesh:.97, cvt:true, low:3, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800, engineInertia:.03, wheelInertia:.35 };
+// The default gearbox passes the bending and landing shock checks (lib/checks): each stage has its own module and
+// face width (module1 / face1, module2 / face2; module and face are both stages' for a save without its own), from the
+// Size gears search at a 2.2× bending target, and allowable is a carburized, case-hardened alloy gear steel (AGMA
+// grade 1, 380 MPa), the usual choice for Baja gearboxes.
+export const defaults = { stages:2, p1:20, g1:66, p2:18, g2:48, module:3, face:30, module1:2, face1:41, module2:4, face2:39, allowable:380, service:2, mesh:.97, cvt:true, low:3, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800, engineInertia:.03, wheelInertia:.35 };
 const MPH=.44704, INCH=.0254, GRAV=9.80665, FT=.3048; // m/s per mph, m per in, m/s², m per ft
 // Wheel speed (rpm) at a road speed (mph) on a rolling diameter (in), and the road speed back from wheel rpm.
 export const wheelRpm=(mph,diameter)=>mph*MPH/(Math.PI*diameter*INCH)*60;

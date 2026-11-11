@@ -48,7 +48,7 @@ export function DriveSimulations() {
   const why = run?.stall && LIMIT[run.stall.limit];
   const problem = run?.error || (still && `The car can't pull away${scenario === 'hill' ? ` on a ${fmt(inputs.grade, 0)}% grade` : ''}: ${why}.`);
   const empty = !powered ? 'Acceleration and Hill climb only' : problem ? 'No run' : null;
-  return <Section id="drive-sims" title="Speed and powertrain" actions={compared && <Legend small items={[{ kind: 'dots', label: `Compared: ${compared.name}` }]} />}
+  return <Section id="drive-sims" title="Speed and powertrain" actions={compared && <Legend small items={[{ kind: 'dots', label: 'Comparison', title: compared.name }]} />}
     hint={`${powered ? `${name}: ${DRIVE_SCENARIO_HINT[scenario]}` : 'Acceleration and hill climb only; other tests leave these plots empty.'} The drivetrain and seven-degree-of-freedom suspension advance together: suspension tire loads limit grip, and acceleration drives body pitch. Rotating inertia, road resistance and grade are included. The ideal CVT omits belt slip, engine spool-up and wheelspin dynamics. All response plots and the CVT share the playback clock. Test conditions are in Settings under Tests.`}
 >
     <Bento className="drive-sim-grid">
@@ -84,7 +84,7 @@ function RunChart({ metric, unit, run, empty, scenario, c, fixedX, hoverX, onHov
     return { ...metric, zero: true, series, refs, marks: metric.key === 'feet' ? distanceMarks(scenario, run) : [] };
   }, [metric, run, scenario, c.shift, c.engagement, other, compared]);
   return <Tile span={6} className="drive-chart-tile drive-sim-chart" title={metric.title} unit={unit} hint={metric.hint}>
-    {plot ? <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xUnit="s" fixedX={fixedX} xFmt={xFmt}
+    {plot ? <Chart fill height={DRIVE_H} label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fixedX={fixedX} xFmt={xFmt}
       cursorX={t} onScrub={useStore.getState().pbSeek} hoverX={hoverX} onHoverX={onHoverX} />
       : <div className="chart-empty"><Note>{empty}</Note></div>}
   </Tile>;

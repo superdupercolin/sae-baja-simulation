@@ -3,6 +3,8 @@
 // Hover (or focus and the arrow keys) reads every series at the crosshair as a chip in the strip above the plot and the
 // x value as a chip on the axis, so nothing covers the data. Optional drag-to-scrub and a playback cursor.
 // fill: grow the plot to the height the chart is given (e.g. a stretched tile), never below its natural height.
+// Axis titles: the y unit reads up the left edge, centered on the plot (plot.yUnit, else the readout's units: sfx, or
+// each series' own); the x quantity and unit, "Time (s)", is centered under the tick labels (xLabel, xUnit).
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useElementSize } from '../../hooks/useElementWidth.js';
 import { usePalette } from '../../hooks/useTheme.js';
@@ -12,8 +14,11 @@ import { interp } from '../../lib/geometry.js';
 
 const num = { fontVariantNumeric: 'tabular-nums' };
 const has = (x) => x !== null && x !== undefined;
+// the y axis title: the plot's own, else its units as the readout shows them ('°' reads as deg)
+const unitWord = (u) => (u || '').trim().replace(/^°$/, 'deg');
+const yTitleOf = (plot) => plot.yUnit ?? [...new Set(plot.series.filter((se) => !se.base).map((se) => unitWord(se.sfx ?? plot.sfx)))].filter(Boolean).join(', ');
 
-export function Chart({ plot, label, xUnit = '', xZero, fixedX, height, fill, xFmt, onScrub, cursorX, hoverX, onHoverX }) {
+export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, fill, xFmt, onScrub, cursorX, hoverX, onHoverX }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const valRef = useRef(null);
@@ -29,7 +34,8 @@ export function Chart({ plot, label, xUnit = '', xZero, fixedX, height, fill, xF
   const hx = linked ? hoverX : own;
   const setHover = (x) => { if (!linked) setOwn(x); onHoverX?.(x); };
 
-  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH }, W) : null), [plot, W, height, fixedX, fillH]);
+  const yTitle = useMemo(() => yTitleOf(plot), [plot]);
+  const layout = useMemo(() => (W > 0 ? layoutChart({ plot, height, fixedX, fillH, yTitle: !!yTitle }, W) : null), [plot, W, height, fixedX, fillH, yTitle]);
 
   const at = (e) => xAtPointer(layout, e.clientX - svgRef.current.getBoundingClientRect().left);
   const onMove = (e) => {
@@ -91,7 +97,7 @@ export function Chart({ plot, label, xUnit = '', xZero, fixedX, height, fill, xF
           onBlur={() => setHover(null)}
           onKeyDown={onKey}
         >
-          <Plot layout={layout} C={C} xUnit={xUnit} xZero={xZero} />
+          <Plot layout={layout} C={C} xZero={xZero} xTitle={xLabel && xUnit ? `${xLabel} (${xUnit})` : xLabel || xUnit} yTitle={yTitle} />
           {on && (
             <g>
               <line x1={layout.X(hx)} x2={layout.X(hx)} y1={layout.T} y2={layout.B} stroke={C['ink-2']} strokeWidth="1" />
@@ -120,11 +126,14 @@ export function Chart({ plot, label, xUnit = '', xZero, fixedX, height, fill, xF
 }
 
 // Everything that does not follow the pointer or the playback cursor: grid, axes, reference lines, bands, series, marks.
-const Plot = memo(function Plot({ layout, C, xUnit, xZero }) {
-  const { pn, L, T, B, pw, r, X, Y, y0, y1, yt, labels, xt, x0, x1 } = layout;
+const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle }) {
+  const { pn, L, T, B, pw, r, X, Y, y0, y1, yt, labels, xt, x0, x1, yTitleX } = layout;
   const lastTick = xt.ticks[xt.ticks.length - 1];
   return (
     <g>
+      {/* the y title reads up the left edge, centered on the plot; the x title is centered under it */}
+      {yTitle && <text className="chart__axis-title" transform={`translate(${yTitleX} ${(T + B) / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle">{yTitle}</text>}
+      {xTitle && <text className="chart__axis-title" x={L + pw / 2} y={B + 34} textAnchor="middle">{xTitle}</text>}
       {yt.ticks.filter((v) => v >= y0 && v <= y1).map((v) => (
         <g key={`y${v}`}>
           <line x1={L} x2={L + pw} y1={Y(v)} y2={Y(v)} stroke={Math.abs(v) < 1e-9 && pn.zero !== false ? C.axis : C.line} strokeWidth="1" />
@@ -137,7 +146,7 @@ const Plot = memo(function Plot({ layout, C, xUnit, xZero }) {
           <g key={`x${v}`}>
             {Math.abs(v) < 1e-9 && xZero && <line x1={X(v)} x2={X(v)} y1={T} y2={B} stroke={C.axis} strokeWidth="1" />}
             <text x={anc === 'end' ? Math.min(X(v) + 8, L + pw + r - 2) : X(v)} y={B + 16} textAnchor={anc} fontSize="11" fill="var(--ink-2)" style={num}>
-              {tickFmt(v, xt.step)}{isLast && xUnit ? ' ' + xUnit : ''}
+              {tickFmt(v, xt.step)}
             </text>
           </g>
         );

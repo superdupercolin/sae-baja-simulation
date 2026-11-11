@@ -37,11 +37,11 @@ const DESIGN = [
 const DRIVE = [
   ['stages', 'Gearbox stages (1 or 2)', '', [1, 2]], ['p1', 'Stage 1 pinion teeth', '', [8, 240]], ['g1', 'Stage 1 gear teeth', '', [8, 240]],
   ['p2', 'Stage 2 pinion teeth', '', [8, 240]], ['g2', 'Stage 2 gear teeth', '', [8, 240]],
-  ['module', 'Gear module, both stages (standard 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)', 'mm', [0.5, 12]],
-  ['face', 'Face width, both stages (commonly 8 to 12 × the module)', 'mm', [3, 200]],
-  ['module1', 'Stage 1 module (when set, instead of module)', 'mm', [0.5, 12]], ['module2', 'Stage 2 module (when set, instead of module)', 'mm', [0.5, 12]],
-  ['face1', 'Stage 1 face width (when set, instead of face)', 'mm', [3, 200]], ['face2', 'Stage 2 face width (when set, instead of face)', 'mm', [3, 200]],
-  ['allowable', 'Allowable bending stress of the gear material (the default 180 is a conservative steel; hardened alloy steels go well above)', 'MPa', [50, 2000]],
+  ['module', 'Gear module, both stages: sets module1 and module2 (standard 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)', 'mm', [0.5, 12]],
+  ['face', 'Face width, both stages: sets face1 and face2 (commonly 8 to 12 × the module)', 'mm', [3, 200]],
+  ['module1', 'Stage 1 module', 'mm', [0.5, 12]], ['module2', 'Stage 2 module', 'mm', [0.5, 12]],
+  ['face1', 'Stage 1 face width', 'mm', [3, 200]], ['face2', 'Stage 2 face width', 'mm', [3, 200]],
+  ['allowable', 'Allowable bending stress of the gear material (the default 380 is a carburized, case-hardened alloy gear steel, AGMA grade 1; a through-hardened or plain steel is about 180 to 250)', 'MPa', [50, 2000]],
   ['service', 'Service factor on engine torque for the bending check (not used for the landing shock)', '', [1, 4]],
   ['mesh', 'Efficiency of each gear mesh', '', [0.8, 1]], ['cvt', 'CVT fitted (true or false)', '', undefined],
   ['low', 'CVT lowest ratio', ':1', [1, 6]], ['high', 'CVT highest ratio', ':1', [0.2, 2]], ['efficiency', 'CVT efficiency', '', [0.4, 1]],
@@ -183,6 +183,9 @@ export function applyChanges(profile, changes = []) {
     const lim = limitsOf(c.path);
     if (lim && (v < lim[0] || v > lim[1])) throw new Error(`${c.path} must be from ${lim[0]} to ${lim[1]} (asked for ${+v.toFixed(4)}).`);
     at.o[at.key] = Array.isArray(v) ? [...v] : v;
+    // the shared module or face width is both stages': it replaces each stage's own
+    const shared = /^drive\.settings\.(module|face)$/.exec(c.path);
+    if (shared) for (const i of [1, 2]) p.drive.settings[`${shared[1]}${i}`] = v;
     // a shock is a preset or custom: picking a preset sets its size; changing the size makes it custom
     const shock = /^designs\.(front|rear)\.shock(Id|\.ext|\.stroke)$/.exec(c.path);
     if (shock) {

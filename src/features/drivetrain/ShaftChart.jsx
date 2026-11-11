@@ -12,5 +12,5 @@ export function ShaftChart({ series, end }) {
     plot: { zero: true, minSpan: 1, dec, sfx, series: series.map(s => ({ name: s.label, color: s.color, dash: s.dash, pts: s.points.map(q => [q.speed, Number.isFinite(q[key]) ? q[key] : NaN]) })) },
   })), [series]);
   if (!series.length) return <p>Select a shaft above to show its curves.</p>;
-  return <DrivePlots plots={plots} xUnit="mph" xFmt={mphText} fixedX={fixedX} />;
+  return <DrivePlots plots={plots} xLabel="Vehicle speed" xUnit="mph" xFmt={mphText} fixedX={fixedX} />;
 }

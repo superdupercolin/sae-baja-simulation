@@ -6,12 +6,12 @@ import { Chart } from '../../components/charts/Chart.jsx';
 export const DRIVE_H = 170, DRIVE_STACK_H = 120;
 
 // Series keys, drawn like the chart's own hover keys (solid or dashed). A compared profile's lines (see compared)
-// get one dotted key with the profile's name.
+// get one dotted key, Comparison, with the profile's name as its tooltip.
 export function DriveLegend({ series }) {
   const own = series.filter(s => !s.base), other = series.find(s => s.compared);
   return <div className="drive-legend">
     {own.map(s => <span key={s.name}><i className={s.dash ? 'chart__key chart__key--dash' : 'chart__key'} style={{ color: s.color }} />{s.name}</span>)}
-    {other && <span><i className="chart__key chart__key--dots" style={{ color: 'var(--muted)' }} />Compared: {other.compared}</span>}
+    {other && <span title={other.compared}><i className="chart__key chart__key--dots" style={{ color: 'var(--muted)' }} />Comparison</span>}
   </div>;
 }
 
@@ -24,12 +24,12 @@ export const comparedSeries = (name, own, other) => (other || []).flatMap((o, i)
 
 // Plots stacked over one shared x with one crosshair: two measures in different units get a plot each, never a second y axis.
 // plots: [{ title, label, plot, legend? }], memoized by the caller. Each plot fills its share of a stretched tile.
-export function DrivePlots({ plots, xUnit, xFmt, fixedX, height = DRIVE_STACK_H }) {
+export function DrivePlots({ plots, xLabel, xUnit, xFmt, fixedX, height = DRIVE_STACK_H }) {
   const [hoverX, setHoverX] = useState(null);
   return <div className="drive-plots">
     {plots.map(p => <figure className="drive-plot" key={p.title}>
       <figcaption className="drive-plot__head"><span className="drive-plot__title">{p.title}</span>{p.legend && <DriveLegend series={p.plot.series} />}</figcaption>
-      <Chart fill height={height} label={p.label} plot={p.plot} xUnit={xUnit} xFmt={xFmt} fixedX={fixedX} hoverX={hoverX} onHoverX={setHoverX} />
+      <Chart fill height={height} label={p.label} plot={p.plot} xLabel={xLabel} xUnit={xUnit} xFmt={xFmt} fixedX={fixedX} hoverX={hoverX} onHoverX={setHoverX} />
     </figure>)}
   </div>;
 }

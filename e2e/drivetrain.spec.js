@@ -12,7 +12,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(page.locator('.drive-overview')).toHaveCount(0);
   await expect(architecture.getByRole('columnheader').filter({ hasText: /stage/ })).toHaveText(['1 stage', '2 stages · current']);
   await expect(summary.getByText('Preliminary bending screen', { exact: true })).toHaveCount(0);
-  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('9.00:1 reduction');
+  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('8.80:1 reduction');
   await expect(force.getByText(/^Launch tire force \d+ N$/)).toBeVisible();
   await expect(force.getByText(/^Predicted top speed [\d.]+ mph$/)).toBeVisible();
   await expect(force.getByText(/^RPM ceiling [\d.]+ mph$/)).toBeVisible();
@@ -22,7 +22,8 @@ test('drivetrain context toggles without changing the design and remembers the v
   await page.keyboard.press('Escape');
   await expect(summary.getByRole('heading', { name: 'Design summary' })).toBeVisible();
   await expect(summary.getByRole('columnheader').filter({ hasText: /Stage/ })).toHaveText(['Stage 1', 'Stage 2']);
-  await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('60.0');
+  // the default stages: a 20-tooth pinion at module 2, an 18-tooth one at module 4
+  await expect(summary.getByRole('row', { name: /Pinion outside Ø/ }).getByRole('cell')).toHaveText(['44.0', '80.0']);
   // the event times come from a web worker: wait for them, or the snapshot can catch "Calculating event times…"
   await expect(summary).not.toContainText('Calculating event times');
   await expect(summary.getByRole('row', { name: /150 ft from rest/ })).not.toContainText('—');
@@ -51,8 +52,8 @@ test('drivetrain context toggles without changing the design and remembers the v
   await drawer(page).getByLabel('Stage 1 pinion', { exact: true }).fill('12');
   await drawer(page).getByLabel('Stage 1 pinion', { exact: true }).press('Tab');
   await expect(summary.getByRole('img', { name: 'Undercut risk below 18 teeth' })).toBeVisible();
-  await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('42.0');
-  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('4.50:1 reduction');
+  await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('28.0'); // 12 teeth + 2 at stage 1's module 2
+  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('5.50:1 reduction'); // 66 / 12
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).fill('20');
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).press('Tab');
   await expect(summary.getByRole('img', { name: 'Below allowable bending margin' })).toBeVisible();

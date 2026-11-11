@@ -9,18 +9,18 @@ const colors=['var(--front)','var(--rear)','var(--muted)'];
 const none=[];
 // One chart in a tile: a legend over a plot that fills the tile when its row is stretched.
 // compare: { name, series: [{ pts }] in the order of series }, the compared profile's lines (DrivePlots comparedSeries).
-export function DriveChart({title,unit,xUnit='mph',series,reference,marks=none,xRefs=none,compare}) {
+export function DriveChart({title,unit,yUnit,xLabel='Vehicle speed',xUnit='mph',series,reference,marks=none,xRefs=none,compare}) {
  const plot=useMemo(()=>{
   const own=series.map((s,i)=>({...s,color:colors[i]}));
-  return {minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,series:[...(compare?comparedSeries(compare.name,own,compare.series):[]),...own],refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:'Minimum margin'}]};
- },[series,marks,xRefs,unit,reference,compare]);
- return <><DriveLegend series={plot.series}/><Chart fill height={DRIVE_H} label={title} plot={plot} xUnit={xUnit} xFmt={x=>`${f(x)} ${xUnit}`}/></>;
+  return {minSpan:.1,marks,xRefs,dec:1,sfx:` ${unit}`,yUnit,series:[...(compare?comparedSeries(compare.name,own,compare.series):[]),...own],refs:reference===undefined?[]:[{y:reference,color:'var(--muted)',label:'Minimum margin'}]};
+ },[series,marks,xRefs,unit,yUnit,reference,compare]);
+ return <><DriveLegend series={plot.series}/><Chart fill height={DRIVE_H} label={title} plot={plot} xLabel={xLabel} xUnit={xUnit} xFmt={x=>`${f(x)} ${xUnit}`}/></>;
 }
 export function TradeCurves({c,curve,Tile}) {
  const [dimension,setDimension]=useState('module');
  const start=dimension==='module'?1:5,step=dimension==='module'?.225:2.375;
  const series=[1,2].slice(0,c.stages).map(n=>({name:`Stage ${n}`,pts:Array.from({length:41},(_,i)=>{const x=start+i*step;return [x,gearbox({...c,[`${dimension}${n}`]:x},curve).gears[n-1].safety];})}));
- return <Tile span={6} title="Gear sizing sensitivity" hint="Sweeps one dimension for each stage independently while holding its other inputs fixed. Margin 1 meets the entered allowable bending stress; contact fatigue is not included." actions={<Segmented label="Gear dimension to sweep" value={dimension} onChange={setDimension} options={[{value:'module',label:'Module'},{value:'face',label:'Face width'}]}/>}><DriveChart title="Bending margin" unit="×" xUnit={dimension==='module'?'mm module':'mm face width'} series={series} reference={1}/></Tile>;
+ return <Tile span={6} title="Gear sizing sensitivity" hint="Sweeps one dimension for each stage independently while holding its other inputs fixed. Margin 1 meets the entered allowable bending stress; contact fatigue is not included." actions={<Segmented label="Gear dimension to sweep" value={dimension} onChange={setDimension} options={[{value:'module',label:'Module'},{value:'face',label:'Face width'}]}/>}><DriveChart title="Bending margin" unit="×" yUnit="× allowable" xLabel={dimension==='module'?'Module':'Face width'} xUnit="mm" series={series} reference={1}/></Tile>;
 }
 export function PowerFlow({c,curve,result}) {
  const [hidden,setHidden]=useState({});

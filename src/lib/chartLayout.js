@@ -2,13 +2,20 @@
 // A plot: { minSpan, zero, series:[{name, color, pts, dash?, base?}] (dash: drawn dashed, or a dasharray string; base: a baseline to compare
 //   against, dashed and left out of the hover readout; a NaN y is a gap in the line; sfx, dec: this series' own unit and
 //   decimals in the readout, for measures in different units that share one scale), marks:[{x,y,color,label,below?}], refs:[{y,color,label,end?}] (horizontal lines; end: label at the right),
-//   xRefs:[{x,color,label}] (vertical lines), bands:[{y0,y1,color}] (shaded y ranges) } plus the value format (dec, sign, sfx).
-import { niceTicks } from './format.js';
+//   xRefs:[{x,color,label}] (vertical lines), bands:[{y0,y1,color}] (shaded y ranges) } plus the value format (dec, sign, sfx)
+//   and yUnit (the y axis title, when the units alone don't name it).
+import { niceTicks, tickFmt } from './format.js';
 
-// The strip above the plot (where the hover value chip sits, clear of the data) and the x axis labels below it.
-const HEAD = 26, FOOT = 24, LEFT = 44, RIGHT = 12;
+// The strip above the plot (the hover value chip, clear of the data) and the x axis labels and title below it.
+const HEAD = 26, FOOT = 40, RIGHT = 12;
+// Left of the plot: the y tick labels (6 px off the plot, as wide as the widest) and a y axis title on its side, its
+// line box (TITLE_W) as far from the labels as the x title's is from the x labels (TITLE_GAP).
+const TICK_GAP = 6, TITLE_W = 14, TITLE_GAP = 4, EDGE = 2;
+// The width of a tick label at 11 px: figures and the minus sign 0.6 em, a decimal point 0.3 em.
+export const tickWidth = (text) => [...text].reduce((w, ch) => w + (ch === '.' ? 3.3 : 6.6), 0);
 
-// cfg: { plot, height (natural plot height), fixedX: [x0, x1], fillH (stretch to this total height, never below natural) }
+// cfg: { plot, height (natural plot height), fixedX: [x0, x1], fillH (stretch to this total height, never below natural),
+//   yTitle (leave room for a y axis title) }
 export function layoutChart(cfg, W) {
   const pn = cfg.plot;
   const minPh = cfg.height || 140;
@@ -19,11 +26,21 @@ export function layoutChart(cfg, W) {
   if (cfg.fixedX) [x0, x1] = cfg.fixedX;
   else pn.series.forEach((se) => se.pts.forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }));
   if (!isFinite(x0) || x1 - x0 < 1e-9) { x0 = 0; x1 = 1; }
-  const pw = W - LEFT - RIGHT;
+  // the left margin fits the y tick labels, which come from the y range, which may follow the x ticks, which follow
+  // the plot width: lay out once with a guess, then again with the margin the y labels need
+  const first = place(cfg, W, x0, x1, ph, 44 + (cfg.yTitle ? TITLE_W + TITLE_GAP : 0));
+  const labelW = Math.max(...first.yt.ticks.filter((v) => v >= first.y0 && v <= first.y1).map((v) => tickWidth(tickFmt(v, first.yt.step))), 0);
+  const L = Math.round(EDGE + (cfg.yTitle ? TITLE_W + TITLE_GAP : 0) + labelW + TICK_GAP);
+  return { ...place(cfg, W, x0, x1, ph, L), H, minH, yTitleX: L - TICK_GAP - labelW - TITLE_GAP - TITLE_W / 2 };
+}
+
+function place(cfg, W, x0, x1, ph, L) {
+  const pn = cfg.plot;
+  const pw = W - L - RIGHT;
   const xt = niceTicks(x0, x1, pw > 420 ? 6 : pw > 200 ? 4 : 3);
   if (!cfg.fixedX) { x0 = Math.min(x0, xt.ticks[0]); x1 = Math.max(x1, xt.ticks[xt.ticks.length - 1]); }
 
-  const L = LEFT, T = HEAD, B = T + ph;
+  const T = HEAD, B = T + ph;
   const X = (v) => L + (v - x0) / (x1 - x0) * pw;
   const ys = [];
   pn.series.forEach((se) => se.pts.forEach((p) => { if (p[0] >= x0 - 1e-9 && p[0] <= x1 + 1e-9 && isFinite(p[1])) ys.push(p[1]); }));
@@ -55,7 +72,7 @@ export function layoutChart(cfg, W) {
     labels.push({ x: mx + (anchor === 'end' ? -6 : anchor === 'start' ? 6 : 0), y: ly, anchor, text: m.label });
   });
 
-  return { pn, W, H, minH, x0, x1, xt, L, R: L + pw, T, B, pw, r: RIGHT, X, Y, y0, y1, yt, labels };
+  return { pn, W, x0, x1, xt, L, R: L + pw, T, B, pw, r: RIGHT, X, Y, y0, y1, yt, labels };
 }
 
 // Chart x value under a pointer position, clamped to the x range.

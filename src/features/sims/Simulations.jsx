@@ -34,7 +34,7 @@ export function Simulations() {
     actions={<Legend small items={[
       { kind: 'line', color: 'var(--front)', label: 'Front left' }, { kind: 'dash', color: 'var(--front)', label: 'Front right' },
       { kind: 'line', color: 'var(--rear)', label: 'Rear left' }, { kind: 'dash', color: 'var(--rear)', label: 'Rear right' },
-      ...(compared ? [{ kind: 'dots', label: `Compared: ${compared}` }] : []),
+      ...(compared ? [{ kind: 'dots', label: 'Comparison', title: compared }] : []),
     ]} />}>
     <Bento className="simulation-grid">
       {METRICS.map(metric => <ResponseChart key={metric.key} metric={metric} hoverX={hoverX} onHoverX={setHoverX} />)}
@@ -72,7 +72,7 @@ function ResponseChart({ metric, hoverX, onHoverX }) {
   const fixedX = useMemo(() => (result ? [result.t[0], result.t.at(-1)] : undefined), [result]);
   const scrub = t => { if (!pb.on) pbStart(scenario, false); pbSeek(t); };
   return <Tile span={6} spanMd={6} className="response-chart" title={metric.title} unit={metric.unit} hint={metric.hint}>
-    {result ? <Chart label={`${metric.title} versus time`} plot={plot} xUnit="s" fill
+    {result ? <Chart label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fill
       fixedX={fixedX} xFmt={xFmt} cursorX={pb.on ? pb.t : null} onScrub={scrub} hoverX={hoverX} onHoverX={onHoverX} />
       : <Note>Response unavailable. Check the simulation settings.</Note>}
   </Tile>;
