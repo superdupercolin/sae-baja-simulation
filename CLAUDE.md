@@ -442,16 +442,18 @@ one. A tree that passed is remembered in .git/verified-trees. .github/workflows/
 each merge into main, on Linux and Windows, as suite.yml's parallel jobs (lint and unit, and the end-to-end tests in four parts
 by Playwright project: a new project needs a part there), plus the Docker image; a failure there means main is broken.
 
-Pull requests: the description has the four sections of .github/pull_request_template.md, each with real content: Why
+`npm test` checks the default-design numbers above. The React port was checked in Chrome (Playwright) against the old
+single-file page: readouts, drop, cornering and link-load tables match exactly; interaction checks cover play, sliders,
+roll mode, views, orbit, chart scrub, field edits, optimizer and undo, bump steer, shock presets, copy/load JSON, sim
+playback, sim settings, load table pinning, tabs and persistence. Screenshots at 1360 px light, 900 px dark and 390 px
+dark; no page errors or horizontal overflow.
+
+## Pull requests
+
+The description has the four sections of .github/pull_request_template.md, each with real content: Why
 (the problem, for a reader who wasn't there), What changed (the approach and the alternatives turned down), Risk (what
 could break and how to undo it: numbers moved, saved data and migrations, the agents' API, layout) and Testing (what
 was run and what it showed, and what wasn't tested). Other sections may sit between them. `gh pr create --body-file`
 doesn't fill in the template: start from it, and `npm run pr:check -- body.md` before opening. The `description` check
 (.github/workflows/pr.yml, pull_request_target: the checker comes from main) runs scripts/pr-description.mjs on each
 pull request, again when its description is edited.
-
-`npm test` checks the default-design numbers above. The React port was checked in Chrome (Playwright) against the old
-single-file page: readouts, drop, cornering and link-load tables match exactly; interaction checks cover play, sliders,
-roll mode, views, orbit, chart scrub, field edits, optimizer and undo, bump steer, shock presets, copy/load JSON, sim
-playback, sim settings, load table pinning, tabs and persistence. Screenshots at 1360 px light, 900 px dark and 390 px
-dark; no page errors or horizontal overflow.
