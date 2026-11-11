@@ -162,9 +162,8 @@ test('hill test inputs persist; stalled and invalid powertrains leave other test
 
 test('landing is one shared test, and changing rotating inertia updates the coupled run', async ({ page }) => {
   const errors = watchErrors(page);
-  await open(page, 'drivetrain');
-  await page.getByRole('link', { name: 'View landing simulation' }).click();
-  await expect(dock(page).getByRole('button', { name: 'Drop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await open(page, 'simulation');
+  await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
   await openSettings(page, 'Tests'); await field(page, 'Drop height', 4);
   await expect(page.locator('#sim-landing')).toHaveCount(0); // the landing numbers live on Drivetrain only
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();

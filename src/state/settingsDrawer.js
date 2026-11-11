@@ -6,7 +6,8 @@ import { create } from 'zustand';
 export const useSettingsDrawer = create((set) => ({
   open: false,
   section: 'design',
-  setSection: (section) => set({ section }),
+  target: null,
+  setSection: (section, target = null) => set({ section, target }),
   setOpen: (open) => { if (open) useCompareDrawer.setState({ open: false }); set({ open }); },
 }));
 

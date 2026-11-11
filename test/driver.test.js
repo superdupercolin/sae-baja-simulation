@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
+import { DRIVER_DEFAULTS, readDriver, seatedDriver } from '../src/lib/driver.js';
+
+test('driver CG translates with the seat and moves down and rearward with recline', () => {
+  const base = seatedDriver(DRIVER_DEFAULTS);
+  const moved = seatedDriver({ ...DRIVER_DEFAULTS, seatX: 25, seatZ: 19 });
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(moved.cg[i] - base.cg[i] - [5, 0, 3][i]) < 1e-10);
+  const upright = seatedDriver({ ...DRIVER_DEFAULTS, recline: 0 });
+  const reclined = seatedDriver({ ...DRIVER_DEFAULTS, recline: 45 });
+  assert.ok(reclined.cg[0] < upright.cg[0]);
+  assert.ok(reclined.cg[2] < upright.cg[2]);
+  for (const driver of [base, moved, upright, reclined]) {
+    assert.ok(driver.bounds.every(p => p.every(Number.isFinite) && p[1] === 0));
+    for (const i of [0, 2]) {
+      assert.ok(driver.cg[i] >= Math.min(...driver.bounds.map(p => p[i])));
+      assert.ok(driver.cg[i] <= Math.max(...driver.bounds.map(p => p[i])));
+    }
+  }
+  assert.deepEqual(readDriver({ show: 'yes', seatX: NaN, seatZ: -1, recline: 90 }), DRIVER_DEFAULTS);
+});
+
+test('driver illustration settings never modify vehicle mass, CG, or simulation results', async () => {
+  globalThis.requestAnimationFrame = () => 1;
+  const { useStore } = await import('../src/state/store.js');
+  const { useDriver } = await import('../src/state/driver.js');
+  const { veh, sims } = useStore.getState();
+  useDriver.getState().update({ show: true, seatX: 35, seatZ: 18, recline: 40 });
+  assert.equal(useStore.getState().veh, veh);
+  assert.equal(useStore.getState().sims, sims);
+  useDriver.getState().reset();
+  assert.equal(useDriver.getState().settings.show, true);
+});
+
+test('the default driver sits in the default car: seat on the floor rails, nothing under the floor, feet in the cockpit', () => {
+  const { shapes, cg } = seatedDriver(DRIVER_DEFAULTS);
+  // the lower frame rails run between the lower arms' inner pivots, rear axle's front pivot to front axle's rear pivot
+  const rail = Math.min(DEFAULTS.rear.pts.lcaF[2], DEFAULTS.front.pts.lcaR[2]);
+  const front = VEH_DEF.wb + DEFAULTS.front.pts.lcaR[0], rear = DEFAULTS.rear.pts.lcaF[0];
+  const low = (part) => Math.min(...shapes.filter((s) => s.part === part).flatMap((s) => s.points.map((p) => p[2])));
+  const seat = shapes.find((s) => s.part === 'seat').points.map((p) => p[2]);
+  assert.ok(Math.abs(Math.min(...seat) - rail) < 1, `seat bottom ${Math.min(...seat).toFixed(1)} in, rails ${rail} in`);
+  for (const part of ['body', 'head', 'arm']) assert.ok(low(part) >= rail, `${part} under the floor: ${low(part).toFixed(1)} in`);
+  const xs = shapes.flatMap((s) => s.points.map((p) => p[0]));
+  assert.ok(Math.min(...xs) > rear && Math.max(...xs) < front, 'between the rear and front suspension');
+  assert.ok(cg[2] > rail && cg[0] > rear && cg[0] < front);
+});

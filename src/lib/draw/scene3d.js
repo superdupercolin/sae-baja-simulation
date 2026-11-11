@@ -2,6 +2,7 @@
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
 import { FONT, FONT_BOLD, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
+import { driverStyle, drawCGLabel } from './driver.js';
 
 // items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, hud, ra, wb, cgh, zoom: { z, px, py }, ghosts }
 // ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
@@ -14,6 +15,10 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     yMax = Math.max(yMax, B.yMax); zMin = Math.min(zMin, B.zMin); zMax = Math.max(zMax, B.zMax);
     xMin = Math.min(xMin, it.xo - 11); xMax = Math.max(xMax, it.xo + 11);
   });
+  if (opts.driver) for (const p of opts.driver.bounds) {
+    xMin = Math.min(xMin, p[0] - 4); xMax = Math.max(xMax, p[0] + 4);
+    zMin = Math.min(zMin, p[2] - 4); zMax = Math.max(zMax, p[2] + 4);
+  }
   if (opts.zExtra) zMax += opts.zExtra;
   const XF = opts.xform || ((p) => p);
   const xc = (xMin + xMax) / 2, zc = (zMin + zMax) / 2;
@@ -122,6 +127,10 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       addLine(f[side].shkU, r[side].shkU, C.frame, fw * 0.7);
     });
   }
+  if (opts.driver) for (const shape of opts.driver.shapes) {
+    const { fill, stroke } = driverStyle(shape.part, C);
+    addPoly(shape.points, fill, stroke, 1, .2);
+  }
   prims.sort((a, b) => a.d - b.d);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   prims.forEach((p) => {
@@ -149,9 +158,16 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     });
     const pc = P([ra.xcg, 0, opts.cgh]), pa = P([ra.xcg, ra.yAt(ra.xcg), ra.za]);
     ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pc[0], pc[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1; ctx.stroke();
-    cgSymbol(ctx, pc, 6.5, C);
-    ctx.font = FONT; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+    if (!opts.driver) {
+      cgSymbol(ctx, pc, 6.5, C);
+      ctx.font = FONT; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+    }
+    ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = C['ink-2']; ctx.fillText('roll axis', pB[0] + 6, pB[1]);
+  }
+  if (opts.driver) {
+    drawCGLabel(ctx, P(opts.driver.cg), 'Driver CG (est.)', true, C, w - 56, h - 38);
+    drawCGLabel(ctx, P(opts.vehicleCG), 'Whole-car CG', false, C, w - 56, h - 38);
   }
   // playback overlay text
   if (opts.hud) {

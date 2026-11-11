@@ -41,15 +41,19 @@ Simulation owns the only playback dock and the Tests settings tab (suspension an
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
 (no tile or section appears or disappears with the test): outside Acceleration and Hill climb the powertrain is drawn at
-its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
+its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary (#sim-landing, for old links and agents, still opens Simulation on Drop). Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
-With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
-car (and powertrain) is pinned in a left column (`.simulation-side`, sticky, as tall as the charts beside it but no
-taller than between the page title and the dock) and the charts
-scroll in the right one (`.simulation-main`, four charts in a row past 2000 px); the page title (above) and link
-loads (underneath) span both columns, outside `.simulation-columns` (a sticky grid item may move anywhere in its grid). Below that the wrappers
-are `display: contents` and the sections stack.
+The eight plots (Suspension response, then Speed and powertrain) are one size (tiles as tall as a DRIVE_H plot's;
+SIM_PLOT_MIN is their least height) and follow the same column rules. With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the
+animated views in a left column (`.simulation-side`) and the charts in the right one (`.simulation-main`) share one grid
+of rows (`.simulation-columns`; every level down to the tiles is a subgrid, so `#drive-sims` drops its size
+containment there): plots two to a row, Whole car spans the first three rows of plots and Powertrain the last (its
+GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 228 to 310 px), so on
+a 32-inch monitor every row is in view above the dock. Past 3362 px of page (a 2000 px chart column) plots are four to a
+row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
+row. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
+`display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
 landing, suspension, ax, drop, corner }` result. The vehicle store computes this once per change and subscribes to
@@ -70,6 +74,13 @@ Simulation's link load table shows current values and signed (min, max) over eve
 test, using `lib/sims.scenarioLoadRanges`; ranges recalculate for design/test/axle changes, never for playback time.
 
 The older module descriptions below describe the original design and may mention the former per-page docks.
+
+Whole car's Show driver toggle opens the Side camera with a flat seated silhouette (also follows orbit and the
+Roll axis view). Driver position opens Vehicle settings at Driver illustration: hip position ahead of the rear axle,
+hip height at ride height, and recline from vertical. `lib/driver.seatedDriver` supplies the shapes and an explicitly
+illustrative segment-weighted CG; gold diamond = estimated driver CG, quartered circle = whole-car CG. The driver
+and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only
+(`baja-driver-view-v1`); they do not change vehicle weight/CG, profiles or simulation results.
 
 ## Layout
 
@@ -241,9 +252,13 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         scenario picked in DriveDock (acceleration run or hill climb), with one crosshair and the
                         dock's playback cursor; it spans both columns as a row of four on wide screens. The shaft
                         layout's CVT follows the same clock: its belt is drawn at the selected run's ratio at the
-                        playback time (GearDiagram `ratio`), and its label reads that ratio. Event times
-                        and the steepest launch grade are rows of the architecture comparison, the landing check a
-                        warn / pass row of the strength checks, and ReductionSweep (event time against gearbox
+                        playback time (GearDiagram `ratio`), and its label reads that ratio. The Design summary
+                        (GearReadouts) has per stage the strength checks (full-throttle and landing margins, landing
+                        torque, undercut) and packaging, then this design's Performance (reduction, top speed, launch
+                        force, 100 / 150 ft, steepest launch grade and its limit): Size gears compares other gearboxes.
+                        Each stage's bending stress is its tooth-loads tile's unit; ToothLoads draws the tooth to its
+                        tile in screen pixels (text one size). Gear sizing sensitivity is one plot: each stage's module
+                        (solid) and face width (dashed) scaled 0.5–2× from this design, against the 1× allowable line, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
 src/styles/             global CSS only (no CSS modules): tokens.css, base.css, layout.css (page, sections, bento, tiles),
                         components.css; index.css imports them in that order, after KaTeX's stylesheet (the math on

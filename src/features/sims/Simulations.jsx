@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Chart } from '../../components/charts/Chart.jsx';
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { SIM_PLOT_MIN } from '../drivetrain/DrivePlots.jsx';
 import { Legend, Message, Note } from '../../components/ui/display.jsx';
 import { usePalette } from '../../hooks/useTheme.js';
 import { fmt } from '../../lib/format.js';
@@ -39,7 +40,7 @@ export function Simulations() {
     <Bento className="simulation-grid">
       {METRICS.map(metric => <ResponseChart key={metric.key} metric={metric} hoverX={hoverX} onHoverX={setHoverX} />)}
     </Bento>
-    {error && <Message>{error}</Message>}
+    <div className="sim-notes">{error && <Message>{error}</Message>}</div>
   </Section>;
 }
 
@@ -71,8 +72,9 @@ function ResponseChart({ metric, hoverX, onHoverX }) {
   }, [result, metric, C, A, other, overlay]);
   const fixedX = useMemo(() => (result ? [result.t[0], result.t.at(-1)] : undefined), [result]);
   const scrub = t => { if (!pb.on) pbStart(scenario, false); pbSeek(t); };
+  // sized like the Speed and powertrain charts (simulation.css), so the page's eight plots are one size
   return <Tile span={6} spanMd={6} className="response-chart" title={metric.title} unit={metric.unit} hint={metric.hint}>
-    {result ? <Chart label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fill
+    {result ? <Chart label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fill height={SIM_PLOT_MIN}
       fixedX={fixedX} xFmt={xFmt} cursorX={pb.on ? pb.t : null} onScrub={scrub} hoverX={hoverX} onHoverX={onHoverX} />
       : <Note>Response unavailable. Check the simulation settings.</Note>}
   </Tile>;
