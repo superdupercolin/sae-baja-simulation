@@ -17,6 +17,7 @@ import { SIZING_LIMITS } from '../src/lib/gearSizing.js';
 import { asLive } from './live.js';
 import { sizingHandler } from './sizing.js';
 import { loadRequest, PAGES, readView } from './screen.js';
+import { FOCUS } from '../src/lib/focus.js';
 import { studyHandlers } from './study.js';
 
 // How to work with the tools; MCP clients show this to the model when it connects.
@@ -28,7 +29,7 @@ How to work:
 - Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
-- show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); load_car asks them to load a design, which only their click does; check_request says what they chose.
+- show_on_screen points the user at what you mean (a page, a section, your proposal shown beside their car, a scenario playing); focus pulses the one chart or Compare row you are talking about, so when you say "the front wheel travel in the drop", show it (focus sim-wheel-travel, scenario drop). load_car asks them to load a design, which only their click does; check_request says what they chose.
 - A car you put on the user's screen is saved: propose_car, then show_on_screen show with its id. Then say in the chat that you saved it, its name, and what it changes and costs (with numbers): the chat is where you explain, the screen only draws the car. Only save cars you show, not every one you evaluate.
 - When the user wants to watch you work, optimize_car and optimize_axle with show draw the search's best car beside theirs as it goes; when it ends, a better car is saved as a proposal (propose's name and note, else label and note) and shown in its place. Tell them its name in the chat. They can stop a search from the navbar (check_job then says so); its best car so far is still saved and shown.
 - optimize_car searches the whole car against an objective over the variables you choose (geometry on both axles and number settings), in the background; check_job reads its progress and result.
@@ -83,7 +84,7 @@ const objective = z.union([z.string(), objectiveSpec]).optional()
 // the links propose_car returns.
 export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:3000') {
   const live = asLive(x), store = live.store, size = sizingHandler(x, h);
-  const server = new McpServer({ name: 'baja-design', version: '1.5.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'baja-design', version: '1.6.0' }, { instructions: INSTRUCTIONS });
   server.registerTool('describe_model', {
     title: 'Describe the model',
     description: 'Units, axes, sign conventions, every setting a change can name (path, unit, limits), the test inputs, every metric (id, unit, which way is better, what it means, where it is calculated), how the settings behave (guidance), and the models\' equations, assumptions and sources. Call this first.',
@@ -271,6 +272,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       objective: z.string().nullable().optional().describe('The team objective the Compare panel scores against, or null'),
       scenario: z.string().optional().describe('A vehicle scenario: static, heave, roll, drop, corner, brake, accel or hill. Opens Simulation.'),
       play: z.boolean().optional().describe('Play the scenario'),
+      focus: z.string().optional().describe(`Point at one thing: its page opens, it scrolls into view and a gold outline pulses round it for a couple of seconds. A chart: ${FOCUS.map((f) => `${f.id} (${f.label})`).join('; ')}. Or a metric id from describe_model: its row in the Compare drawer, which opens. With a scenario, the Simulation charts show that test.`),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, (v) => run(() => {

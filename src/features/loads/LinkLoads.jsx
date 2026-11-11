@@ -67,7 +67,7 @@ function LoadsDiagram({ axle }) {
   });
 
   return (
-    <Tile span={6} as="figure" title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} force diagram</h3>} infoLabel={`${NAME[axle]} force diagram`} hint="Hover or tap a number, or a table row, to see where that load acts on both corners. Drag to orbit both diagrams.">
+    <Tile span={6} as="figure" data-focus={`loads-${axle}-diagram`} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} force diagram</h3>} infoLabel={`${NAME[axle]} force diagram`} hint="Hover or tap a number, or a table row, to see where that load acts on both corners. Drag to orbit both diagrams.">
       <div className="viewport loads-view">
         <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label={`${NAME[axle]} left corner with numbered links, force arrows and tire force`} />
       </div>
@@ -108,7 +108,7 @@ function LoadsTable({ axle }) {
   });
 
   return (
-    <Tile span={6} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {SCENARIOS.find(s => s.value === scenario)?.label}</h3>} flush>
+    <Tile span={6} data-focus={`loads-${axle}-table`} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} corner, {SCENARIOS.find(s => s.value === scenario)?.label}</h3>} flush>
       <div className="table-wrap">
         <table className="table table--readout table--loads" aria-label={`${NAME[axle]} link loads`} aria-live="polite" onPointerLeave={() => setLoads({ hi: null })}>
           {!L ? (

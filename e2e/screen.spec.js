@@ -3,6 +3,7 @@
 // car (or dismisses it); check_request reports the answer. Runs alone (its own project), since these reach every page.
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { FOCUS } from '../src/lib/focus.js';
 
 // one at a time: every open page gets every view change and request
 test.describe.configure({ mode: 'serial' });
@@ -101,5 +102,34 @@ test('the agent shows its search: in the navbar while it runs, its best car draw
   // its best car so far is a saved proposal, compared in its place
   expect(stopped.proposal.name).toBe(`Proposal: ${label}`);
   await expect(compare.getByLabel('Compared with').locator('option:checked')).toHaveText(`Proposal: ${label} (agent proposal)`);
+  errors.check();
+});
+
+test('the agent points at one chart or one Compare row: it opens there and pulses', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await open(page, 'suspension');
+  await expect.poll(async () => (await request.get('/api/current')).status()).toBe(200);
+  // a chart on another page: that page opens, with the test, and the chart pulses
+  const shown = await tool(request, 'show_on_screen', { scenario: 'drop', focus: 'sim-wheel-travel' });
+  expect(shown.pages).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/#simulation$/);
+  const chart = page.locator('[data-focus="sim-wheel-travel"]');
+  await expect(chart).toHaveClass(/is-focus/);
+  await expect(chart).toBeInViewport();
+  await expect(chart).not.toHaveClass(/is-focus/, { timeout: 5000 }); // and stops
+  // a metric id: its row in the Compare drawer
+  await tool(request, 'show_on_screen', { focus: 'rollgrad' });
+  await expect(page.getByRole('dialog', { name: 'Compare', exact: true })).toBeVisible();
+  await expect(page.locator('tr[data-focus="rollgrad"]')).toHaveClass(/is-focus/);
+  expect((await tool(request, 'show_on_screen', { focus: 'drive-engine', page: 'simulation' })).error).toMatch(/drivetrain page/);
+  errors.check();
+});
+
+test('every chart an agent can point at is on its page', async ({ page }) => {
+  const errors = watchErrors(page);
+  for (const at of [...new Set(FOCUS.map((f) => f.page))]) {
+    await open(page, at);
+    for (const f of FOCUS.filter((x) => x.page === at)) await expect(page.locator(`[data-focus="${f.id}"]`), f.id).toHaveCount(1);
+  }
   errors.check();
 });

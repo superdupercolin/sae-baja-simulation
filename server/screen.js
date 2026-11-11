@@ -4,6 +4,7 @@
 import { SCENARIOS } from '../src/lib/scenarios.js';
 import { DRIVE_SCENARIOS } from '../src/lib/driveSims.js';
 import { carDiff } from '../src/lib/evaluate.js';
+import { FOCUS, FOCUS_BY_ID, FOCUS_ROWS } from '../src/lib/focus.js';
 
 export const PAGES = ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions'];
 export const SUSPENSION_SCENARIOS = SCENARIOS.filter(s => !['accel', 'hill'].includes(s.value)).map((s) => s.value);
@@ -11,7 +12,8 @@ export const DRIVE_SCENARIO_IDS = DRIVE_SCENARIOS.map((s) => s.value);
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
 
 // A view request checked against the saved profiles: { page?, section?, show? (id | null), compare? (keys), baseline?,
-// objective? (name | null), scenario?, play? }. Returns the view to send; throws naming the problem.
+// objective? (name | null), scenario?, play?, focus? (a chart id from lib/focus, or a metric id: its Compare row) }.
+// Returns the view to send; throws naming the problem.
 export function readView(v, store) {
   const out = {};
   const known = (id) => id === 'current' || !!store.get(id);
@@ -37,7 +39,16 @@ export function readView(v, store) {
     out.scenario = v.scenario;
   }
   if (v.play !== undefined) out.play = Boolean(v.play);
-  if (!Object.keys(out).length) throw bad('Say what to show: page, section, show, compare, baseline, objective, scenario or play.');
+  if (v.focus !== undefined) {
+    const f = FOCUS_BY_ID[v.focus];
+    if (!f && !FOCUS_ROWS.has(v.focus)) throw bad(`focus is a chart (${FOCUS.map((x) => x.id).join(', ')}) or a metric id (its row in the Compare drawer); "${v.focus}" is neither.`);
+    // a chart is on one page: what else was asked for must be that page
+    const on = out.scenario ? 'simulation' : out.section ? null : out.page;
+    if (f && on && on !== 'compare' && on !== f.page) throw bad(`focus "${f.id}" is on the ${f.page} page, not ${on}.`);
+    if (f && out.section && f.section && out.section !== f.section) throw bad(`focus "${f.id}" is in section ${f.section}, not ${out.section}.`);
+    out.focus = v.focus;
+  }
+  if (!Object.keys(out).length) throw bad('Say what to show: page, section, show, compare, baseline, objective, scenario, play or focus.');
   return out;
 }
 

@@ -464,3 +464,15 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 .agent-search b { font-weight: 600; color: var(--ink); }
 .agent-search__score { font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .agent-search__what, .agent-search__score { display: none; } }
+
+/* ---- what an agent points at (state/live focusOn, show_on_screen focus): a gold outline that pulses three times
+   and goes; a Compare row pulses its cells. Reduced motion: the outline holds still for the same time ---- */
+.is-focus { outline: 2px solid var(--gold); outline-offset: 4px; animation: focus-pulse 0.8s ease-in-out 3 forwards; }
+tr.is-focus { outline: none; animation: none; }
+tr.is-focus > * { animation: focus-row 0.8s ease-in-out 3 forwards; }
+@keyframes focus-pulse { 0%, 100% { outline-color: transparent; } 50% { outline-color: var(--gold); } }
+@keyframes focus-row { 0%, 100% { background-color: transparent; } 50% { background-color: color-mix(in srgb, var(--gold) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .is-focus { animation: none; }
+  tr.is-focus > * { animation: none; background-color: color-mix(in srgb, var(--gold) 18%, transparent); }
+}
