@@ -606,6 +606,36 @@
       "unit": "",
       "value": "Shock, drop"
     },
+    "frameweight": {
+      "label": "Frame tube weight",
+      "unit": "lb",
+      "value": null
+    },
+    "frametubes": {
+      "label": "Frame tubes",
+      "unit": "",
+      "value": null
+    },
+    "framestiff": {
+      "label": "Frame torsional stiffness",
+      "unit": "lb·ft/°",
+      "value": null
+    },
+    "framemargin": {
+      "label": "Frame least margin to yield",
+      "unit": "×",
+      "value": null
+    },
+    "framewhere": {
+      "label": "Frame least margin at",
+      "unit": "",
+      "value": null
+    },
+    "framefree": {
+      "label": "Loads off the frame",
+      "unit": "",
+      "value": null
+    },
     "width-front": {
       "label": "Width, front",
       "unit": "in",
@@ -652,6 +682,30 @@
       "label": "Bump steer, rear",
       "unit": "°",
       "value": 0.048586003429502145,
+      "state": "good"
+    },
+    "toeslope-front": {
+      "label": "Toe near ride height, front",
+      "unit": "°/in",
+      "value": 0.008566422453498448,
+      "state": "good"
+    },
+    "toeslope-rear": {
+      "label": "Toe near ride height, rear",
+      "unit": "°/in",
+      "value": 0.01383188644721289,
+      "state": "good"
+    },
+    "rollcamber-front": {
+      "label": "Camber in the corner, front",
+      "unit": "°",
+      "value": 1.2351041175826074,
+      "state": "good"
+    },
+    "rollcamber-rear": {
+      "label": "Camber in the corner, rear",
+      "unit": "°",
+      "value": 1.4387942777143574,
       "state": "good"
     },
     "droplimit-front": {
@@ -707,6 +761,16 @@
       "unit": "×",
       "value": 2.213178973717146,
       "state": "good"
+    },
+    "framecheck": {
+      "label": "Frame yield",
+      "unit": "×",
+      "value": null
+    },
+    "rulescheck": {
+      "label": "Roll cage rules",
+      "unit": "",
+      "value": null
     },
     "landingcheck": {
       "label": "Gear landing shock",

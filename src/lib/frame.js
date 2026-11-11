@@ -198,6 +198,116 @@ export function readFrame(o) {
   return { types, nodes, members };
 }
 
+// ---- editing the frame's layout ----
+// Splitting a tube at a node, adding or removing a tube, adding or moving a free node: the Settings Frame tab and
+// agents' changes (lib/evaluate OPS) both edit through these. Each returns a new frame (read back by readFrame) or throws
+// a readable message. both: the same edit on the other side as well, where the frame has a twin (a pickup's twin is
+// the same point on the other side; a free node's is the one at (x, −y, z)); a node on the centerline is its own twin.
+const MIRROR_TOL = 1e-3;
+export function mirrorNode(frame, id) {
+  const n = frame.nodes.find((x) => x.id === id);
+  if (!n) return null;
+  if (n.pickup) return frame.nodes.find((x) => x.pickup && x.pickup.axle === n.pickup.axle && x.pickup.point === n.pickup.point && x.pickup.side !== n.pickup.side)?.id ?? null;
+  if (Math.abs(n.y) < MIRROR_TOL) return n.id;
+  return frame.nodes.find((x) => !x.pickup && Math.abs(x.x - n.x) < MIRROR_TOL && Math.abs(x.y + n.y) < MIRROR_TOL && Math.abs(x.z - n.z) < MIRROR_TOL)?.id ?? null;
+}
+const tubeBetween = (frame, a, b) => frame.members.find((m) => (m.i === a && m.j === b) || (m.i === b && m.j === a));
+export function mirrorTube(frame, id) {
+  const m = frame.members.find((x) => x.id === id);
+  if (!m) return null;
+  const a = mirrorNode(frame, m.i), b = mirrorNode(frame, m.j);
+  return a !== null && b !== null ? tubeBetween(frame, a, b)?.id ?? null : null;
+}
+// a fresh id: the prefix and one more than the highest number already used with it
+const freshId = (list, prefix, taken = []) => {
+  const re = new RegExp(`^${prefix}(\\d+)`), n = [...list.map((x) => x.id), ...taken].reduce((k, id) => Math.max(k, Number(re.exec(String(id))?.[1] ?? 0)), 0);
+  return `${prefix}${n + 1}`;
+};
+const findTube = (frame, id) => { const m = frame.members.find((x) => x.id === id); if (!m) throw new Error(`the frame has no tube ${id}.`); return m; };
+const findNode = (frame, id) => { const n = frame.nodes.find((x) => x.id === id); if (!n) throw new Error(`the frame has no node ${id}.`); return n; };
+// the edit on one side, then (both) on its twin; `twin(frame)` gives the twin's arguments or null when there is none
+function bothSides(frame, both, one, twin, what) {
+  const next = clone(frame);
+  const other = both ? twin(next) : null;
+  if (both && other === null) throw new Error(`${what} has no twin on the other side: turn off both sides to edit one side only.`);
+  one(next, null);
+  if (other !== false && other !== null) one(next, other);
+  return readFrame(next);
+}
+
+// The tube split in two at a node (a tube from each end to it, both of its size, group and rules member). The node
+// should lie on the tube: a node off its line makes a bend.
+export function splitTube(frame, member, node, { both = true } = {}) {
+  const at = (f, m, n) => {
+    const t = findTube(f, m), x = findNode(f, n);
+    if (t.i === n || t.j === n) throw new Error(`node ${n} is already an end of tube ${m}.`);
+    if (x.on !== undefined) throw new Error(`node ${n} is on a bracket, so no tube can end at it.`);
+    const k = f.members.indexOf(t), id = freshId(f.members, 'm');
+    f.members.splice(k, 1, { ...t, j: n }, { ...t, id, i: n });
+  };
+  return bothSides(frame, both, (f, o) => (o ? at(f, o[0], o[1]) : at(f, member, node)), (f) => {
+    findTube(f, member); findNode(f, node);
+    const m = mirrorTube(f, member), n = mirrorNode(f, node);
+    if (m === null || n === null) return null;
+    if (m === member) { if (n !== node) throw new Error(`tube ${member} crosses the car: split it at a node on the centerline, or turn off both sides.`); return false; }
+    return [m, n];
+  }, `Tube ${member} or node ${node}`);
+}
+
+// A new tube between two nodes. type: primary | secondary (default secondary); group: what it is called.
+export function addTube(frame, i, j, { type = 'secondary', group = 'Frame', both = true } = {}) {
+  if (!TUBE_TYPES.includes(type)) throw new Error('a tube\'s type is primary or secondary.');
+  const add = (f, a, b) => {
+    if (a === b) throw new Error('a tube needs two different nodes.');
+    for (const id of [a, b]) if (findNode(f, id).on !== undefined) throw new Error(`node ${id} is on a bracket, so no tube can end at it.`);
+    if (tubeBetween(f, a, b)) throw new Error(`nodes ${a} and ${b} are already joined by a tube.`);
+    f.members.push({ id: freshId(f.members, 'm'), i: a, j: b, type, group: String(group || 'Frame').slice(0, 60) });
+  };
+  return bothSides(frame, both, (f, o) => (o ? add(f, o[0], o[1]) : add(f, i, j)), (f) => {
+    findNode(f, i); findNode(f, j);
+    const a = mirrorNode(f, i), b = mirrorNode(f, j);
+    if (a === null || b === null) return null;
+    return (a === i && b === j) || (a === j && b === i) ? false : [a, b];
+  }, `Node ${i} or ${j}`);
+}
+
+// A tube taken out, and with it any free node it leaves joined to nothing (a pickup stays, its loads then off the frame).
+export function removeTube(frame, member, { both = true } = {}) {
+  const drop = (f, m) => {
+    const t = findTube(f, m);
+    f.members.splice(f.members.indexOf(t), 1);
+    for (const id of [t.i, t.j]) {
+      const n = f.nodes.find((x) => x.id === id);
+      if (n && !n.pickup && !f.members.some((x) => x.i === id || x.j === id) && !f.nodes.some((x) => x.on === id)) f.nodes.splice(f.nodes.indexOf(n), 1);
+    }
+  };
+  if (frame.members.length <= (both ? 2 : 1)) throw new Error('a frame needs at least one tube.');
+  return bothSides(frame, both, (f, o) => drop(f, o ?? member), (f) => { findTube(f, member); const m = mirrorTube(f, member); return m === null ? null : m === member ? false : m; }, `Tube ${member}`);
+}
+
+// A free node put at [x, y, z] (in, car coordinates): a new one (its id given or n1, n2, …, with an L / R pair for
+// both sides off the centerline), or one already in the frame moved there (its twin to the mirror point).
+export function placeNode(frame, at, { id, both = true } = {}) {
+  if (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite)) throw new Error('a node\'s position is [x, y, z] in inches.');
+  if (id !== undefined && !idOk(id)) throw new Error('a node id is a name or a number.');
+  const old = id !== undefined ? frame.nodes.find((x) => x.id === id) : null;
+  if (old && old.pickup) throw new Error(`node ${id} follows a suspension hardpoint: move the hardpoint instead.`);
+  const twin = old && both ? mirrorNode(frame, id) : null;
+  if (old && both && twin === null) throw new Error(`node ${id} has no twin on the other side: turn off both sides to move it alone.`);
+  const next = clone(frame), mirror = [at[0], -at[1], at[2]], pair = both && Math.abs(at[1]) >= MIRROR_TOL;
+  const put = (nid, p) => {
+    const n = next.nodes.find((x) => x.id === nid);
+    if (n) Object.assign(n, { x: p[0], y: p[1], z: p[2] }); else next.nodes.push({ id: nid, x: p[0], y: p[1], z: p[2] });
+  };
+  if (old) { put(id, at); if (pair && twin !== id) put(twin, mirror); return readFrame(next); }
+  if (!pair) { put(id ?? freshId(frame.nodes, 'n'), at); return readFrame(next); }
+  const base = id ?? freshId(frame.nodes, 'n'), side = at[1] > 0 ? 'L' : 'R';
+  const name = String(base).replace(/[LR]$/, ''), mine = id ?? `${name}${side}`, theirs = `${name}${side === 'L' ? 'R' : 'L'}`;
+  if (frame.nodes.some((x) => x.id === mine || x.id === theirs)) throw new Error(`node ${frame.nodes.some((x) => x.id === mine) ? mine : theirs} is already in the frame.`);
+  put(mine, at); put(theirs, mirror);
+  return readFrame(next);
+}
+
 // ---- the frame on a car ----
 // Pickup point of an axle design in car coordinates (front: shifted by the wheelbase; right: mirrored).
 const pickupAt = (geo, wb, { axle, point, side }) => {

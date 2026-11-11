@@ -211,6 +211,25 @@ export function rollLimit(M) {
   const p = M.sw.pts, s = Math.min(p[p.length - 1].travel, -p[0].travel);
   return s > 0 ? Math.atan(s / rideHalfTrack(M)) * R2D : 0;
 }
+// Toe near ride height, where the car spends most of its time: within TOE_SPAN in of ride height each way,
+// slope: the steepest toe change per inch of wheel travel between neighbouring sweep points (°/in, a magnitude), and
+// bump: the toe change from ride height to TOE_SPAN in of bump per inch (°/in, + = toe-in). null where the travel
+// doesn't reach that far.
+export const TOE_SPAN = 2;
+export function toeNearRide(M, span = TOE_SPAN) {
+  const s = seriesOf(M, 'toe');
+  const t0 = interp(s, 0), tb = interp(s, span), td = interp(s, -span);
+  if (t0 === null || tb === null || td === null) return null;
+  // the window's points, with its ends interpolated, so a coarse sweep still sees the whole window
+  const pts = [[-span, td], ...s.filter(([x]) => x > -span && x < span), [span, tb]];
+  let slope = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0];
+    if (dx > 1e-6) slope = Math.max(slope, Math.abs((pts[i][1] - pts[i - 1][1]) / dx));
+  }
+  return { slope, bump: (tb - t0) / span };
+}
+
 // rollCamber from full roll one way to full roll the other: [[phi, camber]].
 export function rollCamberSeries(M, n = 61) {
   const lim = rollLimit(M);

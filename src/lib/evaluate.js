@@ -16,6 +16,7 @@ import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign, travelSplit } from './geometry.js';
 import { readProfile } from './profiles.js';
+import { addTube, placeNode, removeTube, splitTube } from './frame.js';
 import { architectureOf, pointKeys, TRAILING_POINTS } from './suspensionArchitecture.js';
 import { DROP_WARN } from './checks.js';
 import { scenarioLimits, strokeAt } from './sims.js';
@@ -167,14 +168,36 @@ export const OPS = {
   },
 };
 
+// The frame's layout, through lib/frame's edits (the Settings Frame tab's own): no axle. both (default true) makes the
+// edit on the other side as well, at the twin node or tube.
+//   frameSplit { member, node }: the tube split in two at a node (a pivot on the roll hoop: split the hoop's tube at
+//     the pivot's pickup node); frameAdd { i, j, type? (primary | secondary) }: a tube between two nodes;
+//   frameRemove { member }: a tube taken out (a free node left joined to nothing goes too); frameNode { at: [x, y, z],
+//     id? }: a free node added (or, with the id of one, moved) in car coordinates.
+// Node and tube ids are the profile's (get_profile: frame.nodes, frame.members); pickup nodes follow the hardpoints.
+const both = (c) => {
+  if (c.both !== undefined && typeof c.both !== 'boolean') throw new Error(`${c.op}: both is true or false.`);
+  return c.both ?? true;
+};
+export const FRAME_OPS = {
+  frameSplit: (p, c) => { p.frame = splitTube(p.frame, c.member, c.node, { both: both(c) }); },
+  frameAdd: (p, c) => { p.frame = addTube(p.frame, c.i, c.j, { type: c.type ?? 'secondary', ...(c.group ? { group: c.group } : {}), both: both(c) }); },
+  frameRemove: (p, c) => { p.frame = removeTube(p.frame, c.member, { both: both(c) }); },
+  frameNode: (p, c) => { p.frame = placeNode(p.frame, c.at, { ...(c.id !== undefined ? { id: c.id } : {}), both: both(c) }); },
+};
+
 // A copy of a profile with the changes made, in order, read back the way a saved profile is. Throws, naming the
 // change, when a path doesn't exist, a value has the wrong type, or the profile reader wouldn't keep it (out of range).
 export function applyChanges(profile, changes = []) {
   if (!Array.isArray(changes)) throw new Error('changes must be a list of { path, value }, { path, by } or { op, axle }.');
   const p = structuredClone(profile);
   for (const c of changes) {
+    if (c && FRAME_OPS[c.op]) {
+      try { FRAME_OPS[c.op](p, c); } catch (e) { throw new Error(`${c.op}: ${e.message}`, { cause: e }); }
+      continue;
+    }
     if (c && c.op !== undefined) {
-      if (!OPS[c.op]) throw new Error(`unknown op "${c.op}" (known: ${Object.keys(OPS).join(', ')}).`);
+      if (!OPS[c.op]) throw new Error(`unknown op "${c.op}" (known: ${[...Object.keys(OPS), ...Object.keys(FRAME_OPS)].join(', ')}).`);
       if (!AXES.includes(c.axle)) throw new Error(`${c.op} needs axle: front or rear.`);
       OPS[c.op](p, c.axle, c);
       continue;
@@ -493,10 +516,13 @@ export function sweepCar(profile, tests, { path, variable, by = false, after = [
 // How the settings behave, learned the hard way: for anyone (or any agent) changing a car through these studies.
 // Each is a fact of the models here, not general advice.
 export const GUIDANCE = [
+  'Every car carries its frame (frame.nodes, frame.members in get_profile; pickup nodes sit at the suspension\'s hardpoints and follow them). The Frame rows (frameweight, framestiff, framemargin, framewhere, framefree) and the framecheck and rulescheck checks need the frame solver: evaluate_car and compare_cars work them out when metrics is left out or names one of them (a few seconds a new car; the status and statusBy.frame then count the frame), else they are empty and the status leaves the frame out. Sweeps and the optimizers don\'t judge the frame. If the solver isn\'t running, they say so and only the tube weight, tube count and rules are given.',
+  'Moving a suspension pivot moves its frame node, and every tube ending there, with it: a pivot moved onto another tube isn\'t joined to it until that tube is split at the pivot\'s node (frameSplit), and a tube left running alongside the new one (the old bracket) should be removed (frameRemove). Read framewhere and framefree after a layout change: a tube far shorter than the rest, or a pickup off the frame, shows there.',
   'The car "current" is the one on the user\'s screen (the browser sends it as it changes and when the page gets focus, so with several open it is the page in use); "default" is the app\'s starting car. The server keeps the last car sent, with the user\'s Optimize settings and test inputs, so with the app closed "current" is the car as they left it (its name says Last car on screen). Only if no page has ever sent one is there no current car: ask the user to open the app, or use a saved profile.',
   'Test inputs (drop height, corner speed and radius, road bump, brake, run duration, hill) start from the user\'s own, as their page last sent them, so results match what they see; tests changes those, and testBase: "defaults" starts from the app\'s defaults instead (testsFrom in each result says which). With no page open they are the defaults. They apply to every car in a request, saved and default ones too.',
   'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
   'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
+  'Two checks judge handling on dirt (rules of thumb, not rule requirements): toeslope-<axle>, the steepest toe change per inch within 2 in of ride height (passes under 0.1°/in, fails from 0.25°/in; the rear also warns when it toes out going into bump), and rollcamber-<axle>, the outside tire\'s camber to the ground in the corner test (passes from −3° to +1.5°). Toe near ride height is very sensitive to the tie rod or toe link\'s inner end: 0.1 in of height moves it about 0.1°/in, so end geometry changes with fitTieRod. Camber in the corner moves with camber gain (the arms\' length ratio and the upper arm\'s angle) and static camber.',
   'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height alone trims the slope of the toe curve but not its curvature; end the changes with { op: "fitTieRod", axle } to search its inner point in Y and Z for the least toe swing (as the Design tab does), or pass it as a sweep\'s after. Always read steer-<axle> after a geometry change.',
   'Air spring progression (designs.<axle>.prog) firms the end of the stroke: less drop bottom-out, a little more peak drop g and a little less body roll. Damping ratios (zetaC, zetaR) change the drop\'s response.',
   'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
@@ -525,8 +551,8 @@ export function describeModel() {
     units: 'Inches, pounds, degrees unless a unit says otherwise. Drivetrain forces in N, gear sizes in mm.',
     axes: 'X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.',
     signs: 'Camber negative = top in; toe positive = toe-in; wheel travel positive = bump; shock force positive = compression.',
-    changes: 'A change is { path, value } or { path, by } (added to a number), made in order. A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. { op: "fitTieRod", axle } moves the inner tie rod (front) or toe link (rear) end for the least bump steer on the car as changed so far: put it after geometry changes. Results list the hardpoints the changes moved. A sweep can also move a test input (path tests.H, tests.R and so on), and its after changes are made at every point (e.g. fitTieRod).',
-    cars: 'A car is "current" (on the user\'s screen), "default", the id of a saved profile, or a profile object { vehicle, designs, drive }.',
+    changes: 'A change is { path, value } or { path, by } (added to a number), made in order. A point is [x, y, z]; .x, .y or .z names one coordinate. Changes are checked against the limits and read back the way a saved profile is. { op: "fitTieRod", axle } moves the inner tie rod (front) or toe link (rear) end for the least bump steer on the car as changed so far: put it after geometry changes. Results list the hardpoints the changes moved. A sweep can also move a test input (path tests.H, tests.R and so on), and its after changes are made at every point (e.g. fitTieRod). The frame\'s layout changes by op, on both sides unless both: false: { op: "frameSplit", member, node } splits a tube at a node, { op: "frameAdd", i, j, type? } adds a tube, { op: "frameRemove", member } removes one, { op: "frameNode", at: [x, y, z], id? } adds (or moves) a free node; tube sizes by path, e.g. frame.types.primary.wall.',
+    cars: 'A car is "current" (on the user\'s screen), "default", the id of a saved profile, or a profile object { vehicle, designs, drive, frame }. Its frame is saved with it (the default frame if it has none).',
     parameters: PARAMETERS,
     tests: TESTS,
     metrics: ROWS.map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null, check: Boolean(r.check),

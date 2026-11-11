@@ -11,7 +11,9 @@ import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { useDrawer } from '../../hooks/useDrawer.js';
 import { signature } from '../../lib/compare.js';
 import { fmt } from '../../lib/format.js';
+import { seatReference } from '../../lib/driver.js';
 import { profileOf } from '../../lib/profiles.js';
+import { useDriver } from '../../state/driver.js';
 import { useFrame } from '../../state/frame.js';
 import { useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
@@ -25,15 +27,17 @@ import { ResultsTable } from './ResultsTable.jsx';
 
 const CURRENT = 'current';
 
-// The columns: the car on screen, then the compared car if one is picked. [{ key, name, profile, sig }]
+// The columns: the car on screen, then the compared car if one is picked. [{ key, name, profile, sig, seat }]. The
+// seat is the one drawn (Settings, Vehicle): the frame's rules measure from it, so it is part of the signature.
 function useColumns() {
   const other = useOverlayEntry();
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo), sim = useStore((s) => s.sim);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
-  const frame = useFrame((s) => s.frame);
+  const frame = useFrame((s) => s.frame), driver = useDriver((s) => s.settings);
+  const seat = useMemo(() => seatReference(driver), [driver]);
   const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve }, frame }), [veh, geo, settings, curve, frame]);
   return useMemo(() => [{ key: CURRENT, name: 'Car on screen', profile: current }, ...(other ? [{ key: other.id, name: other.name, profile: other.profile }] : [])]
-    .map((c) => ({ ...c, sig: signature(c.profile, sim) })), [current, other, sim]);
+    .map((c) => ({ ...c, seat, sig: `${signature(c.profile, sim)}-${signature(seat, null)}` })), [current, other, sim, seat]);
 }
 
 const HINT = 'The car on screen against one saved car (or an agent\'s proposal); cars are saved from the Profiles menu. Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is highlighted where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';
@@ -60,7 +64,7 @@ function CompareBody() {
   // fetch the saved profiles; then work out each column that isn't known yet
   useEffect(() => { useProfiles.getState().refresh(); useObjectives.getState().refresh(); }, []);
   const sigs = columns.map((c) => c.sig).join();
-  useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps -- the signatures stand for the columns
+  useEffect(() => { useCompare.getState().request(columns.map((c) => ({ sig: c.sig, profile: c.profile, sim, seat: c.seat }))); }, [sigs]); // eslint-disable-line react-hooks/exhaustive-deps -- the signatures stand for the columns
   return (
     <div className="vehicle-drawer__body">
       <section className="card setting-group">

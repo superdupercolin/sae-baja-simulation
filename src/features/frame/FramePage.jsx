@@ -13,6 +13,7 @@ import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
 import { pickDot, pickMember, renderFrame } from '../../lib/draw/frame3d.js';
 import { fmt } from '../../lib/format.js';
 import { frameSummary, marginsAlong, placeFrame } from '../../lib/frame.js';
+import { freeLabel } from '../../lib/frameCar.js';
 import { RULEBOOK, frameRules } from '../../lib/frameRules.js';
 import { seatReference } from '../../lib/driver.js';
 import { useDriver } from '../../state/driver.js';
@@ -44,9 +45,6 @@ function hoverText(placed, h, margins) {
 
 const testLabel = (test) => SCENARIOS.find((s) => s.value === test)?.label || test;
 const ksi = (psi) => fmt(psi / 1000, 1);
-// a loaded suspension point the frame leaves out ('axle|point', lib/frame testStress free)
-const FREE_LABEL = { 'front|tri': 'Tie rod inner ends', 'rear|tri': 'Toe link inner ends' };
-const freeLabel = (key) => FREE_LABEL[key] || `${key.replace('|', ' ')} (both sides)`;
 
 // The frame on the car on screen, its analysis and results (current or not), and every test together.
 function useFrameState() {

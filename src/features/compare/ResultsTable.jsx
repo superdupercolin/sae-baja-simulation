@@ -11,11 +11,12 @@ import { useObjectives } from '../../state/objectives.js';
 
 // One value cell: the number (or text), its difference from the baseline, and whether it is the row's best.
 function Cell({ row, m, base, isBase, best }) {
-  if (!m) return <td className="compare__pending">…</td>;
+  // a frame row waits for the frame solver (state/compare)
+  if (!m || (row.frame && !m.error && !m.frame)) return <td className="compare__pending">…</td>;
   if (m.error) return <td>–</td>;
   if (row.check) {
     const [v, state] = row.check(m);
-    return <td>{row.show(v, fmt)}<Status size="sm" state={state} /></td>;
+    return <td>{row.show(v, fmt, m)}<Status size="sm" state={state} /></td>;
   }
   const v = row.get(m);
   if (typeof v !== 'number') return <td className="compare__text">{v ?? (row.none || '–')}</td>;
@@ -80,6 +81,10 @@ export function ResultsTable({ columns }) {
         <ObjectiveRows columns={columns} ms={ms} />
         {COMPARE_GROUPS.map((g) => [
           <Group key={g.title} colSpan={n + 1}><span className="compare__group">{g.title}</span></Group>,
+          // why a car's frame has no stresses (the solver isn't running, or refused the frame)
+          ...(g.title === 'Frame' && ms.some((m) => m?.frame?.error) ? [
+            <Remark key="frame-error" colSpan={n + 1}>{columns.map((c, i) => ms[i]?.frame?.error && `${n > 1 ? `${i ? 'Compared car' : c.name}: ` : ''}${ms[i].frame.error}`).filter(Boolean).join(' ')}</Remark>,
+          ] : []),
           ...g.rows.map((row) => {
             const values = ms.map((m) => (m && !m.error && row.get ? row.get(m) : null));
             const best = bestColumns(values, row.better, row.dec);

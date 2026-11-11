@@ -52,16 +52,23 @@ const run = (f) => { try { return json(f()); } catch (e) { return fail(e); } };
 const runAsync = async (f) => { try { return json(await f()); } catch (e) { return fail(e); } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
-  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), a saved profile id, or a profile object { vehicle, designs, drive }. Default: "default".');
+  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), a saved profile id, or a profile object { vehicle, designs, drive, frame }. Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
   by: z.number().optional().describe('Added to the current number instead of value'),
-  op: z.enum(['fitTieRod', 'variable']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far; variable moves one of the optimizer\'s variables (id) by `by`, e.g. lz = both lower pivots up, track = upright and wheel out (shock eyes follow, sag held)'),
-  axle: z.enum(['front', 'rear']).optional().describe('The axle an op works on'),
-  id: z.string().optional().describe('For op variable: the variable (describe_model part "optimizer" lists them)'),
+  op: z.enum(['fitTieRod', 'variable', 'frameSplit', 'frameAdd', 'frameRemove', 'frameNode']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far; variable moves one of the optimizer\'s variables (id) by `by`, e.g. lz = both lower pivots up, track = upright and wheel out (shock eyes follow, sag held). The frame\'s layout (no axle; both sides unless both is false): frameSplit splits tube `member` at `node`, frameAdd adds a tube from node `i` to node `j` (type primary | secondary), frameRemove removes tube `member`, frameNode adds a free node at `at` [x, y, z] (or moves node `id` there)'),
+  axle: z.enum(['front', 'rear']).optional().describe('The axle an op works on (fitTieRod, variable)'),
+  id: z.union([z.string(), z.number()]).optional().describe('For op variable: the variable (describe_model part "optimizer" lists them); for frameNode: the node to move, or the new node\'s id'),
+  member: z.union([z.string(), z.number()]).optional().describe('For frameSplit and frameRemove: the tube\'s id (the profile\'s frame.members)'),
+  node: z.union([z.string(), z.number()]).optional().describe('For frameSplit: the node to split the tube at (frame.nodes; a pickup node is at its hardpoint)'),
+  i: z.union([z.string(), z.number()]).optional().describe('For frameAdd: one end\'s node'),
+  j: z.union([z.string(), z.number()]).optional().describe('For frameAdd: the other end\'s node'),
+  type: z.enum(['primary', 'secondary']).optional().describe('For frameAdd: the tube\'s size (default secondary)'),
+  at: z.array(z.number()).length(3).optional().describe('For frameNode: where the node goes, [x, y, z] in car coordinates (x forward from the rear axle, y left, z up from the ground)'),
+  both: z.boolean().optional().describe('For the frame ops: the same edit on the other side as well, at the twin node or tube (default true)'),
 });
-const changes = z.array(change).optional().describe('Edits made to the car, in order, before it is run: { path, value }, { path, by } or { op: "fitTieRod", axle } (after geometry changes)');
+const changes = z.array(change).optional().describe('Edits made to the car, in order, before it is run: { path, value }, { path, by }, { op: "fitTieRod", axle } (after geometry changes) or a frame op ({ op: "frameSplit", member, node } and so on)');
 const tests = z.record(z.string(), z.number()).optional().describe('Test inputs to change, e.g. { "H": 3 } for a 3 ft drop, on top of the user\'s own (as their page last sent them) or, with testBase "defaults" or no page open, the defaults. See describe_model tests.');
 const testBase = z.enum(['mine', 'defaults']).optional().describe('What tests changes: the user\'s own test inputs (mine, the default when their page has sent them) or the app\'s defaults. The result\'s testsFrom says which.');
 const metrics = z.array(z.string()).optional().describe('Metric ids to return (describe_model). Default: all.');
@@ -103,7 +110,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, () => run(() => store.list().map((e) => ({ id: e.id, name: e.name, saved: new Date(e.at).toISOString(), version: e.version, ...(e.author ? { by: e.author } : {}), ...(e.note ? { note: e.note } : {}) }))));
   server.registerTool('get_profile', {
     title: 'Get a saved profile',
-    description: 'One car in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve. A saved profile, "current" or "default".',
+    description: 'One car in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve, and its frame (tube types, nodes with their ids, tubes: what frame ops name). A saved profile, "current" or "default".',
     inputSchema: { id: z.string().describe('A saved profile id, "current" (the car on the user\'s screen) or "default"') },
     annotations: READ,
   }, ({ id }) => run(() => {
@@ -114,23 +121,23 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }));
   server.registerTool('evaluate_car', {
     title: 'Evaluate a car',
-    description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
+    description: 'Runs one car (with optional changes) through the suspension geometry, the drop and cornering sims, the drivetrain runs, the frame (the frame solver: a few seconds for a new car; left out unless metrics is left out or names a frame row) and the design checks. Returns each metric\'s value (and pass / warn / fail state for checks), the car\'s worst check, and the hardpoints the changes moved.',
     inputSchema: { car, changes, tests, testBase, metrics, objective,
       history: z.enum(HISTORY_KINDS).optional().describe('Also return one scenario over time (about 60 samples): chassis g, wheel travel, tire load, camber and shock stroke used per wheel, the powertrain channels the test models (speed, distance, engine speed, CVT ratio, tire force and grip), and the test\'s extremes per axle against their thresholds (limits)'),
       limits: z.boolean().optional().describe('Also return every test\'s extremes (stroke used, wheel travel, tire load, camber per axle, min and max with the time and wheel; peak chassis g) against their thresholds (stroke used warns over 90 %, fails past 100 %; 0 lb tire load = the wheel lifts; each axle\'s full bump travel), and the worst of each axle with the test it happens in'),
       withProfile: z.boolean().optional().describe('Also return the changed profile (to compare or save it later)') },
     annotations: READ,
-  }, (args) => run(() => h.evaluate(args)));
+  }, (args) => runAsync(() => h.evaluate(args)));
   server.registerTool('compare_cars', {
     title: 'Compare cars',
-    description: 'Up to 8 cars side by side under the same tests: per metric, each car\'s value, its difference from the baseline car, and which cars are best where more or less is clearly better.',
+    description: 'Up to 8 cars side by side under the same tests: per metric, each car\'s value, its difference from the baseline car, and which cars are best where more or less is clearly better. Each car\'s frame is judged too when metrics is left out or names a frame row.',
     inputSchema: {
       cars: z.array(z.object({ car, changes, name: z.string().optional() })).min(1).max(8),
       baseline: z.number().int().min(0).optional().describe('Index of the car differences are taken from. Default: 0.'),
       tests, testBase, metrics, objective,
     },
     annotations: READ,
-  }, (args) => run(() => h.compare(args)));
+  }, (args) => runAsync(() => h.compare(args)));
   server.registerTool('sweep_setting', {
     title: 'Sweep one setting',
     description: 'Moves one setting (or one test input, as tests.H) through up to 25 values, everything else held, and returns the chosen metrics at each: how a trade-off moves. Give values, or from, to and steps. by: true adds the values to the car\'s own setting.',
@@ -319,8 +326,8 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       car, changes,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ name, note, car: ref, changes: ch }) => run(() => {
-    const e = h.evaluate({ car: ref, changes: ch, withProfile: true, metrics: [] });
+  }, ({ name, note, car: ref, changes: ch }) => runAsync(async () => {
+    const e = await h.evaluate({ car: ref, changes: ch, withProfile: true, metrics: [] });
     return {
       ...propose(name, note, e.profile), status: e.status, ...(e.moved ? { moved: e.moved } : {}),
       next: 'Give the user the links: show draws it dashed and dotted on the suspension and drivetrain pages beside their car; compare opens the Compare panel with both.',

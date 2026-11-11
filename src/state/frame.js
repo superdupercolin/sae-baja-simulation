@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { AXES, D2R } from '../lib/constants.js';
 import { clone, loadJSON, saveJSON } from '../lib/format.js';
-import { FRAME_DEF, FRAME_KEY, TUBE_TYPES, TYPE_LIMITS, placeFrame, readFrame, testStress, unitTable } from '../lib/frame.js';
+import { FRAME_DEF, FRAME_KEY, TUBE_TYPES, TYPE_LIMITS, addTube, placeFrame, placeNode, readFrame, removeTube, splitTube, testStress, unitTable } from '../lib/frame.js';
 import { frameLoadSampler } from '../lib/sims.js';
 import { useStore } from './store.js';
 
@@ -60,6 +60,18 @@ export const useFrame = create((set, get) => {
       m.type = type;
       save(next);
     },
+    // The frame's layout (lib/frame splitTube, addTube, removeTube, placeNode), on both sides unless `both` is false.
+    // Each returns '' or what is wrong. A removed tube that was picked is unpicked.
+    edit: (f) => {
+      try { save(f(get().frame)); } catch (e) { return e.message.charAt(0).toUpperCase() + e.message.slice(1); }
+      const { pick, frame } = get();
+      if (pick !== null && !frame.members.some((m) => m.id === pick)) set({ pick: null });
+      return '';
+    },
+    splitTube: (member, node, both) => get().edit((f) => splitTube(f, member, node, { both })),
+    addTube: (i, j, type, both) => get().edit((f) => addTube(f, i, j, { type, both })),
+    removeTube: (member, both) => get().edit((f) => removeTube(f, member, { both })),
+    addNode: (at, both) => get().edit((f) => placeNode(f, at, { both })),
     // A whole frame (a profile's, an import). Returns '' or an error.
     replaceFrame: (frame) => {
       try { save(readFrame(frame)); return ''; } catch (e) { return `Can't use that frame: ${e.message}`; }
