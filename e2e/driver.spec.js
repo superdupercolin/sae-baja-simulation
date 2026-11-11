@@ -29,8 +29,14 @@ test('driver toggle, posture controls, reset and persistence share one illustrat
   await open(page, 'simulation');
   await expect(car(page).getByRole('switch', { name: 'Show driver' })).toHaveCount(0);
   await expect(car(page).getByRole('button', { name: 'Driver position' })).toHaveCount(0);
+  // shown by default, in the view the page opens in; turning it on again switches to the Side camera
+  await expect(canvas(page)).toHaveAttribute('aria-description', /estimated driver CG/);
+  await expect(car(page).getByRole('button', { name: 'Iso', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const group = await driverGroup(page);
-  await group.getByRole('switch', { name: 'Show driver' }).check();
+  await expect(showDriver(page)).toBeChecked();
+  await showDriver(page).uncheck();
+  await expect(canvas(page)).not.toHaveAttribute('aria-description', /driver/);
+  await showDriver(page).check();
   await expect(car(page).getByRole('button', { name: 'Side', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(canvas(page)).toHaveAttribute('aria-description', /estimated driver CG/);
   await expect.poll(() => page.evaluate(() => Object.keys(window.cgLabels))).toEqual(['Driver CG (est.)', 'Whole-car CG']);

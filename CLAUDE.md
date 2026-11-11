@@ -89,7 +89,7 @@ left, Z up), drawn in a fixed corner of the canvas; playback draws no
 text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the shapes and an explicitly
 illustrative segment-weighted CG; gold diamond = estimated driver CG, quartered circle = whole-car CG. The driver
 and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only
-(`baja-driver-view-v1`); they do not change vehicle weight/CG, profiles or simulation results.
+(`baja-driver-view-v2`; the driver is shown by default, and a v1 save brings only its seat and recline); they do not change vehicle weight/CG, profiles or simulation results.
 
 ## Layout
 
