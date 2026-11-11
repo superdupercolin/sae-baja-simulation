@@ -17,11 +17,11 @@ const xFmt = (t) => `${fmt(t, 2)} s`;
 const LIMIT = { grip: 'the driven tires run out of grip', engine: 'the engine can\'t put enough force on the tires' };
 const NO_RUN = { error: 'Vehicle response unavailable. Check the suspension and vehicle settings.' };
 const METRICS = [
-  { key: 'mph', title: 'Speed', unit: 'mph', dec: 1, sfx: ' mph', minSpan: 5 },
-  { key: 'feet', title: 'Distance', unit: 'ft', dec: 0, sfx: ' ft', minSpan: 20 },
-  { key: 'force', title: 'Tire force', unit: 'N, driven tires together', dec: 0, sfx: ' N', minSpan: 100,
+  { key: 'mph', focus: 'sim-speed', title: 'Speed', unit: 'mph', dec: 1, sfx: ' mph', minSpan: 5 },
+  { key: 'feet', focus: 'sim-distance', title: 'Distance', unit: 'ft', dec: 0, sfx: ' ft', minSpan: 20 },
+  { key: 'force', focus: 'sim-tire-force', title: 'Tire force', unit: 'N, driven tires together', dec: 0, sfx: ' N', minSpan: 100,
     hint: 'The force the driven tires put on the ground, and the most their grip allows (dashed). Where the two meet the tires are the limit: more torque or reduction would only spin them. Grip follows the load on the driven tires from the suspension response. In Brake it is the braking force of all four tires; in Drop, the landing shock the slipping tires drive back into the gearbox.' },
-  { key: 'rpm', title: 'Engine speed', unit: 'rpm', dec: 0, sfx: ' rpm', minSpan: 500,
+  { key: 'rpm', focus: 'sim-engine-speed', title: 'Engine speed', unit: 'rpm', dec: 0, sfx: ' rpm', minSpan: 500,
     hint: 'At full throttle: flat at the engagement RPM while the clutch slips, rising in the lowest ratio, flat at the target shift RPM while the CVT shifts, then rising again once it is shifted out. At a held speed, where the shift law puts it at that speed.' },
 ];
 // How each test's plots read where they differ from a full-throttle run's: the series' names, the tire force's unit,
@@ -122,7 +122,7 @@ function RunChart({ metric, view, unit, run, empty, scenario, c, landing, fixedX
     const marks = metric.key === 'feet' ? distanceMarks(scenario, run) : metric.key === 'force' ? forceMarks(scenario, run, landing) : [];
     return { ...metric, zero: true, series, refs, marks };
   }, [metric, view, run, scenario, c.shift, c.engagement, other, compared, landing]);
-  return <Tile span={6} className="drive-chart-tile drive-sim-chart" title={metric.title} unit={unit} hint={metric.hint}>
+  return <Tile span={6} className="drive-chart-tile drive-sim-chart" data-focus={metric.focus} title={metric.title} unit={unit} hint={metric.hint}>
     {plot ? <Chart fill height={SIM_PLOT_MIN} label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fixedX={fixedX} xFmt={xFmt}
       cursorX={t} onScrub={useStore.getState().pbSeek} hoverX={hoverX} onHoverX={onHoverX} />
       : <div className="chart-empty"><Note>{empty}</Note></div>}

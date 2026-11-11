@@ -10,6 +10,7 @@ import { openProfiles } from '../server/db.js';
 import { asLive } from '../server/live.js';
 import { mcpRouter } from '../server/mcp.js';
 import { readView } from '../server/screen.js';
+import { FOCUS, FOCUS_ROWS } from '../src/lib/focus.js';
 import { applyChanges, carDiff, defaultProfile } from '../src/lib/evaluate.js';
 
 const base = defaultProfile();
@@ -174,4 +175,18 @@ test('an agent shows its search on the open pages: its best car as it runs, then
     live.events.emit('shutdown');
     store.close();
   }
+});
+
+test('focus: a chart or a Compare row, checked against the page it is on', () => {
+  const store = { get: () => null };
+  assert.deepEqual(readView({ focus: 'sim-wheel-travel', scenario: 'drop' }, store), { focus: 'sim-wheel-travel', scenario: 'drop' });
+  assert.deepEqual(readView({ focus: 'drive-engine' }, store), { focus: 'drive-engine' });
+  assert.deepEqual(readView({ focus: 'rollgrad' }, store), { focus: 'rollgrad' }, 'a metric id is its Compare row');
+  assert.throws(() => readView({ focus: 'nope' }, store), /neither/);
+  assert.throws(() => readView({ focus: 'drive-engine', scenario: 'drop' }, store), /on the drivetrain page, not simulation/);
+  assert.throws(() => readView({ focus: 'sim-camber', page: 'suspension' }, store), /on the simulation page, not suspension/);
+  assert.throws(() => readView({ focus: 'sim-camber', section: 'drive-sims' }, store), /in section sec-sims, not drive-sims/);
+  // every chart id is unique and none is also a metric id
+  assert.equal(new Set(FOCUS.map((f) => f.id)).size, FOCUS.length);
+  assert.deepEqual(FOCUS.filter((f) => FOCUS_ROWS.has(f.id)), []);
 });

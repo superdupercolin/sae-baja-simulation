@@ -16,6 +16,8 @@ import { currentProfile, useProfiles } from './profiles.js';
 import { TEST_KEYS } from '../lib/evaluate.js';
 import { optSaved } from '../lib/optimizer.js';
 import { useStore } from './store.js';
+import { useCompareDrawer } from './settingsDrawer.js';
+import { FOCUS_BY_ID } from '../lib/focus.js';
 
 const SEND_AFTER = 500; // ms after the last change
 
@@ -38,14 +40,41 @@ export function applyLink() {
   history.replaceState(null, '', location.pathname + location.hash);
 }
 
+// What an agent points at (show_on_screen focus): the element with data-focus="<id>" (a chart, lib/focus, or a Compare
+// row) is scrolled into view and pulses gold for a moment (.is-focus, components.css). It waits for the element, up to
+// 2 s, as a page change slides the new page in first.
+const PULSE_MS = 2600;
+const pulses = new WeakMap();
+export function focusOn(id, delay = 0) {
+  const sel = `[data-focus="${CSS.escape(id)}"]`, until = performance.now() + delay + 2000;
+  const look = () => {
+    const el = document.querySelector(sel);
+    if (!el) { if (performance.now() < until) requestAnimationFrame(look); return; }
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    el.classList.remove('is-focus');
+    void el.offsetWidth; // restart the pulse if it is still on
+    el.classList.add('is-focus');
+    clearTimeout(pulses.get(el));
+    pulses.set(el, setTimeout(() => el.classList.remove('is-focus'), PULSE_MS));
+  };
+  setTimeout(() => requestAnimationFrame(look), delay);
+}
+
 // A view change an agent pushed (server/screen.js show_on_screen): what the pages show, never the car. { page?, section?,
-// show? (a saved profile id, or null), compare?, baseline?, objective?, scenario?, play? }.
+// show? (a saved profile id, or null), compare?, baseline?, objective?, scenario?, play?, focus? }.
 export function applyShow(v) {
   if (v.show !== undefined) { useOverlay.getState().show(v.show); if (v.show) useProfiles.getState().refresh(); }
   if (v.compare && v.show === undefined) { const other = v.compare.find((k) => k !== 'current'); if (other) useOverlay.getState().show(other); }
   if (v.objective !== undefined) useCompare.getState().setObjective(v.objective);
-  const at = v.scenario ? 'simulation' : v.section || v.page;
+  const chart = v.focus && FOCUS_BY_ID[v.focus];
+  const at = v.scenario ? 'simulation' : v.section || v.page || (chart && (chart.section || chart.page));
+  const moving = Boolean(at) && location.hash !== `#${at}`;
   if (at) location.hash = `#${at}`;
+  if (v.focus) {
+    if (!chart) useCompareDrawer.getState().setOpen(true); // a metric id: its row in the Compare drawer
+    focusOn(v.focus, moving ? 300 : 0); // after the page's slide (layout.css page transitions, 220 ms)
+  }
   if (v.scenario) {
     useStore.getState().setMotion(v.scenario);
     // Allow page navigation to finish before starting the shared clock.

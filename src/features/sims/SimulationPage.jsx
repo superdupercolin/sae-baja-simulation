@@ -53,5 +53,5 @@ export function SimulationPage() {
 // the CVT at its launch ratio.
 function PowertrainView({ c, curve, shifting }) {
   const box = useMemo(() => gearbox(c, curve), [c, curve]);
-  return <Tile title="Powertrain" unit={shifting ? undefined : 'Launch ratio'} span={4} hint="The CVT belt position follows the test at the playback time: the full-throttle run in Acceleration and Hill climb, the shift law at the test speed in Bump, Roll and Corner. Static, Brake and Drop have no ratio to follow and show it at its launch ratio. Gears are to scale; engine, pulleys, connections and wheel are schematic."><LiveGearDiagram box={box} c={c} showDrivetrain fit /></Tile>;
+  return <Tile title="Powertrain" data-focus="sim-powertrain" unit={shifting ? undefined : 'Launch ratio'} span={4} hint="The CVT belt position follows the test at the playback time: the full-throttle run in Acceleration and Hill climb, the shift law at the test speed in Bump, Roll and Corner. Static, Brake and Drop have no ratio to follow and show it at its launch ratio. Gears are to scale; engine, pulleys, connections and wheel are schematic."><LiveGearDiagram box={box} c={c} showDrivetrain fit /></Tile>;
 }

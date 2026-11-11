@@ -12,12 +12,12 @@ import { useStore } from '../../state/store.js';
 
 const xFmt = (t) => `${fmt(t, 2)} s`;
 const METRICS = [
-  { key: 'camber', title: 'Camber', unit: 'deg to ground, top in is −', short: '°', dec: 2, sfx: '°', sign: true, minSpan: 4 },
-  { key: 'tireLoad', title: 'Tire load', unit: 'lb per tire, vertical', short: 'lb', dec: 0, sfx: ' lb', minSpan: 100,
+  { key: 'camber', focus: 'sim-camber', title: 'Camber', unit: 'deg to ground, top in is −', short: '°', dec: 2, sfx: '°', sign: true, minSpan: 4 },
+  { key: 'tireLoad', focus: 'sim-tire-load', title: 'Tire load', unit: 'lb per tire, vertical', short: 'lb', dec: 0, sfx: ' lb', minSpan: 100,
     hint: 'The red dashed line is 0 lb: a tire that reaches it has left the ground. In the corner sweep, that is the inside wheel lifting.' },
-  { key: 'wheelTravel', title: 'Wheel travel', unit: 'in, + is bump', short: 'in', dec: 2, sfx: ' in', sign: true, minSpan: 4,
+  { key: 'wheelTravel', focus: 'sim-wheel-travel', title: 'Wheel travel', unit: 'in, + is bump', short: 'in', dec: 2, sfx: ' in', sign: true, minSpan: 4,
     hint: 'The dashed lines are each axle\'s full bump, where the shock bottoms out (100% of stroke). A wheel that reaches its line in the drop has used all its travel.' },
-  { key: 'chassisLoad', title: 'Chassis load', unit: 'g felt by the driver', short: 'g', dec: 2, sfx: ' g', minSpan: 2 },
+  { key: 'chassisLoad', focus: 'sim-chassis-load', title: 'Chassis load', unit: 'g felt by the driver', short: 'g', dec: 2, sfx: ' g', minSpan: 2 },
 ];
 const NAMES = ['Front left', 'Front right', 'Rear left', 'Rear right'];
 // the compared profile's lines (state/overlay): dotted, under the car's own, and left out of the hover readout
@@ -73,7 +73,7 @@ function ResponseChart({ metric, hoverX, onHoverX }) {
   const fixedX = useMemo(() => (result ? [result.t[0], result.t.at(-1)] : undefined), [result]);
   const scrub = t => { if (!pb.on) pbStart(scenario, false); pbSeek(t); };
   // sized like the Speed and powertrain charts (simulation.css), so the page's eight plots are one size
-  return <Tile span={6} spanMd={6} className="response-chart" title={metric.title} unit={metric.unit} hint={metric.hint}>
+  return <Tile span={6} spanMd={6} className="response-chart" data-focus={metric.focus} title={metric.title} unit={metric.unit} hint={metric.hint}>
     {result ? <Chart label={`${metric.title} versus time`} plot={plot} xLabel="Time" xUnit="s" fill height={SIM_PLOT_MIN}
       fixedX={fixedX} xFmt={xFmt} cursorX={pb.on ? pb.t : null} onScrub={scrub} hoverX={hoverX} onHoverX={onHoverX} />
       : <Note>Response unavailable. Check the simulation settings.</Note>}
