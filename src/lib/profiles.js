@@ -8,7 +8,7 @@
 // A saved profile: { id, name, at, version, profile }, kept by the server (server/db.js, /api/profiles).
 import { AXES, DEFAULTS } from './constants.js';
 import { checkFileVersion, designOnly, readDesign } from './designs.js';
-import { architectureOf, assertAppDesign, assertDesignAxle } from './suspensionArchitecture.js';
+import { architectureOf, assertDesignAxle } from './suspensionArchitecture.js';
 import { readCurve, readDriveSettings, validCurve } from './driveSettings.js';
 import { readVehicle } from './vehicle.js';
 
@@ -27,7 +27,7 @@ export const sameProfile = (a, b) => canon(a) === canon(b);
 
 // A profile from parsed JSON (a profile file or a saved entry). Missing or bad vehicle and drivetrain values take
 // their defaults; a design must have its hardpoints. Throws with a readable message.
-export function readProfile(o, { experimental = false } = {}) {
+export function readProfile(o) {
   if (!o || typeof o !== 'object') throw new Error('this is not a profile file.');
   if (o.profile || o.app) checkFileVersion(o);
   const src = o.profile && typeof o.profile === 'object' ? o.profile : o;
@@ -40,7 +40,6 @@ export function readProfile(o, { experimental = false } = {}) {
     try {
       designs[ax] = designOnly(readDesign(src.designs[ax], DEFAULTS[ax]));
       assertDesignAxle(designs[ax], ax);
-      if (!experimental) assertAppDesign(designs[ax], ax);
     } catch (e) { throw new Error(`the ${ax} design: ${e.message}`, { cause: e }); }
   }
   if (o.profile && AXES.some((ax) => architectureOf(designs[ax]) !== 'aarm') && o.version !== 2) throw new Error('A trailing-arm profile file requires version 2.');

@@ -1,6 +1,7 @@
 // Orbit-camera 3D renderer for one or both axles (painter's algorithm on projected primitives).
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
+import { modelMembers } from '../suspensionModel.js';
 import { FONT, FONT_PX, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverStyle, drawCGLabel } from './driver.js';
 
@@ -105,10 +106,14 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     const T = (p) => [p[0] + gh.xo, p[1], p[2]], col = alpha(C[gh.ax], 0.95), wd = 2;
     const s0 = gh.M.sw0.s0;
     [s0, mirrorState(s0)].forEach((st) => {
-      const s = {};
-      ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU'].forEach((k) => { s[k] = T(st[k]); });
-      [['lcaF', 'lbj'], ['lcaR', 'lbj'], ['ucaF', 'ubj'], ['ucaR', 'ubj'], ['lbj', 'ubj'], ['tri', 'tro'], ['shkL', 'shkU']]
-        .forEach(([a, b]) => addLine(s[a], s[b], col, wd, 50, DASH));
+      const s = { wc: T(st.wc) };
+      // a trailing arm: its arm, lateral links and shock (lib/suspensionModel modelMembers), each a polyline
+      if (gh.M.arch === 'trailing-links') modelMembers(gh.M, st).forEach(({ points }) => points.slice(1).forEach((p, i) => addLine(T(points[i]), T(p), col, wd, 50, DASH)));
+      else {
+        ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'shkL', 'shkU'].forEach((k) => { s[k] = T(st[k]); });
+        [['lcaF', 'lbj'], ['lcaR', 'lbj'], ['ucaF', 'ubj'], ['ucaR', 'ubj'], ['lbj', 'ubj'], ['tri', 'tro'], ['shkL', 'shkU']]
+          .forEach(([x, y]) => addLine(s[x], s[y], col, wd, 50, DASH));
+      }
       const a = K.norm(st.axis);
       let r1 = K.cross(a, [0, 0, 1]); if (K.len(r1) < 1e-6) r1 = [1, 0, 0]; r1 = K.norm(r1);
       const r2 = K.cross(a, r1), c0 = K.add(s.wc, K.mul(a, gh.g.tireW / 2)), rad = gh.g.tireDia / 2;

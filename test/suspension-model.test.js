@@ -10,7 +10,10 @@ import { modelMembers, solveModelFraction, solveModelTravel } from '../src/lib/s
 import { buildModel, currentState, fitTires, fracForTravel, groundGap, mirrorState, rideFacts, rollCenter, seriesOf, stateAtTravel, staticFrac, wheelTravel } from '../src/lib/geometry.js';
 import { checkLimit, checkSag, checkWidth } from '../src/lib/checks.js';
 import { defaultProfile } from '../src/lib/evaluate.js';
-import { buildCar } from '../src/lib/compare.js';
+import { buildCar, COMPARE_GROUPS, profileMetrics, statusBy } from '../src/lib/compare.js';
+import { applyChanges, evaluateCar, movedPoints, optimizeCar, readTests } from '../src/lib/evaluate.js';
+import { carOptimizer } from '../src/lib/carOptimizer.js';
+import { loadRequest } from '../server/screen.js';
 import { axleModelOf, memberName, playbackFrame, runSims, scenarioLoad, scenarioLoadRanges } from '../src/lib/sims.js';
 import { driveAnalysisInput, runDriveAnalysis } from '../src/lib/driveAnalysis.js';
 import { SCENARIOS } from '../src/lib/scenarios.js';
@@ -61,15 +64,14 @@ test('design formats: cross-architecture point moves are explicitly incomparable
   assert.throws(() => pointMoves(DEFAULTS.rear, trailingDesign), /not comparable/);
 });
 
-test('profile formats: experimental v2 files round trip, while shared-profile readers reject them explicitly', () => {
+test('profile formats: trailing-arm profiles round trip as version 2 files and saved profiles', () => {
   const profile = mixedProfile(), file = JSON.parse(profileFile('Prototype', profile));
   assert.equal(file.version, 2);
-  const read = readProfile(file, { experimental: true });
-  assert.ok(sameProfile(read, readProfile(read, { experimental: true })));
+  const read = readProfile(file);
+  assert.ok(sameProfile(read, readProfile(read)));
   assert.deepEqual(read.designs.rear.pts, profile.designs.rear.pts);
-  assert.throws(() => readProfile(file), /not yet by the live editor or shared profiles/);
-  assert.throws(() => readProfile({ ...file, version: 3 }, { experimental: true }), /Unsupported file version/);
-  assert.throws(() => readProfile({ ...file, version: 1 }, { experimental: true }), /requires version 2/);
+  assert.throws(() => readProfile({ ...file, version: 3 }), /Unsupported file version/);
+  assert.throws(() => readProfile({ ...file, version: 1 }), /requires version 2/);
   assert.equal(JSON.parse(profileFile('Legacy-compatible', defaultProfile())).version, 1);
 });
 
@@ -137,9 +139,8 @@ test('shared model: tire fitting translates every trailing hardpoint and preserv
 });
 
 test('mixed car: all eight scenarios, playback and load members use the trailing rear model', () => {
-  const profile = readProfile(mixedProfile(), { experimental: true });
-  assert.match(buildCar(profile, SIM_DEF).error, /not yet/);
-  const car = buildCar(profile, SIM_DEF, undefined, { experimental: true });
+  const profile = readProfile(mixedProfile());
+  const car = buildCar(profile, SIM_DEF);
   assert.equal(car.error, undefined); assert.equal(car.sims.error, undefined);
   for (const { value: kind } of SCENARIOS) {
     const run = car.sims.scenarios[kind];
@@ -171,15 +172,62 @@ test('mixed car: spring-model failure stays explicit instead of substituting ano
   assert.match(result.error, /positive shock compression/);
 });
 
-test('release boundary: rejected trailing imports and car loads leave live designs, undo and storage untouched', async () => {
+test('release boundary: the pages refuse a trailing arm (import or car load), leaving live designs, undo and storage untouched', async () => {
   const data = new Map(), writes = [];
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { writes.push(k); data.set(k, v); } } });
   globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 0);
   const { useStore } = await import('../src/state/store.js');
   const before = useStore.getState(), snapshot = JSON.stringify({ geo: before.geo, veh: before.veh, hist: before.hist }), n = writes.length;
-  assert.match(before.importDesign('rear', designFile('rear', 'Prototype', trailingDesign)), /not yet/);
-  assert.equal(before.loadCar(VEH_DEF, { front: DEFAULTS.front, rear: trailingDesign }).ok, false);
+  assert.match(before.importDesign('rear', designFile('rear', 'Prototype', trailingDesign)), /trailing arm: compare it/);
+  const load = before.loadCar(VEH_DEF, { front: DEFAULTS.front, rear: trailingDesign });
+  assert.equal(load.ok, false);
+  assert.match(load.error, /the pages can't load or edit one yet/);
   const after = useStore.getState();
   assert.equal(JSON.stringify({ geo: after.geo, veh: after.veh, hist: after.hist }), snapshot);
   assert.equal(writes.length, n, 'no experimental data written into legacy storage');
+});
+
+test('trade-off: a trailing-arm rear gets the same numbers as an A-arm car, with A-arm-only rows empty', () => {
+  const m = profileMetrics(mixedProfile(), SIM_DEF), a = profileMetrics(defaultProfile(), SIM_DEF);
+  const rows = Object.fromEntries(COMPARE_GROUPS.flatMap((g) => g.rows).map((r) => [r.id, (x) => (r.check ? r.check(x)[0] : r.get(x))]));
+  assert.equal(rows['arch-rear'](m), 'Trailing arm with lateral links');
+  assert.equal(rows['arch-rear'](a), 'Double A-arm');
+  // the rear's numbers are its own model's: travel, roll center, clearance, toe swing, the sims and its members' loads
+  const g = fitTires(structuredClone(trailingDesign), VEH_DEF.tires.rear), M = buildModel(g);
+  near(rows['travel-rear'](m), wheelTravel(M), 1e-9);
+  near(rows['steer-rear'](m), M.toeRange, 1e-9);
+  assert.match(rows['clearancept-rear'](m), /^(Trailing arm|Lateral link|Shock)/);
+  for (const id of ['rc-rear', 'dropg', 'rollgrad', 'strokemax-rear', 'tiremin-rear', 'geo-camB-rear', 'geo-mr-rear', 'geo-anti-rear', 'load-shock-rear', 'load-pivot-rear', 'load-link1-rear', 'load-link2-rear']) {
+    assert.ok(Number.isFinite(rows[id](m)), `${id} is a number`);
+  }
+  for (const id of ['geo-kpi-rear', 'geo-caster-rear', 'geo-armGap-rear', 'geo-bjRim-rear', 'load-legF-rear', 'load-tie-rear']) assert.equal(rows[id](m), null, `${id}: an A-arm's`);
+  for (const id of ['geo-pivotTilt-rear', 'load-pivot-rear', 'load-link1-rear']) assert.equal(rows[id](a), null, `${id}: a trailing arm's`);
+  assert.ok(['good', 'warn', 'crit'].includes(statusBy(m).rear));
+  // the joint tilt, checked against carrying a bolt-direction point with the arm (engine/trailingArm carry)
+  const tilt = Math.max(...M.sw0.pts.map((s) => {
+    const d = K.sub(Trailing.carry(M.S, s, K.add(M.S.g.pivot, [0, 1, 0])), Trailing.carry(M.S, s, M.S.g.pivot));
+    return Math.acos(Math.min(1, Math.abs(d[1]) / K.len(d))) * 180 / Math.PI;
+  }));
+  near(rows['geo-pivotTilt-rear'](m), tilt, 1e-6);
+});
+
+test('trade-off: agents swap in a trailing-arm rear and move its points by path; A-arm tools say so', () => {
+  const tests = readTests();
+  const p = applyChanges(defaultProfile(), [{ path: 'designs.rear', value: designOnly(trailingDesign) }]);
+  assert.equal(p.designs.rear.arch, 'trailing-links');
+  assert.deepEqual(movedPoints(defaultProfile(), p), { rear: [{ key: 'layout', from: 'aarm', to: 'trailing-links' }] });
+  const q = applyChanges(p, [{ path: 'designs.rear.pts.link2I.z', by: 0.5 }]);
+  assert.equal(q.designs.rear.pts.link2I[2], trailingDesign.pts.link2I[2] + 0.5);
+  assert.notEqual(evaluateCar(q, tests, { metrics: ['steer-rear'] }).metrics[0].value, evaluateCar(p, tests, { metrics: ['steer-rear'] }).metrics[0].value);
+  assert.throws(() => applyChanges(p, [{ op: 'fitTieRod', axle: 'rear' }]), /trailing arm; move its points by path/);
+  assert.throws(() => applyChanges(p, [{ op: 'variable', axle: 'rear', id: 'lz', by: 1 }]), /trailing arm/);
+  assert.throws(() => optimizeCar(p, 'rear'), /trailing arm/);
+  assert.throws(() => carOptimizer(p, tests, { objective: [{ metric: 'steer-rear', kind: 'minimize', tol: 0.25 }], variables: [{ axle: 'rear', id: 'lz' }] }), /trailing arm/);
+  const run = carOptimizer(p, tests, { objective: [{ metric: 'steer-rear', kind: 'minimize', tol: 0.25 }], variables: [{ path: 'designs.rear.pts.link1I.z', range: 1 }], checks: 'ignore', maxEvals: 30 });
+  while (!run.tick(200).done);
+  const r = run.result();
+  assert.ok(r.terms[0].after <= r.terms[0].before);
+  // the pages can't load one: a load request is refused up front
+  const live = { store: { get: () => ({ name: 'Trailing', profile: p }) }, current: () => ({ profile: defaultProfile() }) };
+  assert.throws(() => loadRequest(live, 'x'), /trailing-arm rear: the pages can't load or edit one yet/);
 });

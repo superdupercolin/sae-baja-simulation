@@ -1,6 +1,6 @@
 # Rear trailing arm with lateral links: delivery plan
 
-Status: engine prototype implemented and independently tested; application integration has not started. See [the prototype specification and evidence](trailing-arm-prototype.md). Real component packaging and CAD correlation remain open; the six-milestone feature is not complete.
+Status (2026-11-11): the engine prototype is implemented and independently tested (see [the prototype specification and evidence](trailing-arm-prototype.md)). A trailing-arm rear now works as a **trade-off**: a saved profile with one is compared (Compare drawer, every chart's comparison, a dashed 3D ghost), simulated in every test, checked and studied by agents (evaluate, compare, sweep, optimize_car with point paths), with its own rows (layout, front joint tilt, member loads) and the A-arm-only rows empty. The pages can't load or edit one yet (milestone 3's editor and drawings), and the Optimize tab's search is the A-arm's. Real component packaging and CAD correlation remain open; the six-milestone feature is not complete.
 
 ## Objective and scope
 

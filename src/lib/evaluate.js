@@ -16,6 +16,7 @@ import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign, travelSplit } from './geometry.js';
 import { readProfile } from './profiles.js';
+import { architectureOf, pointKeys, TRAILING_POINTS } from './suspensionArchitecture.js';
 import { DROP_WARN } from './checks.js';
 import { scenarioLimits, strokeAt } from './sims.js';
 
@@ -59,6 +60,9 @@ export const PARAMETERS = [
   ...AXES.flatMap((ax) => Object.entries(TIRE).map(([k, [label, unit]]) => ({ path: `vehicle.tires.${ax}.${k}`, label: `${label}, ${NAME[ax].toLowerCase()}`, unit, limits: TIRE_LIMITS[k] }))),
   ...AXES.flatMap((ax) => [
     ...HARDPOINTS(ax).filter(([k]) => k !== 'wc').map(([k, label]) => ({ path: `designs.${ax}.pts.${k}`, label: `${NAME[ax]} ${label.toLowerCase()} [x, y, z]; or .x, .y, .z`, unit: 'in' })),
+    // a trailing arm's own points (rear only), for a car whose rear design is one; the whole rear design swaps layouts
+    ...(ax === 'rear' ? [{ path: 'designs.rear', label: 'Rear design, whole: an A-arm design, or a trailing arm with two lateral links { arch: "trailing-links", pts: { pivot, link1I, link1O, link2I, link2O, shkL, shkU }, wc, shock: { ext, stroke }, staticCamber, staticToe, prog?, zetaC?, zetaR? } (the left corner; the front stays an A-arm)', unit: '' }] : []),
+    ...(ax === 'rear' ? TRAILING_POINTS.filter(([k]) => !k.startsWith('shk')).map(([k, label]) => ({ path: `designs.rear.pts.${k}`, label: `Rear (trailing arm) ${label.toLowerCase()} [x, y, z]; or .x, .y, .z`, unit: 'in', trailing: true })) : []),
     { path: `designs.${ax}.wc`, label: `${NAME[ax]} wheel center [x, y, z]: its height above the ground is the tire's radius, so raising z lowers every hardpoint by as much (on the car: the spindle's height on the upright)`, unit: 'in' },
     { path: `designs.${ax}.shockId`, label: `${NAME[ax]} shock: ${Object.entries(SHOCKS).filter(([k]) => k !== 'custom').map(([k, s]) => `${k} (${s.label})`).join(', ')}, or custom`, unit: '' },
     { path: `designs.${ax}.shockOn`, label: `${NAME[ax]} arm the shock's lower eye is on: lower or upper`, unit: '' },
@@ -119,7 +123,8 @@ const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
 export function grounded(p, ax) {
   const g = fitTires(structuredClone(p.designs[ax]), p.vehicle.tires[ax]);
   groundDesign(g);
-  return { g, dz: g.pts.lbj[2] - p.designs[ax].pts.lbj[2] };
+  const k = pointKeys(g)[0];
+  return { g, dz: g.pts[k][2] - p.designs[ax].pts[k][2] };
 }
 // Puts a grounded design back in a profile's coordinates (all points and the wheel center down by dz).
 export function ungrounded(g, dz) {
@@ -132,8 +137,13 @@ export function ungrounded(g, dz) {
 //   optcore applyVars): a pair of arm pivots together (uz, lz, uy, ly), a pivot axis tilt, a ball joint, caster, the
 //   shock eyes, or the track (upright and wheel out). The shock's upper eye is refit to hold sag, and its lower eye
 //   rides along its arm. { op: 'variable', axle, id, by }.
+// The optimizer's variables and the tie rod fit move A-arm points: a trailing arm's are moved by path.
+const aArmOnly = (p, ax, what) => {
+  if (architectureOf(p.designs[ax]) !== 'aarm') throw new Error(`${what}: the ${ax} suspension is a trailing arm; move its points by path (designs.${ax}.pts.link1I.z and so on).`);
+};
 export const OPS = {
   variable: (p, ax, c) => {
+    aArmOnly(p, ax, 'variable');
     const v = OPT.VARS.find((x) => x.id === c.id);
     if (!v) throw new Error(`variable: unknown id "${c.id}" (known: ${OPT.VARS.map((x) => x.id).join(', ')}).`);
     if (!Number.isFinite(c.by)) throw new Error('variable: by must be a number (in, or ° for angles).');
@@ -145,6 +155,7 @@ export const OPS = {
     p.designs[ax] = ungrounded(out, dz);
   },
   fitTieRod: (p, ax) => {
+    aArmOnly(p, ax, 'fitTieRod');
     const g = fitTires(structuredClone(p.designs[ax]), p.vehicle.tires[ax]);
     groundDesign(g);
     let M;
@@ -200,16 +211,21 @@ export function applyChanges(profile, changes = []) {
   }
   const out = readProfile(p);
   for (const c of changes) {
-    if (c.op !== undefined) continue;
+    // a whole design is read the way a saved one is (readProfile above says what is wrong with it)
+    if (c.op !== undefined || /^designs\.(front|rear)$/.test(c.path)) continue;
     if (!same(valueAt(out, c.path), valueAt(p, c.path))) throw new Error(`${c.path} = ${JSON.stringify(valueAt(p, c.path))} is not a value this setting takes.`);
   }
   return out;
 }
 
-// The hardpoints the changes moved: { front: [{ key, d: [dx, dy, dz] }], rear: [...] } (axles with none left out).
+// The hardpoints the changes moved: { front: [{ key, d: [dx, dy, dz] }], rear: [...] } (axles with none left out); an
+// axle whose layout changed (A-arm to trailing arm) is [{ key: 'layout', from, to }].
 export function movedPoints(from, to) {
   const r3 = (v) => +v.toFixed(3);
-  return Object.fromEntries(AXES.map((ax) => [ax, pointMoves(from.designs[ax], to.designs[ax]).map((m) => ({ key: m.key, d: m.d.map(r3) }))]).filter(([, m]) => m.length));
+  // a change of layout (A-arm to trailing arm) moves no point: it says so instead (lib/designs pointMoves refuses it)
+  const moves = (a, b) => (architectureOf(a) !== architectureOf(b) ? [{ key: 'layout', from: architectureOf(a), to: architectureOf(b) }]
+    : pointMoves(a, b).map((m) => ({ key: m.key, d: m.d.map(r3) })));
+  return Object.fromEntries(AXES.map((ax) => [ax, moves(from.designs[ax], to.designs[ax])]).filter(([, m]) => m.length));
 }
 
 // ---- Time histories ----
@@ -316,6 +332,7 @@ export function scoreMetrics(m, objective) {
 // broken, binding, moved, atLimit } or { error }.
 export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF, saved = null) {
   if (!AXES.includes(ax)) throw new Error('axle must be front or rear.');
+  if (architectureOf(profile.designs[ax]) !== 'aarm') throw new Error(`the ${ax} suspension is a trailing arm: the Optimize tab's search moves A-arm points. Use optimize_car with its points as path variables (designs.${ax}.pts.link2I.z, range 1).`);
   const o = optSettings(ax, request, saved);
   const { g: base, dz } = grounded(profile, ax);
   const run = optimizeDesign(base, o, optContext(ax, profile.vehicle, { ...SIM_DEF, ...tests }));
@@ -498,6 +515,7 @@ export const GUIDANCE = [
   'Hardpoints have no limits of their own: a move is refused only if the linkage can\'t assemble or the shock can\'t reach. Judge packaging with the geometry detail metrics and the frame you have.',
   'For several drop heights (or turn radii) on one car, sweep_setting a test input (path tests.H) in one call; for one scenario\'s time history (drop, corner, heave, roll, brake, static, accel, hill), evaluate_car with history.',
   'Hardpoints are the left corner (Y outboard is +); the right corner is its mirror, so a change applies to both sides.',
+  'The rear can be a trailing arm with two lateral links instead of an A-arm, for a layout trade-off: { path: "designs.rear", value: { arch: "trailing-links", pts: { pivot, link1I, link1O, link2I, link2O, shkL, shkU }, wc, shock: { ext, stroke }, staticCamber, staticToe } } (the arm and carrier are one rigid body on a spherical front joint, the links have a ball joint at each end, the shock sits on the arm; outboard brakes, a chassis-mounted differential and plunging CV shafts). Every metric, test and check runs on it; the A-arm-only ones (kingpin, caster, scrub, trail, arm gap, ball joint room, the A-arm members\' loads) are null, and it has its own: arch-rear, geo-pivotTilt-rear (the front joint\'s tilt off a bolt across the car: a rod end\'s misalignment rating must cover it) and load-pivot / load-link1 / load-link2-rear. Move its points by path (designs.rear.pts.link2I.z), also as optimize_car path variables; the optimizer variables, fitTieRod and optimize_axle are the A-arm\'s. Its toe swing (steer-rear) comes from the links: tune their inner ends. It can be saved and shown beside the user\'s car (propose_car, show_on_screen show), but the pages can\'t load or edit one yet, so load_car refuses it.',
   'To show the user a design, save it with propose_car (MCP) and give them its links: it opens beside their own car, dashed and dotted on the pages. They compare any saved car with theirs by picking it in Compare (the navbar) or in the Profiles menu (one at a time: it fills the Compare table and draws on every chart). Name the exact changes (path and value) too, so they can make them.',
 ];
 

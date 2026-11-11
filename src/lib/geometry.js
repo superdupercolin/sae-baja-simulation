@@ -409,3 +409,37 @@ export function hardpointCsv(g, ax, labels) {
   });
   return rows.join('\n');
 }
+
+// The optimizer's measurements (engine/optcore metrics) that apply to a linked trailing arm, from its model M (lib/
+// suspensionModel states, wheel travel as the coordinate), with optcore's definitions: camber at the ends and its gain
+// over ±1 in, roll center height and its movement over ±2 in heave and sideways shift at 2° roll, motion ratio and its
+// progression, toe swing, half-track change, anti-squat (the wheel center's side-view path, inboard drive), width,
+// ground clearance, shock eye height and unused stroke. Kingpin, caster, scrub, trail, arm gap and ball joints are an
+// A-arm's and are left out. pivotTilt: the most the front joint tilts off a bolt running across the car (Y) through
+// the travel (°): a rod end there turns freely about its bolt, so only this needs its misalignment rating.
+// ctx: { ax, wb, cgh }.
+export function trailingMetrics(g, M, ctx = {}) {
+  const at = (t) => { try { return solveModelTravel(M, t); } catch { return null; } };
+  const pts = M.sw0.pts, s0 = M.sw0.s0, sd = pts[0], sb = pts.at(-1);
+  const rchOf = (s) => { const r = s && rollCenter(s, mirrorState(s)); return r && r.rc ? r.rc[1] : NaN; };
+  const p1 = at(1), m1 = at(-1), rcs = [-2, -1, 0, 1, 2].map((t) => rchOf(at(t)));
+  const dr = s0.cp[1] * Math.tan(2 * D2R), rl = at(dr), rr = at(-dr), rcRoll = rl && rr ? rollCenter(rl, mirrorState(rr)) : null;
+  const h1 = at(0.5), h0 = at(-0.5);
+  const anti = ctx.ax === 'rear' && h1 && h0 && ctx.wb > 0 && ctx.cgh > 0 ? -(h1.wc[0] - h0.wc[0]) / (h1.wc[2] - h0.wc[2]) * ctx.wb / ctx.cgh * 100 : NaN;
+  const lim = M.sw0.lim, shockEnds = lim.droop.limited === 'shock' && lim.bump.limited === 'shock';
+  // a vector fixed in the arm, rotated by the arm's pose quaternion [w, x, y, z] from ride height
+  const turn = ([w, x, y, z], v) => {
+    const t = K.mul(K.cross([x, y, z], v), 2);
+    return K.add(K.add(v, K.mul(t, w)), K.cross([x, y, z], t));
+  };
+  const pivotTilt = Math.max(...pts.map((p) => Math.acos(Math.min(1, Math.abs(turn(p.rotation, [0, 1, 0])[1]))) * R2D));
+  return {
+    camB: sb.camber, camD: sd.camber,
+    camGain: p1 && m1 ? (p1.camber - m1.camber) / (p1.wc[2] - m1.wc[2]) : NaN,
+    rch: rchOf(s0), rcMove: rcs.every(Number.isFinite) ? Math.max(...rcs) - Math.min(...rcs) : NaN,
+    rcLat: rcRoll && rcRoll.rc ? Math.abs(rcRoll.rc[0]) : NaN,
+    travel: sb.travel - sd.travel, mr: s0.mr, mrProg: sb.mr / s0.mr,
+    unused: shockEnds ? 0 : NaN, toe: M.toeRange, halfTrack: halfTrackSpan(M),
+    anti, width: axleWidth(g, M), clearance: bumpClearance(g, sb), shockEye: g.pts.shkU[2], pivotTilt,
+  };
+}

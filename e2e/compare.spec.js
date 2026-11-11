@@ -85,3 +85,36 @@ test('the car on screen against a saved car: differences, the charts follow, kep
   await expect(row('Weight with driver (lb)').locator('td')).toHaveCount(1);
   errors.check();
 });
+
+test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D, and the pages decline to load it', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  const name = unique('Trailing arm rear');
+  const { defaultProfile } = await import('../src/lib/evaluate.js');
+  const { designOnly } = await import('../src/lib/designs.js');
+  const { trailingDesign } = await import('../test/fixtures/trailing-arm.js');
+  const profile = defaultProfile();
+  profile.designs.rear = designOnly(trailingDesign);
+  expect((await request.post('/api/profiles', { data: { name, profile } })).status()).toBe(201);
+
+  await open(page, 'suspension');
+  const d = await openCompare(page);
+  await page.getByLabel('Compared with', { exact: true }).selectOption({ label: name });
+  const row = (label) => d.locator('.compare-table tr', { has: page.getByRole('rowheader', { name: label, exact: true }) });
+  await expect(row('Suspension, rear').locator('td')).toHaveText(['Double A-arm', 'Trailing arm with lateral links']);
+  await expect(row('Trailing arm joint tilt, rear (°)').locator('td').last()).toHaveText(/^\d+\.\d$/);
+  await expect(row('Kingpin inclination, rear (°)').locator('td').last()).toHaveText(/^[–-]/);
+  await page.keyboard.press('Escape');
+  // the rear's 2D drawing is an A-arm's: it says the compared rear isn't drawn there
+  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
+  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
+  await expect(page.locator('#sec-geo')).toContainText(`${name}'s rear suspension is a trailing arm`);
+  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: 'Whole car' }).click();
+  await open(page, 'simulation');
+  await expect(page.locator('#sec-sims').getByRole('img')).toHaveCount(4);
+  // the Profiles menu won't put it on the pages
+  await page.getByRole('button', { name: 'Profiles', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Profiles' });
+  await menu.locator('li', { hasText: name }).getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(menu).toContainText('the pages can\'t load or edit one yet');
+  errors.check();
+});

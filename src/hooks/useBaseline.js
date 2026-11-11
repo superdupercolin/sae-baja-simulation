@@ -1,11 +1,13 @@
 // The design each axle is drawn against as a dashed ghost. A previewed optimizer result comes first; then the
 // Compare menu's choice: a saved design, the built-in default or the layout before the last optimizer run; then the
 // profile shown on the charts (state/overlay), on its own tires.
-// Returns { g, M, label, candidate, profile, wb, veh } or null; `candidate` is true for an optimizer result, `profile` for the
+// Returns { g, M, label, candidate, profile, wb, veh, arch } or null (arch: the design's layout, lib/suspensionArchitecture:
+// a compared profile's rear may be a trailing arm, which the 2D drawing and hardpoint table leave out); `candidate` is true for an optimizer result, `profile` for the
 // shown profile (wb, veh: its wheelbase and vehicle; otherwise the car's). A compared design is drawn on the car's current tires (saved designs have none of their own).
 import { useMemo } from 'react';
 import { DEFAULTS } from '../lib/constants.js';
 import { buildModel, fitTires, groundDesign } from '../lib/geometry.js';
+import { architectureOf } from '../lib/suspensionArchitecture.js';
 import { useOverlayCar } from '../state/overlay.js';
 import { useStore } from '../state/store.js';
 
@@ -23,11 +25,11 @@ export function baselineSource(s, ax) {
 
 const build = (src, tires) => {
   if (!src) return null;
-  if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate, profile: !!src.profile, wb: src.wb, veh: src.veh };
+  if (src.M) return { g: src.g, M: src.M, label: src.label, candidate: !!src.candidate, profile: !!src.profile, wb: src.wb, veh: src.veh, arch: architectureOf(src.g) };
   try {
     const g = fitTires(JSON.parse(JSON.stringify(src.g)), tires);
     groundDesign(g);
-    return { g, M: buildModel(g, 0), label: src.label, candidate: false, profile: false };
+    return { g, M: buildModel(g, 0), label: src.label, candidate: false, profile: false, arch: architectureOf(g) };
   } catch { return null; }
 };
 

@@ -36,6 +36,10 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
 
+The rear can also be a **trailing arm with two lateral links** (engine/trailingArm, docs/trailing-arm-plan.md), for a
+layout trade-off: a saved car (profile) with one is compared, simulated and studied like any other, by agents too, but
+the pages can't load or edit one yet (store `assertAppDesign`; load_car refuses it).
+
 Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the left corner), Z up; origin on the ground at the axle centerline. Only the left corner is solved; the right is mirrored.
 
 ## Shared simulation workspace
@@ -119,6 +123,9 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         tolerance, priority, hard); 18 variables in presets (arm pivots and tilts, ball joints, shock
                         mounts, track); engine/search's multistart Nelder-Mead; stage 2 grid-searches the inner tie rod
                         (lib/geometry tieRodSearch)
+  trailingArm.js        the linked trailing arm (rear): one rigid arm and carrier on a spherical front joint, two lateral
+                        links with ball joints at both ends, the shock on the arm; solved by wheel travel (prepare,
+                        solveAtTravel, sweep with typed stops, carry) and its 6x6 equilibrium (solveLoads)
   search.js             the search both optimizers share: NM (Nelder-Mead, stepped) and multistart (restarts while they
                         help, an escalating hard-limit penalty, new runs from random points or near the best, seeded;
                         optional patience); optcore's results are byte-identical to before it was split out
@@ -197,9 +204,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   gearSizing.js         sizeCarGears: the Size gears search (engine/drivetrain sizeGears) on a car, each candidate as
                         drive.settings changes judged on the whole car (landing included), optional minLanding;
                         SIZING_LIMITS (the form's and the tool's target ranges)
+  suspensionArchitecture.js  a design's layout (`arch`: 'aarm', the default for every older save, or
+                        'trailing-links', rear only), its point keys and names (TRAILING_POINTS), assertAppDesign (the pages' A-arm only boundary)
+  suspensionModel.js    the one model interface over both layouts, by wheel travel (prepareModel, solveModelTravel,
+                        modelMembers for drawings); geometry, sims and loads use it
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
                         rideFacts, bump-steer search, shock refit helpers, groundDesign/shiftZ, armInfo, sweep and
-                        hardpoint CSV; bumpClearancePoint (which point sets bumpClearance)
+                        hardpoint CSV; bumpClearancePoint (which point sets bumpClearance); trailingMetrics (optcore's
+                        measurements that apply to a trailing arm, and pivotTilt: its front joint's tilt off a bolt across the car)
   editPoints.js         grab handles of the design drawing and how a selection (point or pivot pair) maps to points
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
   checks.js             design-check rules (width, sag, travel limit, bump steer, drop, cornering lift; over every test
