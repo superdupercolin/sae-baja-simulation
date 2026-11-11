@@ -1,0 +1,554 @@
+{
+  "status": "good",
+  "statusBy": {
+    "front": "good",
+    "rear": "good",
+    "drivetrain": "good"
+  },
+  "metrics": {
+    "weight": {
+      "label": "Weight with driver",
+      "unit": "lb",
+      "value": 600
+    },
+    "fpct": {
+      "label": "Front weight",
+      "unit": "%",
+      "value": 42
+    },
+    "cgh": {
+      "label": "CG height",
+      "unit": "in",
+      "value": 20
+    },
+    "wb": {
+      "label": "Wheelbase",
+      "unit": "in",
+      "value": 62
+    },
+    "tire-front": {
+      "label": "Tire, front",
+      "unit": "",
+      "value": "23 × 7 in"
+    },
+    "tire-rear": {
+      "label": "Tire, rear",
+      "unit": "",
+      "value": "23 × 8 in"
+    },
+    "shock-front": {
+      "label": "Shock, front",
+      "unit": "",
+      "value": "16.5 × 4.7 in"
+    },
+    "shock-rear": {
+      "label": "Shock, rear",
+      "unit": "",
+      "value": "18.24 × 5.35 in"
+    },
+    "drive": {
+      "label": "Driven axles",
+      "unit": "",
+      "value": "Rear"
+    },
+    "travel-front": {
+      "label": "Wheel travel, front",
+      "unit": "in",
+      "value": 10.333756253108351
+    },
+    "travel-rear": {
+      "label": "Wheel travel, rear",
+      "unit": "in",
+      "value": 11.839968625665609
+    },
+    "bump-front": {
+      "label": "Bump travel, front",
+      "unit": "in",
+      "value": 7.120874476831364
+    },
+    "bump-rear": {
+      "label": "Bump travel, rear",
+      "unit": "in",
+      "value": 8.22086883965861
+    },
+    "rc-front": {
+      "label": "Roll center at ride height, front",
+      "unit": "in",
+      "value": 6.569397508048621
+    },
+    "rc-rear": {
+      "label": "Roll center at ride height, rear",
+      "unit": "in",
+      "value": 5.247895698480061
+    },
+    "clearance-front": {
+      "label": "Ground clearance at full bump, front",
+      "unit": "in",
+      "value": 3.7932665288591707
+    },
+    "clearance-rear": {
+      "label": "Ground clearance at full bump, rear",
+      "unit": "in",
+      "value": 1.8847981153661912
+    },
+    "clearancept-front": {
+      "label": "Ground clearance set by, front",
+      "unit": "",
+      "value": "Lower arm, both pivots"
+    },
+    "clearancept-rear": {
+      "label": "Ground clearance set by, rear",
+      "unit": "",
+      "value": "Lower arm, both pivots"
+    },
+    "halftrack-front": {
+      "label": "Half-track change, front",
+      "unit": "in",
+      "value": 1.6869146327110123
+    },
+    "halftrack-rear": {
+      "label": "Half-track change, rear",
+      "unit": "in",
+      "value": 1.440111401745174
+    },
+    "rate-front": {
+      "label": "Wheel rate at ride height, front",
+      "unit": "lb/in",
+      "value": 37.06534852941665
+    },
+    "rate-rear": {
+      "label": "Wheel rate at ride height, rear",
+      "unit": "lb/in",
+      "value": 45.2815365422893
+    },
+    "freq-front": {
+      "label": "Ride frequency, front",
+      "unit": "Hz",
+      "value": 1.894470144388417
+    },
+    "freq-rear": {
+      "label": "Ride frequency, rear",
+      "unit": "Hz",
+      "value": 1.7536533124670006
+    },
+    "shockforce-front": {
+      "label": "Static shock force, front",
+      "unit": "lb",
+      "value": 228.71408073458767
+    },
+    "shockforce-rear": {
+      "label": "Static shock force, rear",
+      "unit": "lb",
+      "value": 324.89404909964077
+    },
+    "rollarm": {
+      "label": "Roll moment arm",
+      "unit": "in",
+      "value": 14.197073541501144
+    },
+    "geo-camB-front": {
+      "label": "Camber at full bump, front",
+      "unit": "°",
+      "value": -7.005710434749503
+    },
+    "geo-camB-rear": {
+      "label": "Camber at full bump, rear",
+      "unit": "°",
+      "value": -7.343751218881448
+    },
+    "geo-camD-front": {
+      "label": "Camber at full droop, front",
+      "unit": "°",
+      "value": 0.33231613525843207
+    },
+    "geo-camD-rear": {
+      "label": "Camber at full droop, rear",
+      "unit": "°",
+      "value": -0.2415304148666459
+    },
+    "geo-camGain-front": {
+      "label": "Camber gain at ride height, front",
+      "unit": "°/in",
+      "value": -0.5466338840041521
+    },
+    "geo-camGain-rear": {
+      "label": "Camber gain at ride height, rear",
+      "unit": "°/in",
+      "value": -0.38020889894604243
+    },
+    "geo-rcMove-front": {
+      "label": "Roll center movement, ±2 in heave, front",
+      "unit": "in",
+      "value": 0.6318750366338657
+    },
+    "geo-rcMove-rear": {
+      "label": "Roll center movement, ±2 in heave, rear",
+      "unit": "in",
+      "value": 1.0639220713909214
+    },
+    "geo-mr-front": {
+      "label": "Motion ratio at ride height, front",
+      "unit": "",
+      "value": 0.44265577042636894
+    },
+    "geo-mr-rear": {
+      "label": "Motion ratio at ride height, rear",
+      "unit": "",
+      "value": 0.4439361716151883
+    },
+    "geo-mrProg-front": {
+      "label": "Motion ratio progression, front",
+      "unit": "×",
+      "value": 1.1027750124520643
+    },
+    "geo-mrProg-rear": {
+      "label": "Motion ratio progression, rear",
+      "unit": "×",
+      "value": 1.0599270082838446
+    },
+    "geo-shockClear-front": {
+      "label": "Shock clearance to the upper arm, front",
+      "unit": "in",
+      "value": 1.6630708164371695
+    },
+    "geo-shockClear-rear": {
+      "label": "Shock clearance to the upper arm, rear",
+      "unit": "in",
+      "value": 0.10735016104014533
+    },
+    "geo-armGap-front": {
+      "label": "Smallest gap between the arms, front",
+      "unit": "in",
+      "value": 6.56538595986677
+    },
+    "geo-armGap-rear": {
+      "label": "Smallest gap between the arms, rear",
+      "unit": "in",
+      "value": 6.837908989251233
+    },
+    "geo-shockEye-front": {
+      "label": "Shock upper eye height, front",
+      "unit": "in",
+      "value": 23.65
+    },
+    "geo-shockEye-rear": {
+      "label": "Shock upper eye height, rear",
+      "unit": "in",
+      "value": 25.62
+    },
+    "geo-kpi-front": {
+      "label": "Kingpin inclination, front",
+      "unit": "°",
+      "value": 10.08059798754233
+    },
+    "geo-kpi-rear": {
+      "label": "Kingpin inclination, rear",
+      "unit": "°",
+      "value": 6.340191745909909
+    },
+    "geo-caster-front": {
+      "label": "Caster, front",
+      "unit": "°",
+      "value": 6.02557500836668
+    },
+    "geo-caster-rear": {
+      "label": "Caster, rear",
+      "unit": "°",
+      "value": 0
+    },
+    "geo-scrub-front": {
+      "label": "Scrub radius, front",
+      "unit": "in",
+      "value": 1.6784804518065357
+    },
+    "geo-scrub-rear": {
+      "label": "Scrub radius, rear",
+      "unit": "in",
+      "value": 2.7340283652192525
+    },
+    "dropg": {
+      "label": "Drop, peak chassis load",
+      "unit": "g",
+      "value": 5.021354834069355
+    },
+    "dropstroke-front": {
+      "label": "Drop, stroke used, front",
+      "unit": "%",
+      "value": 88.79811055237977
+    },
+    "dropstroke-rear": {
+      "label": "Drop, stroke used, rear",
+      "unit": "%",
+      "value": 87.5136124190973
+    },
+    "rollgrad": {
+      "label": "Corner, roll gradient",
+      "unit": "°/g",
+      "value": 3.403441830141967
+    },
+    "lltd": {
+      "label": "Corner, front share of load transfer",
+      "unit": "%",
+      "value": 45.654282859226
+    },
+    "roll": {
+      "label": "Corner, body roll at end speed",
+      "unit": "°",
+      "value": 3.0220177412188187
+    },
+    "lift": {
+      "label": "Corner, inside wheel lifts at",
+      "unit": "g",
+      "value": null
+    },
+    "reduction": {
+      "label": "Gear reduction",
+      "unit": ":1",
+      "value": 8.799999999999999
+    },
+    "top": {
+      "label": "Top speed",
+      "unit": "mph",
+      "value": 32.83009999662199
+    },
+    "launch": {
+      "label": "Launch tire force",
+      "unit": "N",
+      "value": 1228.8070249914413
+    },
+    "t100": {
+      "label": "Time to 100 ft",
+      "unit": "s",
+      "value": 4.772865093048126
+    },
+    "t150": {
+      "label": "Time to 150 ft",
+      "unit": "s",
+      "value": 6.130500385043695
+    },
+    "steepest": {
+      "label": "Steepest grade from rest",
+      "unit": "%",
+      "value": 46.84193716872441
+    },
+    "bending": {
+      "label": "Gear bending margin",
+      "unit": "×",
+      "value": 2.213178973717146
+    },
+    "gearsize": {
+      "label": "Largest gear, outside diameter",
+      "unit": "mm",
+      "value": 200
+    },
+    "gearspan": {
+      "label": "Shaft span",
+      "unit": "mm",
+      "value": 218
+    },
+    "gearmass": {
+      "label": "Gear mass, solid discs",
+      "unit": "kg",
+      "value": 16.321672764509202
+    },
+    "bending-1": {
+      "label": "Gear bending margin, stage 1",
+      "unit": "×",
+      "value": 2.213178973717146
+    },
+    "bending-2": {
+      "label": "Gear bending margin, stage 2",
+      "unit": "×",
+      "value": 2.256763472303516
+    },
+    "landing-1": {
+      "label": "Landing shock margin, stage 1",
+      "unit": "×",
+      "value": 1.0903570328687773
+    },
+    "landing-2": {
+      "label": "Landing shock margin, stage 2",
+      "unit": "×",
+      "value": 1.0784747253550073
+    },
+    "landing": {
+      "label": "Landing shock margin",
+      "unit": "×",
+      "value": 1.0784747253550073
+    },
+    "load-shock-front": {
+      "label": "Peak load, shock, front",
+      "unit": "lb",
+      "value": 1396.7453932516094
+    },
+    "load-shock-rear": {
+      "label": "Peak load, shock, rear",
+      "unit": "lb",
+      "value": 1743.6036275234446
+    },
+    "load-legF-front": {
+      "label": "Peak load, other arm, front leg, front",
+      "unit": "lb",
+      "value": 288.5045757260433
+    },
+    "load-legF-rear": {
+      "label": "Peak load, other arm, front leg, rear",
+      "unit": "lb",
+      "value": 198.88242748801085
+    },
+    "load-legR-front": {
+      "label": "Peak load, other arm, rear leg, front",
+      "unit": "lb",
+      "value": 242.84401173930135
+    },
+    "load-legR-rear": {
+      "label": "Peak load, other arm, rear leg, rear",
+      "unit": "lb",
+      "value": 251.34047248501963
+    },
+    "load-twoBJ-front": {
+      "label": "Peak load, other arm, ball joint, front",
+      "unit": "lb",
+      "value": 308.3778068224142
+    },
+    "load-twoBJ-rear": {
+      "label": "Peak load, other arm, ball joint, rear",
+      "unit": "lb",
+      "value": 377.9784343052297
+    },
+    "load-rigBJ-front": {
+      "label": "Peak load, shock arm, ball joint, front",
+      "unit": "lb",
+      "value": 759.2821333438637
+    },
+    "load-rigBJ-rear": {
+      "label": "Peak load, shock arm, ball joint, rear",
+      "unit": "lb",
+      "value": 1001.0433125570055
+    },
+    "load-pivF-front": {
+      "label": "Peak load, shock arm, front pivot, front",
+      "unit": "lb",
+      "value": 710.8611734283309
+    },
+    "load-pivF-rear": {
+      "label": "Peak load, shock arm, front pivot, rear",
+      "unit": "lb",
+      "value": 1131.4337438731754
+    },
+    "load-pivR-front": {
+      "label": "Peak load, shock arm, rear pivot, front",
+      "unit": "lb",
+      "value": 688.4600190723177
+    },
+    "load-pivR-rear": {
+      "label": "Peak load, shock arm, rear pivot, rear",
+      "unit": "lb",
+      "value": 496.43463088093887
+    },
+    "load-tie-front": {
+      "label": "Peak load, tie rod or toe link, front",
+      "unit": "lb",
+      "value": 83.09291643827125
+    },
+    "load-tie-rear": {
+      "label": "Peak load, tie rod or toe link, rear",
+      "unit": "lb",
+      "value": 89.45749551095183
+    },
+    "loadtest-front": {
+      "label": "Largest link load set by, front",
+      "unit": "",
+      "value": "Shock, drop"
+    },
+    "loadtest-rear": {
+      "label": "Largest link load set by, rear",
+      "unit": "",
+      "value": "Shock, drop"
+    },
+    "width-front": {
+      "label": "Width, front",
+      "unit": "in",
+      "value": 62.40033921415226,
+      "state": "good"
+    },
+    "width-rear": {
+      "label": "Width, rear",
+      "unit": "in",
+      "value": 62.40020209674757,
+      "state": "good"
+    },
+    "sag-front": {
+      "label": "Sag, front",
+      "unit": "%",
+      "value": 29.919359280461116,
+      "state": "good"
+    },
+    "sag-rear": {
+      "label": "Sag, rear",
+      "unit": "%",
+      "value": 29.906092739361135,
+      "state": "good"
+    },
+    "limit-front": {
+      "label": "Travel limited by, front",
+      "unit": "",
+      "value": "shock",
+      "state": "good"
+    },
+    "limit-rear": {
+      "label": "Travel limited by, rear",
+      "unit": "",
+      "value": "shock",
+      "state": "good"
+    },
+    "steer-front": {
+      "label": "Bump steer, front",
+      "unit": "°",
+      "value": 0.24750499316750144,
+      "state": "good"
+    },
+    "steer-rear": {
+      "label": "Bump steer, rear",
+      "unit": "°",
+      "value": 0.048586003429502145,
+      "state": "good"
+    },
+    "droplimit-front": {
+      "label": "Drop bottom-out, front",
+      "unit": "%",
+      "value": 88.79811055237977,
+      "state": "good"
+    },
+    "droplimit-rear": {
+      "label": "Drop bottom-out, rear",
+      "unit": "%",
+      "value": 87.5136124190973,
+      "state": "good"
+    },
+    "liftcheck-front": {
+      "label": "Cornering, front",
+      "unit": "",
+      "value": false,
+      "state": "good"
+    },
+    "liftcheck-rear": {
+      "label": "Cornering, rear",
+      "unit": "",
+      "value": false,
+      "state": "good"
+    },
+    "gearcheck": {
+      "label": "Gear bending",
+      "unit": "×",
+      "value": 2.213178973717146,
+      "state": "good"
+    },
+    "landingcheck": {
+      "label": "Gear landing shock",
+      "unit": "×",
+      "value": 1.0784747253550073,
+      "state": "good"
+    }
+  }
+}
