@@ -52,14 +52,14 @@ function Cars({ columns }) {
   const pickId = useId();
   const [onScreen, other] = columns;
   const entry = useOverlayEntry();
-  // the agent's car, while it shows one: a choice here even while hidden
+  // a search the agent shows, while it runs: its best car is a choice here even while another is picked
   const preview = usePreview((s) => (s.preview && s.preview.profile ? s.preview : null));
   // the car on screen: the profile last saved or loaded, and whether it has changed since (as the Profiles menu says)
   const from = list.find((p) => p.id === loadedId);
   const changed = useMemo(() => !!from && !sameProfile(from.profile, onScreen.profile), [from, onScreen.profile]);
   const chosen = entry && entry.preview ? entry : list.find((p) => p.id === id);
   const state = (c) => { const m = c && results[c.sig]; return m && !m.error ? overallState(m) : null; };
-  const options = [['', 'Nothing'], ...(preview ? [[PREVIEW_ID, `${preview.label} (agent, not saved)`]] : []), ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
+  const options = [['', 'Nothing'], ...(preview ? [[PREVIEW_ID, `${preview.label} (agent search, running)`]] : []), ...[...list].sort((a, b) => b.at - a.at).map((p) => [p.id, p.author === 'agent' ? `${p.name} (agent proposal)` : p.name])];
   return (
     <div className="compare-picker">
       {/* each car is four rows (role, name, about, checks) that line up across the two when they sit side by side */}
@@ -85,7 +85,7 @@ function Cars({ columns }) {
           <div className="compare-car__about">
             {chosen && (
               <p className="compare-car__meta">
-                {chosen.preview ? <span className="compare-car__tag">Agent, not saved</span>
+                {chosen.preview ? <span className="compare-car__tag">Agent search, running</span>
                   : <>{chosen.author === 'agent' ? <span className="compare-car__tag">Agent proposal</span> : 'Saved '}{when(chosen.at)}</>}
               </p>
             )}

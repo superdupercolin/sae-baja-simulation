@@ -36,19 +36,19 @@ export function asLive(x) {
   const kept = x.current && x.current();
   if (kept) try { current = read(kept); } catch { try { current = read({ ...kept, tests: null }); } catch { current = null; } }
   const requests = new Map();
-  // The agent's preview: one car, not saved, drawn on the open pages beside the car on screen while an agent works (a
-  // search's best car so far, or a car it wants to show). Kept in memory; every change goes out as a 'preview' event.
-  // { key (one per search or showing), label, note, source (optimize_car | optimize_axle | agent), status (queued |
-  // running | done | cancelled | failed | shown), jobId?, profile? (null until there is a car), version (up by one
-  // each time the car changes), progress? ({ evals, seconds, start: { score, broken }, best }), improved?, at }
+  // The agent's preview: one car, not saved, drawn on the open pages beside the car on screen while a search shown on
+  // them runs (its best car so far). When the search ends its result is saved as a proposal and shown in its place, so
+  // the preview only lasts as long as the search. Kept in memory; every change goes out as a 'preview' event.
+  // { key (one per search), label, note, source (optimize_car | optimize_axle), status (queued | running), jobId?,
+  // profile? (null until there is a car), version (up by one each time the car changes), progress? ({ evals, seconds,
+  // start: { score, broken }, best }), at }
   let preview = null, version = 0;
-  const closed = new Set(); // keys the user closed: a running search's later progress doesn't bring them back
   const setPreview = (p, carChanged = false) => {
     preview = p ? { profile: null, ...p, version: carChanged ? ++version : (p.version ?? version), at: Date.now() } : null;
     events.emit('preview', preview);
     return preview;
   };
-  return {
+  const live = {
     store, events,
     // background jobs (server/jobs.js), kept in the store's database
     jobs: createJobs(x, events),
@@ -77,20 +77,24 @@ export function asLive(x) {
     requests: () => [...requests.values()].sort((a, b) => b.at - a.at),
     request: (id) => requests.get(id) || null,
     preview: () => preview,
-    // a new preview in place of the one shown (its key starts a new showing)
-    setPreview: (p) => { closed.delete(p.key); const { version: _, ...rest } = p; return setPreview(rest, Boolean(p.profile)); },
+    // a new preview in place of the one shown (a new search)
+    setPreview: (p) => { const { version: _, ...rest } = p; return setPreview(rest, Boolean(p.profile)); },
     // changes to the preview with this key, if it is still the one shown; a profile in patch is the new car
-    updatePreview: (key, patch) => {
-      if (closed.has(key) || (preview && preview.key !== key)) return null;
-      return setPreview({ ...preview, ...patch, key }, Boolean(patch.profile));
-    },
+    updatePreview: (key, patch) => (preview && preview.key === key ? setPreview({ ...preview, ...patch, key }, Boolean(patch.profile)) : null),
     // takes the preview off the pages (only if it is the one with this key, when given)
     clearPreview: (key) => {
-      if (key !== undefined && (!preview || preview.key !== key)) return false;
-      if (preview) closed.add(preview.key);
-      if (closed.size > 50) closed.delete(closed.values().next().value);
+      if (!preview || (key !== undefined && preview.key !== key)) return false;
       setPreview(null);
       return true;
+    },
+    // A search shown on the pages has ended: its better car (if any) is saved as a proposal and shown in place of the
+    // preview. Returns the saved profile's { id, name }, or null.
+    endShown: (key, profile, name, note) => {
+      const saved = profile ? live.propose(name, note, profile) : null;
+      const showing = preview && preview.key === key;
+      if (saved && showing) events.emit('show', { show: saved.id }); // before the preview goes, so the car stays drawn
+      if (showing) setPreview(null);
+      return saved ? { id: saved.id, name: saved.name } : null;
     },
     // Saves a car as an agent's proposal: a new profile "Proposal: <name>", with the note, author agent.
     propose: (name, note, profile) => store.create(uniqueProfileName(store.namesExcept().map((n) => ({ name: n })), `Proposal: ${String(name).trim()}`),
@@ -103,4 +107,5 @@ export function asLive(x) {
       return r;
     },
   };
+  return live;
 }
