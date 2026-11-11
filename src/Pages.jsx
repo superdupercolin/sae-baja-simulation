@@ -68,6 +68,6 @@ export default function Pages() {
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
     { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} settings={page !== 'simulation'} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
+  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
   return <DriveWorkspace>{content}</DriveWorkspace>;
 }

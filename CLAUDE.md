@@ -2,7 +2,7 @@
 
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm (double wishbone) suspensions as independent designs on Fox Float 3 air shocks, and shows:
 
-- **Whole car** – 3D orbit view (iso / front / side / top / roll axis) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
+- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left; on Simulation the view picker is in the title row) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
 - **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged,
   with a compare ghost; both are the same size (`--geo-view-h`, canvases fill it) with Readouts beside. The view choice
   is `edit.show`. The **optimizer** is the Optimize tab of the Settings drawer (the Geometry section's Optimize button
@@ -10,7 +10,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   limits it must hold and the targets it aims for (only targets in use are listed, one line each that opens to edit;
   others are added from a menu), and the roll axis helper; a pinned footer says what a run will do and holds run /
   apply / discard; a result is the first card (moves, checks before and after). Every typed input (hardpoints grouped by part, shock, spring and damping, wheel alignment, undo/redo,
-  saved designs) is in the Design tab of the Settings drawer, which opens beside the page from the motion dock's gear.
+  saved designs) is in the Design tab of the Settings drawer, which opens beside the page from the navbar's Settings gear.
   Suspension Settings tabs: Design | Optimize | Vehicle (car, unsprung, tires, traction, road) | Sims (scenario test inputs).
   Drivetrain has Design | Size gears | Vehicle | Sims (run duration, hill grade / length / entry speed, and the
   suspension drop height for the landing check); Assumptions shows only Vehicle.
@@ -36,7 +36,7 @@ Simulation owns the only playback dock and the Tests settings tab (suspension an
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
 (no tile or section appears or disappears with the test): outside Acceleration and Hill climb the powertrain is drawn at
-its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Design pages have navbar Settings and static diagrams;
+its launch ratio and the four powertrain plots are empty, at a drawn plot's height; Suspension response comes first. The gearbox landing check lives only in the Drivetrain design summary; its link (#sim-landing) opens Simulation on Drop. Every page opens Settings from the navbar's gear (the dock has none). Design pages have static diagrams;
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation.
 With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the animated
@@ -187,10 +187,11 @@ src/components/         reusable UI, no app state:
   layout/Bento.jsx      PageHeader (the page's one h1, first and full width, named as in the navbar; optional hint),
                         Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
-  layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset, the
-                        page's Settings button) and DockPlayback (scrubber, clock, speed)
-  layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (the Profiles menu), Settings gear (pages without a dock only), theme switch (system/light/dark, localStorage `baja-theme`,
-                        applied before paint by index.html), optional second row for the current page
+  layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset) and
+                        DockPlayback (scrubber, clock, speed)
+  layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (Compare and the Profiles menu), the Settings gear (every page: the one way to open the drawer, apart from
+                        Geometry's Optimize button), theme switch (system/light/dark, localStorage `baja-theme`, applied before
+                        paint by index.html), optional second row for the current page; every control in the bar is one height (`--ctl-h`)
   ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
                         Message, Disclosure, Stat, KeyValues), CompareTable (front vs rear readout table: Group, Row, Txt)
@@ -290,14 +291,13 @@ Dockerfile              two stages on node:24-alpine (build dist/, then prod dep
 ```
 
 MotionDock is a fixed bar at the bottom of the suspension page: one selector for bump / roll / drop / corner, play/pause for
-the selected motion, back to ride height (which also leaves sim playback), and the Settings gear: the only button
-that opens the shared Settings drawer (features/vehicle) on this page, apart from Geometry's Optimize button, which opens
-it on the Optimize tab. The drawer is a floating glass panel: tabs, then
+the selected motion, back to ride height (which also leaves sim playback). The shared Settings drawer (features/vehicle) opens from the
+navbar's gear, or from Geometry's Optimize button on the Optimize tab. The drawer is a floating glass panel: tabs, then
 one `SettingGroup` card per group of settings, each a list of label / control rows (`row` on NumberField / SelectField) with
 derived values as a KeyValues list under them. Drop and corner add a scrubber and speed.
 The scroll wheel zooms the 3D car view when the pointer is over it.
 The drivetrain page has the same dock (features/drivetrain DriveDock on the shared components/layout Dock): acceleration
-/ hill climb, play / pause, back to the start, the Settings gear, and always a scrubber. Playing moves a cursor across
+/ hill climb, play / pause, back to the start, and always a scrubber. Playing moves a cursor across
 the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
 Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
