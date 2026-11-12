@@ -11,7 +11,7 @@ import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { useDrawer } from '../../hooks/useDrawer.js';
 import { signature } from '../../lib/compare.js';
 import { fmt } from '../../lib/format.js';
-import { seatReference } from '../../lib/driver.js';
+import { ruleSeat } from '../../lib/frameRules.js';
 import { profileOf } from '../../lib/profiles.js';
 import { useDriver } from '../../state/driver.js';
 import { useFrame } from '../../state/frame.js';
@@ -34,7 +34,7 @@ function useColumns() {
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo), sim = useStore((s) => s.sim);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
   const frame = useFrame((s) => s.frame), driver = useDriver((s) => s.settings);
-  const seat = useMemo(() => seatReference(driver), [driver]);
+  const seat = useMemo(() => ruleSeat(driver), [driver]);
   const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve }, frame }), [veh, geo, settings, curve, frame]);
   return useMemo(() => [{ key: CURRENT, name: 'Car on screen', profile: current }, ...(other ? [{ key: other.id, name: other.name, profile: other.profile }] : [])]
     .map((c) => ({ ...c, seat, sig: `${signature(c.profile, sim)}-${signature(seat, null)}` })), [current, other, sim, seat]);

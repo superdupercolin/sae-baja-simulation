@@ -3,6 +3,7 @@
 // screen segments, for picking one by pointer (pickMember).
 import { FRAME_WARN, checkFrame } from '../checks.js';
 import { alpha, fitCanvas, font } from './canvas.js';
+import { driverPrims } from './driver.js';
 
 // The color of a tube by its margin to yield, as lib/checks checkFrame judges it (lighter when lightly stressed, a
 // margin over 3). No margin: the frame's own color.
@@ -15,13 +16,14 @@ export function marginColor(margin, C) {
 
 // placed: lib/frame placeFrame; margins: per member, its margin at each station end i to end j (lib/frame marginsAlong;
 // or null); opts: { zoom, pick (member index), hover ({ kind: 'member'
-// | 'node' | 'bracket', k }), ratio }. Returns { segs (tubes on screen), dots (nodes and bracketed pickups on screen) }.
+// | 'node' | 'bracket', k }), ratio, driver (lib/driver seatedDriver: drawn in the seat, solid, so the cage can be
+// judged against the body; it never takes the pointer) }. Returns { segs (tubes on screen), dots (nodes and bracketed pickups on screen) }.
 export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8);
   ctx.clearRect(0, 0, w, h);
   if (!placed?.nodes?.length) return { segs: [], dots: [] };
-  const xyz = placed.nodes.map((n) => n.xyz);
-  const lo = [0, 1, 2].map((k) => Math.min(...xyz.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...xyz.map((p) => p[k])));
+  const xyz = placed.nodes.map((n) => n.xyz), fit = opts.driver ? [...xyz, ...opts.driver.bounds] : xyz;
+  const lo = [0, 1, 2].map((k) => Math.min(...fit.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...fit.map((p) => p[k])));
   lo[2] = Math.min(lo[2], 0);
   const c = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -48,11 +50,15 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     const along = margins?.[k] ?? null;
     return { k, a, b, d: (a[2] + b[2]) / 2, along, col: marginColor(along ? Math.min(...along) : null, C), wd: m.type === 'primary' ? tw : tw * 0.6 };
   });
+  const pickupDot = (q, col) => {
+    ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+    ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = col; ctx.fill();
+  };
   ctx.lineCap = 'round';
-  for (const s of [...segs].sort((p, q) => p.d - q.d)) {
+  const tube = (s) => {
     const picked = s.k === opts.pick || (opts.hover?.kind === 'member' && opts.hover.k === s.k);
     if (picked) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = C.accent; ctx.lineWidth = s.wd + 5; ctx.stroke(); }
-    if (!s.along) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke(); continue; }
+    if (!s.along) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = s.col; ctx.lineWidth = s.wd; ctx.stroke(); return; }
     // the stress along the tube: a piece around each station in that station's color
     const n = s.along.length - 1, at = (u) => [s.a[0] + u * (s.b[0] - s.a[0]), s.a[1] + u * (s.b[1] - s.a[1])];
     ctx.lineCap = 'butt';
@@ -61,6 +67,34 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.strokeStyle = marginColor(s.along[i], C); ctx.lineWidth = s.wd; ctx.stroke();
     }
     ctx.lineCap = 'round';
+  };
+  if (!opts.driver) for (const s of [...segs].sort((p, q) => p.d - q.d)) tube(s);
+  else {
+    // with the driver in: each tube in pieces of at most 8 in (its stations' colors kept), sorted with the body's pieces
+    const pieces = [];
+    for (const s of segs) {
+      const m = placed.members[s.k], A = xyz[m.i], B = xyz[m.j];
+      const n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) / 8));
+      const at = (u) => P(A.map((v, i) => v + (B[i] - v) * u));
+      const picked = s.k === opts.pick || (opts.hover?.kind === 'member' && opts.hover.k === s.k);
+      // the highlight first, under everything, so a piece's neighbours never paint over it
+      if (picked) { ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.strokeStyle = C.accent; ctx.lineWidth = s.wd + 5; ctx.stroke(); }
+      for (let i = 0; i < n; i++) {
+        const a = at(i / n), b = at((i + 1) / n), u = (i + 0.5) / n;
+        const col = s.along ? marginColor(s.along[Math.round(u * (s.along.length - 1))], C) : s.col;
+        pieces.push({ t: 'l', a, b, col, wd: s.wd, d: (a[2] + b[2]) / 2 });
+      }
+    }
+    // the pickups too, so one behind the body is hidden by it
+    for (const n of [...placed.nodes, ...(placed.brackets || [])]) if (n.pickup) { const q = P(n.xyz); pieces.push({ t: 'd', q, col: C[n.pickup.axle], d: q[2] + 0.3 }); }
+    for (const p of [...pieces, ...driverPrims(opts.driver, P, sc, C)].sort((p, q) => p.d - q.d)) {
+      ctx.beginPath();
+      if (p.t === 'd') { pickupDot(p.q, p.col); continue; }
+      if (p.t === 'f') { p.draw(ctx); continue; }
+      if (p.t === 'l') { ctx.moveTo(p.a[0], p.a[1]); ctx.lineTo(p.b[0], p.b[1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); continue; }
+      p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
+      ctx.fillStyle = p.fill; ctx.fill(); ctx.strokeStyle = p.stroke; ctx.lineWidth = p.wd; ctx.lineJoin = 'round'; ctx.stroke();
+    }
   }
   // pickups (on a bracket: a thin line to its node)
   for (const b of placed.brackets || []) {
@@ -73,12 +107,7 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     if (opts.hover?.kind !== d.kind || opts.hover.k !== d.k) continue;
     ctx.beginPath(); ctx.arc(d.x, d.y, 7, 0, 7); ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.stroke();
   }
-  for (const n of [...placed.nodes, ...(placed.brackets || [])]) {
-    if (!n.pickup) continue;
-    const q = P(n.xyz);
-    ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
-    ctx.beginPath(); ctx.arc(q[0], q[1], 3, 0, 7); ctx.fillStyle = C[n.pickup.axle]; ctx.fill();
-  }
+  if (!opts.driver) for (const n of [...placed.nodes, ...(placed.brackets || [])]) if (n.pickup) pickupDot(P(n.xyz), C[n.pickup.axle]);
   // axis triad, as on the whole-car view
   const o = [w - 40, h - 34], L3 = 20;
   for (const [v, lbl] of [[[1, 0, 0], 'X'], [[0, 1, 0], 'Y'], [[0, 0, 1], 'Z']]) {
