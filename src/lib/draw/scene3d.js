@@ -156,6 +156,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   prims.forEach((p) => {
     if (p.t === 'l') { ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]); ctx.lineTo(p.pts[1][0], p.pts[1][1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; if (p.dash) ctx.setLineDash(p.dash); ctx.stroke(); if (p.dash) ctx.setLineDash([]); }
     else if (p.t === 'r') { ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
+    else if (p.t === 'f') p.draw(ctx);
     else if (p.t === 'p') {
       ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
       if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(); }

@@ -70,7 +70,7 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   };
   if (!opts.driver) for (const s of [...segs].sort((p, q) => p.d - q.d)) tube(s);
   else {
-    // with the driver in: each tube in pieces of at most 8 in (its stations' colors kept), sorted with the body's faces
+    // with the driver in: each tube in pieces of at most 8 in (its stations' colors kept), sorted with the body's pieces
     const pieces = [];
     for (const s of segs) {
       const m = placed.members[s.k], A = xyz[m.i], B = xyz[m.j];
@@ -90,6 +90,7 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     for (const p of [...pieces, ...driverPrims(opts.driver, P, sc, C)].sort((p, q) => p.d - q.d)) {
       ctx.beginPath();
       if (p.t === 'd') { pickupDot(p.q, p.col); continue; }
+      if (p.t === 'f') { p.draw(ctx); continue; }
       if (p.t === 'l') { ctx.moveTo(p.a[0], p.a[1]); ctx.lineTo(p.b[0], p.b[1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); continue; }
       p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
       ctx.fillStyle = p.fill; ctx.fill(); ctx.strokeStyle = p.stroke; ctx.lineWidth = p.wd; ctx.lineJoin = 'round'; ctx.stroke();

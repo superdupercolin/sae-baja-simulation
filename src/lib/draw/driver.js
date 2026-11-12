@@ -21,77 +21,18 @@ export function drawDriver(ctx, driver, project, C) {
 }
 
 // ---- The driver in 3D (orbit views: scene3d, frame3d) ----
-// Each of seatedDriver's segments (tapered capsules: a cone between two spheres, a sphere when the ends meet) is cut
-// into faces: AROUND around, CAP rings on each end cap, and lengthwise pieces of at most PIECE in so the painter's sort
-// orders a long limb correctly against the tubes beside it. The seat's quads are two-sided; the body's faces are culled
-// when they face away. Each face is flat-shaded by its normal against a light fixed to the camera (above, left, in
-// front), so the body reads as round from any orbit.
-const AROUND = 12, CAP = 3, PIECE = 6;
+// The views are orthographic, so each of seatedDriver's segments (a tapered capsule) is exactly two circles on screen
+// joined by their outer tangents: drawn as one tube, shaded across its width by a gradient toward a light fixed to the
+// camera and outlined, as the frame's tubes are drawn as lines. A segment longer than PIECE in is cut into pieces so
+// the painter's sort orders it against the tubes beside it; only a segment's own ends get an outlined cap, so the cuts
+// don't show. The helmet gets a round highlight. The seat's two boxes are flat quads, shaded by their normals.
+const PIECE = 6;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const addv = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
-
-// One capsule's vertices and faces (index quads; a pole's ring is one point repeated). `inside` is a point inside the
-// capsule beside each face (on its axis), which says which way the face's normal points out.
-function capsule(g, verts, faces) {
-  const L = Math.hypot(...sub(g.b, g.a)), helmet = g.part === 'helmet';
-  const around = helmet ? 16 : AROUND, cap = helmet ? 4 : CAP;
-  const u = L > 1e-6 ? unit(sub(g.b, g.a)) : [0, 0, 1];
-  const e1 = unit(Math.abs(u[2]) < 0.9 ? cross(u, [0, 0, 1]) : cross(u, [1, 0, 0])), e2 = cross(u, e1);
-  // the tangent cone meets both spheres at latitude phi (toward b positive)
-  const phi = L > 1e-6 ? Math.asin(Math.max(-0.95, Math.min(0.95, (g.ra - g.rb) / L))) : 0;
-  const ring = (c, r, lat) => {
-    const start = verts.length, cl = Math.cos(lat), sl = Math.sin(lat);
-    for (let i = 0; i < around; i++) {
-      const t = i / around * Math.PI * 2;
-      verts.push(addv(c, mul(addv(addv(mul(e1, cl * Math.cos(t)), mul(e2, cl * Math.sin(t))), mul(u, sl)), r)));
-    }
-    return { start, at: c };
-  };
-  const rings = [];
-  for (let i = 0; i <= cap; i++) rings.push(ring(g.a, g.ra, -Math.PI / 2 + (phi + Math.PI / 2) * i / cap));
-  const pieces = Math.max(1, Math.ceil(L / PIECE));
-  // the cone between the two tangent rings, in pieces (interpolated rings)
-  const ra0 = rings[rings.length - 1].start;
-  const bTangent = L > 1e-6 ? ring(g.b, g.rb, phi) : null;
-  if (bTangent) {
-    for (let k = 1; k < pieces; k++) {
-      const s = k / pieces, start = verts.length;
-      for (let i = 0; i < around; i++) verts.push(addv(mul(verts[ra0 + i], 1 - s), mul(verts[bTangent.start + i], s)));
-      rings.push({ start, at: addv(mul(g.a, 1 - s), mul(g.b, s)) });
-    }
-    rings.push(bTangent);
-    for (let i = 1; i <= cap; i++) rings.push(ring(g.b, g.rb, phi + (Math.PI / 2 - phi) * i / cap));
-  }
-  else for (let i = cap + 1; i <= 2 * cap; i++) rings.push(ring(g.a, g.ra, -Math.PI / 2 + Math.PI * i / (2 * cap)));
-  for (let k = 0; k + 1 < rings.length; k++) {
-    const A = rings[k], B = rings[k + 1], inside = mul(addv(A.at, B.at), 0.5);
-    for (let i = 0; i < around; i++) {
-      const j = (i + 1) % around;
-      faces.push({ idx: [A.start + i, A.start + j, B.start + j, B.start + i], inside, part: g.part });
-    }
-  }
-}
-
-const meshes = new WeakMap();
-// The driver's mesh, built once per seatedDriver result: { verts, faces: [{ idx, inside?, part, twoSided? }] }.
-export function driverMesh(driver) {
-  let mesh = meshes.get(driver);
-  if (mesh) return mesh;
-  const verts = [], faces = [];
-  for (const q of driver.seat || []) {
-    const start = verts.length;
-    q.points.forEach((p) => verts.push(p));
-    faces.push({ idx: q.points.map((_, i) => start + i), part: 'seat', twoSided: true });
-  }
-  for (const g of driver.segments || []) capsule(g, verts, faces);
-  mesh = { verts, faces };
-  meshes.set(driver, mesh);
-  return mesh;
-}
+const lerp = (a, b, t) => addv(a, mul(sub(b, a), t));
 
 const LIGHT = unit([-0.45, 0.7, 0.55]);   // camera space: x right, y up, z toward the viewer
 const hex = (h) => { const n = parseInt(h.length === 4 ? h.slice(1).split('').map((c) => c + c).join('') : h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -112,32 +53,83 @@ function shade(base, level) {
 // quieter than the suspension's lines; the helmet a step stronger than the body so it reads against the cage's top
 const BASE = { seat: 'frame', helmet: 'ink-2', body: 'muted', arm: 'muted' };
 
-// The driver's faces as painter's primitives { t: 'p', pts (screen), fill, stroke, wd, d (depth, larger nearer) }.
-// project: a car point -> [screen x, screen y, depth] (screen y down); sc: pixels per inch at the view's scale, so the
-// screen points give camera-space directions for culling and shading.
+// One piece of a tube on screen as a path: circles (a, ra) and (b, rb) in pixels, joined by their outer tangents.
+// Returns the tangents' angles, or null when it is seen end-on (one circle).
+function tubePath(ctx, a, ra, b, rb) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+  ctx.beginPath();
+  if (d <= Math.abs(ra - rb) + 1e-6) {   // seen end-on: the bigger circle hides the rest
+    const [c, r] = ra >= rb ? [a, ra] : [b, rb];
+    ctx.arc(c[0], c[1], r, 0, Math.PI * 2);
+    return null;
+  }
+  const th = Math.atan2(dy, dx), al = Math.acos((ra - rb) / d);   // tangent points at th ± al on both circles
+  ctx.arc(a[0], a[1], ra, th + al, th - al + Math.PI * 2);
+  ctx.arc(b[0], b[1], rb, th - al, th + al);
+  ctx.closePath();
+  return { th, al };
+}
+function drawTube(ctx, p) {
+  // capA / capB: outline that end's cap (the segment's own end), or leave it open (a cut between pieces)
+  const { a, b, ra, rb, light, base, outline, capA, capB, helmet } = p;
+  const t = tubePath(ctx, a, ra, b, rb);
+  if (helmet) {
+    const c = ra >= rb ? a : b, r = Math.max(ra, rb), hx = c[0] + light[0] * r * 0.4, hy = c[1] + light[1] * r * 0.4;
+    const g = ctx.createRadialGradient(hx, hy, r * 0.1, hx, hy, r * 1.6);
+    g.addColorStop(0, shade(base, 0.95)); g.addColorStop(0.55, shade(base, 0.55)); g.addColorStop(1, shade(base, 0.12));
+    ctx.fillStyle = g;
+  } else {
+    // across the tube: from its side away from the light to the side toward it
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+    let nx = -dy / d, ny = dx / d;
+    if (nx * light[0] + ny * light[1] < 0) { nx = -nx; ny = -ny; }
+    const r = (ra + rb) / 2, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const g = ctx.createLinearGradient(mx - nx * r, my - ny * r, mx + nx * r, my + ny * r);
+    g.addColorStop(0, shade(base, 0.12)); g.addColorStop(0.62, shade(base, 0.72)); g.addColorStop(0.85, shade(base, 0.9)); g.addColorStop(1, shade(base, 0.6));
+    ctx.fillStyle = g;
+  }
+  ctx.fill();
+  ctx.strokeStyle = outline; ctx.lineWidth = 1;
+  if (!t) { ctx.stroke(); return; }
+  const { th, al } = t;
+  ctx.beginPath();
+  if (capA) ctx.arc(a[0], a[1], ra, th + al, th - al + Math.PI * 2);
+  else ctx.moveTo(a[0] + ra * Math.cos(th - al), a[1] + ra * Math.sin(th - al));
+  ctx.lineTo(b[0] + rb * Math.cos(th - al), b[1] + rb * Math.sin(th - al));
+  if (capB) ctx.arc(b[0], b[1], rb, th - al, th + al);
+  else ctx.moveTo(b[0] + rb * Math.cos(th + al), b[1] + rb * Math.sin(th + al));
+  ctx.lineTo(a[0] + ra * Math.cos(th + al), a[1] + ra * Math.sin(th + al));
+  ctx.stroke();
+}
+
+// The driver as painter's primitives: the seat's faces { t: 'p', pts (screen), fill, stroke, wd, d } and the body's
+// tube pieces { t: 'f', draw(ctx), d } (d: depth, larger nearer). project: a car point -> [screen x, screen y, depth]
+// (screen y down); sc: pixels per inch at the view's scale.
 export function driverPrims(driver, project, sc, C) {
-  const { verts, faces } = driverMesh(driver);
-  const S = verts.map(project);
-  const cam = (p) => [p[0], -p[1], p[2] * sc];
-  const out = [];
-  for (const f of faces) {
-    const pts = f.idx.map((i) => S[i]);
-    // Newell's normal, in camera space
-    let n = [0, 0, 0], c = [0, 0, 0];
+  const out = [], cam = (p) => [p[0], -p[1], p[2] * sc];
+  const light = [LIGHT[0], -LIGHT[1]];   // on screen (y down)
+  for (const q of driver.seat || []) {
+    const pts = q.points.map(project);
+    let n = [0, 0, 0];
     for (let i = 0; i < pts.length; i++) {
-      const p = cam(pts[i]), q = cam(pts[(i + 1) % pts.length]);
-      n = addv(n, [(p[1] - q[1]) * (p[2] + q[2]), (p[2] - q[2]) * (p[0] + q[0]), (p[0] - q[0]) * (p[1] + q[1])]);
-      c = addv(c, p);
+      const p = cam(pts[i]), r = cam(pts[(i + 1) % pts.length]);
+      n = addv(n, [(p[1] - r[1]) * (p[2] + r[2]), (p[2] - r[2]) * (p[0] + r[0]), (p[0] - r[0]) * (p[1] + r[1])]);
     }
     if (!Math.hypot(...n)) continue;
-    n = unit(n); c = mul(c, 1 / pts.length);
-    if (f.twoSided) { if (n[2] < 0) n = mul(n, -1); }
-    else {
-      if (dot(n, sub(c, cam(project(f.inside)))) < 0) n = mul(n, -1);
-      if (n[2] <= 0) continue;
-    }
-    const fill = shade(C[BASE[f.part]] || C['ink-2'], 0.5 + 0.5 * dot(n, LIGHT));
+    n = unit(n); if (n[2] < 0) n = mul(n, -1);
+    const fill = shade(C[BASE.seat], 0.5 + 0.5 * dot(n, LIGHT));
     out.push({ t: 'p', pts, fill, stroke: fill, wd: 0.75, d: pts.reduce((s, p) => s + p[2], 0) / pts.length });
+  }
+  const outline = alpha(C.ink, 0.55);
+  for (const g of driver.segments || []) {
+    const base = C[BASE[g.part]] || C['ink-2'], helmet = g.part === 'helmet';
+    const n = helmet ? 1 : Math.max(1, Math.ceil(Math.hypot(...sub(g.b, g.a)) / PIECE));
+    for (let k = 0; k < n; k++) {
+      const u0 = k / n, u1 = (k + 1) / n, A = project(lerp(g.a, g.b, u0)), B = project(lerp(g.a, g.b, u1));
+      const ra = (g.ra + (g.rb - g.ra) * u0) * sc, rb = (g.ra + (g.rb - g.ra) * u1) * sc;
+      const prim = { a: A, b: B, ra, rb, light, base, outline, capA: k === 0, capB: k === n - 1, helmet };
+      out.push({ t: 'f', draw: (ctx) => drawTube(ctx, prim), d: (A[2] + B[2]) / 2 });
+    }
   }
   return out;
 }
