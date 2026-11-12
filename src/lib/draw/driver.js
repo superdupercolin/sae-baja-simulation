@@ -102,6 +102,46 @@ function drawTube(ctx, p) {
   ctx.stroke();
 }
 
+// The trunk (pelvis, spine and a flank each side) drawn as one: the outline round all its segments' end circles on
+// screen (their convex hull, which is each capsule's own outline and the gaps between them filled), shaded across the
+// spine, so it reads as one torso, not side-by-side tubes. Sorted as one, at its middle's depth.
+const TORSO = new Set(['pelvis', 'spine', 'flank']);
+function torsoPrim(segments, project, sc, light, base, outline) {
+  const pts = [], ends = [];
+  for (const g of segments) for (const [c, r] of [[g.a, g.ra], [g.b, g.rb]]) {
+    const q = project(c), R = r * sc;
+    ends.push(q);
+    for (let i = 0; i < 32; i++) { const t = i / 32 * Math.PI * 2; pts.push([q[0] + R * Math.cos(t), q[1] + R * Math.sin(t)]); }
+  }
+  const spine = segments.find((g) => g.name === 'spine') || segments[0];
+  return { hull: hull(pts), a: project(spine.a), b: project(spine.b), light, base, outline, d: ends.reduce((s, q) => s + q[2], 0) / ends.length };
+}
+function hull(points) {   // Andrew's monotone chain, counterclockwise
+  const p = [...points].sort((u, v) => u[0] - v[0] || u[1] - v[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const q of list) { while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); }
+    out.pop();
+    return out;
+  };
+  return [...half(p), ...half([...p].reverse())];
+}
+function drawTorso(ctx, { hull: pts, a, b, light, base, outline }) {
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+  ctx.closePath();
+  // across the spine, from the side away from the light to the side toward it, over the torso's width
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+  let nx = -dy / d, ny = dx / d;
+  if (nx * light[0] + ny * light[1] < 0) { nx = -nx; ny = -ny; }
+  const across = pts.map((q) => (q[0] - a[0]) * nx + (q[1] - a[1]) * ny), lo = Math.min(...across), hi = Math.max(...across);
+  const g = ctx.createLinearGradient(a[0] + nx * lo, a[1] + ny * lo, a[0] + nx * hi, a[1] + ny * hi);
+  g.addColorStop(0, shade(base, 0.12)); g.addColorStop(0.62, shade(base, 0.72)); g.addColorStop(0.85, shade(base, 0.9)); g.addColorStop(1, shade(base, 0.6));
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = outline; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke();
+}
+
 // The driver as painter's primitives: the seat's faces { t: 'p', pts (screen), fill, stroke, wd, d } and the body's
 // tube pieces { t: 'f', draw(ctx), d } (d: depth, larger nearer). project: a car point -> [screen x, screen y, depth]
 // (screen y down); sc: pixels per inch at the view's scale.
@@ -123,7 +163,13 @@ export function driverPrims(driver, project, sc, C) {
   // a hidden canvas has no size, so its scale comes out zero or negative: nothing to draw the tubes at
   if (!(sc > 0)) return out;
   const outline = alpha(C.ink, 0.55);
+  const torso = (driver.segments || []).filter((g) => TORSO.has(g.name));
+  if (torso.length) {
+    const prim = torsoPrim(torso, project, sc, light, C[BASE.body], outline);
+    out.push({ t: 'f', draw: (ctx) => drawTorso(ctx, prim), d: prim.d });
+  }
   for (const g of driver.segments || []) {
+    if (TORSO.has(g.name)) continue;
     const base = C[BASE[g.part]] || C['ink-2'], helmet = g.part === 'helmet';
     const n = helmet ? 1 : Math.max(1, Math.ceil(Math.hypot(...sub(g.b, g.a)) / PIECE));
     for (let k = 0; k < n; k++) {
