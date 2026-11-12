@@ -123,7 +123,7 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
       as="figure"
       title={<h3 className="tile__title-lg">{NAME[ax]} suspension</h3>}
       infoLabel={`${NAME[ax]} suspension drawing`}
-      hint={`Double A-arm with ${ax === 'front' ? 'rack steering' : 'a fixed toe link'}. Drag a point to move it (0.05 in steps, hold Alt for 0.01). Click a point, then use the arrow keys to nudge it 0.05 in (Shift 0.25, Alt 0.01). The front view moves Y and Z and grabs both pivots of an arm together; the side view moves X and Z and each pivot on its own. Editing puts this axle at ride height with the wheels straight.`}
+      hint={`${g.arch === 'trailing-links' ? 'Trailing arm with two lateral links: the arm and carrier are one rigid body on a spherical front joint' : `Double A-arm with ${ax === 'front' ? 'rack steering' : 'a fixed toe link'}`}. Drag a point to move it (0.05 in steps, hold Alt for 0.01). Click a point, then use the arrow keys to nudge it 0.05 in (Shift 0.25, Alt 0.01). The front view moves Y and Z and grabs both pivots of an arm together; the side view moves X and Z and each pivot on its own. Editing puts this axle at ride height with the wheels straight.`}
       actions={viewControls}
     >
       <div className="geometry-toolbar">

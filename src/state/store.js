@@ -18,6 +18,9 @@ import { useDriveSims } from './driveSims.js';
 import { readVehicle, vehicleDriveInputs } from '../lib/vehicle.js';
 import { assertAppDesign } from '../lib/suspensionArchitecture.js';
 
+// why the Optimize tab's search doesn't run on a trailing arm (features/geometry/optimizer says so too)
+export const TRAILING_OPT = "The Optimize tab's search moves A-arm points, so it doesn't run on a trailing arm. Type its points in the Design tab, drag them in Geometry's 2D drawing, or ask an agent to search them (optimize_car moves them by path).";
+
 
 const simulate = (geo, models, veh, sim) => {
   const { settings, curve } = useDriveStore.getState();
@@ -344,6 +347,7 @@ export const useStore = create((set, get) => {
       return msg;
     },
     minimizeBumpSteer: (ax) => {
+      if (get().models[ax].arch === 'trailing-links') { setOpt(ax, { msg: TRAILING_OPT }); return; }
       const s = get(), before = s.models[ax].toeRange;
       const tri = bestInnerTieRod(s.geo[ax], s.models[ax], ax === 'front' ? s.rack : 0);
       editGeo(ax, (g) => { g.pts.tri = tri; }, { tag: 'bump-steer' });
@@ -491,6 +495,7 @@ export const useStore = create((set, get) => {
     runOptimizer: (ax) => {
       const s = get(), o = s.opt[ax];
       if (o.running) return;
+      if (s.models[ax].arch === 'trailing-links') { setOpt(ax, { msg: TRAILING_OPT }); return; }
       const plan = runPlan(o);
       if (plan.error) { setOpt(ax, { msg: plan.error }); return; }
       const { vars, targets } = plan;

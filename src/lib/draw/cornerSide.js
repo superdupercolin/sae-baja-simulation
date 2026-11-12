@@ -1,6 +1,6 @@
 // Side view of one axle's left corner, looking at the car's left side (front on the left). Shows what the front
 // view hides: fore-aft (X) positions, arm sweep, caster and the tie rod's height along the car.
-import { SIDE_HANDLES, overlaps, pointIn } from '../editPoints.js';
+import { handlesFor, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
 import { drawShock2D } from './frontView.js';
@@ -22,7 +22,7 @@ export function sideTransform(B, w, h) {
 }
 
 export function sideHandles(cur, xf) {
-  return SIDE_HANDLES.map((key) => { const p = pointIn(cur.L, key); return { key, side: 'L', at: [xf.ox - p[0] * xf.sc, xf.oy - p[2] * xf.sc] }; });
+  return handlesFor(cur.L, true).map((key) => { const p = pointIn(cur.L, key); return { key, side: 'L', at: [xf.ox - p[0] * xf.sc, xf.oy - p[2] * xf.sc] }; });
 }
 
 export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf: xfFixed, ratio = 0.62 }) {
@@ -40,6 +40,18 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
   ctx.beginPath(); ctx.arc(wc[0], wc[1], g.tireDia / 2 * sc, 0, 7); ctx.fillStyle = alpha(C.tire, 0.08); ctx.fill(); ctx.strokeStyle = alpha(C.tire, 0.5); ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.arc(wc[0], wc[1], g.rimDia / 2 * sc, 0, 7); ctx.strokeStyle = alpha(C.tire, 0.3); ctx.lineWidth = 1; ctx.stroke();
 
+  // a trailing arm: the arm and carrier filled in the axle's color, its links (end-on here), the shock on the arm
+  if (s.arch === 'trailing-links') {
+    const aw = Math.max(2.5, sc * 0.45), arm = [s.pivot, s.link1O, s.wc, s.link2O].map(P);
+    ctx.beginPath(); arm.forEach((c, i) => (i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]))); ctx.closePath();
+    ctx.fillStyle = alpha(C.axle, 0.22); ctx.fill();
+    [...arm, arm[0]].slice(1).forEach((c, i) => line(arm[i], c, C.axle, Math.max(3, sc * 0.6)));
+    line(P(s.link1I), P(s.link1O), C.ink, aw); line(P(s.link2I), P(s.link2O), C.ink, aw);
+    drawShock2D(ctx, P(s.shkU), P(s.shkL), s.shockLen, g, sc, C);
+    [s.link1O, s.link2O, s.pivot].forEach((p) => dot(P(p), 3.2, C.ink));
+    [s.link1I, s.link2I].forEach((p) => dot(P(p), 2.6, C['ink-2']));
+    dot(wc, 3, C.axle);
+  } else {
   // kingpin axis down to the ground: caster and mechanical trail
   const kp = [s.ubj[0] - s.lbj[0], s.ubj[2] - s.lbj[2]];
   if (Math.abs(kp[1]) > 1e-6) {
@@ -61,6 +73,7 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
   [s.lbj, s.ubj, s.tro].forEach((p) => dot(P(p), 3.2, C.ink));
   [s.lcaF, s.lcaR, s.ucaF, s.ucaR, s.tri].forEach((p) => dot(P(p), 2.6, C['ink-2']));
   dot(wc, 3, C.axle);
+  }
 
   // baseline ghost on top
   if (ghost) {
@@ -87,8 +100,8 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
     ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(txt, lx, ly + 1);
   };
   // a pair selection highlights both pivots
-  if (hover && !overlaps(hover, sel)) SIDE_HANDLES.filter((k) => overlaps(k, hover)).forEach((k) => ring(k, false));
-  if (sel) SIDE_HANDLES.filter((k) => overlaps(k, sel)).forEach((k) => ring(k, true));
+  if (hover && !overlaps(hover, sel)) handlesFor(s, true).filter((k) => overlaps(k, hover)).forEach((k) => ring(k, false));
+  if (sel) handlesFor(s, true).filter((k) => overlaps(k, sel)).forEach((k) => ring(k, true));
 
   ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
   ctx.textAlign = 'left'; ctx.fillText('Front', 8, 8);

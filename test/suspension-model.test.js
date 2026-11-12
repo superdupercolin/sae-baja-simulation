@@ -180,19 +180,35 @@ test('mixed car: spring-model failure stays explicit instead of substituting ano
   assert.match(result.error, /positive shock compression/);
 });
 
-test('release boundary: the pages refuse a trailing arm (import or car load), leaving live designs, undo and storage untouched', async () => {
+test('the pages take a trailing-arm rear (a car load, a design file), and refuse one on the front, leaving everything untouched', async () => {
   const data = new Map(), writes = [];
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { writes.push(k); data.set(k, v); } } });
   globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 0);
   const { useStore } = await import('../src/state/store.js');
   const before = useStore.getState(), snapshot = JSON.stringify({ geo: before.geo, veh: before.veh, hist: before.hist }), n = writes.length;
-  assert.match(before.importDesign('rear', designFile('rear', 'Prototype', trailingDesign)), /trailing arm: compare it/);
-  const load = before.loadCar(VEH_DEF, { front: DEFAULTS.front, rear: trailingDesign });
-  assert.equal(load.ok, false);
-  assert.match(load.error, /the pages can't load or edit one yet/);
+  // a trailing arm on the front is refused, and nothing changes
+  const front = before.loadCar(VEH_DEF, { front: trailingDesign, rear: DEFAULTS.rear });
+  assert.equal(front.ok, false);
+  assert.match(front.error, /rear axle only/);
+  assert.match(before.importDesign('front', designFile('rear', 'Prototype', trailingDesign)), /rear axle only/);
   const after = useStore.getState();
   assert.equal(JSON.stringify({ geo: after.geo, veh: after.veh, hist: after.hist }), snapshot);
-  assert.equal(writes.length, n, 'no experimental data written into legacy storage');
+  assert.equal(writes.length, n, 'nothing written');
+  // on the rear it loads: the model is the trailing arm's, one undo step puts the A-arm back
+  const load = before.loadCar(VEH_DEF, { front: DEFAULTS.front, rear: trailingDesign });
+  assert.equal(load.ok, true, load.error);
+  const s = useStore.getState();
+  assert.equal(s.geo.rear.arch, 'trailing-links');
+  assert.equal(s.models.rear.arch, 'trailing-links');
+  // a typed point is an undo step like any other; the A-arm's tools say why they don't run
+  assert.equal(s.setHardpoint('rear', 'link2I', 2, trailingDesign.pts.link2I[2] + 0.25), null);
+  assert.equal(useStore.getState().geo.rear.pts.link2I[2], trailingDesign.pts.link2I[2] + 0.25);
+  s.runOptimizer('rear');
+  assert.match(useStore.getState().opt.rear.msg, /doesn't run on a trailing arm/);
+  assert.ok(useStore.getState().undo('rear'));
+  assert.equal(useStore.getState().geo.rear.pts.link2I[2], trailingDesign.pts.link2I[2]);
+  assert.ok(useStore.getState().undo('rear'));
+  assert.equal(useStore.getState().geo.rear.arch ?? 'aarm', 'aarm');
 });
 
 test('trade-off: a trailing-arm rear gets the same numbers as an A-arm car, with A-arm-only rows empty', () => {
@@ -235,7 +251,9 @@ test('trade-off: agents swap in a trailing-arm rear and move its points by path;
   while (!run.tick(200).done);
   const r = run.result();
   assert.ok(r.terms[0].after <= r.terms[0].before);
-  // the pages can't load one: a load request is refused up front
-  const live = { store: { get: () => ({ name: 'Trailing', profile: p }) }, current: () => ({ profile: defaultProfile() }) };
-  assert.throws(() => loadRequest(live, 'x'), /trailing-arm rear: the pages can't load or edit one yet/);
+  // the pages can load one: a load request says the rear's layout changes
+  let req = null;
+  const live = { store: { get: () => ({ name: 'Trailing', profile: p }) }, current: () => ({ profile: defaultProfile() }), pages: () => 1, requestLoad: (r) => (req = r) };
+  loadRequest(live, 'x');
+  assert.deepEqual(req.summary.moved.filter((m) => m.key === 'layout'), [{ axle: 'rear', key: 'layout', from: 'aarm', to: 'trailing-links' }]);
 });

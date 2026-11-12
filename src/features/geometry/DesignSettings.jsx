@@ -23,7 +23,7 @@ export function ShockFields({ ax }) {
   const custom = (key, ok) => (v) => { if (!ok(v, g)) return 'Out of range'; editGeo(ax, (gg) => { gg.shock[key] = v; gg.shockId = 'custom'; }, { tag: `shock-${key}` }); return null; };
   return <>
       <SelectField row id={`${ax}-shockSel`} label="Model" value={g.shockId in SHOCKS ? g.shockId : 'custom'} options={SHOCK_OPTIONS} onChange={(id) => setMsg(selectShock(ax, id))} />
-      <SelectField row id={`${ax}-shOn`} label="Lower eye on" value={g.shockOn} options={ARM_OPTIONS} onChange={(arm) => setMsg(setShockArm(ax, arm))} />
+      {g.arch !== 'trailing-links' && <SelectField row id={`${ax}-shOn`} label="Lower eye on" value={g.shockOn} options={ARM_OPTIONS} onChange={(arm) => setMsg(setShockArm(ax, arm))} />}
       <NumberField row id={`${ax}-shExt`} label="Extended length" unit="in" step={0.01} value={g.shock.ext} onCommit={custom('ext', (v) => v > 4)} />
       <NumberField row id={`${ax}-shStroke`} label="Stroke" unit="in" step={0.01} value={g.shock.stroke} onCommit={custom('stroke', (v, gg) => v > 0.5 && v < gg.shock.ext - 2)} />
       <NumberField row id={`${ax}-sagT`} label="Sag target" unit="%" step={1} min={5} max={60} value={g.sagTarget} onCommit={(v) => { editGeo(ax, (gg) => { gg.sagTarget = Math.max(5, Math.min(60, v)); }, { tag: 'sag' }); }} />

@@ -11,6 +11,8 @@ export function OptimizerActions() {
   const { opt, active, limits, targets } = usePlan(ax);
   const { runOptimizer, undoOptimizer, applyCandidate, discardCandidate, minimizeBumpSteer, setCompare } = useStore.getState();
   const cand = opt.candidate;
+  const trailing = useStore((s) => s.models[ax].arch === 'trailing-links');
+  if (trailing) return <footer className="vehicle-drawer__actions"><p className="opt-status">No search for a trailing arm here: see above.</p></footer>;
   const plan = `A run moves ${plural(active.length, 'variable')} to hold ${plural(limits, 'limit')} and aim for ${plural(targets, 'target')}.`;
   return (
     <footer className="vehicle-drawer__actions">

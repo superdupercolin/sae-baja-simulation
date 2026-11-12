@@ -58,12 +58,11 @@ export function readView(v, store) {
 export function loadRequest(live, id, note = '', force = false) {
   const e = live.store.get(id);
   if (!e) throw bad(`No saved profile has the id "${id}". Save the design first (propose_car), then ask to load it.`, 404);
-  const arch = Object.entries(e.profile.designs).find(([, g]) => g.arch && g.arch !== 'aarm');
-  if (arch) throw bad(`"${e.name}" has a trailing-arm ${arch[0]}: the pages can't load or edit one yet. Show it beside the user's car instead (show_on_screen show), and give its numbers in the chat.`, 409);
   const cur = live.current();
   if (!cur) throw bad('No page has the app open, so there is no car on screen to load it into. Ask the user to open the app.', 404);
   const d = carDiff(cur.profile, e.profile);
-  const moved = Object.entries(d.moved).flatMap(([ax, ms]) => ms.map((m) => ({ axle: ax, key: m.key, d: m.d })));
+  // a point's move, or a change of layout (key layout: from and to, no move)
+  const moved = Object.entries(d.moved).flatMap(([ax, ms]) => ms.map((m) => (m.key === 'layout' ? { axle: ax, key: m.key, from: m.from, to: m.to } : { axle: ax, key: m.key, d: m.d })));
   if (!moved.length && !d.settings.length && !d.curve) throw bad(`"${e.name}" is the same as the car on screen, so there is nothing to load.`, 409);
   if (force && !live.pages()) throw bad('No page is open to load it on. Ask the user to open the app.', 404);
   return live.requestLoad({ profileId: id, name: e.name, note: String(note || e.note || '').slice(0, 2000), summary: { moved, settings: d.settings, curve: d.curve }, ...(force ? { force: true } : {}) });

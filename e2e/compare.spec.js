@@ -86,7 +86,7 @@ test('the car on screen against a saved car: differences, the charts follow, kep
   errors.check();
 });
 
-test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D, and the pages decline to load it', async ({ page, request }) => {
+test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D, then loaded: drawn, typed into, and the Optimize tab says why it doesn\'t search', async ({ page, request }) => {
   const errors = watchErrors(page);
   const name = unique('Trailing arm rear');
   const { defaultProfile } = await import('../src/lib/evaluate.js');
@@ -112,10 +112,27 @@ test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D,
   await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: 'Whole car' }).click();
   await open(page, 'simulation');
   await expect(page.locator('#sec-sims').getByRole('img')).toHaveCount(4);
-  // the Profiles menu won't put it on the pages
+  // the Profiles menu puts it on the pages
   await page.getByRole('button', { name: 'Profiles', exact: true }).click();
   const menu = page.getByRole('dialog', { name: 'Profiles' });
   await menu.locator('li', { hasText: name }).getByRole('button', { name: 'Load', exact: true }).click();
-  await expect(menu).toContainText('the pages can\'t load or edit one yet');
+  await expect(menu).toContainText(`Loaded "${name}"`);
+  await page.keyboard.press('Escape');
+  await open(page, 'suspension');
+  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
+  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
+  await expect(page.locator('[aria-label="Rear suspension design"]')).toBeVisible();
+  // its own points, typed into
+  await openSettings(page, 'Design');
+  const joint = drawer(page).getByLabel('Trailing arm, Chassis joint Z');
+  await expect(joint).toHaveValue(String(trailingDesign.pts.pivot[2]));
+  await joint.fill(String(trailingDesign.pts.pivot[2] + 0.5));
+  await joint.press('Enter');
+  await expect(joint).toHaveValue(String(trailingDesign.pts.pivot[2] + 0.5));
+  await expect(drawer(page).getByLabel('Lower eye on')).toHaveCount(0);
+  await drawer(page).getByRole('group', { name: 'Setup section' }).getByRole('button', { name: 'Optimize', exact: true }).click();
+  await expect(drawer(page)).toContainText('doesn\'t run on a trailing arm');
+  await page.keyboard.press('Escape');
+  for (const p of ['simulation', 'frame']) await open(page, p);
   errors.check();
 });

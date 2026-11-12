@@ -54,6 +54,18 @@ export const PARTS = (ax) => [
   { id: 'shock', title: 'Shock', keys: ['shkL', 'shkU'] },
   { id: 'wheel', title: 'Wheel', keys: ['wc'] },
 ];
+// A trailing arm's parts and labels (rear only; lib/suspensionArchitecture TRAILING_POINTS has the long names)
+export const TRAILING_PARTS = [
+  { id: 'arm', title: 'Trailing arm', keys: ['pivot'] },
+  { id: 'link1', title: 'Lateral link 1', keys: ['link1I', 'link1O'] },
+  { id: 'link2', title: 'Lateral link 2', keys: ['link2I', 'link2O'] },
+  { id: 'shock', title: 'Shock', keys: ['shkL', 'shkU'] },
+  { id: 'wheel', title: 'Wheel', keys: ['wc'] },
+];
+export const TRAILING_LABEL = {
+  pivot: 'Chassis joint', link1I: 'Inner (frame)', link1O: 'Outer (arm)', link2I: 'Inner (frame)', link2O: 'Outer (arm)',
+  shkL: 'Lower eye (arm)', shkU: 'Upper eye (frame)', wc: 'Wheel center',
+};
 export const SHORT_LABEL = (ax) => ({
   lcaF: 'Front pivot', lcaR: 'Rear pivot', lbj: 'Ball joint', ucaF: 'Front pivot', ucaR: 'Rear pivot', ubj: 'Ball joint',
   tri: ax === 'front' ? 'Inner (rack)' : 'Inner (frame)', tro: ax === 'front' ? 'Outer (steering arm)' : 'Outer (upright)',

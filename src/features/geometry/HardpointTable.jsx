@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { NumberInput } from '../../components/ui/fields.jsx';
 import { Table } from '../../components/ui/Table.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
-import { PARTS, SHORT_LABEL } from '../../lib/constants.js';
+import { PARTS, SHORT_LABEL, TRAILING_LABEL, TRAILING_PARTS } from '../../lib/constants.js';
 import { overlaps } from '../../lib/editPoints.js';
 import { fmt } from '../../lib/format.js';
 import { rideFacts } from '../../lib/geometry.js';
@@ -22,6 +22,9 @@ function partFacts(id, F, fr) {
     case 'upper': return [`${fmt(F.upperLen, 2)} in long`, deg(F.upperAng)];
     case 'steer': return [`${fr ? 'Tie rod' : 'Link'} ${fmt(F.tieRod, 2)} in`, `bump steer ${fmt(F.toeRange, 2)}°`];
     case 'shock': return [`${fmt(F.shockRide, 2)} in at ride`, `${fmt(F.sag, 0)}% sag`];
+    case 'arm': return [`${fmt(F.armLen, 2)} in to the wheel center`, `bump steer ${fmt(F.toeRange, 2)}°`];
+    case 'link1': return [`${fmt(F.link1Len, 2)} in long`];
+    case 'link2': return [`${fmt(F.link2Len, 2)} in long`];
     default: return [];
   }
 }
@@ -34,7 +37,9 @@ export function HardpointTable({ ax }) {
   const { setHardpoint, setEdit } = useStore.getState();
   const compared = useBaseline(ax), base = compared && compared.arch === 'aarm' ? compared : null; // a trailing arm's points aren't these
   const F = useMemo(() => rideFacts(g, M), [g, M]);
-  const labels = SHORT_LABEL(ax);
+  // a trailing arm (rear) lists its own points
+  const trailing = M.arch === 'trailing-links';
+  const parts = trailing ? TRAILING_PARTS : PARTS(ax), labels = trailing ? TRAILING_LABEL : SHORT_LABEL(ax);
   const body = useRef(null);
 
   // bring a point selected in the drawing into view in the table
@@ -57,7 +62,7 @@ export function HardpointTable({ ax }) {
         <Table wrap={false} variant="inputs" className="hp-table">
           <thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
           <tbody>
-            {PARTS(ax).map((part) => (
+            {parts.map((part) => (
               <Fragment key={part.id}>
                 <tr className="hp-table__part">
                   <th colSpan={4} scope="colgroup">
@@ -88,10 +93,10 @@ export function HardpointTable({ ax }) {
           </tbody>
         </Table>
         <dl className="kv hp-panel__facts">
-          {[
+          {(trailing ? [['Track', `${fmt(F.track, 2)} in`], ['Arm, joint to wheel center', `${fmt(F.armLen, 2)} in`]] : [
             ['Track', `${fmt(F.track, 2)} in`], ['Kingpin inclination', `${fmt(F.kpi, 1)}°`], ['Caster', `${fmt(F.caster, 1)}°`],
             ['Scrub radius', `${fmt(F.scrub, 2)} in`], ['Mechanical trail', `${fmt(F.trail, 2)} in`], [fr ? 'Steering arm' : 'Toe arm', `${fmt(F.steerArm, 2)} in`],
-          ].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          ]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </div>
   );

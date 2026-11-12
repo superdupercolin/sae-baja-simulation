@@ -65,8 +65,12 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   doesn't model and its sources; the navbar's second row links to the sections.
 
 The rear can also be a **trailing arm with two lateral links** (engine/trailingArm, docs/trailing-arm-plan.md), for a
-layout trade-off: a saved car (profile) with one is compared, simulated and studied like any other, by agents too, but
-the pages can't load or edit one yet (store `assertAppDesign`; load_car refuses it). Compared, it is drawn dashed in
+layout trade-off: a saved car (profile) with one is compared, simulated and studied like any other, by agents too, and
+the pages load one (store `assertAppDesign`: a trailing arm on the rear only): the 3D car and Geometry's 2D views draw
+it (the arm filled in the axle's color, its links, the shock on the arm; drag handles are its own points, editPoints
+`handlesFor`), the Design tab lists its points (constants TRAILING_PARTS) to type into, link loads draw its members,
+the frame takes its pickups (pivot, link1I, link2I, shkU); the Optimize tab's search and Fix bump steer are the
+A-arm's and say so (store TRAILING_OPT). Compared, it is drawn dashed in
 the 3D car (heavier, the arm filled, so it reads through the car's own A-arm) and in Geometry's 2D front and side
 views (lib/suspensionModel modelMembers); the 3D car leaves out an axle the compared car shares (lib/designs sameGeometry); its points aren't in the
 hardpoint table's differences.
@@ -272,7 +276,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         drive.settings changes judged on the whole car (landing included), optional minLanding;
                         SIZING_LIMITS (the form's and the tool's target ranges)
   suspensionArchitecture.js  a design's layout (`arch`: 'aarm', the default for every older save, or
-                        'trailing-links', rear only), its point keys and names (TRAILING_POINTS), assertAppDesign (the pages' A-arm only boundary)
+                        'trailing-links', rear only), its point keys and names (TRAILING_POINTS), assertAppDesign (what the pages hold: a trailing arm on the rear only)
   suspensionModel.js    the one model interface over both layouts, by wheel travel (prepareModel, solveModelTravel,
                         modelMembers for drawings); geometry, sims and loads use it
   geometry.js           buildModel (sweep + view bounds), corner states for a slider position, roll center/axis,
