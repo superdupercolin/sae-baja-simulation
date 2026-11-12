@@ -206,11 +206,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
                         …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points,
                         cross members, RRH lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
-                        D and F past the feet, FBM angle, rear bracing, UST; the seat from lib/driver seatReference
-  driver.js             the seated driver: DRIVER_SIZES (NHANES 2015–2018 presets, DRIVER_SOURCE), readDriver, driverSize,
+                        D and F past the feet, FBM angle, rear bracing, UST; the seat from lib/driver seatReference. A
+                        'nose' design (points E and G marked: the SIM carried on past D to G, the LFS past F to E, GLC and
+                        ELC) judges the feet by the nose's planes (behind G–E, below G–D; seatReference feet) instead, so D
+                        may sit over the legs, the DLC is optional and the SIM's height holds only from S to D
+  driver.js             the seated driver: DRIVER_SIZES (NHANES 2015–2018 presets), readDriver, driverSize,
                         seatedDriver (segments: tapered capsules and the helmet, what the 3D views draw and the
                         clearances measure; seat as 3D quads; side-view shapes; joints; an illustrative CG), seatReference
-                        (where the roll cage rules measure from: seat bottom, template point, heels and toes, seat back)
+                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back)
   frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak

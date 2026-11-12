@@ -161,6 +161,8 @@ function profile({ a, b, ra, rb }) {
 //   ref       the template point (B.3.2.8): where a 4 in circle touching the seat bottom and the seat back meets the
 //             seat bottom, in the side view [x, z]
 //   heelX, toeX   how far forward the driver's heels (the ankle) and toes reach
+//   feet      the foot as drawn, ankle then toes: [{ at: [x, z], r }] (r: the foot's half thickness there), for the
+//             nose's planes (B.3.2.10)
 //   back      the seat back's outer edge, bottom and top [[x, z], [x, z]]: the seat must be ahead of the RRH
 export function seatReference(settings) {
   const { seatX: x, seatZ: z, recline } = readDriver(settings);
@@ -172,6 +174,7 @@ export function seatReference(settings) {
   const angle = Math.acos(along[0] * backDir[0] + along[1] * backDir[1]);
   const touch = 4 / Math.tan(angle / 2);   // a 4 in circle in the corner touches the seat bottom this far from it
   const ref = [corner[0] + touch * along[0], corner[1] + touch * along[1]];
-  const { joints } = seatedDriver(settings);
-  return { bottomZ: ref[1], ref, heelX: joints.ankle[0], toeX: joints.toe[0], back: [body(-4.5, -6.5), body(20, -6.5)] };
+  const { joints, segments } = seatedDriver(settings), foot = segments.find((g) => g.name === 'foot');
+  const feet = [{ at: [joints.ankle[0], joints.ankle[2]], r: foot.ra }, { at: [joints.toe[0], joints.toe[2]], r: foot.rb }];
+  return { bottomZ: ref[1], ref, heelX: joints.ankle[0], toeX: joints.toe[0], feet, back: [body(-4.5, -6.5), body(20, -6.5)] };
 }

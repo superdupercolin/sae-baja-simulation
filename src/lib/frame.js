@@ -120,7 +120,7 @@ export const ROLE_INFO = {
   RRH: ['primary', 'Rear roll hoop'], RHO: ['primary', 'Roll hoop overhead'], 'FBM-up': ['primary', 'Front bracing, upper'],
   'FBM-low': ['primary', 'Front bracing, lower'], LFS: ['primary', 'Lower frame side'], ALC: ['primary', 'Aft lateral cross member'],
   BLC: ['primary', 'Overhead lateral cross member'], CLC: ['primary', 'Upper lateral cross member'], DLC: ['primary', 'SIM lateral cross member'],
-  FLC: ['primary', 'Front lateral cross member'], LDB: ['secondary', 'Lateral diagonal bracing'], SIM: ['secondary', 'Side impact member'],
+  FLC: ['primary', 'Front lateral cross member'], ELC: ['primary', 'Nose lower cross member'], GLC: ['primary', 'Nose upper cross member'], LDB: ['secondary', 'Lateral diagonal bracing'], SIM: ['secondary', 'Side impact member'],
   FAB: ['secondary', 'Fore-aft bracing'], RLC: ['secondary', 'Rear lateral cross member'], UST: ['secondary', 'Under seat tube'],
   support: ['secondary', 'Additional support tube'], belt: ['secondary', 'Shoulder belt bar'], frame: ['secondary', 'Frame'],
 };
@@ -532,7 +532,7 @@ const TYPE_COLS = ['od', 'wall', 'E', 'G', 'yield', 'density'];
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function frameCSV(frame) {
   const rows = [
-    ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in; then the rules\' named point, if any), pickup nodes (at a suspension hardpoint), members (then the rules\' member: RRH, RHO, FBM-up, FBM-low, LFS, SIM, LDB, FAB, ALC, BLC, CLC, DLC, FLC, RLC, UST, support, belt or frame). E, G, yield in psi; density in lb/in^3.'],
+    ['# Baja SAE frame: tube types, nodes (car coordinates: x forward from the rear axle, y left, z up; in; then the rules\' named point, if any), pickup nodes (at a suspension hardpoint), members (then the rules\' member: RRH, RHO, FBM-up, FBM-low, LFS, SIM, LDB, FAB, ALC, BLC, CLC, DLC, ELC, FLC, GLC, RLC, UST, support, belt or frame). E, G, yield in psi; density in lb/in^3.'],
     ...TUBE_TYPES.map((t) => ['type', t, frame.types[t].label, ...TYPE_COLS.map((k) => frame.types[t][k])]),
     ...frame.nodes.map((n) => (n.pickup ? ['pickup', n.id, n.pickup.axle, n.pickup.point, n.pickup.side, ...(n.point || n.on !== undefined ? [n.point || ''] : []), ...(n.on !== undefined ? [n.on] : [])] : ['node', n.id, n.x, n.y, n.z, ...(n.point ? [n.point] : [])])),
     ...frame.members.map((m) => ['member', m.id, m.i, m.j, m.type, m.group, ...(m.role ? [m.role] : [])]),
