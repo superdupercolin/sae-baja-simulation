@@ -3,6 +3,12 @@
 // point: 'AL', 'BR', …) and its members' roles (RRH, RHO, FBM-up, …; lib/frame ROLE_INFO), and the seat and driver
 // as drawn (lib/driver seatReference). Inches, degrees.
 //
+// A 'nose' design (B.3.2.9, B.3.2.10; Figure B-10) is one with points E and G marked: the SIM carries on past D to G
+// and the LFS past F to E, joined by the GLC and ELC, and the feet are judged by the nose's planes (behind G–E, below
+// G–D) in place of D and F reaching past them, so D may sit over the legs; the DLC becomes optional. The rulebook's list
+// of members (B.3.2.2) names ELC the "nose SIM" and GLC the "nose front" cross member; its LFS and SIM rules put E on the
+// LFS and G on the SIM, which is what is checked here.
+//
 // Not checked: the driver clearances of B.3.3 (helmet 6 in, body 3 in: the drawn driver is illustrative), the gusset at
 // C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the materials' paperwork.
 import { ROLE_INFO } from './frame.js';
@@ -29,6 +35,9 @@ export const RULES = {
 const PRIMARY_ROLES = Object.entries(ROLE_INFO).filter(([, [t]]) => t === 'primary').map(([r]) => r);
 const REQUIRED = ['RRH', 'RHO', 'FBM-up', 'FBM-low', 'LFS', 'SIM', 'LDB', 'FAB', 'ALC', 'BLC', 'CLC', 'DLC', 'FLC', 'UST'];
 const POINTS = ['A', 'B', 'C', 'D', 'F', 'S'];
+// a nose design's: the DLC may be omitted (B.3.2.10), the GLC and ELC are required (B.3.2.9, B.3.2.10), E and G marked
+const NOSE_REQUIRED = [...REQUIRED.filter((r) => r !== 'DLC'), 'ELC', 'GLC'];
+const NOSE_POINTS = [...POINTS, 'E', 'G'];
 const IN = 0.0254, PSI = 6894.757;
 
 const sub = (a, b) => a.map((v, k) => v - b[k]);
@@ -71,9 +80,10 @@ export function frameRules(placed, seat) {
   const wrong = placed.members.filter((m) => PRIMARY_ROLES.includes(m.role) && m.type !== 'primary');
   row('primary-members', 'B.3.2.2', 'Primary members in primary tube', wrong.length ? `${wrong.length} not (${wrong.slice(0, 3).map((m) => m.id).join(', ')})` : 'All', 'All', !wrong.length);
 
-  // required members and points
-  const absent = REQUIRED.filter((r) => !byRole(r).length);
-  const absentPts = POINTS.flatMap((p) => ['L', 'R'].map((s) => p + s)).filter((p) => !at.has(p));
+  // required members and points: a nose design (any point E or G marked) has its own
+  const nose = ['EL', 'ER', 'GL', 'GR'].some((p) => at.has(p));
+  const absent = (nose ? NOSE_REQUIRED : REQUIRED).filter((r) => !byRole(r).length);
+  const absentPts = (nose ? NOSE_POINTS : POINTS).flatMap((p) => ['L', 'R'].map((s) => p + s)).filter((p) => !at.has(p));
   row('required', 'B.3.2.2', 'Required members and named points marked', absent.length || absentPts.length ? `Missing ${[...absent, ...absentPts].join(', ')}` : 'All', 'All', absent.length || absentPts.length ? null : true);
 
   // member lengths between named points (support tubes split a member where they join it)
@@ -129,7 +139,7 @@ export function frameRules(placed, seat) {
   if (worst) row('member-length', 'B.3.2.1', 'Longest member between named points', `${f1(worst.total)} in (${worst.role}${worst.bend > 1 ? `, ${worst.bend.toFixed(0)}° bend` : ''})`, `≤ ${worst.max} in${worst.bend > 1 ? `, bends ≤ ${RULES.bendMax}°` : ''}`, worst.ok);
 
   // lateral cross members
-  const lcs = placed.members.filter((m) => ['ALC', 'BLC', 'CLC', 'DLC', 'FLC', 'RLC'].includes(m.role));
+  const lcs = placed.members.filter((m) => ['ALC', 'BLC', 'CLC', 'DLC', 'ELC', 'FLC', 'GLC', 'RLC'].includes(m.role));
   if (lcs.length) { const short = lcs.reduce((a, m) => (m.length < a.length ? m : a)); row('lc-length', 'B.3.2.5', 'Shortest lateral cross member', `${f1(short.length)} in (${short.role})`, `≥ ${RULES.lcMin} in`, short.length >= RULES.lcMin); }
 
   // RRH: lean, width, the seat ahead of it
@@ -181,15 +191,29 @@ export function frameRules(placed, seat) {
     row('rho-ahead', 'B.3.2.8', 'Points C ahead of the seat\'s template point', `${f1(ahead)} in`, `≥ ${RULES.cAhead} in`, ahead >= RULES.cAhead);
   }
 
-  // SIM height and reach, LFS reach, feet behind the F–D plane
-  const sim = byRole('SIM');
+  // SIM height (between S and D: a nose's SIM, D to G, isn't held to it), and reach: LFS and SIM past the feet (the
+  // feet behind the F–D plane), or in a nose design the feet behind the G–E plane and below the G–D plane
+  const [DL, DR, FL, FR] = ['DL', 'DR', 'FL', 'FR'].map(pt);
+  const ahead = (m) => [m.i, m.j].every((k) => { const p = xyz(k), d = p[1] >= 0 ? DL : DR; return d && p[0] >= d[0] - 1e-6; });
+  const sim = byRole('SIM').filter((m) => !(nose && ahead(m)));
   if (sim.length) {
     const zs = sim.flatMap((m) => [xyz(m.i)[2], xyz(m.j)[2]]).map((z) => z - seat.bottomZ);
     const lo = Math.min(...zs), hi = Math.max(...zs);
     row('sim-height', 'B.3.2.10', 'SIM above the seat bottom', `${f1(lo)} to ${f1(hi)} in`, `${RULES.simLow} to ${RULES.simHigh} in`, lo >= RULES.simLow && hi <= RULES.simHigh);
   }
-  const [DL, DR, FL, FR] = ['DL', 'DR', 'FL', 'FR'].map(pt);
-  if (missing([DL, DR, FL, FR]).length) row('feet', 'B.3.2.9', 'LFS and SIM reach past the feet', 'Points D and F not marked', '', null);
+  if (nose) {
+    const [GL, GR, EL, ER] = ['GL', 'GR', 'EL', 'ER'].map(pt);
+    if (missing([DL, DR, GL, GR, EL, ER]).length) row('nose-feet', 'B.3.2.10', 'Feet inside the nose', 'Points D, G and E not marked', '', null);
+    else {
+      // side view, each side's line; a foot point's clearance less its half thickness
+      const xAt = (a, b, z) => a[0] + (z - a[2]) / (b[2] - a[2]) * (b[0] - a[0]);
+      const zAt = (a, b, x) => a[2] + (x - a[0]) / (b[0] - a[0]) * (b[2] - a[2]);
+      const behind = Math.min(...[[GL, EL], [GR, ER]].flatMap(([g, e]) => seat.feet.map((f) => xAt(g, e, f.at[1]) - f.at[0] - f.r)));
+      const below = Math.min(...[[GL, DL], [GR, DR]].flatMap(([g, d]) => seat.feet.map((f) => zAt(g, d, f.at[0]) - f.at[1] - f.r)));
+      row('nose-behind', 'B.3.2.10', 'Feet behind the plane of points G and E', `${f1(behind)} in clear`, '> 0', behind > 0);
+      row('nose-below', 'B.3.2.10', 'Feet below the plane of points G and D', `${f1(below)} in clear`, '> 0', below > 0);
+    }
+  } else if (missing([DL, DR, FL, FR]).length) row('feet', 'B.3.2.9', 'LFS and SIM reach past the feet', 'Points D and F not marked', '', null);
   else {
     const d = Math.min(DL[0], DR[0]) - seat.toeX, f = Math.min(FL[0], FR[0]) - seat.heelX;
     row('sim-reach', 'B.3.2.10', 'Points D ahead of the toes', `${f1(d)} in`, '> 0', d > 0);

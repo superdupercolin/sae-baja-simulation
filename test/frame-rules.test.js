@@ -11,10 +11,10 @@ import { RULES, frameRules, primaryStrength } from '../src/lib/frameRules.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 const seat = seatReference({});
-const check = (frame, geo = DEFAULTS) => {
+const check = (frame, geo = DEFAULTS, at = seat) => {
   const placed = placeFrame(readFrame(frame), geo, VEH_DEF.wb);
   assert.ok(!placed.error, placed.error);
-  return frameRules(placed, seat);
+  return frameRules(placed, at);
 };
 const rowOf = (rows, id) => { const r = rows.find((x) => x.id === id); assert.ok(r, `no row ${id}`); return r; };
 // the default frame and suspension with fn(frame, designs) applied; node(f, id) is a free node to move. Points D and F
@@ -119,4 +119,61 @@ test('a frame with no named points or roles gives warnings, not errors', () => {
   const warn = rows.filter((r) => r.state === 'warn').map((r) => r.id);
   for (const id of ['required', 'rrh', 'ldb', 'rho', 'feet', 'fab']) assert.ok(warn.includes(id), `${id} should warn: ${warn.join(', ')}`);
   assert.ok(rows.every((r) => ['good', 'warn', 'crit'].includes(r.state)));
+});
+
+// The default frame as a 'nose' design (B.3.2.9, B.3.2.10, Figure B-10): its box's top corners are points G (the SIM
+// carried on to them) and its lower front pivots points E (the LFS carried on to them), each pair joined by a primary
+// cross member, GLC and ELC.
+const ends = (f, a, b) => { const m = f.members.find((x) => (x.i === a && x.j === b) || (x.i === b && x.j === a)); assert.ok(m, `no tube ${a}-${b}`); return m; };
+const noseFrame = (fn = () => {}) => {
+  const f = structuredClone(FRAME_DEF);
+  for (const s of ['L', 'R']) {
+    node(f, `boxTop${s}`).point = `G${s}`;
+    node(f, `front-lcaF-${s}`).point = `E${s}`;
+    Object.assign(ends(f, `D${s}`, `boxShk${s}`), { role: 'SIM', type: 'secondary' });
+    Object.assign(ends(f, `boxShk${s}`, `boxTop${s}`), { role: 'SIM', type: 'secondary' });
+    Object.assign(ends(f, `front-lcaR-${s}`, `front-lcaF-${s}`), { role: 'LFS', type: 'primary' });
+  }
+  Object.assign(ends(f, 'boxTopL', 'boxTopR'), { role: 'GLC', type: 'primary' });
+  Object.assign(ends(f, 'front-lcaF-L', 'front-lcaF-R'), { role: 'ELC', type: 'primary' });
+  fn(f);
+  return f;
+};
+const NOSE_IDS = [...IDS.filter((id) => !['sim-reach', 'lfs-reach'].includes(id)), 'nose-behind', 'nose-below'];
+
+test('a nose design passes every rule, its feet judged by the nose\'s planes in place of D and F reaching past them', () => {
+  const rows = check(noseFrame());
+  assert.deepEqual(rows.map((r) => r.id).sort(), [...NOSE_IDS].sort());
+  for (const r of rows) assert.equal(r.state, 'good', `${r.id} (${r.rule}): ${r.value} against ${r.limit}`);
+});
+
+test('in a nose design D may sit behind the toes (B.3.2.10)', () => {
+  // the driver 6 in further forward: the toes pass D, still behind the nose's front
+  const forward = seatReference({ seatX: 26 });
+  assert.ok(forward.toeX > node(FRAME_DEF, 'DL').x, 'the toes should be ahead of D');
+  assert.equal(rowOf(check(FRAME_DEF, DEFAULTS, forward), 'sim-reach').state, 'crit');
+  assert.equal(rowOf(check(noseFrame(), DEFAULTS, forward), 'nose-behind').state, 'good');
+});
+
+test('nose-behind fails with the toes past the nose\'s front, nose-below with the feet above its top', () => {
+  assert.equal(rowOf(check(noseFrame(), DEFAULTS, seatReference({ seatX: 40 })), 'nose-behind').state, 'crit');
+  assert.equal(rowOf(check(noseFrame(), DEFAULTS, seatReference({ seatZ: 30 })), 'nose-below').state, 'crit');
+});
+
+test('a nose design may leave out the DLC, and must have the GLC and ELC', () => {
+  const noDlc = noseFrame((f) => { f.members = f.members.filter((m) => m.role !== 'DLC'); });
+  assert.equal(rowOf(check(noDlc), 'required').state, 'good');
+  for (const role of ['GLC', 'ELC']) {
+    const r = rowOf(check(noseFrame((f) => { f.members = f.members.filter((m) => m.role !== role); })), 'required');
+    assert.equal(r.state, 'warn');
+    assert.match(r.value, new RegExp(role));
+  }
+  // one of E or G marked makes it a nose design: the other's absence is reported
+  const half = noseFrame((f) => ['L', 'R'].forEach((s) => { delete node(f, `boxTop${s}`).point; }));
+  assert.match(rowOf(check(half), 'required').value, /GL, GR/);
+});
+
+test('a nose\'s SIM, D to G, isn\'t held to the SIM\'s height above the seat (B.3.2.10: between S and D)', () => {
+  const high = noseFrame((f) => both(f, 'boxTopL', (n) => { n.z = 30; }));
+  assert.equal(rowOf(check(high), 'sim-height').state, 'good');
 });

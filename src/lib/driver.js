@@ -21,6 +21,9 @@ const ellipse = (p, rx, rz) => Array.from({ length: 32 }, (_, i) => {
 });
 // Thigh and shin (hip to knee, knee to ankle): generic adult lengths, so the legs keep them whatever the posture.
 const THIGH = 17, SHIN = 17;
+// The ankle (the heel) and the toes from the hip [forward, up], and the foot's half thickness at each: the feet forward
+// on the cockpit floor (heels at about the seat pan's height), toes angled up onto the pedals.
+const ANKLE = [30, -2.5], TOE = [35.5, -1], ANKLE_R = 1.8, TOE_R = 1.3;
 // The knee where the thigh and the shin meet, bent upward (x forward, z up).
 function knee(hip, ankle) {
   const dx = ankle[0] - hip[0], dz = ankle[2] - hip[2], d = Math.hypot(dx, dz);
@@ -40,15 +43,14 @@ export function seatedDriver(settings) {
   const hip = [x, 0, z];
   const body = (height, depth = 0) => hip.map((v, i) => v + height * up[i] + depth * front[i]);
   const shoulder = body(20), neck = body(22), head = body(26);
-  // feet forward on the cockpit floor (heels at about the seat pan's height), toes angled up onto the pedals; the
-  // knees rise to meet them, as in a Baja car's narrow front box
-  const ankle = [x + 30, 0, z - 2.5], toe = [x + 35.5, 0, z - 1], kneeAt = knee(hip, ankle);
+  // the feet (ANKLE, TOE); the knees rise to meet them, as in a Baja car's narrow front box
+  const ankle = [x + ANKLE[0], 0, z + ANKLE[1]], toe = [x + TOE[0], 0, z + TOE[1]], kneeAt = knee(hip, ankle);
   const elbow = [shoulder[0] + 5, 0, shoulder[2] - 10], hand = [elbow[0] + 10, 0, elbow[2] + 3];
   const shapes = [
     { part: 'seat', points: [body(20, -5), body(-3, -5), [x + 14, 0, z - 3], [x + 14, 0, z - 4.5], body(-4.5, -6.5), body(20, -6.5)] },
     { part: 'body', points: limb(hip, kneeAt, 3.5, 2.5) },
     { part: 'body', points: limb(kneeAt, ankle, 2.3, 1.6) },
-    { part: 'body', points: limb(ankle, toe, 1.8, 1.3) },
+    { part: 'body', points: limb(ankle, toe, ANKLE_R, TOE_R) },
     { part: 'body', points: [body(-2, -3), body(-2, 3), body(4, 4.5), body(16, 4.3), body(20, 2.5), body(20, -2.5), body(16, -4), body(4, -3.5)] },
     { part: 'body', points: limb(shoulder, neck, 1.7, 1.7) },
     { part: 'head', points: ellipse(head, 3.4, 4.3) },
@@ -67,6 +69,8 @@ export function seatedDriver(settings) {
 //   ref       the template point (B.3.2.8): where a 4 in circle touching the seat bottom and the seat back meets the
 //             seat bottom, in the side view [x, z]
 //   heelX, toeX   how far forward the driver's heels (the ankle) and toes reach
+//   feet      the foot as drawn, ankle then toes: [{ at: [x, z], r }] (r: the foot's half thickness there), for the
+//             nose's planes (B.3.2.10)
 //   back      the seat back's outer edge, bottom and top [[x, z], [x, z]]: the seat must be ahead of the RRH
 export function seatReference(settings) {
   const { seatX: x, seatZ: z, recline } = readDriver(settings);
@@ -78,5 +82,6 @@ export function seatReference(settings) {
   const angle = Math.acos(along[0] * backDir[0] + along[1] * backDir[1]);
   const touch = 4 / Math.tan(angle / 2);   // a 4 in circle in the corner touches the seat bottom this far from it
   const ref = [corner[0] + touch * along[0], corner[1] + touch * along[1]];
-  return { bottomZ: ref[1], ref, heelX: x + 30, toeX: x + 35.5, back: [body(-4.5, -6.5), body(20, -6.5)] };
+  const feet = [{ at: [x + ANKLE[0], z + ANKLE[1]], r: ANKLE_R }, { at: [x + TOE[0], z + TOE[1]], r: TOE_R }];
+  return { bottomZ: ref[1], ref, heelX: x + ANKLE[0], toeX: x + TOE[0], feet, back: [body(-4.5, -6.5), body(20, -6.5)] };
 }
