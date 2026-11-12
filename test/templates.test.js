@@ -1,0 +1,89 @@
+// The app's starting cars (src/lib/templates.js): one per layout (the rear suspension against the cage's fore-aft
+// bracing), each passing every design check, every roll cage rule and, with the frame solver, the frame's yield margin
+// with the default test inputs and drivetrain; agents reach them as the car "template:<id>". The solver part is skipped
+// without the solver, as in test/frame-compare.test.js, unless FRAME_REQUIRED.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import express from 'express';
+import { apiRouter } from '../server/api.js';
+import { openProfiles } from '../server/db.js';
+import { analyzeFrame, frameHealth, frameUrl } from '../server/frame.js';
+import { SIM_DEF } from '../src/lib/constants.js';
+import { buildCar, profileMetrics, statusBy } from '../src/lib/compare.js';
+import { DRIVE_SIM_DEF } from '../src/lib/driveSims.js';
+import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
+import { defaultProfile } from '../src/lib/evaluate.js';
+import { placeFrame } from '../src/lib/frame.js';
+import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
+import { frameRules, ruleSeat } from '../src/lib/frameRules.js';
+import { readProfile } from '../src/lib/profiles.js';
+import { TEMPLATES, templateById } from '../src/lib/templates.js';
+
+const TESTS = { ...SIM_DEF, ...DRIVE_SIM_DEF };
+const layout = (p) => {
+  const points = new Set(p.frame.nodes.map((n) => n.point).filter(Boolean));
+  return `${p.designs.rear.arch ?? 'aarm'} / ${points.has('RL') ? 'rear' : ''}${points.has('PL') ? 'front' : ''} braced`;
+};
+
+test('four starting cars, one per layout, each a profile that reads back as itself, on the default drivetrain', () => {
+  assert.equal(new Set(TEMPLATES.map((t) => t.id)).size, TEMPLATES.length);
+  assert.deepEqual(TEMPLATES.map((t) => layout(t.profile)).sort(),
+    ['aarm / front braced', 'aarm / rear braced', 'trailing-links / front braced', 'trailing-links / rear braced']);
+  for (const t of TEMPLATES) {
+    assert.deepEqual(readProfile(JSON.parse(JSON.stringify(t.profile))), t.profile, t.id);
+    assert.deepEqual(t.profile.drive, defaultProfile().drive, `${t.id}: the default drivetrain`);
+    assert.ok(t.name && t.about, t.id);
+    assert.equal(templateById(t.id), t);
+  }
+  assert.equal(templateById('nope'), null);
+});
+
+for (const t of TEMPLATES) {
+  test(`${t.name}: every design check passes with the default test inputs`, () => {
+    const m = profileMetrics(t.profile, TESTS);
+    assert.ok(!m.error, m.error);
+    assert.deepEqual(statusBy(m), { front: 'good', rear: 'good', drivetrain: 'good' });
+  });
+
+  test(`${t.name}: every roll cage rule is met, for both of the rules' drivers`, () => {
+    const car = buildCar(t.profile, TESTS);
+    const rows = frameRules(placeFrame(t.profile.frame, car.geo, car.veh.wb), ruleSeat({}));
+    for (const r of rows) assert.equal(r.state, 'good', `${r.id} (${r.rule}): ${r.value} against ${r.limit}`);
+    assert.ok(rows.some((r) => r.id.startsWith('clear-roof')), 'the driver clearances are among them');
+  });
+}
+
+const health = await frameHealth().catch((e) => e);
+const up = !(health instanceof Error);
+if (!up && process.env.FRAME_REQUIRED) throw new Error(`FRAME_REQUIRED is set but the frame solver at ${frameUrl()} isn't answering: ${health.message}`);
+
+describe('the starting cars\' frames, solved', { skip: !up && `the frame solver isn't running at ${frameUrl()} (docker compose up -d frame)` }, () => {
+  for (const t of TEMPLATES) {
+    test(`${t.name}: the frame's least margin to yield passes`, async () => {
+      const car = buildCar(t.profile, TESTS);
+      const f = frameMetrics(t.profile.frame, car, TESTS, await analyzeFrame(frameRequest(t.profile.frame, car)), seatReference(DRIVER_DEFAULTS));
+      assert.equal(f.solved, true, f.error);
+      assert.equal(f.check[1], 'good', `least margin ${f.margin} at ${f.where}`);
+      assert.equal(f.rules.state, 'good', f.rules.notMet.join('; '));
+    });
+  }
+});
+
+test('agents: "template:<id>" is a car; an unknown one is a 404 that lists them', async () => {
+  const store = openProfiles(':memory:'), app = express();
+  app.use('/api', apiRouter(store));
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const post = async (body) => {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/study/evaluate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  try {
+    const e = await post({ car: 'template:trailing-front-braced', metrics: ['weight'], withProfile: true });
+    assert.equal(e.status, 200, JSON.stringify(e.body));
+    assert.equal(e.body.name, 'Trailing arm, front braced');
+    assert.equal(e.body.profile.designs.rear.arch, 'trailing-links');
+    const bad = await post({ car: 'template:nope' });
+    assert.equal(bad.status, 404);
+    assert.match(bad.body.error, /template:wishbone-rear-braced/);
+  } finally { server.close(); store.close(); }
+});

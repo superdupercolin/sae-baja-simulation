@@ -58,6 +58,34 @@ test('a profile saved on one page loads on another and survives a reload', async
   errors.check();
 });
 
+// Start from: one of the app's starting cars (lib/templates) is put on screen as an unsaved setup, and Undo load puts
+// back the car that was there.
+test('a starting car loads from Start from, and Undo load puts the car back', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'suspension');
+  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
+  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
+  const joint = () => drawer(page).getByLabel('Trailing arm, Chassis joint Z');
+  await openMenu(page);
+  await menu(page).getByLabel('Starting car').selectOption('trailing-front-braced');
+  await menu(page).locator('.saved-menu__start').getByRole('button', { name: 'Load' }).click();
+  await expect(menu(page).getByText('Started from "Trailing arm, front braced".', { exact: false })).toBeVisible();
+  await expect(menu(page).getByText('Unsaved setup')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'Design');
+  await expect(joint()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await openMenu(page);
+  await menu(page).getByRole('button', { name: 'Undo load' }).click();
+  await expect(menu(page).getByText(/^Put back the setup/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'Design');
+  await expect(joint()).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  errors.check();
+});
+
 // The menu is 366 px wide on a phone: a row's name gives way (ellipsis), its actions stay on one line beside it.
 test('a saved profile is one row, its actions on one line, on a phone', async ({ page }) => {
   const errors = watchErrors(page);

@@ -38,6 +38,7 @@ import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
 import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
 import { analyzeFrame } from './frame.js';
 import { readProfile } from '../src/lib/profiles.js';
+import { TEMPLATES, templateById } from '../src/lib/templates.js';
 import { asLive } from './live.js';
 
 const MAX_CARS = 8, OPTIMIZE_MS = 30000, FRAMES_KEPT = 50;
@@ -105,6 +106,11 @@ export function studyHandlers(x) {
       if (!c) throw bad('No page has sent its car to this server yet, so there is no car on screen. Ask the user to open the app, or use a saved profile.', 404);
       // kept on the server, so it is the car as the user left it when no page is open
       name = live.pages() ? 'Car on screen' : 'Last car on screen'; profile = c.profile;
+    }
+    else if (typeof ref === 'string' && ref.startsWith('template:')) {
+      const t = templateById(ref.slice('template:'.length));
+      if (!t) throw bad(`No starting car "${ref}". The templates are ${TEMPLATES.map((x) => `template:${x.id}`).join(', ')}.`, 404);
+      name = t.name; profile = t.profile;
     }
     else if (typeof ref === 'string') {
       const e = store.get(ref);

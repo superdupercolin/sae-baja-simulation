@@ -232,6 +232,10 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         from the solver's answer torsional stiffness, least margin and where, loads off the frame, the
                         checkFrame state; the layout's numbers alone when the solver isn't running), freeLabel
   profiles.js           profile format { vehicle, designs (no tires), drive, frame (default when missing) }: profileOf, readProfile, sameProfile, files
+  templates.js          the app's starting cars, TEMPLATES (templates/*.js, one profile each): one per layout, the rear
+                        (double A-arm or trailing arm) against the cage's bracing (rear or front), each passing every design
+                        check, roll cage rule and frame margin on the default tests and drivetrain (test/templates.test.js);
+                        the Profiles menu's Start from, and agents' car "template:<id>" (server/study)
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
                         together, for Compare columns, studies and the charts' compared profile), driveOf (its drivetrain
                         inputs), profileMetrics (one profile's whole car through the pages' own models, sims, checks and drivetrain
@@ -313,7 +317,8 @@ src/state/drive.js      the saved drivetrain design (settings, engine curve), sh
 src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (saved; not part of a profile), playback
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
-                        tag `profile`) / put back what was there before / delete / file export and import
+                        tag `profile`) / put back what was there before / delete / file export and import / loadTemplate
+                        (a starting car from lib/templates, unsaved, with the same way back)
 src/state/driver.js     the driver illustration's view preferences (`baja-driver-view-v2`: show, size, seat), never physics
 src/state/frame.js      the frame (`baja-frame-v1`, and in profiles), its edits, and its analysis: startFrame (main.jsx) posts
                         to /api/frame/analyze half a second after the frame, a hardpoint or the vehicle changes, then sums
@@ -389,7 +394,8 @@ src/features/profiles/  ProfilesMenu, in the navbar on every page (Navbar `tools
                         an "i", Open file), a card for what is on screen (name, Unsaved changes, Update, download, save
                         under a new name, what it is compared with), the saved items one to a row (name gives way with
                         an ellipsis; Load, then icon buttons: compare, download, delete, never wrapping; e2e/profiles
-                        checks a phone), and the last action's message (a load keeps Undo load beside it)
+                        checks a phone), and the last action's message (a load keeps Undo load beside it). The Profiles
+                        menu also has Start from: one row, a list of the starting cars (lib/templates) and Load
 src/features/compare/   Compare drawer (CompareDrawer, with Cars and ResultsTable; CompareButton in the navbar's tools; hooks/useDrawer shares the slide-out, Escape
                         and focus with VehicleSetup): Cars (the car on screen and the compared car side by side in one card, their rows
                         lined up by a subgrid, one above the other under 420 px of card; each with the line it is
