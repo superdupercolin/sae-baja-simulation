@@ -36,9 +36,12 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 - **Frame** – the chassis frame (lib/frame, state/frame) as a 3D frame of round tubes solved by OpenSees in the frame
   container: the frame in 3D colored by each tube's margin to yield (a test, or all), a summary (tubes, nodes, tube
   weight, torsional stiffness, least margin and where, the rules), the roll cage rules (lib/frameRules: the 2026 Baja
-  SAE Rules' Article B.3, each check pass / can't check / fail), each test's most stressed tube, and every tube. The
-  default frame is a simple rear-braced cage built to those rules around the default car and seated driver, not the
-  team's: it meets every check. Its front is a box: the front arms' rear pivots on the bulkhead's straight vertical
+  SAE Rules' Article B.3, each check pass / can't check / fail), the driver clearances of B.3.3 among them: the 95th
+  percentile man and the 5th percentile woman (lib/driver seatedDriver), helmet on, in the seat as set (frameRules
+  ruleSeat), measured to the convex hull of the rules' members (helmet 6 in and body 3 in to its sides, helmet 6 in
+  under the RHO/BLC/CLC roof, everything inside the side-view outline), each test's most stressed tube, and every tube. The
+  default frame is a simple rear-braced cage built to those rules around the default car and the rules' range of drivers in the default seat,
+  not the team's: it meets every check. Its front is a box: the front arms' rear pivots on the bulkhead's straight vertical
   (FBM-low, point F the lower rear pivot: a node may be both a pickup and a named point, up to D); the lower front
   pivot is the box's bottom front corner and its front vertical leans forward through the upper front pivot; the
   front shock top is on a rigid bracket to a node of the top rail (a pickup with `on`: its force and the moment of
@@ -57,7 +60,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   Compare judges each car's (lib/frameCar): its Frame rows and the frame yield and roll cage rules checks. Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
 - A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
-  linkage, roll center, spring and damper, road response, drop, cornering, link loads, frame, design checks, optimizer,
+  linkage, roll center, spring and damper, road response, drop, cornering, link loads, frame, driver, design checks, optimizer,
   whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
 
@@ -124,15 +127,20 @@ test, using `lib/sims.scenarioLoadRanges`; ranges recalculate for design/test/ax
 
 The older module descriptions below describe the original design and may mention the former per-page docks.
 
-Settings' Vehicle tab, Driver illustration, holds Show driver (it turns the Whole car view to the Side camera) with
-the flat seated silhouette's hip position ahead of the rear axle, hip height at ride height, and recline from vertical;
-the Whole car tile has no driver controls of its own. The silhouette follows orbit and the Roll axis view. The Whole
+Settings' Vehicle tab, Driver illustration, holds Show driver (it turns the Whole car view to the Side camera), the
+driver's size (95th percentile man, the default; median man; 5th percentile woman: US adults, NHANES 2015–2018; or
+Custom: typing a stature or weight makes it Custom), and the seat: hip position ahead of the rear axle, hip height at
+ride height, and recline from vertical (Reset puts back only the seat), and the helmet, one size for every driver
+(width and height, crown to chin bar; 10.5 by 11.5 in is a placeholder until the team measures its largest helmet); the Whole car tile has no driver controls of
+its own. The driver follows orbit and the Roll axis view (its side outline there). The Whole
 car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
 left, Z up), drawn in a fixed corner of the canvas; playback draws no
-text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the shapes and an explicitly
-illustrative segment-weighted CG; accent diamond = estimated driver CG, quartered circle = whole-car CG. The driver
-and both markers follow the chassis transform in simulations. `state/driver` persists these view preferences only
-(`baja-driver-view-v2`; the driver is shown by default, and a v1 save brings only its seat and recline); they do not change vehicle weight/CG, profiles or simulation results.
+text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the 3D body
+(tapered capsules sized from stature and weight, posed in the seat, and the helmet as set), its side outline and an explicitly
+illustrative segment-weighted CG (Dempster's shares); accent diamond = estimated driver CG, quartered circle = whole-car
+CG. The driver and both markers follow the chassis transform in simulations. `state/driver` persists these view
+preferences only (`baja-driver-view-v2`; the driver is shown by default, a v1 save brings only its seat and recline,
+and a v2 save from before sizes gets the default size); they do not change vehicle weight/CG, profiles or simulation results.
 
 ## Layout
 
@@ -206,6 +214,10 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         'nose' design (points E and G marked: the SIM carried on past D to G, the LFS past F to E, GLC and
                         ELC) judges the feet by the nose's planes (behind G–E, below G–D; seatReference feet) instead, so D
                         may sit over the legs, the DLC is optional and the SIM's height holds only from S to D
+  driver.js             the seated driver: DRIVER_SIZES (NHANES 2015–2018 presets), readDriver, driverSize,
+                        seatedDriver (segments: tapered capsules and the helmet, what the 3D views draw and the
+                        clearances measure; seat as 3D quads; side-view shapes; joints; an illustrative CG), seatReference
+                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back)
   frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
@@ -299,6 +311,7 @@ src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (sav
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
                         tag `profile`) / put back what was there before / delete / file export and import
+src/state/driver.js     the driver illustration's view preferences (`baja-driver-view-v2`: show, size, seat), never physics
 src/state/frame.js      the frame (`baja-frame-v1`, and in profiles), its edits, and its analysis: startFrame (main.jsx) posts
                         to /api/frame/analyze half a second after the frame, a hardpoint or the vehicle changes, then sums
                         each test (lib/frame testStress) one per tick off the render; resultsCurrent says if they fit the car

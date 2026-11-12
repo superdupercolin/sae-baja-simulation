@@ -84,3 +84,32 @@ test('driver and whole-car CG markers move with the chassis during drop playback
   await expect(dock(page).locator('output')).toHaveText(held);
   errors.check();
 });
+
+test('driver size: a preset shows its stature and weight, is kept across a reload, and typing a stature makes it Custom', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'simulation');
+  const group = await driverGroup(page);
+  const size = group.getByLabel('Size', { exact: true });
+  await expect(size).toHaveValue('p95m');
+  await expect(group.getByLabel('Stature', { exact: true })).toHaveValue('73.8');
+  const cg = await group.locator('.kv').textContent();
+  await size.selectOption({ label: '5th percentile woman' });
+  await expect(group.getByLabel('Stature', { exact: true })).toHaveValue('59');
+  await expect(group.getByLabel('Driver weight', { exact: true })).toHaveValue('109.7');
+  await expect(group.locator('.kv')).not.toHaveText(cg);
+  await page.reload();
+  await driverGroup(page);
+  await expect(size).toHaveValue('p5f');
+  await expect(group.getByLabel('Stature', { exact: true })).toHaveValue('59');
+  // reset puts back the seat, not the size
+  await group.getByRole('button', { name: 'Reset driver position' }).click();
+  await expect(size).toHaveValue('p5f');
+  await group.getByLabel('Stature', { exact: true }).fill('64');
+  await expect(size).toHaveValue('custom');
+  await expect(group.getByLabel('Driver weight', { exact: true })).toHaveValue('109.7');
+  await page.reload();
+  await driverGroup(page);
+  await expect(size).toHaveValue('custom');
+  await expect(group.getByLabel('Stature', { exact: true })).toHaveValue('64');
+  errors.check();
+});
