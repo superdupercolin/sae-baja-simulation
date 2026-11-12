@@ -177,3 +177,74 @@ test('a nose\'s SIM, D to G, isn\'t held to the SIM\'s height above the seat (B.
   const high = noseFrame((f) => both(f, 'boxTopL', (n) => { n.z = 30; }));
   assert.equal(rowOf(check(high), 'sim-height').state, 'good');
 });
+
+// The default frame front braced (B.3.2.13.1, Figure B-11): its SIM support (C down to the SIM's middle) and LFS support
+// (the SIM's middle down to the LFS's) become the front bracing, the SIM's middle point P and the LFS's point Q; the
+// rear triangle loses its roles (its tubes stay: the rear shock's post is on them) and point R.
+const frontBraced = (fn = () => {}) => {
+  const f = structuredClone(FRAME_DEF);
+  for (const s of ['L', 'R']) {
+    node(f, `simMid${s}`).point = `P${s}`;
+    node(f, `lfsMid${s}`).point = `Q${s}`;
+    delete node(f, `R${s}`).point;
+    Object.assign(ends(f, `simMid${s}`, `C${s}`), { role: 'FAB', group: 'Front bracing' });
+    Object.assign(ends(f, `lfsMid${s}`, `simMid${s}`), { role: 'FAB', group: 'Front bracing' });
+    f.members = f.members.filter((m) => !(m.role === 'FAB' && [m.i, m.j].includes(`B${s}`)));
+    for (const m of f.members) if (m.role === 'FAB' && [m.i, m.j].some((k) => k === `R${s}` || k === `fabShk${s}`)) m.role = 'frame';
+  }
+  for (const m of f.members) if (m.role === 'RLC') m.role = 'frame';
+  fn(f);
+  return f;
+};
+const FRONT_IDS = [...IDS.filter((id) => !['fab-angles', 'fab-rlc'].includes(id)), 'fab-front-c', 'fab-front-angles', 'fab-front-pq'];
+
+test('a front-braced frame passes every rule, its bracing checked as front bracing', () => {
+  const rows = check(frontBraced());
+  assert.deepEqual(rows.map((r) => r.id).sort(), [...FRONT_IDS].sort());
+  for (const r of rows) assert.equal(r.state, 'good', `${r.id} (${r.rule}): ${r.value} against ${r.limit}`);
+});
+
+test('with front bracing the upper front bracing has no angle limit (B.3.2.12)', () => {
+  const flat = (f) => both(f, 'CL', (n) => { n.x = 25; });
+  assert.equal(rowOf(check(...broken(flat)), 'fbm-angle').state, 'crit');
+  assert.equal(rowOf(check(frontBraced(flat)), 'fbm-angle').state, 'good');
+});
+
+test('fab-front-c fails with the front bracing meeting the upper front bracing over 5 in from C', () => {
+  const low = frontBraced((f) => {
+    for (const s of ['L', 'R']) {
+      // a node on the FBM 8 in down from C; the FBM split there, the brace moved onto it
+      const c = node(f, `C${s}`), d = node(f, `D${s}`), L = Math.hypot(d.x - c.x, d.y - c.y, d.z - c.z), t = 8 / L;
+      f.nodes.push({ id: `fbm8${s}`, x: c.x + t * (d.x - c.x), y: c.y + t * (d.y - c.y), z: c.z + t * (d.z - c.z) });
+      const fbm = ends(f, `C${s}`, `D${s}`);
+      f.members.push({ ...fbm, id: `${fbm.id}b`, i: `fbm8${s}`, j: `D${s}` });
+      Object.assign(fbm, { i: `C${s}`, j: `fbm8${s}` });
+      Object.assign(ends(f, `simMid${s}`, `C${s}`), { j: `fbm8${s}`, i: `simMid${s}` });
+    }
+  });
+  const r = rowOf(check(low), 'fab-front-c');
+  assert.equal(r.state, 'crit', r.value);
+  assert.match(r.value, /^8\.0 in/);
+});
+
+test('fab-front-angles fails with P moved forward, close under D', () => {
+  const r = rowOf(check(frontBraced((f) => both(f, 'simMidL', (n) => { n.x = 55; }))), 'fab-front-angles');
+  assert.equal(r.state, 'crit', r.value);
+});
+
+test('fab-front-pq fails with nothing holding P up to the LFS', () => {
+  const r = rowOf(check(frontBraced((f) => { f.members = f.members.filter((m) => !(m.role === 'FAB' && [m.i, m.j].some((k) => k.startsWith('lfsMid')))); })), 'fab-front-pq');
+  assert.equal(r.state, 'crit');
+});
+
+test('front and rear bracing together are each checked', () => {
+  const bothFab = structuredClone(FRAME_DEF);
+  for (const s of ['L', 'R']) {
+    node(bothFab, `simMid${s}`).point = `P${s}`;
+    node(bothFab, `lfsMid${s}`).point = `Q${s}`;
+    ends(bothFab, `simMid${s}`, `C${s}`).role = 'FAB';
+    ends(bothFab, `lfsMid${s}`, `simMid${s}`).role = 'FAB';
+  }
+  const ids = check(bothFab).map((r) => r.id);
+  for (const id of ['fab-angles', 'fab-rlc', 'fab-front-c', 'fab-front-angles', 'fab-front-pq']) assert.ok(ids.includes(id), id);
+});
