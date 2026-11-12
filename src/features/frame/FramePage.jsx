@@ -14,8 +14,8 @@ import { pickDot, pickMember, renderFrame } from '../../lib/draw/frame3d.js';
 import { fmt } from '../../lib/format.js';
 import { frameSummary, marginsAlong, placeFrame } from '../../lib/frame.js';
 import { freeLabel } from '../../lib/frameCar.js';
-import { RULEBOOK, frameRules } from '../../lib/frameRules.js';
-import { seatReference } from '../../lib/driver.js';
+import { RULEBOOK, frameRules, ruleSeat } from '../../lib/frameRules.js';
+import { seatedDriver } from '../../lib/driver.js';
 import { useDriver } from '../../state/driver.js';
 import { SCENARIOS } from '../../lib/scenarios.js';
 import { resultsCurrent, useFrame } from '../../state/frame.js';
@@ -60,7 +60,7 @@ function useFrameState() {
 // The rules checks for the frame on screen, with the seat as drawn.
 function useRules(placed) {
   const driver = useDriver((s) => s.settings);
-  return useMemo(() => (placed.error ? null : frameRules(placed, seatReference(driver))), [placed, driver]);
+  return useMemo(() => (placed.error ? null : frameRules(placed, ruleSeat(driver))), [placed, driver]);
 }
 
 // What the page says when there are no results to show (yet).
@@ -98,6 +98,8 @@ function FrameView() {
   const { setShown, setPick, setCam, setZoom } = useFrame.getState();
   const C = usePalette();
   const drawn = useRef({ segs: [], dots: [] });
+  const driverSettings = useDriver((s) => s.settings);
+  const driver = useMemo(() => (driverSettings.show ? seatedDriver(driverSettings) : null), [driverSettings]);
   const [hover, setHover] = useState(null);   // { kind, k, x, y }
   const margins = useMemo(() => {
     if (!current || placed.error) return null;
@@ -107,7 +109,7 @@ function FrameView() {
   }, [current, placed, shown, summary, results]);
   const pickIndex = placed.error ? -1 : placed.members.findIndex((m) => m.id === pick);
   const hoverOn = hover && !placed.error && (hover.kind === 'member' ? hover.k < placed.members.length : hover.kind === 'node' ? hover.k < placed.nodes.length : hover.k < (placed.brackets?.length ?? 0)) ? hover : null;
-  const ref = useCanvas((cv) => { drawn.current = placed.error ? { segs: [], dots: [] } : renderFrame(cv, cam, placed, margins, C, { zoom, pick: pickIndex, hover: hoverOn }); }, [placed, margins, cam, zoom, C, pickIndex, hoverOn]);
+  const ref = useCanvas((cv) => { drawn.current = placed.error ? { segs: [], dots: [] } : renderFrame(cv, cam, placed, margins, C, { zoom, pick: pickIndex, hover: hoverOn, driver }); }, [placed, margins, cam, zoom, C, pickIndex, hoverOn, driver]);
   const local = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const at = (e) => pickMember(drawn.current.segs, ...local(e));
   const over = (e) => {
@@ -132,7 +134,7 @@ function FrameView() {
     actions={<>{legend}<Select label="Test shown" size="sm" value={shown} onChange={setShown} options={options} /></>}
     hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
     <div className="viewport viewport--fill">
-      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="The frame in 3D, tubes colored by margin to yield" />
+      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label="The frame in 3D, tubes colored by margin to yield" aria-description={driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : undefined} />
       {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
       <div className="viewport__tools glass" role="group" aria-label="Zoom">
         <IconButton size="sm" icon="plus" label="Zoom in" disabled={zoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
@@ -227,7 +229,7 @@ function FrameRules() {
   const frame = useFrame((s) => s.frame), geo = useStore((s) => s.geo), veh = useStore((s) => s.veh);
   const placed = useMemo(() => placeFrame(frame, geo, veh.wb), [frame, geo, veh.wb]);
   const rules = useRules(placed);
-  return <Tile span={12} id="frame-rules" className="frame-rules-tile" title="Roll cage rules" unit={`${RULEBOOK.title}, ${RULEBOOK.revision}`} hint={`The roll cage rules of the ${RULEBOOK.title} (${RULEBOOK.revision}), Article B.3, checked on this frame with the seat and driver as drawn (Settings, Vehicle: driver illustration). A rule that can't be checked because a named point or member isn't marked in the frame is a warning. Not checked: driver clearances, gussets at point C, welds and joints, material paperwork.`} flush>
+  return <Tile span={12} id="frame-rules" className="frame-rules-tile" title="Roll cage rules" unit={`${RULEBOOK.title}, ${RULEBOOK.revision}`} hint={`The roll cage rules of the ${RULEBOOK.title} (${RULEBOOK.revision}), Article B.3, checked on this frame with the seat as set (Settings, Vehicle: driver illustration). The driver clearances (B.3.3) are checked for both ends of the rules' range of drivers, the 95th percentile man and the 5th percentile woman, helmet on, in that seat: the clearance to a straight edge laid on the cage is to the cage's convex hull, of the rules' members only. A rule that can't be checked because a named point or member isn't marked in the frame is a warning. Not checked: gussets at point C, welds and joints, material paperwork.`} flush>
     <Table className="frame-table frame-rules">
       <thead><tr><th scope="col">Rule</th><th scope="col">Check</th><th scope="col" className="num">This frame</th><th scope="col" className="num">Required</th><th scope="col"><span className="visually-hidden">Status</span></th></tr></thead>
       <tbody>

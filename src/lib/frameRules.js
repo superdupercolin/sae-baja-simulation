@@ -3,8 +3,11 @@
 // point: 'AL', 'BR', …) and its members' roles (RRH, RHO, FBM-up, …; lib/frame ROLE_INFO), and the seat and driver
 // as drawn (lib/driver seatReference). Inches, degrees.
 //
-// Not checked: the driver clearances of B.3.3 (helmet 6 in, body 3 in: the drawn driver is illustrative), the gusset at
-// C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the materials' paperwork.
+// The driver clearances of B.3.3 are checked for the two drivers of B.1.2's range, the 95th percentile man and the 5th
+// percentile woman (lib/driver seatedDriver's 3D body, helmet on), in the seat as set (its position and recline).
+// Not checked: the gusset at C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the
+// materials' paperwork.
+import { DRIVER_DEFAULTS, seatReference, seatedDriver } from './driver.js';
 import { ROLE_INFO } from './frame.js';
 
 export const RULEBOOK = { title: 'Baja SAE Rules 2026', revision: 'Revision A, 2025-09-09', url: 'https://www.bajasae.net/cdsweb/gen/DownloadDocument.aspx?DocumentID=cd82c643-bb41-4c95-8cca-cbb19d8f2d95' };
@@ -21,6 +24,7 @@ export const RULES = {
   rhoHeight: 41,         // B.3.2.8: points B and C above the seat bottom, in
   cAhead: 12,            // B.3.2.8: points C ahead of the seat's template point, in
   simLow: 8, simHigh: 14, // B.3.2.10: SIM above the seat bottom, in
+  helmetClear: 6, bodyClear: 3, // B.3.3: the helmet's and the body's clearance to a straight edge on the cage, in
   fbmAngleMax: 45,       // B.3.2.12: FBM up from vertical, deg
   fabAngleMin: 20,       // B.3.2.13: triangulation angles, side view, deg
   // B.3.2.16 primary material, and B.3.2.3 secondary
@@ -44,9 +48,16 @@ export function primaryStrength(t, yieldPsi) {
   return { kb: RULES.E * I, sb: yieldPsi * PSI * I / c };
 }
 
-// Every check on a placed frame (lib/frame placeFrame) with the seat as drawn (lib/driver seatReference). Returns rows
-// [{ id, rule, label, value, limit, state }], state 'good' | 'warn' (can't be checked: a point or member isn't marked)
-// | 'crit'.
+// The seat the rules measure from (lib/driver seatReference), with the seat position and recline the clearances put
+// each driver in. settings: the driver settings (Settings, Vehicle: driver illustration).
+export function ruleSeat(settings) {
+  const { seatX, seatZ, recline } = { ...DRIVER_DEFAULTS, ...settings };
+  return { ...seatReference(settings), position: { seatX, seatZ, recline } };
+}
+
+// Every check on a placed frame (lib/frame placeFrame) with the seat as drawn (ruleSeat; a bare seatReference puts
+// the clearances' drivers in the default seat). Returns rows [{ id, rule, label, value, limit, state }], state 'good'
+// | 'warn' (can't be checked: a point or member isn't marked) | 'crit'.
 export function frameRules(placed, seat) {
   const rows = [];
   const row = (id, rule, label, value, limit, ok) => rows.push({ id, rule, label, value, limit, state: ok === null ? 'warn' : ok ? 'good' : 'crit' });
@@ -217,5 +228,190 @@ export function frameRules(placed, seat) {
 
   // under seat tube
   row('ust', 'B.3.2.11', 'Under seat tube', byRole('UST').length ? 'Yes' : 'No', 'Yes', byRole('UST').length > 0);
+
+  // driver clearances, for both ends of B.1.2's range
+  const roof = [...byRole('RHO'), ...byRole('BLC'), ...byRole('CLC')];
+  for (const size of CLEARANCE_DRIVERS) {
+    const c = driverClearance(placed, seatedDriver({ ...(seat.position || DRIVER_DEFAULTS), size }), roof.length ? roof : null);
+    const who = c.who, at = (v) => `${f1(v.value)} in (${v.part})`;
+    if (!c.cage) {
+      for (const id of ['helmet', 'body', 'roof', 'side']) row(`clear-${id}-${size}`, id === 'roof' || id === 'side' ? 'B.3.3.2' : 'B.3.3.1', `${CLEAR_LABEL[id]}, ${who}`, 'No primary or secondary members', '', null);
+      continue;
+    }
+    row(`clear-helmet-${size}`, 'B.3.3.1', `${CLEAR_LABEL.helmet}, ${who}`, at(c.helmet), `≥ ${RULES.helmetClear} in`, c.helmet.value >= RULES.helmetClear);
+    row(`clear-body-${size}`, 'B.3.3.1', `${CLEAR_LABEL.body}, ${who}`, at(c.body), `≥ ${RULES.bodyClear} in`, c.body.value >= RULES.bodyClear);
+    if (c.roof) row(`clear-roof-${size}`, 'B.3.3.2', `${CLEAR_LABEL.roof}, ${who}`, `${f1(c.roof.value)} in`, `≥ ${RULES.helmetClear} in`, c.roof.value >= RULES.helmetClear);
+    else row(`clear-roof-${size}`, 'B.3.3.2', `${CLEAR_LABEL.roof}, ${who}`, 'RHO, BLC and CLC not marked', '', null);
+    row(`clear-side-${size}`, 'B.3.3.2', `${CLEAR_LABEL.side}, ${who}`, `${at(c.side)} clear`, '≥ 0 in', c.side.value >= 0);
+  }
   return rows;
+}
+
+// ---- driver clearance (B.3.3) ----
+// The rules measure from "a straight edge applied to any two points on the outside edge of the roll cage", so the cage
+// is its convex hull: an edge laid against the cage from any side lies on the hull's surface. That surface also covers
+// points no such edge reaches (across a face whose corners no tube joins), so a clearance can be understated, never
+// overstated. The hull is of the tube centerlines of the members that count (every
+// rules member, primary or secondary: not the front box, engine bay or suspension, B.3.3.1), grown by the smallest
+// counted tube's outer radius; a bigger tube only reaches further out, so the clearances are never overstated.
+//   lateral (B.3.3.1): the hull's sides, facets facing at least 30 deg sideways (|n_y| >= 0.5): the helmet 6 in from
+//     them, the shoulders, torso, hips, thighs (and knees), arms, elbows and hands 3 in (not the neck, shins or feet,
+//     which the rule doesn't name)
+//   vertical (B.3.3.2): the helmet 6 in from the roof, the surface spanned by the RHO, BLC and CLC members' points
+//   side view (B.3.3.2): every part of the body, shoes included, inside the cage's outline in side view (the 2D hull
+//     of the counted members in x, z)
+// The body is lib/driver seatedDriver's round segments: a point's clearance is its distance to the surface less the
+// segment's radius there, measured along each segment's axis at CLEAR_STEPS points, then refined around the least.
+const CLEARANCE_DRIVERS = ['p95m', 'p5f'];
+const WHO = { p95m: '95th percentile man', p5f: '5th percentile woman' };
+const CLEAR_LABEL = { helmet: 'Helmet to the cage sides', body: 'Body to the cage sides', roof: 'Helmet under the roof', side: 'Driver inside the cage, side view' };
+const LATERAL_PARTS = new Set(['pelvis', 'spine', 'flank', 'thigh', 'upper arm', 'forearm']);
+const PART_NAME = { pelvis: 'hips', spine: 'torso', flank: 'torso', neck: 'neck', helmet: 'helmet', thigh: 'thigh', shin: 'shin', foot: 'foot', 'upper arm': 'upper arm', forearm: 'forearm and hand' };
+const CLEAR_STEPS = 24;
+
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const lerp = (a, b, t) => a.map((v, k) => v + t * (b[k] - v));
+
+// The convex hull's facets of a 3D point set: [{ tri: [a, b, c], n (unit, outward), d (n·x = d on it) }]. Every
+// triangle of three hull points that has all points on its inner side, so a face with more than three points is
+// covered by several (overlapping) triangles. Brute force: a frame has tens of points.
+export function hullFacets(points) {
+  const span = Math.max(1, ...points.map((p) => len(p))), eps = 1e-9 * span;
+  const out = [];
+  for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) for (let k = j + 1; k < points.length; k++) {
+    const a = points[i], b = points[j], c = points[k];
+    let n = cross3(sub(b, a), sub(c, a));
+    const m = len(n);
+    if (m < 1e-9 * span * span) continue;
+    n = n.map((v) => v / m);
+    let above = false, below = false;
+    for (const p of points) {
+      const h = dot3(n, sub(p, a));
+      if (h > eps) above = true; else if (h < -eps) below = true;
+      if (above && below) break;
+    }
+    if (above && below) continue;
+    if (above) n = n.map((v) => -v);
+    // a flat set (all coplanar) has both sides open: keep both
+    out.push({ tri: [a, b, c], n, d: dot3(n, a) });
+    if (!above && !below) { const f = n.map((v) => -v); out.push({ tri: [a, b, c], n: f, d: dot3(f, a) }); }
+  }
+  return out;
+}
+
+// The nearest point to p on triangle [a, b, c] (Ericson, Real-Time Collision Detection, 5.1.5).
+export function nearestOnTriangle(p, [a, b, c]) {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot3(ab, ap), d2 = dot3(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return a;
+  const bp = sub(p, b), d3 = dot3(ab, bp), d4 = dot3(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return b;
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return lerp(a, b, d1 / (d1 - d3));
+  const cp = sub(p, c), d5 = dot3(ab, cp), d6 = dot3(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return c;
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return lerp(a, c, d2 / (d2 - d6));
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return lerp(b, c, (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+  const denom = 1 / (va + vb + vc), v = vb * denom, w = vc * denom;
+  return a.map((x, k) => x + ab[k] * v + ac[k] * w);
+}
+
+// Signed clearance of point p inside a convex hull, to the facets in `faces` (all of the hull's facets in `hull`):
+// the distance to the nearest of those facets when p is inside the hull, minus how far it is outside when not.
+function insideDistance(p, faces, hull) {
+  const out = Math.max(...hull.map((f) => dot3(f.n, p) - f.d));
+  if (out > 1e-9) return -out;
+  return Math.min(...faces.map((f) => len(sub(p, nearestOnTriangle(p, f.tri)))));
+}
+
+// The least of f(t) - r(t) along a segment, t in [0, 1]: sampled, then a golden-section search around the least sample.
+function leastAlong(g, f) {
+  const at = (t) => f(lerp(g.a, g.b, t)) - (g.ra + t * (g.rb - g.ra));
+  if (len(sub(g.a, g.b)) < 1e-9) return at(0);
+  let best = 0, bestV = Infinity;
+  for (let k = 0; k <= CLEAR_STEPS; k++) { const v = at(k / CLEAR_STEPS); if (v < bestV) { bestV = v; best = k; } }
+  let lo = Math.max(0, (best - 1) / CLEAR_STEPS), hi = Math.min(1, (best + 1) / CLEAR_STEPS);
+  const r = (Math.sqrt(5) - 1) / 2;
+  let x1 = hi - r * (hi - lo), x2 = lo + r * (hi - lo), f1v = at(x1), f2v = at(x2);
+  for (let k = 0; k < 30; k++) {
+    if (f1v < f2v) { hi = x2; x2 = x1; f2v = f1v; x1 = hi - r * (hi - lo); f1v = at(x1); }
+    else { lo = x1; x1 = x2; f1v = f2v; x2 = lo + r * (hi - lo); f2v = at(x2); }
+  }
+  return Math.min(bestV, f1v, f2v);
+}
+
+// 2D convex hull (Andrew's monotone chain), counter-clockwise.
+function hull2(points) {
+  const P = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const p of P) { while (lower.length >= 2 && turn(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  for (const p of [...P].reverse()) { while (upper.length >= 2 && turn(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+// Signed distance from p to the inside of a counter-clockwise convex polygon's edges (+ inside).
+function insidePolygon(p, poly) {
+  let least = Infinity;
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k], b = poly[(k + 1) % poly.length], e = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(...e);
+    least = Math.min(least, (e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0])) / n);
+  }
+  return least;
+}
+
+// One driver's clearances to a placed frame: { who, cage, helmet, body, roof, side }, each { value (in), part }, roof
+// null when the roof members (RHO, BLC, CLC) aren't marked; cage false when no member counts.
+// The counted cage's hull, once per placed frame (both drivers use it).
+const CAGES = new WeakMap();
+function cageOf(placed) {
+  if (CAGES.has(placed)) return CAGES.get(placed);
+  const counted = placed.members.filter((m) => m.role && m.role !== 'frame');
+  let cage = null;
+  if (counted.length) {
+    const pts = [...new Set(counted.flatMap((m) => [m.i, m.j]))].map((k) => placed.nodes[k].xyz), hull = hullFacets(pts);
+    cage = { grow: Math.min(...counted.map((m) => m.tube.c)), hull, sides: hull.filter((f) => Math.abs(f.n[1]) >= 0.5), poly: hull2(pts.map(side2)) };
+  }
+  CAGES.set(placed, cage);
+  return cage;
+}
+
+export function driverClearance(placed, driver, roofMembers) {
+  const who = WHO[driver.size.key] || driver.size.label;
+  const cage = cageOf(placed);
+  if (!cage) return { who, cage: false };
+  const { grow, hull, sides, poly } = cage;
+  const lateral = (p) => insideDistance(p, sides, hull) + grow;
+  const name = (g) => `${g.side ? (g.side === 'L' ? 'left ' : 'right ') : ''}${PART_NAME[g.name] || g.name}`;
+  const least = (segs, f) => segs.reduce((best, g) => { const v = leastAlong(g, f); return v < best.value ? { value: v, part: name(g) } : best; }, { value: Infinity, part: '' });
+
+  const helmet = driver.segments.filter((g) => g.part === 'helmet');
+  const out = { who, cage: true };
+  out.helmet = least(helmet, lateral);
+  out.body = least(driver.segments.filter((g) => LATERAL_PARTS.has(g.name)), lateral);
+
+  // the roof: the surface spanned by the RHO, BLC and CLC members' points (their hull's facets), the helmet under it
+  out.roof = null;
+  if (roofMembers) {
+    const rp = [...new Set(roofMembers.flatMap((m) => [m.i, m.j]))].map((k) => placed.nodes[k].xyz);
+    const facets = hullFacets(rp);
+    if (facets.length) {
+      // up: the roof's mean facing, so a helmet through it counts as negative
+      const up = facets.filter((f) => f.n[2] > 0).reduce((s, f) => s.map((v, k) => v + f.n[k]), [0, 0, 0]);
+      const u = up.map((v) => v / (len(up) || 1)), top = Math.min(...rp.map((p) => dot3(u, p)));
+      const roofAt = (p) => {
+        const d = Math.min(...facets.map((f) => len(sub(p, nearestOnTriangle(p, f.tri)))));
+        return dot3(u, p) > top ? -d : d;
+      };
+      const v = least(helmet, roofAt);
+      out.roof = { value: v.value + grow, part: v.part };
+    }
+  }
+
+  // side view: every segment's silhouette inside the cage's side outline
+  const side = least(driver.segments, (p) => insidePolygon(side2(p), poly));
+  out.side = { value: side.value + grow, part: side.part };
+  return out;
 }

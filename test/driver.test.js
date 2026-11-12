@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULTS, VEH_DEF } from '../src/lib/constants.js';
-import { DRIVER_DEFAULTS, readDriver, seatedDriver } from '../src/lib/driver.js';
+import { DRIVER_DEFAULTS, DRIVER_SIZES, driverSize, readDriver, seatedDriver } from '../src/lib/driver.js';
 import { FRAME_DEF, placeFrame } from '../src/lib/frame.js';
 
 test('driver CG translates with the seat and moves down and rearward with recline', () => {
@@ -31,6 +31,25 @@ test('the driver is shown by default; a v1 save keeps its seat but not its show:
   assert.deepEqual(from({ 'baja-driver-view-v1': { show: false, seatX: 27, seatZ: 19, recline: 30 } }), { ...DRIVER_DEFAULTS, show: true, seatX: 27, seatZ: 19, recline: 30 });
   // turned off since: the v2 save is the one read
   assert.equal(from({ 'baja-driver-view-v1': { show: true }, 'baja-driver-view-v2': { ...DRIVER_DEFAULTS, show: false } }).show, false);
+});
+
+test('a v2 save from before sizes reads with the default size; a size is kept, a bad one falls back; reset keeps it', async () => {
+  const { readDriverView, useDriver } = await import('../src/state/driver.js');
+  const from = (saves) => readDriverView((key, fallback) => saves[key] ?? fallback);
+  const old = { show: false, seatX: 27, seatZ: 19, recline: 30 };
+  assert.deepEqual(from({ 'baja-driver-view-v2': old }), { ...DRIVER_DEFAULTS, ...old });
+  assert.equal(DRIVER_DEFAULTS.size, 'p95m');
+  assert.deepEqual(from({ 'baja-driver-view-v2': { ...old, size: 'custom', stature: 66, weight: 150 } }), { ...DRIVER_DEFAULTS, ...old, size: 'custom', stature: 66, weight: 150 });
+  const bad = from({ 'baja-driver-view-v2': { ...old, size: 'giant', stature: 120, weight: -5 } });
+  assert.deepEqual([bad.size, bad.stature, bad.weight], [DRIVER_DEFAULTS.size, DRIVER_DEFAULTS.stature, DRIVER_DEFAULTS.weight]);
+  // a preset's stature and weight are the preset's, whatever custom values the save holds
+  assert.deepEqual(driverSize({ size: 'p5f', stature: 66, weight: 150 }), { key: 'p5f', ...DRIVER_SIZES.p5f });
+  assert.deepEqual(driverSize({ size: 'custom', stature: 66, weight: 150 }), { key: 'custom', label: 'Custom', stature: 66, weight: 150 });
+  useDriver.getState().update({ show: false, size: 'p5f', seatX: 35, recline: 40 });
+  useDriver.getState().reset();
+  const after = useDriver.getState().settings;
+  assert.deepEqual([after.show, after.size, after.seatX, after.recline], [false, 'p5f', DRIVER_DEFAULTS.seatX, DRIVER_DEFAULTS.recline]);
+  useDriver.getState().update({ ...DRIVER_DEFAULTS });
 });
 
 test('driver illustration settings never modify vehicle mass, CG, or simulation results', async () => {

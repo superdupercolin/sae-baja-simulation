@@ -17,7 +17,6 @@ export const DRIVER_SIZES = {
   p5f: { label: '5th percentile woman', stature: 59.0, weight: 109.7 },
   custom: { label: 'Custom' },
 };
-export const DRIVER_SOURCE = { title: 'Anthropometric Reference Data for Children and Adults: United States, 2015–2018', note: 'CDC NCHS, Vital and Health Statistics Series 3, No. 46 (2021), tables 4, 6, 10 and 12', url: 'https://stacks.cdc.gov/view/cdc/100478' };
 export const DRIVER_DEFAULTS = { show: true, seatX: 20, seatZ: 16, recline: 18, size: 'p95m', stature: 73.8, weight: 287.2 };
 export const DRIVER_LIMITS = { seatX: [0, 100], seatZ: [6, 30], recline: [0, 45], stature: [54, 80], weight: [80, 400] };
 export function readDriver(saved) {
@@ -39,6 +38,7 @@ const SEG = { trunk: 0.288, thigh: 0.245, shin: 0.246, upperArm: 0.186, forearm:
 // Helmet: a full-face shell over the head, this much thicker than the head all round, in
 const HELMET_SHELL = 1.75;
 const BMI_REF = 24;
+const FOOT_UP = 45 * Math.PI / 180;
 // The seat surface under the hip joint, in (the seat outline below puts the pan 3 to 4.5 in under it)
 const SEAT_BELOW_HIP = 3;
 
@@ -97,7 +97,8 @@ export function seatedDriver(settings) {
     const pedal = [30, 0, -2.5], reach = Math.min(norm(pedal), 0.95 * (L.thigh + L.shin));
     const leg = joint(hip, add(hip, scale(unit(pedal), reach)), L.thigh, L.shin, [0, 0, 1]);
     const knee = leg.mid, ankle = leg.end;
-    const toe = add(ankle, scale([Math.cos(15 * Math.PI / 180), 0, Math.sin(15 * Math.PI / 180)], L.foot));
+    // the foot 45° up from horizontal, about square to the shin: a shoe flat on the pedal
+    const toe = add(ankle, scale([Math.cos(FOOT_UP), 0, Math.sin(FOOT_UP)], L.foot));
     seg('body', 'thigh', side, hip, knee, Math.min(0.05 * girth, SEAT_BELOW_HIP), 0.033 * girth);
     seg('body', 'shin', side, knee, ankle, 0.03 * girth, 0.02 * girth);
     seg('body', 'foot', side, ankle, toe, 0.022 * girth, 0.016 * girth);
@@ -118,8 +119,9 @@ export function seatedDriver(settings) {
   const seat = [pan, back].flatMap((outline) => box(outline, half));
   const sideOutline = [body(20, -5), body(-3, -5), [x + 14, 0, z - 3], [x + 14, 0, z - 4.5], body(-4.5, -6.5), body(20, -6.5)];
 
-  // Dempster mass shares at segment midpoints (each limb share split between the sides)
-  const share = { pelvis: 0.142, spine: 0.2, flank: 0.0775, neck: 0.0, helmet: 0.081, thigh: 0.1, shin: 0.0465, foot: 0.0145, 'upper arm': 0.028, forearm: 0.022 };
+  // Dempster mass shares at segment midpoints (each limb share split between the sides; the neck's is in the helmet's,
+  // Dempster's head and neck together)
+  const share = { pelvis: 0.142, spine: 0.2, flank: 0.0775, neck: 0, helmet: 0.081, thigh: 0.1, shin: 0.0465, foot: 0.0145, 'upper arm': 0.028, forearm: 0.022 };
   const total = segments.reduce((sum, g) => sum + share[g.name], 0);
   const cg = [0, 1, 2].map(i => segments.reduce((sum, g) => sum + share[g.name] * mid(g.a, g.b)[i], 0) / total);
 

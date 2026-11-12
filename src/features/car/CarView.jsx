@@ -105,7 +105,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
     >
       <div className="viewport viewport--fill" hidden={axisView}>
-        <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? 'Seated driver silhouette. Diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.' : undefined} />
+        <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? `Seated driver in 3D, the ${driver.size.label.toLowerCase()} (${driver.size.stature} in) in a helmet. Diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.` : undefined} />
         <div className="viewport__tools glass" role="group" aria-label="Zoom">
           <IconButton size="sm" icon="plus" label="Zoom in" disabled={carZoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
           <IconButton size="sm" icon="minus" label="Zoom out" disabled={carZoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />
@@ -113,7 +113,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
         </div>
       </div>
       <div className="viewport viewport--fill" hidden={!axisView}>
-        <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? 'Seated driver silhouette with estimated driver CG and whole-car CG.' : undefined} />
+        <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? `Seated driver in side view, the ${driver.size.label.toLowerCase()}, with estimated driver CG and whole-car CG.` : undefined} />
       </div>
       {!simulation && <div className="travel-sliders">
         {travel('front')}
