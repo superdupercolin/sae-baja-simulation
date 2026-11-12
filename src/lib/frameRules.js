@@ -9,6 +9,10 @@
 // of members (B.3.2.2) names ELC the "nose SIM" and GLC the "nose front" cross member; its LFS and SIM rules put E on the
 // LFS and G on the SIM, which is what is checked here.
 //
+// Fore-aft bracing (B.3.2.13) is rear bracing with point R marked (the triangle B, R, and S or A; the RLC), front bracing
+// with point P marked (B.3.2.13.1: a member from the FBM up within 5 in of C down to P on the SIM, P held up to Q on the
+// LFS, and then no FBM angle limit), or both.
+//
 // The driver clearances of B.3.3 are checked for the two drivers of B.1.2's range, the 95th percentile man and the 5th
 // percentile woman (lib/driver seatedDriver's 3D body, helmet on), in the seat as set (its position and recline).
 // Not checked: the gusset at C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the
@@ -33,6 +37,7 @@ export const RULES = {
   helmetClear: 6, bodyClear: 3, // B.3.3: the helmet's and the body's clearance to a straight edge on the cage, in
   fbmAngleMax: 45,       // B.3.2.12: FBM up from vertical, deg
   fabAngleMin: 20,       // B.3.2.13: triangulation angles, side view, deg
+  fabFrontReach: 5,      // B.3.2.13.1: front bracing joins the FBM up within this of C, in
   // B.3.2.16 primary material, and B.3.2.3 secondary
   E: 205e9, kbMin: 2620, sbMin: 374, syMin: 365e6, primaryWallMin: 0.062, secondaryOdMin: 1.0, secondaryWallMin: 0.035,
 };
@@ -231,23 +236,56 @@ export function frameRules(placed, seat) {
     row('lfs-reach', 'B.3.2.9', 'Points F ahead of the heels', `${f1(f)} in`, '> 0', f > 0);
   }
 
-  // FBM up from vertical
+  // fore-aft bracing (B.3.2.13): rear bracing (point R marked), front bracing (point P marked), or both
+  const [RL, SL, PL, PR, QL, QR] = ['RL', 'SL', 'PL', 'PR', 'QL', 'QR'].map(pt);
+  const frontFab = !!(PL || PR);
+  // a side-view triangle's least angle
+  const leastAngle = (pts) => {
+    const P = pts.map(side2);
+    return Math.min(...[0, 1, 2].map((k) => angleBetween(sub(P[(k + 1) % 3], P[k]), sub(P[(k + 2) % 3], P[k]))));
+  };
+
+  // FBM up from vertical: no limit with front bracing (B.3.2.12)
   const fbm = byRole('FBM-up');
   if (fbm.length) {
     const a = Math.max(...fbm.map((m) => { const v = sub(xyz(m.j), xyz(m.i)); return deg(Math.acos(Math.abs(v[2]) / len(v))); }));
-    row('fbm-angle', 'B.3.2.12', 'Upper front bracing from vertical', `${a.toFixed(1)}°`, `≤ ${RULES.fbmAngleMax}°`, a <= RULES.fbmAngleMax);
+    row('fbm-angle', 'B.3.2.12', 'Upper front bracing from vertical', `${a.toFixed(1)}°`, frontFab ? 'No limit with front bracing' : `≤ ${RULES.fbmAngleMax}°`, frontFab || a <= RULES.fbmAngleMax);
   }
 
+  if (!RL && !frontFab) row('fab', 'B.3.2.13', 'Fore-aft bracing', 'Points R (rear bracing) or P (front bracing) not marked', '', null);
+
   // rear bracing: the triangle B, R, and S or A, side view
-  const [RL, SL] = ['RL', 'SL'].map(pt);
-  if (!RL || !BL) row('fab', 'B.3.2.13', 'Fore-aft bracing', 'Points R and B not marked (front bracing isn\'t checked)', '', null);
-  else {
+  if (RL && !BL) row('fab', 'B.3.2.13', 'Fore-aft bracing', 'Points B not marked', '', null);
+  else if (RL) {
     const third = SL && byRole('FAB').some((m) => [m.i, m.j].includes(at.get('SL')) && [m.i, m.j].includes(at.get('RL'))) ? SL : AL;
-    const P = [BL, RL, third].map(side2);
-    const ang = (k) => angleBetween(sub(P[(k + 1) % 3], P[k]), sub(P[(k + 2) % 3], P[k]));
-    const least = Math.min(ang(0), ang(1), ang(2));
+    const least = leastAngle([BL, RL, third]);
     row('fab-angles', 'B.3.2.13', 'Rear bracing triangle angles (side view)', `${least.toFixed(0)}° least`, `≥ ${RULES.fabAngleMin}°`, least >= RULES.fabAngleMin);
     row('fab-rlc', 'B.3.2.13.2', 'Points R joined by a lateral cross member', byRole('RLC').length ? 'Yes' : 'No', 'Yes', byRole('RLC').length > 0);
+  }
+
+  // front bracing (B.3.2.13.1): each side, a FAB member from the upper front bracing, within 5 in of C, down to P on the
+  // SIM; P held up by a member down to Q on the LFS. The triangle it makes with the FBM and the SIM (its end on the
+  // FBM, P, D) is held to the triangulation angle
+  if (frontFab) {
+    if (missing([PL, PR, QL, QR, CL, CR, DL, DR]).length) row('fab-front', 'B.3.2.13.1', 'Front bracing', 'Points P, Q, C and D not marked on both sides', '', null);
+    else {
+      const nodesOf = (role) => new Set(byRole(role).flatMap((m) => [m.i, m.j]));
+      const onFbm = nodesOf('FBM-up'), onSim = nodesOf('SIM'), onLfs = nodesOf('LFS');
+      const joins = (m, a, b) => (m.i === a && m.j === b) || (m.i === b && m.j === a);
+      let far = 0, least = 180, held = true;
+      for (const s of ['L', 'R']) {
+        const P = at.get(`P${s}`), Q = at.get(`Q${s}`), C = pt(`C${s}`), D = pt(`D${s}`);
+        const ups = byRole('FAB').map((m) => (m.i === P ? m.j : m.j === P ? m.i : null)).filter((k) => k !== null && onFbm.has(k));
+        if (!ups.length) { far = Infinity; least = 0; continue; }
+        const U = ups.reduce((a, k) => (len(sub(xyz(k), C)) < len(sub(xyz(a), C)) ? k : a));
+        far = Math.max(far, len(sub(xyz(U), C)));
+        least = Math.min(least, leastAngle([xyz(U), xyz(P), D]));
+        held = held && onSim.has(P) && onLfs.has(Q) && placed.members.some((m) => joins(m, P, Q));
+      }
+      row('fab-front-c', 'B.3.2.13.1', 'Front bracing joins the upper front bracing near C', Number.isFinite(far) ? `${f1(far)} in from C` : 'No FAB member from P to it', `≤ ${RULES.fabFrontReach} in`, far <= RULES.fabFrontReach);
+      row('fab-front-angles', 'B.3.2.13', 'Front bracing triangle angles (side view)', `${least.toFixed(0)}° least`, `≥ ${RULES.fabAngleMin}°`, least >= RULES.fabAngleMin);
+      row('fab-front-pq', 'B.3.2.13.1', 'Points P on the SIM, held up to Q on the LFS', held ? 'Yes' : 'No', 'Yes', held);
+    }
   }
 
   // under seat tube

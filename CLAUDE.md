@@ -210,7 +210,10 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
                         …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points,
                         cross members, RRH lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
-                        D and F past the feet, FBM angle, rear bracing, UST; the seat from lib/driver seatReference. A
+                        D and F past the feet, FBM angle, fore-aft bracing (rear: point R, the B–R–S or A triangle and the
+                        RLC; front: point P, a FAB member from the FBM up within 5 in of C down to P on the SIM, P held up
+                        to Q on the LFS, its triangle with the FBM and SIM, and then no FBM angle limit; or both), UST; the
+                        seat from lib/driver seatReference. A
                         'nose' design (points E and G marked: the SIM carried on past D to G, the LFS past F to E, GLC and
                         ELC) judges the feet by the nose's planes (behind G–E, below G–D; seatReference feet) instead, so D
                         may sit over the legs, the DLC is optional and the SIM's height holds only from S to D
