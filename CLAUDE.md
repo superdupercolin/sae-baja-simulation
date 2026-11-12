@@ -126,12 +126,13 @@ The older module descriptions below describe the original design and may mention
 Settings' Vehicle tab, Driver illustration, holds Show driver (it turns the Whole car view to the Side camera), the
 driver's size (95th percentile man, the default; median man; 5th percentile woman: US adults, NHANES 2015–2018; or
 Custom: typing a stature or weight makes it Custom), and the seat: hip position ahead of the rear axle, hip height at
-ride height, and recline from vertical (Reset puts back only the seat); the Whole car tile has no driver controls of
+ride height, and recline from vertical (Reset puts back only the seat), and the helmet, one size for every driver
+(width and height, crown to chin bar; 10.5 by 11.5 in is a placeholder until the team measures its largest helmet); the Whole car tile has no driver controls of
 its own. The driver follows orbit and the Roll axis view (its side outline there). The Whole
 car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
 left, Z up), drawn in a fixed corner of the canvas; playback draws no
 text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the 3D body
-(tapered capsules and a helmet sized from stature and weight, posed in the seat), its side outline and an explicitly
+(tapered capsules sized from stature and weight, posed in the seat, and the helmet as set), its side outline and an explicitly
 illustrative segment-weighted CG (Dempster's shares); accent diamond = estimated driver CG, quartered circle = whole-car
 CG. The driver and both markers follow the chassis transform in simulations. `state/driver` persists these view
 preferences only (`baja-driver-view-v2`; the driver is shown by default, a v1 save brings only its seat and recline,

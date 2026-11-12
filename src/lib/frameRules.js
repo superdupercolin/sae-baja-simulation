@@ -51,8 +51,8 @@ export function primaryStrength(t, yieldPsi) {
 // The seat the rules measure from (lib/driver seatReference), with the seat position and recline the clearances put
 // each driver in. settings: the driver settings (Settings, Vehicle: driver illustration).
 export function ruleSeat(settings) {
-  const { seatX, seatZ, recline } = { ...DRIVER_DEFAULTS, ...settings };
-  return { ...seatReference(settings), position: { seatX, seatZ, recline } };
+  const { seatX, seatZ, recline, helmetWidth, helmetHeight } = { ...DRIVER_DEFAULTS, ...settings };
+  return { ...seatReference(settings), position: { seatX, seatZ, recline, helmetWidth, helmetHeight } };
 }
 
 // Every check on a placed frame (lib/frame placeFrame) with the seat as drawn (ruleSeat; a bare seatReference puts

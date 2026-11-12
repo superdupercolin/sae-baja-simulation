@@ -17,8 +17,10 @@ export const DRIVER_SIZES = {
   p5f: { label: '5th percentile woman', stature: 59.0, weight: 109.7 },
   custom: { label: 'Custom' },
 };
-export const DRIVER_DEFAULTS = { show: true, seatX: 20, seatZ: 16, recline: 18, size: 'p95m', stature: 73.8, weight: 287.2 };
-export const DRIVER_LIMITS = { seatX: [0, 100], seatZ: [6, 30], recline: [0, 45], stature: [54, 80], weight: [80, 400] };
+// The helmet: one size for every driver, width (across, and front to back: it is round in plan) and height (crown to
+// the chin bar's bottom), in. A placeholder for a full-face helmet until the team measures its largest one.
+export const DRIVER_DEFAULTS = { show: true, seatX: 20, seatZ: 16, recline: 18, size: 'p95m', stature: 73.8, weight: 287.2, helmetWidth: 10.5, helmetHeight: 11.5 };
+export const DRIVER_LIMITS = { seatX: [0, 100], seatZ: [6, 30], recline: [0, 45], stature: [54, 80], weight: [80, 400], helmetWidth: [8, 14], helmetHeight: [9, 16] };
 export function readDriver(saved) {
   const out = { ...DRIVER_DEFAULTS, show: typeof saved?.show === 'boolean' ? saved.show : DRIVER_DEFAULTS.show };
   for (const [key, [min, max]] of Object.entries(DRIVER_LIMITS)) {
@@ -35,8 +37,8 @@ export function driverSize(settings) {
 
 // Fractions of stature H (Drillis and Contini)
 const SEG = { trunk: 0.288, thigh: 0.245, shin: 0.246, upperArm: 0.186, forearm: 0.146, foot: 0.11 };
-// Helmet: a full-face shell over the head, this much thicker than the head all round, in
-const HELMET_SHELL = 1.75;
+// The helmet's crown above the top of the head (shell and liner), in
+const HELMET_CROWN = 1.75;
 const BMI_REF = 24;
 const FOOT_UP = 45 * Math.PI / 180;
 // The seat surface under the hip joint, in (the seat outline below puts the pan 3 to 4.5 in under it)
@@ -84,8 +86,10 @@ export function seatedDriver(settings) {
   seg('body', 'pelvis', null, body(onSeat(rPelvis), 0, 0.06 * H), body(onSeat(rPelvis), 0, -0.06 * H), rPelvis);
   seg('body', 'spine', null, body(onSeat(rSpine), 0), body(shoulderZ - 0.02 * H, 0), rSpine, 0.068 * girth);
   seg('body', 'neck', null, body(shoulderZ - 0.02 * H), body(neckTop), 0.03 * girth);
-  const headLow = body(L.trunk + 0.087 * H), headHigh = body(L.trunk + 0.137 * H), headR = 0.045 * H;
-  seg('helmet', 'helmet', null, headLow, headHigh, headR + HELMET_SHELL);
+  // the helmet (the settings' size, whoever wears it) sits on the head: its crown HELMET_CROWN over the head's top
+  const headR = 0.045 * H, top = L.trunk + 0.137 * H + headR + HELMET_CROWN;
+  const helmetR = s.helmetWidth / 2, helmetTop = body(top);
+  seg('helmet', 'helmet', null, body(top - Math.max(helmetR, s.helmetHeight - helmetR)), body(top - helmetR), helmetR);
 
   let joints = null;
   for (const [side, sgn] of [['L', 1], ['R', -1]]) {
@@ -110,7 +114,7 @@ export function seatedDriver(settings) {
     if (sgn === 1) joints = { hip, knee, ankle, toe, shoulder, elbow: arm.mid, hand: arm.end };
   }
   joints.neck = body(neckTop);
-  joints.helmet = add(headHigh, scale(up, headR + HELMET_SHELL));
+  joints.helmet = helmetTop;
 
   // seat: pan and back as thin boxes in the same posture (seatReference's outline), as wide as the hips plus 2 in
   const half = Math.max(8, 0.13 * girth + 1);

@@ -28,14 +28,15 @@ export function DriverSettings() {
     if (error) return error;
     update({ size: 'custom', stature: size.stature, weight: size.weight, [key]: value });
   }} />;
-  return <SettingGroup id="driver-illustration" title="Driver illustration" hint="A 3D body sized from stature and weight; the presets are US adults (NHANES 2015–2018). The 2026 Baja SAE rules (B.1.2) ask the car to fit the 95th percentile man to the 5th percentile woman: the Frame page checks the B.3.3 clearances for both, whatever size is shown. The estimated CG uses illustrative segment mass shares and follows the posture. Seat coordinates locate the hip joint at ride height.">
+  return <SettingGroup id="driver-illustration" title="Driver illustration" hint="A 3D body sized from stature and weight; the presets are US adults (NHANES 2015–2018). The 2026 Baja SAE rules (B.1.2) ask the car to fit the 95th percentile man to the 5th percentile woman: the Frame page checks the B.3.3 clearances for both, whatever size is shown. The helmet is one size for every driver (crown to chin bar; a placeholder until the team's largest helmet is measured). The estimated CG uses illustrative segment mass shares and follows the posture. Seat coordinates locate the hip joint at ride height.">
     <Switch checked={settings.show} onChange={showDriver}>Show driver</Switch>
     <SelectField row label="Size" value={settings.size} options={SIZE_OPTIONS} onChange={key => update({ size: key, ...(key === 'custom' ? { stature: size.stature, weight: size.weight } : {}) })} />
     {sizeField('stature', 'Stature', 'in')}
     {sizeField('weight', 'Driver weight', 'lb')}
     {[
-      ['seatX', 'Seat ahead of rear axle', 'in'], ['seatZ', 'Seat hip height', 'in'], ['recline', 'Recline from vertical', '°'],
-    ].map(([key, label, unit]) => <NumberField key={key} row label={label} unit={unit} value={settings[key]} min={DRIVER_LIMITS[key][0]} max={DRIVER_LIMITS[key][1]} step={1} onCommit={value => {
+      ['helmetWidth', 'Helmet width', 'in', 0.5], ['helmetHeight', 'Helmet height', 'in', 0.5],
+      ['seatX', 'Seat ahead of rear axle', 'in', 1], ['seatZ', 'Seat hip height', 'in', 1], ['recline', 'Recline from vertical', '°', 1],
+    ].map(([key, label, unit, step]) => <NumberField key={key} row label={label} unit={unit} value={settings[key]} min={DRIVER_LIMITS[key][0]} max={DRIVER_LIMITS[key][1]} step={step} onCommit={value => {
       const error = range(key, value);
       if (error) return error;
       update({ [key]: value });

@@ -64,7 +64,7 @@ test('the numbers it quotes are the engines\' own', async () => {
     [sim, '2 * 0.05 * Math.sqrt'], [sim, 'const I = ms * a * b'], [sim, 'r.ay >= 0.5'],
     [resp, 'START = 0.3'], [resp, 'dt = 0.0005'],
     [opt, 'const HARD = 1000'], [opt, 'const MOVE = 0.01'], [opt, '100 * o * o'], [opt, 'low: 1, medium: 4, high: 16'], [opt, 'const INSIDE = 0.1'],
-    [drv, 'trunk: 0.288, thigh: 0.245, shin: 0.246, upperArm: 0.186, forearm: 0.146, foot: 0.11'], [drv, 'const HELMET_SHELL = 1.75'], [drv, 'const BMI_REF = 24'],
+    [drv, 'trunk: 0.288, thigh: 0.245, shin: 0.246, upperArm: 0.186, forearm: 0.146, foot: 0.11'], [drv, 'const HELMET_CROWN = 1.75'], [drv, 'helmetWidth: 10.5, helmetHeight: 11.5'], [drv, 'const BMI_REF = 24'],
     [drv, 'Math.min(2, Math.max(0.6, size.weight * 703 / (H * H) / BMI_REF))'], [drv, '0.95 * (L.thigh + L.shin)'], [drv, '0.78 * (L.upperArm + L.forearm)'], [drv, 'headR = 0.045 * H'],
     [drv, 'p95m: { label: \'95th percentile man\', stature: 73.8, weight: 287.2 }'], [drv, 'p50m: { label: \'Median man\', stature: 69.1, weight: 192.6 }'], [drv, 'p5f: { label: \'5th percentile woman\', stature: 59.0, weight: 109.7 }'],
     [drive, '.484-2.87/z'], [drive, 'Math.PI/9'], [drive, '.5*1.225*c.cdA'], [drive, 'Math.min(p,g)<18'], [drive, '[.7,.8,.9,1,1.1,1.2]'], [drive, 'dt=Math.min(dt,.001)'],

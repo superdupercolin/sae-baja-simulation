@@ -85,3 +85,21 @@ for (const size of ['p95m', 'p50m', 'p5f']) test(`the default seat holds the ${s
   assert.ok(segments.filter((g) => g.name !== 'foot').every((g) => Math.max(g.a[0] + g.ra, g.b[0] + g.rb) < front), 'behind points D');
   assert.ok(cg[2] > rail && cg[0] > hoopX(cg[2]) && cg[0] < front);
 });
+
+test('the helmet is one size for every driver: its width and height are the settings\', its crown 1.75 in over the head', () => {
+  for (const size of ['p95m', 'p5f']) {
+    const { segments, joints } = seatedDriver({ ...DRIVER_DEFAULTS, size, recline: 0 });
+    const helmet = segments.find((g) => g.part === 'helmet');
+    assert.equal(helmet.ra, DRIVER_DEFAULTS.helmetWidth / 2);
+    assert.ok(Math.abs(helmet.b[2] + helmet.rb - joints.helmet[2]) < 1e-9, 'its top is the helmet joint');
+    assert.ok(Math.abs(joints.helmet[2] - (helmet.a[2] - helmet.ra) - DRIVER_DEFAULTS.helmetHeight) < 1e-9, 'crown to chin bar');
+  }
+  const big = seatedDriver({ ...DRIVER_DEFAULTS, helmetWidth: 12, helmetHeight: 13 }).segments.find((g) => g.part === 'helmet');
+  assert.equal(big.ra, 6);
+  // the top stays where the head puts it; a helmet narrower than tall is round
+  const base = seatedDriver(DRIVER_DEFAULTS).joints.helmet;
+  assert.deepEqual(seatedDriver({ ...DRIVER_DEFAULTS, helmetWidth: 12, helmetHeight: 13 }).joints.helmet, base);
+  const round = seatedDriver({ ...DRIVER_DEFAULTS, helmetWidth: 12, helmetHeight: 9 }).segments.find((g) => g.part === 'helmet');
+  assert.deepEqual(round.a, round.b);
+  assert.deepEqual(readDriver({ helmetWidth: 30, helmetHeight: 2 }), DRIVER_DEFAULTS);
+});

@@ -19,10 +19,10 @@ export const useDriver = create((set, get) => ({
     const settings = readDriver({ ...get().settings, ...changes });
     set({ settings }); saveJSON(KEY, settings);
   },
-  // the seat only: whether the driver is shown and their size stay
+  // the seat only: whether the driver is shown, their size and the helmet stay
   reset: () => {
-    const { show, size, stature, weight } = get().settings;
-    const settings = { ...DRIVER_DEFAULTS, show, size, stature, weight };
+    const { show, size, stature, weight, helmetWidth, helmetHeight } = get().settings;
+    const settings = { ...DRIVER_DEFAULTS, show, size, stature, weight, helmetWidth, helmetHeight };
     set({ settings }); saveJSON(KEY, settings);
   },
 }));

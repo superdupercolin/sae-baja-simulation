@@ -605,8 +605,8 @@ export const REFERENCE = [
       },
       {
         name: 'Girth',
-        tex: T`g = H\sqrt{\min\!\big(2,\ \max(0.6,\ \mathrm{BMI}/24)\big)} \qquad \mathrm{BMI} = \frac{703\,W}{H^2} \qquad r_j = k_j\,g \qquad r_{\text{helmet}} = 0.045H + 1.75\text{ in}`,
-        where: T`Each segment's radius $r_j$ is a fraction $k_j$ of $g$ at each end (the spine $0.072g$, a thigh $0.05g$ at the hip, at most the seat's 3 in under the hip joint), so a heavier driver of the same stature is wider and deeper. The helmet is the head's radius plus a 1.75 in shell.`,
+        tex: T`g = H\sqrt{\min\!\big(2,\ \max(0.6,\ \mathrm{BMI}/24)\big)} \qquad \mathrm{BMI} = \frac{703\,W}{H^2} \qquad r_j = k_j\,g \qquad z_{\text{helmet}} = (0.288 + 0.182)H + 1.75\text{ in}`,
+        where: T`Each segment's radius $r_j$ is a fraction $k_j$ of $g$ at each end (the spine $0.072g$, a thigh $0.05g$ at the hip, at most the seat's 3 in under the hip joint), so a heavier driver of the same stature is wider and deeper. The helmet's crown sits $z_{\text{helmet}}$ above the hip joint along the trunk: 1.75 in over the top of the head (the shoulder joint plus $0.182H$). Its width and height are the settings', the same for every driver.`,
         home: 'src/lib/driver.js#seatedDriver',
       },
       {
@@ -626,7 +626,7 @@ export const REFERENCE = [
       'A body of tapered capsules (round segments with rounded ends), not a scanned manikin: close enough to measure clearances in inches, not to fit a seat.',
       'One posture: hip joint where the seat puts it, trunk reclined as set, feet on pedals fixed in the car, hands on the wheel ahead of the chest.',
       'Each preset\'s stature and weight are separate percentiles: a 95th percentile stature with a 95th percentile weight is a large driver, not a typical one.',
-      'The helmet is a 1.75 in shell all round the head; the rules\' 6 in helmet clearance is measured from it.',
+      'The helmet is one size for every driver (Settings: width and height; a placeholder 10.5 in wide and 11.5 in tall, crown to chin bar, until the team measures its largest helmet), round in plan, its crown 1.75 in over the top of the head ($z_{\\text{helmet}}$ above the hip joint along the trunk). The rules\' 6 in helmet clearance is measured from it.',
       'The CG is illustrative: segment shares at segment midpoints, not measured.',
     ],
     omits: [
