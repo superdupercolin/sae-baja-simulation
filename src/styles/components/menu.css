@@ -32,6 +32,9 @@
 .saved-menu__compared b { flex: 1; min-width: 0; font-size: var(--fs-ui); }
 .saved-menu__compared .legend__dash { flex: none; }
 /* the saved items: the list scrolls, the rest of the panel stays put */
+.saved-menu__start { display: flex; align-items: center; gap: var(--space-4); flex: none; }
+.saved-menu__start .saved-menu__label { flex: none; }
+.saved-menu__start .ctl-wrap { flex: 1; min-width: 0; }
 .saved-menu__list { flex: 0 1 auto; min-height: 72px; overflow-y: auto; margin: -4px 0; padding: 0; list-style: none; }
 .saved-menu__list li { display: flex; align-items: center; gap: var(--space-5); padding: 7px 0; }
 .saved-menu__list li + li { border-top: 1px solid var(--line); }

@@ -25,7 +25,7 @@ export const INSTRUCTIONS = `Baja SAE car design tools: front and rear double A-
 
 How to work:
 - Start with describe_model: it lists every setting you can change (path, unit, limits), the test inputs, and every metric with what it means, which way is better, and where it is calculated. Use its ids and units; don't invent metrics.
-- A car is "current" (the car on the user's screen), "default" (the app's starting car), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by }, { op: "variable", axle, id, by } (an optimizer variable, e.g. lz = both lower pivots, track) or { op: "fitTieRod", axle }.
+- A car is "current" (the car on the user's screen), "default" (the app's starting car), "template:<id>" (one of the four starting cars, one per layout: template:wishbone-rear-braced, template:trailing-rear-braced, template:wishbone-front-braced, template:trailing-front-braced), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by }, { op: "variable", axle, id, by } (an optimizer variable, e.g. lz = both lower pivots, track) or { op: "fitTieRod", axle }.
 - Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about.
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
@@ -52,7 +52,7 @@ const run = (f) => { try { return json(f()); } catch (e) { return fail(e); } };
 const runAsync = async (f) => { try { return json(await f()); } catch (e) { return fail(e); } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
-  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), a saved profile id, or a profile object { vehicle, designs, drive, frame }. Default: "default".');
+  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame }. Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
@@ -110,11 +110,11 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
   }, () => run(() => store.list().map((e) => ({ id: e.id, name: e.name, saved: new Date(e.at).toISOString(), version: e.version, ...(e.author ? { by: e.author } : {}), ...(e.note ? { note: e.note } : {}) }))));
   server.registerTool('get_profile', {
     title: 'Get a saved profile',
-    description: 'One car in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve, and its frame (tube types, nodes with their ids, tubes: what frame ops name). A saved profile, "current" or "default".',
-    inputSchema: { id: z.string().describe('A saved profile id, "current" (the car on the user\'s screen) or "default"') },
+    description: 'One car in full: vehicle, front and rear designs (hardpoints, shock, alignment, tuning), drivetrain settings and engine curve, and its frame (tube types, nodes with their ids, tubes: what frame ops name). A saved profile, "current", "default" or "template:<id>".',
+    inputSchema: { id: z.string().describe('A saved profile id, "current" (the car on the user\'s screen), "default" or "template:<id>"') },
     annotations: READ,
   }, ({ id }) => run(() => {
-    if (id === 'current' || id === 'default') return h.profile(id);
+    if (id === 'current' || id === 'default' || id.startsWith('template:')) return h.profile(id);
     const e = store.get(id);
     if (!e) throw Object.assign(new Error(`No saved profile has the id "${id}".`), { expose: true });
     return e;

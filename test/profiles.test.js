@@ -120,3 +120,16 @@ test('store: with the server down, actions say so and nothing changes', async ()
   assert.equal(await P().refresh(), '');
   assert.equal(P().offline, false);
 });
+
+test('store: a starting car (lib/templates) loads as an unsaved setup, and Undo load puts back what was there', async () => {
+  const { TEMPLATES } = await import('../src/lib/templates.js');
+  const t = TEMPLATES.find((x) => x.id === 'trailing-rear-braced');
+  const before = currentProfile();
+  assert.match(P().loadTemplate(t.id), /^Started from "Trailing arm, rear braced"/);
+  assert.equal(S().geo.rear.arch, 'trailing-links');
+  assert.ok(sameProfile(currentProfile(), t.profile), 'the template is on screen');
+  assert.equal(P().current, null, 'not a saved profile');
+  assert.match(P().restoreBefore(), /Put back/);
+  assert.ok(sameProfile(currentProfile(), before), 'what was there is back');
+  assert.equal(P().loadTemplate('nope'), 'That starting car is gone.');
+});

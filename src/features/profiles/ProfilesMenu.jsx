@@ -5,15 +5,17 @@
 // The panel: a title row (what a profile is behind the "i", open a file), the car on screen (its name and whether it
 // has unsaved changes, update, download, save under a new name, what it is compared with), the saved profiles one to
 // a row (Load, then icons: compare, download, delete), and the last action's message with a way back from a load.
+// Start from: one of the app's starting cars (lib/templates, one per layout), picked from a list and loaded.
 import { useMemo, useRef, useState } from 'react';
 import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { Message } from '../../components/ui/display.jsx';
-import { TextInput } from '../../components/ui/fields.jsx';
+import { Select, TextInput } from '../../components/ui/fields.jsx';
 import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { MenuButton } from '../../components/ui/Menu.jsx';
 import { safeFileName } from '../../lib/designs.js';
 import { downloadText } from '../../lib/download.js';
 import { profileOf, sameProfile } from '../../lib/profiles.js';
+import { TEMPLATES } from '../../lib/templates.js';
 import { useFrame } from '../../state/frame.js';
 import { useDriveStore } from '../../state/drive.js';
 import { useOverlay } from '../../state/overlay.js';
@@ -40,6 +42,8 @@ export function ProfilesMenu() {
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [start, setStart] = useState(TEMPLATES[0].id);
+  const startWith = TEMPLATES.find((t) => t.id === start);
   const file = useRef(null);
   const saved = [...list].sort((a, b) => b.at - a.at);
   const current = list.find((p) => p.id === currentId);
@@ -94,6 +98,11 @@ export function ProfilesMenu() {
             <IconButton size="sm" icon="close" className="btn--quiet" label="Stop comparing" onClick={() => show(null)} />
           </div>
         )}
+      </div>
+      <div className="saved-menu__start" title={startWith.about}>
+        <span className="saved-menu__label">Start from</span>
+        <Select size="sm" label="Starting car" value={start} onChange={setStart} options={TEMPLATES.map((t) => [t.id, t.name])} />
+        <Button size="sm" disabled={busy} title={`Put "${startWith.name}" on screen (Undo load puts this car back)`} onClick={() => setMsg(st().loadTemplate(start))}>Load</Button>
       </div>
       {offline && <p className="saved-menu__notice" role="status">Can't reach the server. Downloading a file still works.</p>}
       {saved.length > 0 ? (

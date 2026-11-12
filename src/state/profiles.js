@@ -4,6 +4,7 @@
 // kept for this visit so it can be put back. Server actions are async and resolve to a message for the menu.
 import { create } from 'zustand';
 import { profileFile, profileOf, readProfile, readProfileEntry, readProfileList, sameProfile } from '../lib/profiles.js';
+import { templateById } from '../lib/templates.js';
 import { useDriveStore } from './drive.js';
 import { useFrame } from './frame.js';
 import { useStore } from './store.js';
@@ -101,6 +102,16 @@ export const useProfiles = create((set, get) => {
       set({ current: id, before: { name: p.name, profile: now } });
       return `Loaded "${p.name}".`;
     }),
+    // Puts one of the app's starting cars (lib/templates) in place, as an unsaved setup; Undo load puts back what was there.
+    loadTemplate: (id) => {
+      const t = templateById(id);
+      if (!t) return 'That starting car is gone.';
+      const now = currentProfile();
+      const err = apply(t.profile);
+      if (err) return `"${t.name}" could not be loaded: ${err}`;
+      set({ current: null, before: { name: t.name, profile: now } });
+      return `Started from "${t.name}". Save it under a name to keep your changes.`;
+    },
     // Puts back what was in place before the last load.
     restoreBefore: () => {
       const b = get().before;
