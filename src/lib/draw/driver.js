@@ -120,6 +120,8 @@ export function driverPrims(driver, project, sc, C) {
     const fill = shade(C[BASE.seat], 0.5 + 0.5 * dot(n, LIGHT));
     out.push({ t: 'p', pts, fill, stroke: fill, wd: 0.75, d: pts.reduce((s, p) => s + p[2], 0) / pts.length });
   }
+  // a hidden canvas has no size, so its scale comes out zero or negative: nothing to draw the tubes at
+  if (!(sc > 0)) return out;
   const outline = alpha(C.ink, 0.55);
   for (const g of driver.segments || []) {
     const base = C[BASE[g.part]] || C['ink-2'], helmet = g.part === 'helmet';
