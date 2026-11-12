@@ -3,7 +3,7 @@ import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
 import { font, alpha, cgSymbol, fitCanvas } from './canvas.js';
-import { driverStyle, drawCGLabel } from './driver.js';
+import { driverPrims, drawCGLabel } from './driver.js';
 
 // items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts, frame }
 // frame: { xyz, members: [[i, j, primary]] } (lib/frame placeFrame), the chassis frame's tubes in car coordinates,
@@ -24,7 +24,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   }
   if (opts.driver) for (const p of opts.driver.bounds) {
     xMin = Math.min(xMin, p[0] - 4); xMax = Math.max(xMax, p[0] + 4);
-    zMin = Math.min(zMin, p[2] - 4); zMax = Math.max(zMax, p[2] + 4);
+    yMax = Math.max(yMax, Math.abs(p[1]) + 2); zMin = Math.min(zMin, p[2] - 4); zMax = Math.max(zMax, p[2] + 4);
   }
   if (opts.zExtra) zMax += opts.zExtra;
   const XF = opts.xform || ((p) => p);
@@ -135,7 +135,13 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     });
   });
   // tie the two axle frames together on the whole-car view
-  if (opts.frame) for (const [i, j, primary] of opts.frame.members) addLine(opts.frame.xyz[i], opts.frame.xyz[j], C.frame, primary ? fw * 0.8 : fw * 0.5);
+  // (with the driver in, each tube in pieces of at most 8 in, so the painter's sort puts each piece in front of or
+  // behind the body where it is)
+  if (opts.frame) for (const [i, j, primary] of opts.frame.members) {
+    const a = opts.frame.xyz[i], b = opts.frame.xyz[j], n = opts.driver ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 8)) : 1;
+    const at = (t) => a.map((v, k) => v + (b[k] - v) * t);
+    for (let k = 0; k < n; k++) addLine(at(k / n), at((k + 1) / n), C.frame, primary ? fw * 0.8 : fw * 0.5);
+  }
   else if (frames.length === 2) {
     const f = frames.find((x) => x.ax === 'front'), r = frames.find((x) => x.ax === 'rear');
     ['FL', 'FR'].forEach((side) => {
@@ -144,15 +150,13 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       addLine(f[side].shkU, r[side].shkU, C.frame, fw * 0.7);
     });
   }
-  if (opts.driver) for (const shape of opts.driver.shapes) {
-    const { fill, stroke } = driverStyle(shape.part, C);
-    addPoly(shape.points, fill, stroke, 1, .2);
-  }
+  if (opts.driver) for (const prim of driverPrims(opts.driver, P, sc, C)) prims.push(prim);
   prims.sort((a, b) => a.d - b.d);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   prims.forEach((p) => {
     if (p.t === 'l') { ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]); ctx.lineTo(p.pts[1][0], p.pts[1][1]); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; if (p.dash) ctx.setLineDash(p.dash); ctx.stroke(); if (p.dash) ctx.setLineDash([]); }
     else if (p.t === 'r') { ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.strokeStyle = p.col; ctx.lineWidth = p.wd; ctx.stroke(); }
+    else if (p.t === 'f') p.draw(ctx);
     else if (p.t === 'p') {
       ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
       if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(); }
