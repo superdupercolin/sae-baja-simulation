@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Segmented } from '../../../components/ui/Segmented.jsx';
 import { useOptMetrics } from '../../../hooks/useSuspension.js';
-import { useStore } from '../../../state/store.js';
+import { TRAILING_OPT, useStore } from '../../../state/store.js';
+import { SettingGroup } from '../../vehicle/SettingGroup.jsx';
 import { AXLES } from '../DesignPanel.jsx';
 import { MoveCard } from './MoveCard.jsx';
 import { ResultCard } from './ResultCard.jsx';
@@ -29,16 +30,21 @@ export function OptimizerPanel() {
     had.current = !!cand;
   }, [cand]);
   const lists = { ax, opt, active, metrics, cand, openId, setOpenId };
+  const trailing = useStore((s) => s.models[ax].arch === 'trailing-links');
   return (
     <div className="design-panel opt-panel" style={{ '--axle': `var(--${ax})` }} ref={top}>
       <div className="design-panel__bar">
         <Segmented label="Design to optimize" options={AXLES} value={ax} onChange={(v) => useStore.getState().setEdit({ ax: v, sel: null })} />
       </div>
-      {cand && <ResultCard ax={ax} cand={cand} />}
-      <MoveCard ax={ax} opt={opt} active={active} cand={cand} />
-      <TargetsCard hard {...lists} />
-      <TargetsCard hard={false} {...lists} />
-      <RollAxisCard />
+      {trailing ? <SettingGroup title="Trailing arm"><p className="note">{TRAILING_OPT}</p></SettingGroup> : (
+        <>
+          {cand && <ResultCard ax={ax} cand={cand} />}
+          <MoveCard ax={ax} opt={opt} active={active} cand={cand} />
+          <TargetsCard hard {...lists} />
+          <TargetsCard hard={false} {...lists} />
+          <RollAxisCard />
+        </>
+      )}
     </div>
   );
 }

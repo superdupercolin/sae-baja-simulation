@@ -4,6 +4,10 @@
 export const PAIRS = { lca: ['lcaF', 'lcaR'], uca: ['ucaF', 'ucaR'] };
 export const FRONT_HANDLES = ['lca', 'uca', 'tri', 'shkU', 'lbj', 'ubj', 'tro', 'shkL', 'wc'];
 export const SIDE_HANDLES = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'tri', 'shkU', 'lbj', 'ubj', 'tro', 'shkL', 'wc'];
+// a trailing arm's points, each its own handle in both views
+export const TRAILING_HANDLES = ['pivot', 'link1I', 'link1O', 'link2I', 'link2O', 'shkU', 'shkL', 'wc'];
+// the handles of a corner state's layout (s.arch) in a view
+export const handlesFor = (s, side) => (s && s.arch === 'trailing-links' ? TRAILING_HANDLES : side ? SIDE_HANDLES : FRONT_HANDLES);
 
 export const keysOf = (sel) => (sel ? PAIRS[sel] || [sel] : []);
 export const overlaps = (a, b) => { const kb = keysOf(b); return keysOf(a).some((k) => kb.includes(k)); };

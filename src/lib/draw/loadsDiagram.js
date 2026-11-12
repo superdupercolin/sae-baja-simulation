@@ -20,7 +20,11 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
   // force scale: longest arrow about 7 in
   const fmax = Math.max(Math.hypot(...c.F), ...L.members.map((m) => K.len(m.vec)), 1);
   const k = 7 / fmax;
-  const fitPts = [P.lcaF, P.lcaR, P.ucaF, P.ucaR, s.tri, P.shkU, s.lbj, s.ubj, s.tro, s.wc, s.cp, K.sub(s.cp, K.mul(c.F, k))]
+  // a trailing arm (rear): its joint and links' frame ends, the arm's corners; an A-arm: its pivots and upright
+  const trailing = L.arch === 'trailing-links';
+  const mounts = trailing ? [P.pivot, P.link1I, P.link2I, P.shkU] : [P.lcaF, P.lcaR, P.ucaF, P.ucaR, P.shkU, s.tri];
+  const body = trailing ? [s.pivot, s.link1O, s.link2O, s.shkL] : [s.lbj, s.ubj, s.tro];
+  const fitPts = [...mounts, ...body, s.wc, s.cp, K.sub(s.cp, K.mul(c.F, k))]
     .concat(tireO.filter((_, i) => i % 6 === 0), L.members.map((m) => K.add(m.at, K.mul(m.vec, k))));
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const ctr = fitPts.reduce((acc, p) => K.add(acc, p), [0, 0, 0]).map((v) => v / fitPts.length);
@@ -44,6 +48,13 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
   // ground line, tire, upright
   line(K.add(s.cp, [0, -R * 0.6, 0]), K.add(s.cp, [0, R * 0.5, 0]), C.axis, 1.5);
   poly(tireI, C.tire, 1, 0.16); poly(tireO, C.tire, 1.2, 0.28);
+  if (trailing) {
+    // the arm and carrier, one rigid body from the chassis joint to the wheel
+    const arm = [s.pivot, s.link1O, s.wc, s.link2O];
+    ctx.beginPath(); arm.forEach((p, i) => { const q = Pp(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+    ctx.fillStyle = alpha(C.tire, active ? 0.06 : 0.12); ctx.fill();
+    [...arm, s.pivot].slice(1).forEach((p, i) => line(arm[i], p, C['ink-2'], 2.5, active && active !== 'pivot' ? 0.3 : 0.9));
+  } else {
   ctx.beginPath(); [s.lbj, s.ubj, s.tro].forEach((p, i) => { const q = Pp(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
   ctx.fillStyle = alpha(C.tire, active ? 0.06 : 0.12); ctx.fill();
   line(s.lbj, s.ubj, C.ink, 3, active ? 0.35 : 0.85);
@@ -51,11 +62,12 @@ export function drawLoadsDiagram(cv, { c, g, axle, active, cam, C }) {
   // the shock-carrying arm is drawn as a rigid frame in ink
   const rg = L.rig;
   [rg.f, rg.r].forEach((p) => line(p, rg.bj, C['ink-2'], 2.5, active && !['rigBJ', 'pivF', 'pivR'].includes(active) ? 0.3 : 0.9));
+  }
   // axial members, colored by sign, width by size
   const big = Math.max(...L.members.map((m) => Math.abs(m.F)), 1);
   L.members.forEach((m) => { if (m.kind === 'axial') line(m.from, m.to, m.F >= 0 ? C.ten : C.com, 1.5 + 6 * Math.abs(m.F) / big, fade(m.key)); });
   // frame mounts
-  [P.lcaF, P.lcaR, P.ucaF, P.ucaR, P.shkU, s.tri].forEach((p) => { const q = Pp(p); ctx.fillStyle = C.frame; ctx.fillRect(q[0] - 4, q[1] - 4, 8, 8); });
+  mounts.forEach((p) => { const q = Pp(p); ctx.fillStyle = C.frame; ctx.fillRect(q[0] - 4, q[1] - 4, 8, 8); });
   // joint loads as rings sized by load
   L.members.forEach((m) => {
     if (m.kind !== 'joint') return;

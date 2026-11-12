@@ -1,6 +1,6 @@
 // Front view of one axle: both corners, frame, tires, shock and the roll center construction.
 // For editing it can also draw a baseline design as a dashed ghost and highlight the selected point.
-import { FRONT_HANDLES, overlaps, pointIn } from '../editPoints.js';
+import { handlesFor, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { mir, rollCenter, tireRect } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
@@ -27,7 +27,7 @@ export function frontTransform(B, w, h) {
 // Grab handles at the current corner positions: [{ key, side: 'L' | 'R', at: [sx, sy] }].
 export function frontHandles(cur, xf) {
   const out = [];
-  [['L', cur.L], ['R', cur.R]].forEach(([side, s]) => FRONT_HANDLES.forEach((key) => {
+  [['L', cur.L], ['R', cur.R]].forEach(([side, s]) => handlesFor(s, false).forEach((key) => {
     const p = pointIn(s, key);
     out.push({ key, side, at: [xf.ox + p[1] * xf.sc, xf.oy - p[2] * xf.sc] });
   }));
@@ -50,10 +50,11 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
   const sides = [cur.L, cur.R];
   sides.forEach((s) => { const half = g.tireW / 2 + 3.5; ground(ctx, C, Q([s.cp[1] - half, s.cp[2]]), Q([s.cp[1] + half, s.cp[2]]), 1.4 * sc); });
 
-  // frame
-  const Lp = g.pts, fw = Math.max(3, sc * 0.9);
+  // frame (schematic): the inner mounts of each side and the shock tops; a trailing arm's are its links' inner ends
+  const Lp = g.pts, fw = Math.max(3, sc * 0.9), trailing = cur.L.arch === 'trailing-links';
   const ins = (side) => {
     const m = side < 0 ? mir : (p) => p;
+    if (trailing) return { lo: m(Lp.link1I), up: m(Lp.link2I), sh: m(Lp.shkU) };
     return { lo: m([0, (Lp.lcaF[1] + Lp.lcaR[1]) / 2, (Lp.lcaF[2] + Lp.lcaR[2]) / 2]), up: m([0, (Lp.ucaF[1] + Lp.ucaR[1]) / 2, (Lp.ucaF[2] + Lp.ucaR[2]) / 2]), sh: m(Lp.shkU) };
   };
   const iL = ins(1), iR = ins(-1);
@@ -74,8 +75,11 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
     const rc = rollCenter(cur.L, cur.R);
     if (rc) {
       [[cur.L, rc.icL], [cur.R, rc.icR]].forEach(([s, ic]) => {
-        line(Q([s.lbj[1], s.lbj[2]]), Q(ic), alpha(C.muted, 0.7), 1, [3, 4]);
-        line(Q([s.ubj[1], s.ubj[2]]), Q(ic), alpha(C.muted, 0.7), 1, [3, 4]);
+        if (!ic) return;
+        if (!trailing) {
+          line(Q([s.lbj[1], s.lbj[2]]), Q(ic), alpha(C.muted, 0.7), 1, [3, 4]);
+          line(Q([s.ubj[1], s.ubj[2]]), Q(ic), alpha(C.muted, 0.7), 1, [3, 4]);
+        }
         line(Q([s.cp[1], s.cp[2]]), Q(ic), alpha(C.axle, 0.65), 1, [5, 4]);
       });
       if (rc.rc) {
@@ -91,8 +95,19 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
     }
   }
 
-  // arms, upright, tie rod, shock
-  sides.forEach((s) => {
+  // arms, upright, tie rod, shock; a trailing arm: the arm filled in the axle's color, its two links, the shock
+  if (trailing) sides.forEach((s) => {
+    const aw = Math.max(2.5, sc * 0.45), arm = [s.pivot, s.link1O, s.wc, s.link2O].map(P);
+    ctx.beginPath(); arm.forEach((c, i) => (i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]))); ctx.closePath();
+    ctx.fillStyle = alpha(C.axle, 0.22); ctx.fill();
+    [...arm, arm[0]].slice(1).forEach((c, i) => line(arm[i], c, C.axle, Math.max(2.5, sc * 0.45)));
+    line(P(s.link1I), P(s.link1O), C.ink, aw); line(P(s.link2I), P(s.link2O), C.ink, aw);
+    drawShock2D(ctx, P(s.shkU), P(s.shkL), s.shockLen, g, sc, C);
+    [s.link1O, s.link2O, s.pivot].forEach((p) => dot(P(p), 3.2, C.ink));
+    [s.link1I, s.link2I].forEach((p) => dot(P(p), 2.6, C['ink-2']));
+    dot(P(s.wc), 3, C.axle);
+  });
+  else sides.forEach((s) => {
     const aw = Math.max(2.5, sc * 0.45);
     line(P(s.lcaF), P(s.lbj), C.ink, aw); line(P(s.lcaR), P(s.lbj), C.ink, aw);
     line(P(s.ucaF), P(s.ubj), C.ink, aw); line(P(s.ucaR), P(s.ubj), C.ink, aw);
@@ -142,7 +157,7 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
       }
     });
   };
-  const handleFor = (k) => FRONT_HANDLES.find((hk) => overlaps(hk, k));
+  const handleFor = (k) => handlesFor(cur.L, false).find((hk) => overlaps(hk, k));
   if (hover && !overlaps(hover, sel)) ring(handleFor(hover), false);
   if (sel) ring(handleFor(sel), true);
 

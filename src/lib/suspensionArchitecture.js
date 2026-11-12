@@ -17,11 +17,13 @@ export const TRAILING_POINTS = [
   ['link2I', 'Lateral link 2, inner (frame)'], ['link2O', 'Lateral link 2, outer (arm)'], ['shkL', 'Shock, lower eye (on arm)'], ['shkU', 'Shock, upper eye (frame)'],
 ];
 
-// The pages edit A-arm designs only: a trailing-arm design is compared, studied and saved as a profile (Compare,
-// the charts, agents) but never put on the pages (the store) or in the legacy localStorage keys.
+// What the pages can hold: an A-arm on either axle, a trailing arm on the rear. A trailing arm on the pages is shown,
+// simulated and typed into; dragging its points and the Optimize tab's search are the A-arm's.
 export function assertAppDesign(g, axle) {
-  if (architectureOf(g) !== 'aarm') throw new Error(`the ${axle || 'selected'} suspension is a trailing arm: compare it (Compare, the charts), but the pages can't load or edit one yet.`);
+  architectureOf(g);
+  assertDesignAxle(g, axle);
 }
+export const isTrailing = (g) => architectureOf(g) === 'trailing-links';
 
 export function assertDesignAxle(g, axle) {
   if (axle && !['front', 'rear'].includes(axle)) throw new Error('Axle must be front or rear.');

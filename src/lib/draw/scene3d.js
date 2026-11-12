@@ -63,6 +63,36 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   items.forEach((it) => {
     const { ax, g, M, cur } = it, Lp = g.pts, col = C[ax];
     const T = (p) => [p[0] + it.xo, p[1], p[2]];
+    const aw = Math.max(1.6, Math.min(5, sc * 0.4)), jr = sc < 4 ? 2.2 : 3;
+    // the shock, the tire and the joints' dots, for either layout
+    const shockAndTire = (s0, s) => {
+      const comp = g.shock.ext - g.shock.stroke, body = Math.max(1, comp - 1.4);
+      const dir = K.norm(K.sub(s.shkL, s.shkU));
+      const mid = K.add(s.shkU, K.mul(dir, Math.min(body, s0.shockLen)));
+      addLine(mid, s.shkL, C.shaft, Math.max(1.6, Math.min(3.5, sc * 0.3)), 0.05);
+      addLine(s.shkU, mid, C.shock, Math.max(3, Math.min(9, sc * 0.95)), 0.1);
+      const a = K.norm(s0.axis);
+      let r1 = K.cross(a, [0, 0, 1]); if (K.len(r1) < 1e-6) r1 = [1, 0, 0]; r1 = K.norm(r1);
+      const r2 = K.cross(a, r1);
+      const ring = (center, rad) => { const arr = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * 2 * Math.PI; arr.push(K.add(center, K.add(K.mul(r1, rad * Math.cos(t)), K.mul(r2, rad * Math.sin(t))))); } return arr; };
+      const ro = ring(K.add(s.wc, K.mul(a, g.tireW / 2)), g.tireDia / 2), ri = ring(K.add(s.wc, K.mul(a, -g.tireW / 2)), g.tireDia / 2), rim = ring(K.add(s.wc, K.mul(a, g.tireW * 0.2)), g.rimDia / 2);
+      addRing(ri, alpha(C.tire, 0.40), 1.3, -0.4); addRing(rim, alpha(C.tire, 0.35), 1, -0.1); addRing(ro, alpha(C.tire, 0.65), 1.6, 0);
+      for (let i = 0; i < 40; i += 5) addLine(ro[i], ri[i], alpha(C.tire, 0.22), 1);
+      addDot(s.shkU, jr, C.shock); addDot(s.shkL, jr, C.shock);
+    };
+    // a trailing arm (rear): the arm filled in the axle's color, its two lateral links, the shock on the arm
+    if (M.arch === 'trailing-links') {
+      frames.push({ ax, trailing: true });
+      [cur.L, cur.R].forEach((s0) => {
+        const s = Object.fromEntries(['pivot', 'link1I', 'link1O', 'link2I', 'link2O', 'wc', 'shkL', 'shkU'].map((k) => [k, T(s0[k])]));
+        addPoly([s.pivot, s.link1O, s.wc, s.link2O], alpha(col, 0.30), col, 2);
+        addLine(s.pivot, s.link1O, col, Math.max(2.5, Math.min(6, sc * 0.55))); addLine(s.pivot, s.link2O, col, Math.max(2.5, Math.min(6, sc * 0.55)));
+        addLine(s.link1I, s.link1O, C.ink, aw); addLine(s.link2I, s.link2O, C.ink, aw);
+        shockAndTire(s0, s);
+        [s.pivot, s.link1I, s.link1O, s.link2I, s.link2O].forEach((p) => addDot(p, jr, C.ink));
+      });
+      return;
+    }
     const sidePts = (sgn) => { const m = sgn < 0 ? mir : (p) => p; return { lcaF: T(m(Lp.lcaF)), lcaR: T(m(Lp.lcaR)), ucaF: T(m(Lp.ucaF)), ucaR: T(m(Lp.ucaR)), shkU: T(m(Lp.shkU)) }; };
     const FL = sidePts(1), FR = sidePts(-1);
     frames.push({ ax, FL, FR });
@@ -78,7 +108,6 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     [cur.L, cur.R].forEach((s0) => {
       const s = {};
       ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'lbj', 'ubj', 'tro', 'tri', 'wc', 'shkL', 'shkU'].forEach((k) => { s[k] = T(s0[k]); });
-      const aw = Math.max(1.6, Math.min(5, sc * 0.4));
       addPoly([s.lcaF, s.lcaR, s.lbj], alpha(C.ink, 0.10), null, 0, -0.2);
       addPoly([s.ucaF, s.ucaR, s.ubj], alpha(C.ink, 0.10), null, 0, -0.2);
       addLine(s.lcaF, s.lbj, C.ink, aw); addLine(s.lcaR, s.lbj, C.ink, aw);
@@ -89,21 +118,8 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       addLine(kpMid, s.wc, col, Math.max(2, Math.min(5, sc * 0.45)));
       addLine(s.tri, s.tro, C['ink-2'], Math.max(1.3, Math.min(3, sc * 0.25)));
       if (ax === 'rear') addLine(T([0, Math.sign(s0.wc[1]) * 4.5, M.sw.s0.wc[2]]), s.wc, alpha(C.muted, 0.8), Math.max(2, Math.min(5, sc * 0.5)), -0.5);
-      const comp = g.shock.ext - g.shock.stroke, body = Math.max(1, comp - 1.4);
-      const dir = K.norm(K.sub(s.shkL, s.shkU));
-      const mid = K.add(s.shkU, K.mul(dir, Math.min(body, s0.shockLen)));
-      addLine(mid, s.shkL, C.shaft, Math.max(1.6, Math.min(3.5, sc * 0.3)), 0.05);
-      addLine(s.shkU, mid, C.shock, Math.max(3, Math.min(9, sc * 0.95)), 0.1);
-      const a = K.norm(s0.axis);
-      let r1 = K.cross(a, [0, 0, 1]); if (K.len(r1) < 1e-6) r1 = [1, 0, 0]; r1 = K.norm(r1);
-      const r2 = K.cross(a, r1);
-      const ring = (center, rad) => { const arr = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * 2 * Math.PI; arr.push(K.add(center, K.add(K.mul(r1, rad * Math.cos(t)), K.mul(r2, rad * Math.sin(t))))); } return arr; };
-      const ro = ring(K.add(s.wc, K.mul(a, g.tireW / 2)), g.tireDia / 2), ri = ring(K.add(s.wc, K.mul(a, -g.tireW / 2)), g.tireDia / 2), rim = ring(K.add(s.wc, K.mul(a, g.tireW * 0.2)), g.rimDia / 2);
-      addRing(ri, alpha(C.tire, 0.40), 1.3, -0.4); addRing(rim, alpha(C.tire, 0.35), 1, -0.1); addRing(ro, alpha(C.tire, 0.65), 1.6, 0);
-      for (let i = 0; i < 40; i += 5) addLine(ro[i], ri[i], alpha(C.tire, 0.22), 1);
-      const jr = sc < 4 ? 2.2 : 3;
+      shockAndTire(s0, s);
       [s.lbj, s.ubj, s.tro].forEach((p) => addDot(p, jr, C.ink));
-      addDot(s.shkU, jr, C.shock); addDot(s.shkL, jr, C.shock);
     });
   });
   // compared designs: dashed, thin, in the axle's color, on top of the car so they stay readable
@@ -136,7 +152,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   });
   // tie the two axle frames together on the whole-car view
   if (opts.frame) for (const [i, j, primary] of opts.frame.members) addLine(opts.frame.xyz[i], opts.frame.xyz[j], C.frame, primary ? fw * 0.8 : fw * 0.5);
-  else if (frames.length === 2) {
+  else if (frames.length === 2 && !frames.some((x) => x.trailing)) {
     const f = frames.find((x) => x.ax === 'front'), r = frames.find((x) => x.ax === 'rear');
     ['FL', 'FR'].forEach((side) => {
       addLine(f[side].lcaR, r[side].lcaF, C.frame, fw * 0.9);

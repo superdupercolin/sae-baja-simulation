@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '../../components/ui/Button.jsx';
 import { HARDPOINTS, NAME } from '../../lib/constants.js';
+import { ARCHITECTURES, TRAILING_POINTS } from '../../lib/suspensionArchitecture.js';
 import { PARAMETERS } from '../../lib/evaluate.js';
 import { fmt } from '../../lib/format.js';
 import { useAgent } from '../../state/agent.js';
@@ -12,7 +13,9 @@ import { useOverlay } from '../../state/overlay.js';
 import { useCompareDrawer } from '../../state/settingsDrawer.js';
 
 const SHOWN = 8; // change lines before "and n more"
-const pointName = (ax, key) => `${NAME[ax]} ${(HARDPOINTS(ax).find(([k]) => k === key) || [key, key])[1].toLowerCase()}`;
+const pointName = (ax, key) => `${NAME[ax]} ${([...HARDPOINTS(ax), ...TRAILING_POINTS].find(([k]) => k === key) || [key, key])[1].toLowerCase()}`;
+// a change of layout (an A-arm to a trailing arm) moves no point: it says what the layout becomes
+const layoutLine = (m) => `${NAME[m.axle]} suspension: ${ARCHITECTURES[m.from]?.label || m.from} → ${(ARCHITECTURES[m.to]?.label || m.to).toLowerCase()}`;
 const delta = (d) => d.map((v, i) => (Math.abs(v) >= 0.005 ? `${'XYZ'[i]} ${fmt(v, 2, true)}` : null)).filter(Boolean).join(', ');
 const setting = (path) => PARAMETERS.find((p) => p.path === path)?.label || path;
 const value = (v) => (typeof v !== 'number' ? (v === null ? '—' : String(v)) : Number.isInteger(v) ? String(v) : fmt(v, Math.abs(v) < 10 ? 3 : 2));
@@ -22,7 +25,7 @@ const value = (v) => (typeof v !== 'number' ? (v === null ? '—' : String(v)) :
 const layout = (path) => /^frame\.(nodes|members)\b/.test(path);
 export function changeLines(s) {
   return [
-    ...s.moved.map((m) => `${pointName(m.axle, m.key)}: ${delta(m.d)} in`),
+    ...s.moved.map((m) => (m.key === 'layout' ? layoutLine(m) : `${pointName(m.axle, m.key)}: ${delta(m.d)} in`)),
     ...s.settings.filter((x) => !layout(x.path)).map((x) => `${setting(x.path)}: ${value(x.from)} → ${value(x.to)}`),
     ...(s.settings.some((x) => layout(x.path)) ? ['The frame\'s tubes and nodes'] : []),
     ...(s.curve ? ['The engine torque curve'] : []),
