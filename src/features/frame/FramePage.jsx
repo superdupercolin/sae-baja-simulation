@@ -47,7 +47,7 @@ const testLabel = (test) => SCENARIOS.find((s) => s.value === test)?.label || te
 const ksi = (psi) => fmt(psi / 1000, 1);
 
 // The frame on the car on screen, its analysis and results (current or not), and every test together.
-function useFrameState() {
+export function useFrameState() {
   const frame = useFrame((s) => s.frame), status = useFrame((s) => s.status), message = useFrame((s) => s.message);
   const analysis = useFrame((s) => s.analysis), results = useFrame((s) => s.results), resultsFor = useFrame((s) => s.resultsFor);
   const geo = useStore((s) => s.geo), veh = useStore((s) => s.veh), sims = useStore((s) => s.sims);

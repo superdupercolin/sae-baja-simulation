@@ -1,12 +1,15 @@
-// The Assumptions and sources page (#assumptions): one section per model, from lib/assumptions REFERENCE, each with
-// its equations (or definitions, or a table) beside what it assumes, what it leaves out and its sources.
+// The Assumptions and sources page (#assumptions): How to (HowTo: the common jobs, step by step), the Terms (Glossary:
+// what each term means, with a picture of it on the car), then one section per model, from lib/assumptions REFERENCE, each with its equations (or definitions, or a
+// table) beside what it assumes, what it leaves out and its sources.
 import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Table } from '../../components/ui/Table.jsx';
 import { REFERENCE } from '../../lib/assumptions.js';
+import { Glossary } from './Glossary.jsx';
+import { HowTo } from './HowTo.jsx';
 import { Equation, RichText } from './Tex.jsx';
 
-// The page's section anchors: [id, the navbar's label]. Pages.jsx routes them to this page.
-export const REFERENCE_SECTIONS = REFERENCE.map((s) => [`ref-${s.id}`, s.nav]);
+// The page's section anchors: [id, the navbar's label], How to and the Terms first. Pages.jsx routes them to this page.
+export const REFERENCE_SECTIONS = [['ref-howto', 'How to'], ['ref-terms', 'Terms'], ...REFERENCE.map((s) => [`ref-${s.id}`, s.nav])];
 
 // Second row of the navbar on this page: links to its sections.
 export function ReferenceNav() {
@@ -66,7 +69,9 @@ function NoteList({ title, items }) {
 export function Notes() {
   return (
     <div className="page page__body reference-page">
-      <PageHeader title="Assumptions and sources" hint="For each model: its equations, what it assumes, what it leaves out and where its numbers come from." />
+      <PageHeader title="Assumptions and sources" hint="How to do the common jobs and what each term means, then for each model: its equations, what it assumes, what it leaves out and where its numbers come from." />
+      <HowTo />
+      <Glossary />
       {REFERENCE.map((s) => (
         <Section key={s.id} id={`ref-${s.id}`} title={s.title}>
           <p className="ref-lead"><RichText text={s.summary} /></p>

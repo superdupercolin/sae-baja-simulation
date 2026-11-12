@@ -5,7 +5,11 @@ import { modelMembers } from '../suspensionModel.js';
 import { font, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverPrims, drawCGLabel } from './driver.js';
 
-// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts, frame }
+// items: [{ ax, g, M, cur, xo }]; opts: { xform, zExtra, ra, wb, cgh, zoom: { z, px, py }, ghosts, frame, focus }
+// focus: { at: [x, y, z], span } frames the view on one place instead of the whole car: that point (world, in car
+// coordinates) at the canvas center and `span` inches across the canvas's smaller side (the glossary's views).
+// Returns the projection, for drawing over the car: { P (a point on the body, moved by xform), Pw (a world point), sc
+// (pixels per inch) }; each gives [x, y, depth] in canvas pixels.
 // frame: { xyz, members: [[i, j, primary]] } (lib/frame placeFrame), the chassis frame's tubes in car coordinates,
 // drawn in place of the outline joining the pickups.
 // ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
@@ -38,6 +42,10 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   const pad = 8;
   let sc = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY));
   let ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
+  if (opts.focus) {
+    const r = raw(opts.focus.at);
+    sc = Math.min(w, h) / opts.focus.span; ox = w / 2 - r[0] * sc; oy = h / 2 + r[1] * sc;
+  }
   // user zoom and pan about the canvas center: x' = w/2 + (x − w/2)·z + px
   if (opts.zoom) {
     const { z, px, py } = opts.zoom;
@@ -217,4 +225,5 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   };
   tri([1, 0, 0], 'X'); tri([0, 1, 0], 'Y'); tri([0, 0, 1], 'Z');
+  return { P, Pw, sc };
 }

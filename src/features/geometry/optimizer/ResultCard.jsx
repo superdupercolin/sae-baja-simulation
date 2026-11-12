@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Note, Status } from '../../../components/ui/display.jsx';
 import { Table } from '../../../components/ui/Table.jsx';
-import { useRideRollCenters } from '../../../hooks/useSuspension.js';
+import { useOptMetrics, useRideRollCenters } from '../../../hooks/useSuspension.js';
 import { axleChecks } from '../../../lib/checks.js';
 import { HARDPOINTS } from '../../../lib/constants.js';
 import { fmt } from '../../../lib/format.js';
@@ -24,8 +24,10 @@ export function ResultCard({ ax, cand }) {
   const veh = useStore((s) => s.veh);
   const rc = useRideRollCenters();
   const names = useMemo(() => Object.fromEntries(HARDPOINTS(ax)), [ax]);
-  const now = useMemo(() => axleChecks(ax, g, M, sims, fmt), [ax, g, M, sims]);
-  const after = useMemo(() => axleChecks(ax, cand.g, cand.M, cand.sims, fmt), [ax, cand]);
+  const metrics = useOptMetrics(ax);
+  // the design checks and the rules of thumb (lib/checks GUIDES) that apply to this axle
+  const now = useMemo(() => axleChecks(ax, g, M, sims, fmt, { metrics, veh }), [ax, g, M, sims, metrics, veh]);
+  const after = useMemo(() => axleChecks(ax, cand.g, cand.M, cand.sims, fmt, { metrics: cand.metrics, veh }), [ax, cand, veh]);
   // whole car: the roll axis with this axle's result and the other axle as it is
   const car = useMemo(() => {
     const a = rollAxisFromHeights(rc.front, rc.rear, veh);

@@ -9,10 +9,22 @@
 //   equations: [{ name, tex, where, home }]  tex is LaTeX; where says what the symbols are,
 //   assumes: [text], omits: [text], sources: [text] }]
 // Text is plain: a source is [label](url), inline math is $LaTeX$ (textParts splits them).
-import { BENDING_MIN, DROP_WARN, FRAME_WARN, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, SAG_OK, STEER_FAIL, STEER_OK, TOE_SLOPE_FAIL, TOE_SLOPE_OK, WIDTH_MAX } from './checks.js';
+import { BENDING_MIN, DROP_WARN, FRAME_WARN, GUIDES, guideLevels, levelText, limitValue, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, SAG_OK, STEER_FAIL, STEER_OK, TOE_SLOPE_FAIL, TOE_SLOPE_OK, WIDTH_MAX } from './checks.js';
 import { TOE_SPAN } from './geometry.js';
 
 const T = String.raw;
+
+// A rule of thumb's row of the checks table: [check, pass, warning, fail], the levels in words (lib/checks GUIDES)
+function guideRow(id) {
+  const G = GUIDES[id], ls = guideLevels(id), words = (st) => ls.filter((l) => l.state === st).map((l) => levelText(id, l).replace(/^(warns|fails) /, '')).join(', or ');
+  const name = `${G.label}${G.axles ? `, ${G.axles.join(' and ')}` : ''} (rule of thumb)`;
+  // passes between the innermost levels: the highest 'below' and the lowest 'above'
+  const lo = ls.filter((l) => l.side === 'below').sort((a, b) => b.at - a.at)[0], hi = ls.filter((l) => l.side === 'above').sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))[0];
+  const v = (l) => (l.at === null ? l.text : limitValue(id, l.at));
+  const pass = lo && hi ? `${v(lo)} to ${v(hi)}` : lo ? `${v(lo)} or more` : `${v(hi)} or less`;
+  const cap = (t) => (t ? `${t[0].toUpperCase()}${t.slice(1)}` : '');
+  return [name, pass, cap(words('warn')), cap(words('crit'))];
+}
 
 export const REFERENCE = [
   {
@@ -662,6 +674,8 @@ export const REFERENCE = [
         ['Gear bending margin', `${BENDING_MIN} or more`, '', `Under ${BENDING_MIN}`],
         ['Landing shock margin', `${BENDING_MIN} or more`, `Under ${BENDING_MIN}`, ''],
         ['Frame tube margin to yield', `${FRAME_WARN} or more`, `1 to ${FRAME_WARN}`, 'Under 1'],
+        // the rules of thumb for a dirt car, from their one home (lib/checks GUIDES)
+        ...Object.keys(GUIDES).map((id) => guideRow(id)),
       ],
     },
     assumes: [
@@ -670,6 +684,7 @@ export const REFERENCE = [
       'A check with no simulation result shows as a warning.',
       'Bottom-out and wheel lift over every test read the recorded samples of every test (static, bump, roll, drop, corner, brake, acceleration, hill climb), each axle\'s worse wheel; stroke used is the shock compression at that wheel travel, past full bump too, as in the drop. The drop is left out of wheel lift: its wheels start in the air.',
       'Wheel lift in any test only warns: a wheel may leave the ground over a bump or in a launch and land again. The test turn\'s inside wheel lifting fails Cornering.',
+      'The rows marked rule of thumb judge a Baja car on dirt (long travel, knobby tires at low pressure, no power steering). They count in a car\'s status like the other checks, though none is a Baja SAE rule and a team may tune them. Only a failure stops the optimizers. Terms, at the top of this page, explains each one.',
       'Toe near ride height and camber in the corner are rules of thumb for a dirt car on knobby tires at low pressure, not rule requirements: tune them with the driver\'s feel and tire wear. Toe near ride height is the steepest slope between neighbouring sweep points, wheels straight. Camber in the corner is the outside tire\'s to the ground at the corner test\'s end speed, as the cornering model gives it (the body\'s roll and the camber at that wheel\'s travel in the turn), so it can differ a little from the Camber in roll chart, which is pure roll with no heave.',
     ],
     sources: [
@@ -960,15 +975,18 @@ export const REFERENCE = [
   },
 ];
 
-// A text's parts: plain strings, { label, href } links and { tex } inline math, for rendering or for plain text.
-export const textParts = (text) => text.split(/(\$[^$]+\$|\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((p) => {
+// A text's parts: plain strings, { label, href } links, { tex } inline math, { strong } (**a control's label**, in
+// lib/howto) and { code } (`a command`), for rendering or for plain text.
+export const textParts = (text) => text.split(/(\$[^$]+\$|\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((p) => {
   if (p.length > 2 && p.startsWith('$') && p.endsWith('$')) return { tex: p.slice(1, -1) };
+  if (p.length > 4 && p.startsWith('**') && p.endsWith('**')) return { strong: p.slice(2, -2) };
+  if (p.length > 2 && p.startsWith('`') && p.endsWith('`')) return { code: p.slice(1, -1) };
   const m = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(p);
   return m ? { label: m[1], href: m[2] } : p;
 });
 
-// Plain text for agents: a source as "label (url)", inline math left as $LaTeX$.
-export const plainText = (text) => textParts(text).map((p) => (typeof p === 'string' ? p : p.tex ? `$${p.tex}$` : `${p.label} (${p.href})`)).join('');
+// Plain text for agents: a source as "label (url)", inline math left as $LaTeX$, a label plain, a command in backticks.
+export const plainText = (text) => textParts(text).map((p) => (typeof p === 'string' ? p : p.tex ? `$${p.tex}$` : p.strong ? p.strong : p.code ? `\`${p.code}\`` : `${p.label} (${p.href})`)).join('');
 
 // The reference as plain data, for describe_model: every section with its text flattened.
 export const referenceText = () => REFERENCE.map((s) => ({

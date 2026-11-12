@@ -2,7 +2,9 @@
 // A plot: { minSpan, zero, series:[{name, color, pts, dash?, base?}] (dash: drawn dashed, or a dasharray string; base: a baseline to compare
 //   against, dashed and left out of the hover readout; a NaN y is a gap in the line; sfx, dec: this series' own unit and
 //   decimals in the readout, for measures in different units that share one scale), marks:[{x,y,color,label,below?}], refs:[{y,color,label,end?}] (horizontal lines; end: label at the right),
-//   xRefs:[{x,color,label}] (vertical lines), bands:[{y0,y1,color}] (shaded y ranges) } plus the value format (dec, sign, sfx)
+//   xRefs:[{x,color,label}] (vertical lines), bands:[{y0,y1,color}] (shaded y ranges), limits:[{y,side,state,label,x0?,x1?}]
+//   (a threshold: a dashed line in its status color with the bad side faintly shaded, side 'above' | 'below', across
+//   x0..x1 or the whole plot; lib/checks guideLimits) } plus the value format (dec, sign, sfx)
 //   and yUnit (the y axis title, when the units alone don't name it).
 // A second y axis: plot.right = { yUnit?, zero?, minSpan? } and right: true on the series it scales (marks, refs and
 // bands stay on the left); light: true draws a series thin and faint (a secondary line in the color of a main one). Its ticks sit on the left axis's gridlines, as on an engine dyno sheet: the same number of
@@ -81,6 +83,7 @@ function place(cfg, W, x0, x1, ph, L, Rm = RIGHT) {
   (pn.marks || []).forEach((m) => isFinite(m.y) && ys.push(m.y));
   (pn.refs || []).forEach((m) => isFinite(m.y) && ys.push(m.y));
   (pn.bands || []).forEach((b) => [b.y0, b.y1].forEach((y) => isFinite(y) && ys.push(y)));
+  (pn.limits || []).forEach((l) => isFinite(l.y) && ys.push(l.y));
   if (pn.zero) ys.push(0);
   let y0 = Infinity, y1 = -Infinity;
   ys.forEach((y) => { y0 = Math.min(y0, y); y1 = Math.max(y1, y); });

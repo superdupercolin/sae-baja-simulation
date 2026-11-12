@@ -20,7 +20,9 @@ export function Equation({ tex }) {
   return <div className="eq__math">{tex.split(/\s*\\qquad\s*/).map((part, i) => <Tex key={i} tex={part} display />)}</div>;
 }
 
-// One text: a source, [label](url), opens in a new tab.
+// One text: a source, [label](url), opens in a new tab; a control's label is bold, a command in code type.
 export const RichText = ({ text }) => textParts(text).map((p, i) => (typeof p === 'string' ? p
   : p.tex ? <Tex key={i} tex={p.tex} />
+  : p.strong ? <strong key={i}>{p.strong}</strong>
+  : p.code ? <code key={i}>{p.code}</code>
   : <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.label}</a>));

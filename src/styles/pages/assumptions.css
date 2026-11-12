@@ -29,3 +29,63 @@
 .ref-table th[scope=row] { font-weight: 600; text-align: left; white-space: nowrap; }
 .ref-table td { color: var(--ink-2); }
 .ref-table__none { color: var(--muted); }
+
+/* ---- Terms (features/notes Glossary): the term list beside a picture of the picked term on the car ---- */
+.glossary { align-items: start; }
+.glossary__list { gap: var(--space-8); }
+.glossary__group h4, .glossary__sources h4 { margin: 0 0 var(--space-2); font: 600 var(--fs-small)/1.3 var(--body); color: var(--muted); }
+.glossary__group ul, .glossary__sources ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.glossary__sources ul { gap: var(--space-3); font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); max-width: 78ch; }
+/* a term is a button the width of the list: its name, what it is, and why it matters on dirt */
+.term {
+  display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--space-1) var(--space-9); width: 100%;
+  padding: var(--space-5) var(--space-5); margin: 0 calc(-1 * var(--space-5)); box-sizing: content-box;
+  border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.term:hover { background: var(--field); }
+.term:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.term[aria-pressed=true] { background: color-mix(in oklch, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.term__name { grid-row: span 2; font: 600 var(--fs-ui)/1.35 var(--body); padding-top: 1px; }
+.term__what { font-size: var(--fs-text); line-height: 1.45; }
+.term__dirt { font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-2); }
+@container (max-width: 520px) {
+  .term { grid-template-columns: minmax(0, 1fr); }
+  .term__name { grid-row: auto; }
+}
+/* the picture: the car framed on the term, its limits and this car's numbers under it */
+.concept { gap: var(--space-6); margin: 0; scroll-margin-top: 132px; }
+.concept__view { position: relative; }
+.concept__canvas { display: block; width: 100%; }
+.concept__gears { display: flex; height: 300px; }
+.concept__gears > .drive-gear-fit { aspect-ratio: auto; }
+.concept__ref { font-size: var(--fs-ui); color: var(--accent); }
+/* limits and this car's numbers are sentences: one column, wrapping */
+.concept figcaption .kv { grid-template-columns: minmax(0, 1fr); }
+.concept figcaption .kv dd { white-space: normal; font-size: var(--fs-text); font-weight: 500; line-height: 1.45; }
+/* beside the list on wide screens the picture stays in view (under the two-row navbar); narrower, it sits above the
+   list and picking a term scrolls back up to it (Glossary) */
+@media (min-width: 1100px) {
+  .concept { position: sticky; top: 124px; z-index: 1; }
+}
+@media (max-width: 1099px) {
+  .glossary > .concept { order: -1; }
+}
+
+/* ---- How to (features/notes HowTo): a tile per job, its steps numbered, each with a Show me link ---- */
+.reference-page .howto { align-items: stretch; }
+@container workspace (min-width: 1800px) {
+  .howto > .span-6 { grid-column: span 3; }
+}
+.howto__guide { gap: var(--space-5); }
+.howto__when { margin: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-2); }
+.howto__steps { margin: 0; padding-left: var(--space-9); display: flex; flex-direction: column; gap: var(--space-5); font-size: var(--fs-text); line-height: 1.5; max-width: 78ch; }
+.howto__steps li::marker { font-weight: 600; color: var(--muted); }
+.howto__steps strong { font-weight: 600; }
+.howto__steps code { font: 500 0.92em var(--mono); padding: 1px 5px; border-radius: var(--radius-xs); background: var(--field); overflow-wrap: anywhere; }
+/* Show me: a link-like button after the step's text */
+.howto__show {
+  padding: 0; border: 0; background: none; color: var(--accent); font: 600 var(--fs-ui) var(--body); line-height: inherit;
+  white-space: nowrap; cursor: pointer;
+}
+.howto__show:hover { text-decoration: underline; text-underline-offset: 3px; }
+.howto__show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }

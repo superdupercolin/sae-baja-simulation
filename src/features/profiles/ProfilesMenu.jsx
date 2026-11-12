@@ -68,7 +68,7 @@ export function ProfilesMenu() {
   };
 
   return (
-    <MenuButton label="Profiles" panelClassName="saved-menu" onOpen={() => { setMsg(''); setConfirm(null); st().refresh(); }}>
+    <MenuButton label="Profiles" className="profiles-button" panelClassName="saved-menu" onOpen={() => { setMsg(''); setConfirm(null); st().refresh(); }}>
       <div className="saved-menu__head">
         <h2 className="saved-menu__title">Profiles</h2>
         <InfoTip label="Profiles">{ABOUT}</InfoTip>

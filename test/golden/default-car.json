@@ -756,6 +756,132 @@
       "value": false,
       "state": "good"
     },
+    "camgaincheck-front": {
+      "label": "Camber gain at ride height, front",
+      "unit": "°/in",
+      "value": -0.5466338840041521,
+      "state": "good"
+    },
+    "camgaincheck-rear": {
+      "label": "Camber gain at ride height, rear",
+      "unit": "°/in",
+      "value": -0.441290384172723,
+      "state": "good"
+    },
+    "cambcheck-front": {
+      "label": "Camber at full bump, front",
+      "unit": "°",
+      "value": -7.005710434749503,
+      "state": "good"
+    },
+    "cambcheck-rear": {
+      "label": "Camber at full bump, rear",
+      "unit": "°",
+      "value": -8.536053915748992,
+      "state": "good"
+    },
+    "castercheck-front": {
+      "label": "Caster, front",
+      "unit": "°",
+      "value": 6.02557500836668,
+      "state": "good"
+    },
+    "trailcheck-front": {
+      "label": "Mechanical trail, front",
+      "unit": "in",
+      "value": 0.844444444444445,
+      "state": "good"
+    },
+    "scrubcheck-front": {
+      "label": "Scrub radius, front",
+      "unit": "in",
+      "value": 1.6784804518065357,
+      "state": "good"
+    },
+    "kpicheck-front": {
+      "label": "Kingpin inclination, front",
+      "unit": "°",
+      "value": 10.08059798754233,
+      "state": "good"
+    },
+    "mrcheck-front": {
+      "label": "Motion ratio at ride height, front",
+      "unit": "",
+      "value": 0.44265577042636894,
+      "state": "good"
+    },
+    "mrcheck-rear": {
+      "label": "Motion ratio at ride height, rear",
+      "unit": "",
+      "value": 0.43775484417041033,
+      "state": "good"
+    },
+    "mrprogcheck-front": {
+      "label": "Motion ratio progression, front",
+      "unit": "×",
+      "value": 1.1027750124520643,
+      "state": "good"
+    },
+    "mrprogcheck-rear": {
+      "label": "Motion ratio progression, rear",
+      "unit": "×",
+      "value": 1.0499539369072206,
+      "state": "good"
+    },
+    "halftrackcheck-front": {
+      "label": "Half-track change, front",
+      "unit": "in",
+      "value": 1.6850934040534256,
+      "state": "good"
+    },
+    "halftrackcheck-rear": {
+      "label": "Half-track change, rear",
+      "unit": "in",
+      "value": 1.7022177072905933,
+      "state": "good"
+    },
+    "clearancecheck-front": {
+      "label": "Ground clearance at full bump, front",
+      "unit": "in",
+      "value": 3.7932665290816754,
+      "state": "good"
+    },
+    "clearancecheck-rear": {
+      "label": "Ground clearance at full bump, rear",
+      "unit": "in",
+      "value": 1.7226215714056003,
+      "state": "good"
+    },
+    "rchcheck-front": {
+      "label": "Roll center height, front",
+      "unit": "in",
+      "value": 6.569397508048622,
+      "state": "good"
+    },
+    "rchcheck-rear": {
+      "label": "Roll center height, rear",
+      "unit": "in",
+      "value": 6.053133206610442,
+      "state": "good"
+    },
+    "freqcheck-front": {
+      "label": "Ride frequency, front",
+      "unit": "Hz",
+      "value": 1.894470144388417,
+      "state": "good"
+    },
+    "freqcheck-rear": {
+      "label": "Ride frequency, rear",
+      "unit": "Hz",
+      "value": 1.7415404431590442,
+      "state": "good"
+    },
+    "rollgradcheck": {
+      "label": "Roll gradient",
+      "unit": "°/g",
+      "value": 3.3146365581886705,
+      "state": "good"
+    },
     "gearcheck": {
       "label": "Gear bending",
       "unit": "×",
