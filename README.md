@@ -139,12 +139,18 @@ predicted top speed and the RPM speed ceiling directly.
 
 ### Assumptions and sources
 
-New to the tool? Start at **How to**, the first section: short guides to the common jobs (setting up the car, moving a
+The page reads like a manual. A sidebar lists the topics in groups, and a click shows one topic at a time, with
+previous and next links at its end. Each topic has its own address (`#ref-terms`, `#ref-drop` and so on), so a link
+opens the page on that topic. On a phone a topic picker replaces the sidebar.
+
+New to the tool? Start at **How to**, the first topic: short guides to the common jobs (setting up the car, moving a
 hardpoint, running the optimizer and the tests, comparing cars, sizing gears, checking the frame, working with an
 agent), where each step's Show me button opens the place it describes. **Terms** follows: what each number means and
-why it matters on a dirt car, drawn on your own car.
+why it matters on a dirt car, drawn on your own car. Terms fills the window. The list of terms scrolls on its own
+beside the picture, which stays in view and is as tall as the window allows. On a phone the picture opens under the
+term you tap.
 
-After those comes a reference with one section per model, from the linkage solver to the gear checks. Each section shows the
+After those comes a reference with one topic per model, from the linkage solver to the gear checks. Each topic shows the
 equations the tool uses, typeset, beside short lists of what the model assumes, what it leaves out, and the source of
 every default number (shock dimensions, CG heights from published Baja reports, tire rate, the width rule). The design
 checks' pass, warning and fail thresholds are listed there too. Read it before relying on a result.

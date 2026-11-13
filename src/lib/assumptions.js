@@ -3,7 +3,7 @@
 // describe_model tool). This documents the calculations; the calculations themselves live in src/engine and src/lib,
 // and each equation's `home` names the function that holds it (test/reference.test.js checks that it exists).
 //
-// REFERENCE: [{ id (the page anchor is ref-<id>), nav (the navbar's short link), title, summary,
+// REFERENCE: [{ id (the topic's address is #ref-<id>), nav (its short name in the sidebar), title, summary,
 //   terms: [[term, text]]                   definitions (the conventions), or
 //   table: { title, head: [], rows: [[]] }  a table (the design checks), or
 //   equations: [{ name, tex, where, home }]  tex is LaTeX; where says what the symbols are,
@@ -1000,3 +1000,25 @@ export const referenceText = () => REFERENCE.map((s) => ({
   notModeled: (s.omits || []).map(plainText),
   sources: (s.sources || []).map(plainText),
 }));
+
+// The Assumptions page as a document: its topics in the sidebar's groups, which is also the reading order (previous /
+// next). How to and Terms (features/notes) come first, then every model of REFERENCE by id, grouped by the page it
+// serves. A model added to REFERENCE needs a place here (test/reference.test.js).
+const GROUPS = [
+  ['start', 'Get started', ['howto', 'terms']],
+  ['basics', 'Basics', ['conventions', 'vehicle']],
+  ['suspension', 'Suspension', ['linkage', 'rollcenter', 'shock']],
+  ['simulation', 'Simulation', ['response', 'drop', 'cornering', 'loads']],
+  ['frame', 'Frame', ['frame', 'driver']],
+  ['drivetrain', 'Drivetrain', ['powertrain', 'acceleration', 'heldspeed', 'gears']],
+  ['checks', 'Checks and optimizers', ['checks', 'optimizer', 'caroptimizer']],
+];
+const OWN_TOPICS = { howto: { nav: 'How to', title: 'How to' }, terms: { nav: 'Terms', title: 'Terms' } };
+// TOPIC_GROUPS: [{ id, title, topics: [{ id, anchor (ref-<id>, its address), nav (short name), title, group }] }]
+export const TOPIC_GROUPS = GROUPS.map(([id, title, ids]) => ({
+  id, title,
+  topics: ids.map((t) => { const s = OWN_TOPICS[t] || REFERENCE.find((r) => r.id === t); return { id: t, anchor: `ref-${t}`, nav: s.nav, title: s.title, group: id }; }),
+}));
+export const TOPICS = TOPIC_GROUPS.flatMap((g) => g.topics);
+// The topic an address opens: #ref-<id> its own, anything else (#assumptions) the first.
+export const topicOf = (hash) => TOPICS.find((t) => hash === `#${t.anchor}`) || TOPICS[0];

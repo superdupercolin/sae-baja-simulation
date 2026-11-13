@@ -225,5 +225,11 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   };
   tri([1, 0, 0], 'X'); tri([0, 1, 0], 'Y'); tri([0, 0, 1], 'Z');
-  return { P, Pw, sc };
+  // where the car is drawn on the canvas (px, [x0, y0, x1, y1]): its parts and the roll axis's points, not the ground
+  // grid or the axis triad (lib/draw/concepts frames a term's picture by it)
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = (q, r = 0) => { box[0] = Math.min(box[0], q[0] - r); box[1] = Math.min(box[1], q[1] - r); box[2] = Math.max(box[2], q[0] + r); box[3] = Math.max(box[3], q[1] + r); };
+  for (const p of prims) for (const q of p.pts || []) grow(q, p.t === 'd' ? p.r + 2 : 0);
+  if (opts.ra) [[opts.wb, opts.ra.rf[0], opts.ra.rf[1]], [0, opts.ra.rr[0], opts.ra.rr[1]], [opts.ra.xcg, 0, opts.cgh]].forEach((p) => grow(P(p), 6));
+  return { P, Pw, sc, box };
 }

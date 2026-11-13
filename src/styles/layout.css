@@ -48,6 +48,8 @@
   padding: var(--space-3) var(--space-5); border-radius: var(--radius-sm); white-space: nowrap;
 }
 .subnav__links a:hover { color: var(--ink); background: var(--glass-fill); }
+/* a row whose links are places, not jumps (the Assumptions page's topic groups) marks the one in use */
+.subnav__links a[aria-current] { color: var(--ink); background: var(--glass-fill); }
 
 @media (max-width: 760px) {
   .navbar-wrap { padding-top: var(--space-4); }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import katex from 'katex';
-import { REFERENCE, plainText, referenceText, textParts } from '../src/lib/assumptions.js';
+import { REFERENCE, TOPIC_GROUPS, TOPICS, plainText, referenceText, textParts, topicOf } from '../src/lib/assumptions.js';
 import { DROP_WARN, SAG_OK, STEER_FAIL, STEER_OK, WIDTH_MAX } from '../src/lib/checks.js';
 import { describeModel } from '../src/lib/evaluate.js';
 
@@ -82,4 +82,24 @@ test('text parts: sources are links, $math$ is math, and agents get it flat', ()
   assert.ok(gears.sources[0].includes('KHK spur gear technical information (https://khkgears.net/pdf/spur-tech.pdf)'));
   assert.ok(flat.every((s) => [s.summary, ...s.assumes, ...s.notModeled, ...s.sources].every((t) => !/\]\(/.test(t))), 'no link markup left');
   assert.deepEqual(describeModel().assumptions, flat, 'describe_model hands out the same reference');
+});
+
+test('the page\'s topics: How to and Terms first, then every model once, each at its own address', () => {
+  const ids = TOPICS.map((t) => t.id);
+  assert.deepEqual(ids.slice(0, 2), ['howto', 'terms']);
+  assert.equal(new Set(ids).size, ids.length, 'a topic is in one group');
+  assert.deepEqual([...ids.slice(2)].sort(), REFERENCE.map((s) => s.id).sort(), 'every model has a place in the sidebar');
+  assert.equal(TOPIC_GROUPS.flatMap((g) => g.topics).length, TOPICS.length);
+  for (const g of TOPIC_GROUPS) assert.ok(g.title && g.topics.length, g.id);
+  for (const t of TOPICS) {
+    assert.equal(t.anchor, `ref-${t.id}`);
+    assert.ok(t.nav && t.title && TOPIC_GROUPS.some((g) => g.id === t.group), t.id);
+    assert.equal(topicOf(`#ref-${t.id}`), t, `#ref-${t.id} opens ${t.id}`);
+  }
+  // a model keeps its own names
+  const drop = TOPICS.find((t) => t.id === 'drop'), ref = REFERENCE.find((s) => s.id === 'drop');
+  assert.deepEqual([drop.nav, drop.title], [ref.nav, ref.title]);
+  // the page's own address, and one that names no topic, open the first
+  assert.equal(topicOf('#assumptions'), TOPICS[0]);
+  assert.equal(topicOf('#ref-nothing'), TOPICS[0]);
 });

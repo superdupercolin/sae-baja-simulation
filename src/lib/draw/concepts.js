@@ -51,7 +51,10 @@ const rideHalf = (k, ax) => k.models[ax].sw0.s0.cp[1];
 
 // Drawing over the car: points are the car's (on the body, moved with it) unless world: true
 function kit(ctx, proj, C, xo) {
-  const at = (p, world) => (world ? proj.Pw(p) : proj.P(p));
+  // box: where the kit has drawn (px, [x0, y0, x1, y1]), so a picture can be framed by its marks too (drawConcept)
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = (x0, y0, x1 = x0, y1 = y0) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1); };
+  const at = (p, world) => { const A = world ? proj.Pw(p) : proj.P(p); grow(A[0], A[1]); return A; };
   const ink = C.accent, ref = C['ink-2'];
   const line = (a, b, { col = ink, w = 2, dash, world } = {}) => {
     const A = at(a, world), B = at(b, world);
@@ -64,6 +67,7 @@ function kit(ctx, proj, C, xo) {
   };
   const dot = (p, { col = ink, r = 4, world } = {}) => {
     const A = at(p, world);
+    grow(A[0] - r - 2, A[1] - r - 2, A[0] + r + 2, A[1] + r + 2);
     ctx.beginPath(); ctx.arc(A[0], A[1], r + 2, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
     ctx.beginPath(); ctx.arc(A[0], A[1], r, 0, 7); ctx.fillStyle = col; ctx.fill();
   };
@@ -72,6 +76,7 @@ function kit(ctx, proj, C, xo) {
     const A = at(p, world);
     ctx.font = font(C, 'small', 600); ctx.textAlign = align; ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width, x = A[0] + dx, y = A[1] + dy, x0 = align === 'left' ? x - 4 : align === 'right' ? x - w - 4 : x - w / 2 - 4;
+    grow(x0, y - 9, x0 + w + 8, y + 9);
     ctx.fillStyle = alpha(C.surface, 0.85); ctx.beginPath(); ctx.roundRect(x0, y - 9, w + 8, 18, 5); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(text, x, y);
   };
@@ -80,11 +85,13 @@ function kit(ctx, proj, C, xo) {
     const C0 = at(c, world), A = at(K.add(c, a), world), B = at(K.add(c, b), world);
     const t0 = Math.atan2(A[1] - C0[1], A[0] - C0[0]), t1 = Math.atan2(B[1] - C0[1], B[0] - C0[0]);
     let d = t1 - t0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    grow(C0[0] - r, C0[1] - r, C0[0] + r, C0[1] + r);
     ctx.beginPath(); ctx.arc(C0[0], C0[1], r, t0, t0 + d, d < 0); ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.stroke();
     if (text) {
       const tm = t0 + d / 2, P0 = [C0[0] + Math.cos(tm) * (r + 4), C0[1] + Math.sin(tm) * (r + 4)];
       ctx.font = font(C, 'small', 600); ctx.textBaseline = 'middle'; ctx.textAlign = Math.cos(tm) >= 0 ? 'left' : 'right';
       const w = ctx.measureText(text).width, x = P0[0] + (Math.cos(tm) >= 0 ? dx : -dx), y = P0[1] + dy;
+      grow(Math.cos(tm) >= 0 ? x - 4 : x - w - 4, y - 9, Math.cos(tm) >= 0 ? x + w + 4 : x + 4, y + 9);
       ctx.fillStyle = alpha(C.surface, 0.85); ctx.beginPath(); ctx.roundRect(Math.cos(tm) >= 0 ? x - 4 : x - w - 4, y - 9, w + 8, 18, 5); ctx.fill();
       ctx.fillStyle = C.ink; ctx.fillText(text, x, y);
     }
@@ -97,7 +104,7 @@ function kit(ctx, proj, C, xo) {
     if (text) label(K.mul(K.add(a, b), 0.5), text, { world: opts.world, align: 'center', dx: opts.dx ?? 0, dy: opts.dy ?? -12 });
   };
   const T = (ax, p) => [p[0] + (ax === 'front' ? xo : 0), p[1], p[2]];
-  return { line, path, dot, label, arc, dim, T, ink, ref, C };
+  return { line, path, dot, label, arc, dim, T, ink, ref, C, box };
 }
 
 const sgn = (v, d = 1) => `${v > 0.5 * 10 ** -d ? '+' : v < -0.5 * 10 ** -d ? '−' : ''}${Math.abs(v).toFixed(d)}`;
@@ -135,7 +142,7 @@ export const CONCEPTS = {
       return { roll: phi, front: roll(k, 'front', phi), rear: roll(k, 'rear', phi) };
     },
     over(d, k, p) {
-      const M = k.models.front, move = bodyMove(k, p);
+      const M = k.models.front, move = bodyMove(k, p) || ((q) => q);
       ['L', 'R'].forEach((side) => {
         const s = p.states.front[side], wc = move(d.T('front', s.wc)), r = R(k, 'front');
         const up = K.norm(K.sub(move(K.add(d.T('front', s.wc), wheelUp(s))), wc));
@@ -441,16 +448,48 @@ function shockGauge(d, k, s) {
 export const conceptPose = (id, k, u) => posed(k, CONCEPTS[id].pose(k, u));
 
 // Draws concept `id` of car k at phase u on the canvas: the car through renderScene, then the concept over it.
-export function drawConcept(cv, id, k, u, C) {
+// One frame of a view at phase u, zoomed by `zoom` (scene3d's { z, px, py }, or none). Returns where it drew: the car and
+// the marks over it (px, [x0, y0, x1, y1]).
+function paint(cv, id, k, u, C, zoom) {
   const v = CONCEPTS[id];
-  if (!v || !k) return;
   const p = conceptPose(id, k, u);
   const cam = { yaw: v.cam.yaw * D2R, pitch: v.cam.pitch * D2R };
   const items = [{ ax: 'rear', g: k.geo.rear, M: k.models.rear, cur: p.states.rear, xo: 0 }, { ax: 'front', g: k.geo.front, M: k.models.front, cur: p.states.front, xo: k.wb }].filter((it) => !v.front || it.ax === 'front');
   const ratio = Math.min(0.75, 420 / Math.max(1, cv.clientWidth));
   const move = bodyMove(k, p);
   const ra = v.axis ? rollAxis(p.states.front, p.states.rear, k.veh) : null;
-  const proj = renderScene(cv, cam, items, C, ratio, 0.9, { focus: v.focus(k), ...(move ? { xform: move } : {}), ...(ra ? { ra, wb: k.wb, cgh: k.veh.cgh } : {}) });
-  const ctx = cv.getContext('2d');
-  v.over(kit(ctx, proj, C, k.wb), k, p);
+  const proj = renderScene(cv, cam, items, C, ratio, 0.9, { focus: v.focus(k), ...(move ? { xform: move } : {}), ...(ra ? { ra, wb: k.wb, cgh: k.veh.cgh } : {}), ...(zoom ? { zoom } : {}) });
+  const d = kit(cv.getContext('2d'), proj, C, k.wb);
+  v.over(d, k, p);
+  return [Math.min(proj.box[0], d.box[0]), Math.min(proj.box[1], d.box[1]), Math.max(proj.box[2], d.box[2]), Math.max(proj.box[3], d.box[3])];
+}
+
+// Each view's focus frames it for a picture about as wide as it is tall. On a canvas of another shape, or where a view
+// leaves a band empty, the picture is zoomed in (up to FIT_MAX) and centered on what it draws, the part on the canvas:
+// a view that crops the car keeps its crop. Worked out over the loop's poses once per view, car and canvas size.
+const FIT_PAD = 16, FIT_MAX = 1.8;
+const fits = new WeakMap(); // car -> Map('<view> <w> <h>' -> zoom)
+function fitZoom(cv, id, k, C) {
+  const w = cv.clientWidth, h = cv.clientHeight, key = `${id} ${w} ${h}`;
+  let byCar = fits.get(k);
+  if (!byCar) fits.set(k, (byCar = new Map()));
+  if (byCar.has(key)) return byCar.get(key);
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const u of CONCEPTS[id].still ? [0.25] : [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]) {
+    const r = paint(cv, id, k, u, C, null);
+    b[0] = Math.min(b[0], r[0]); b[1] = Math.min(b[1], r[1]); b[2] = Math.max(b[2], r[2]); b[3] = Math.max(b[3], r[3]);
+  }
+  const x0 = Math.max(0, b[0]), y0 = Math.max(0, b[1]), x1 = Math.min(w, b[2]), y1 = Math.min(h, b[3]);
+  let zoom = null;
+  if (x1 > x0 && y1 > y0) {
+    const z = Math.max(1, Math.min(FIT_MAX, (w - 2 * FIT_PAD) / (x1 - x0), (h - 2 * FIT_PAD) / (y1 - y0)));
+    zoom = { z, px: -((x0 + x1) / 2 - w / 2) * z, py: -((y0 + y1) / 2 - h / 2) * z };
+  }
+  byCar.set(key, zoom);
+  return zoom;
+}
+
+export function drawConcept(cv, id, k, u, C) {
+  if (!CONCEPTS[id] || !k) return;
+  paint(cv, id, k, u, C, fitZoom(cv, id, k, C));
 }
