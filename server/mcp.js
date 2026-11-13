@@ -273,7 +273,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
     title: 'Show something on the user\'s screen',
     description: 'Changes what the user\'s open pages show, at once: open a page or section, show a saved car dashed and dotted beside theirs (show; null stops), set the Compare panel\'s cars, baseline and objective, or pick and play a simulation scenario. It never changes their car or any saved data. Returns how many open pages got it; 0 means the app isn\'t open. Use it to point the user at what you\'re talking about.',
     inputSchema: {
-      page: z.enum(PAGES).optional().describe('The page to open; compare opens the Compare panel (a drawer) over the page the user is on'),
+      page: z.enum(PAGES).optional().describe('The page to open; compare opens the Compare panel (a drawer) over the page the user is on; resources is How to, Terms and the model reference (assumptions, its old name, opens it too)'),
       section: z.string().optional().describe('A section anchor: sec-travel, sec-ride, sec-geo (suspension); drive-gears, drive-performance, drive-shafts, drive-tradeoffs (drivetrain); sec-vehicle, sec-sims, drive-sims, sec-loads, sim-landing (simulation)'),
       show: z.string().nullable().optional().describe('A saved profile id to draw beside the user\'s car on the pages, or null to stop'),
       compare: z.array(z.string()).optional().describe('The car compared with the car on screen, as ["current", id]: the Compare panel and every chart show it (same as show)'),

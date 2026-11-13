@@ -1,4 +1,4 @@
-// The Assumptions and sources page, a document: a sidebar of topics beside the one on screen, each at its own address
+// The Resources page, a document: a sidebar of topics beside the one on screen, each at its own address
 // (#ref-<id>). How to (the common jobs, each step's Show me), Terms (each term with a picture of it on the car, in
 // view while the list scrolls), then one topic per model with its equations set as math beside what it assumes.
 import { expect, test } from '@playwright/test';
@@ -115,10 +115,12 @@ test('Terms takes the window: the list scrolls on its own and the picture stays 
   await page.evaluate(() => document.fonts.ready); // the navbar has its height once its fonts are in
   const fits = () => page.evaluate(() => ({ down: document.documentElement.scrollHeight - innerHeight, across: document.documentElement.scrollWidth - innerWidth }));
   expect(await fits(), 'the page itself does not scroll').toEqual({ down: 0, across: 0 });
-  // the picture runs from the topic's top to the foot of the window
+  // the picture runs from the topic's top to the foot of the window, level with the list, whose tile the title heads
   const { height } = page.viewportSize();
-  const [box, head] = [await picture.boundingBox(), await terms.getByRole('heading', { level: 2 }).boundingBox()];
-  expect(Math.abs(box.y - head.y), 'the picture starts level with the topic\'s title').toBeLessThan(24);
+  const [box, tile, head] = [await picture.boundingBox(), await terms.locator('.terms__list').boundingBox(), await terms.getByRole('heading', { level: 2 }).boundingBox()];
+  expect(Math.abs(box.y - tile.y), 'the picture starts level with the list').toBeLessThanOrEqual(1);
+  expect(head.y - tile.y, 'the topic\'s title is in the list\'s tile').toBeGreaterThan(0);
+  expect(head.y + head.height, 'above its terms').toBeLessThanOrEqual((await terms.locator('.term').first().boundingBox()).y);
   expect(height - (box.y + box.height), 'and ends at the foot of the window').toBeLessThanOrEqual(24);
   expect((await picture.locator('.concept__view').boundingBox()).height, 'the drawing has most of the window\'s height').toBeGreaterThan(height * 0.5);
   // the list scrolls to its last term; the picture has not moved, and shows that term when it is picked
@@ -152,15 +154,15 @@ test('Terms takes the window: the list scrolls on its own and the picture stays 
 
 test('the sidebar lists every topic in groups; a topic link shows that topic alone, with previous and next under it', async ({ page }) => {
   const errors = watchErrors(page);
-  await open(page, 'assumptions');
+  await open(page, 'resources');
   await expect(sidebar(page).getByRole('link')).toHaveText(TOPICS.map((t) => t.nav));
   for (const g of TOPIC_GROUPS) await expect(sidebar(page).getByRole('group', { name: g.title, exact: true }).getByRole('link')).toHaveCount(g.topics.length);
-  // #assumptions opens the first topic
+  // #resources opens the first topic
   await expect(page.locator('#ref-howto')).toBeVisible();
   await expect(sidebar(page).locator('[aria-current="page"]')).toHaveText('How to');
   await sidebar(page).getByRole('link', { name: 'Gears', exact: true }).click();
   await expect(page).toHaveURL(/#ref-gears$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Assumptions and sources');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Resources');
   await expect(page.locator('.page .section')).toHaveCount(1);
   await expect(page.locator('#ref-gears').getByRole('heading', { level: 2 })).toHaveText('Gears');
   await expect(page.locator('#ref-gears').getByRole('heading', { level: 2 })).toBeInViewport();
@@ -211,7 +213,7 @@ test('every topic\'s address opens it, from another page or from a cold start', 
   for (const t of TOPICS) {
     await page.evaluate((a) => { location.hash = `#${a}`; }, t.anchor);
     await expect(page.locator(`#${t.anchor}`).getByRole('heading', { level: 2 }), t.anchor).toHaveText(t.title);
-    await expect(page.getByRole('heading', { level: 1 }), t.anchor).toHaveText('Assumptions and sources');
+    await expect(page.getByRole('heading', { level: 1 }), t.anchor).toHaveText('Resources');
     await expect(page.locator('.page .section'), t.anchor).toHaveCount(1);
     await expect(sidebar(page).locator('[aria-current="page"]'), t.anchor).toHaveText(t.nav);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${t.anchor} fits the window`).toBeLessThanOrEqual(0);
@@ -221,9 +223,11 @@ test('every topic\'s address opens it, from another page or from a cold start', 
   await page.goto('/#suspension');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Suspension');
   await page.goto('/#ref-drop');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Assumptions and sources');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Resources');
   await expect(page.locator('#ref-drop').getByRole('heading', { level: 2 })).toBeInViewport();
+  // and so does the page's old address
   await page.goto('/#assumptions');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Resources');
   await expect(page.locator('#ref-howto').getByRole('heading', { level: 2 })).toBeInViewport();
   errors.check();
 });
@@ -231,7 +235,7 @@ test('every topic\'s address opens it, from another page or from a cold start', 
 test('at phone width a topic picker stands in for the sidebar, and a picked term\'s picture opens under it', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, 'assumptions');
+  await open(page, 'resources');
   const across = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   await expect(sidebar(page)).toBeHidden();
   const picker = page.getByLabel('Topic', { exact: true });

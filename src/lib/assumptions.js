@@ -1,5 +1,5 @@
 // The model reference: for each model, what it is, its equations, what it assumes, what it leaves out and its sources.
-// One home for the Assumptions page (features/notes) and for agents (lib/evaluate describeModel, the MCP
+// One home for the Resources page (features/notes) and for agents (lib/evaluate describeModel, the MCP
 // describe_model tool). This documents the calculations; the calculations themselves live in src/engine and src/lib,
 // and each equation's `home` names the function that holds it (test/reference.test.js checks that it exists).
 //
@@ -1001,7 +1001,7 @@ export const referenceText = () => REFERENCE.map((s) => ({
   sources: (s.sources || []).map(plainText),
 }));
 
-// The Assumptions page as a document: its topics in the sidebar's groups, which is also the reading order (previous /
+// The Resources page as a document: its topics in the sidebar's groups, which is also the reading order (previous /
 // next). How to and Terms (features/notes) come first, then every model of REFERENCE by id, grouped by the page it
 // serves. A model added to REFERENCE needs a place here (test/reference.test.js).
 const GROUPS = [
@@ -1020,5 +1020,5 @@ export const TOPIC_GROUPS = GROUPS.map(([id, title, ids]) => ({
   topics: ids.map((t) => { const s = OWN_TOPICS[t] || REFERENCE.find((r) => r.id === t); return { id: t, anchor: `ref-${t}`, nav: s.nav, title: s.title, group: id }; }),
 }));
 export const TOPICS = TOPIC_GROUPS.flatMap((g) => g.topics);
-// The topic an address opens: #ref-<id> its own, anything else (#assumptions) the first.
+// The topic an address opens: #ref-<id> its own, anything else (#resources, #assumptions) the first.
 export const topicOf = (hash) => TOPICS.find((t) => hash === `#${t.anchor}`) || TOPICS[0];

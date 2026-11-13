@@ -22,7 +22,7 @@ import { DriveSimInputs } from '../drivetrain/DriveSimInputs.jsx';
 import { DriverSettings } from '../car/DriverSettings.jsx';
 import { FrameSettings } from '../frame/FrameSettings.jsx';
 // The one Settings button on a page (in the bottom dock on the suspension and drivetrain pages, the navbar on
-// Assumptions): opens or closes
+// Resources): opens or closes
 // the drawer.
 export function SettingsButton({className}){
  const open=useSettingsDrawer(s=>s.open);

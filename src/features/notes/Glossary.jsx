@@ -1,10 +1,11 @@
-// The Assumptions page's Terms topic (lib/glossary): every term with what it is and why it matters on dirt, and
+// The Resources page's Terms topic (lib/glossary): every term with what it is and why it matters on dirt, and
 // a picture of the picked one on the car on screen (ConceptView), with its limits and this car's numbers. With room
 // for two columns (`split`: the page then takes the window under the navbar, assumptions.css "Terms") the list
 // scrolls in its own tile beside the picture, which is as tall as the window allows. Without (a phone, a short
-// window) the page scrolls and the picture opens in the list, under the picked term.
+// window) the page scrolls and the picture opens in the list, under the picked term. The topic's title heads the
+// list's tile, so the list, the picture and the sidebar start on one line.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Section, Tile } from '../../components/layout/Bento.jsx';
+import { Tile } from '../../components/layout/Bento.jsx';
 import { KeyValues } from '../../components/ui/display.jsx';
 import { useOptMetrics, useRideRollAxis } from '../../hooks/useSuspension.js';
 import { AXES } from '../../lib/constants.js';
@@ -80,8 +81,9 @@ export function Glossary({ split, footer }) {
     </Tile>
   );
   return (
-    <Section id="ref-terms" title="Terms" className={cx('terms', split && 'terms--split')} hint="What each number on the pages means and why it matters on a dirt car. Pick a term to see it on the car on screen.">
-      <Tile flush className="terms__list">
+    <section id="ref-terms" aria-label="Terms" className={cx('section terms', split && 'terms--split')}>
+      <Tile flush className="terms__list" title={<h2 className="tile__title-lg">Terms</h2>} infoLabel="Terms"
+        hint="What each number on the pages means and why it matters on a dirt car. Pick a term to see it on the car on screen.">
         <div className="terms__scroll" ref={list}>
           {GLOSSARY.map((g) => (
             <div className="glossary__group" key={g.group} role="group" aria-labelledby={`terms-${g.group}`}>
@@ -108,6 +110,6 @@ export function Glossary({ split, footer }) {
       </Tile>
       {split && picture}
       {footer}
-    </Section>
+    </section>
   );
 }

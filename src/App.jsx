@@ -13,7 +13,7 @@ export function SuspensionNav() {
   );
 }
 
-// The suspension page: geometry and travel only (link loads, static included, are on Simulation). Assumptions and sources is its own page (features/notes).
+// The suspension page: geometry and travel only (link loads, static included, are on Simulation). Resources is its own page (features/notes).
 export default function App() {
   return (
     <div className="page suspension-page">

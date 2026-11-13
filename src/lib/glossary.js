@@ -1,5 +1,5 @@
 // The glossary: what each term on the pages means, why it matters on a Baja car, and where it starts to hurt. One
-// home for the Assumptions page's Terms section (features/notes Glossary, with its picture: lib/draw/concepts) and for
+// home for the Resources page's Terms section (features/notes Glossary, with its picture: lib/draw/concepts) and for
 // agents (describe_model's glossary). Limits are read from lib/checks, never typed here.
 //   GLOSSARY: [{ group, terms: [{ id, term, what, dirt, limits?(car?) -> text, now?(car) -> text, view, ref }] }]
 //   view: a lib/draw/concepts CONCEPTS id, or 'cvt', 'gears' or 'frame' (drawn by the drivetrain and frame pages'

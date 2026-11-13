@@ -1,4 +1,4 @@
-/* ---- Assumptions and sources (features/notes): a document. A sidebar of topics beside the one topic on screen;
+/* ---- Resources (features/notes): a document. A sidebar of topics beside the one topic on screen;
    where the workspace has no room for a sidebar (a phone, a drawer open) a topic picker above it. ---- */
 .reference-page { --ref-side: 212px; padding-bottom: var(--space-14); }   /* no dock on this page */
 .ref-doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-14); align-items: start; }
@@ -114,12 +114,11 @@
 }
 .terms--split {
   flex: 1 1 auto; min-height: 0; display: grid; gap: var(--space-7) var(--gap);
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr) auto;
 }
-.terms--split > .section__head { grid-column: 1; grid-row: 1; }
-.terms--split > .terms__list { grid-column: 1; grid-row: 2; min-height: 0; }
+.terms--split > .terms__list { grid-column: 1; grid-row: 1; min-height: 0; }
 .terms--split .terms__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.terms--split > .ref-pager { grid-column: 1; grid-row: 3; }
+.terms--split > .ref-pager { grid-column: 1; grid-row: 2; }
 .terms--split > .concept { grid-column: 2; grid-row: 1 / -1; }
 /* wide screens: the list stops at a readable width and the picture takes the rest, up to a width a drawing still
    fills at a monitor's height */
@@ -127,6 +126,9 @@
   .terms--split { grid-template-columns: minmax(0, 620px) minmax(0, 1280px); }
 }
 .terms__scroll { position: relative; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--tile-pad); }
+/* the topic's title heads the list's tile, level with the picture's; the list under it gives way, never the title */
+.terms__list > .tile__head { flex: none; padding-bottom: 0; }
+.terms__list > .tile__head + .terms__scroll { padding-top: var(--space-6); }
 .glossary__group h3, .glossary__sources h3 { margin: 0 0 var(--space-2); font: 600 var(--fs-small)/1.3 var(--body); color: var(--muted); }
 .glossary__group ul, .glossary__sources ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .glossary__sources ul { gap: var(--space-3); font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); max-width: 78ch; }

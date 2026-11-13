@@ -1,4 +1,4 @@
-// The Assumptions page's How to section (lib/howto): the common jobs, a tile each, their steps numbered. A step's
+// The Resources page's How to section (lib/howto): the common jobs, a tile each, their steps numbered. A step's
 // Show me takes the user to what it is about, the way an agent points at things (state/live applyShow): a chart or
 // view pulses on its page, a Settings tab or the Compare drawer opens, the Profiles menu opens.
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';

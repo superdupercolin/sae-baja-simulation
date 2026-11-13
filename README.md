@@ -137,7 +137,7 @@ predicted top speed and the RPM speed ceiling directly.
 
 ![The drivetrain page: shaft layout, tooth loads and a design summary with strength checks and architecture comparison](docs/images/drivetrain.png)
 
-### Assumptions and sources
+### Resources
 
 The page reads like a manual. A sidebar lists the topics in groups, and a click shows one topic at a time, with
 previous and next links at its end. Each topic has its own address (`#ref-terms`, `#ref-drop` and so on), so a link
@@ -352,4 +352,4 @@ only, and refuses browser requests from other sites.
 
 - [`CLAUDE.md`](CLAUDE.md): module map, conventions and invariants
 - [`docs/optimizer-plan.md`](docs/optimizer-plan.md): the optimizer's design and what remains
-- The Assumptions and sources page in the app: each model's equations, assumptions and references
+- The Resources page in the app (its Models topics): each model's equations, assumptions and references

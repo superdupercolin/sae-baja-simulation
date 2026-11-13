@@ -14,7 +14,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   saved designs) is in the Design tab of the Settings drawer, which opens beside the page from the navbar's Settings gear.
   Suspension Settings tabs: Design | Optimize | Vehicle (car, unsprung, tires, traction, road) | Sims (scenario test inputs).
   Drivetrain has Design | Size gears | Vehicle | Sims (run duration, hill grade / length / entry speed, and the
-  suspension drop height for the landing check); Assumptions shows only Vehicle.
+  suspension drop height for the landing check); Resources shows only Vehicle.
 - **Travel curves** – the wheel's alignment from full droop to full bump: camber, toe, half-track change and caster, front and rear
   overlaid. **Ride and roll** – motion ratio, wheel rate (lib/sims wheelRateSeries: the air spring through the motion
   ratio) and roll center through travel, and camber against body roll (lib/geometry rollCamber: pure roll about the axle
@@ -59,10 +59,11 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   delete button, and frame files (CSV or JSON: open, download, default frame). Every saved car carries its frame, and
   Compare judges each car's (lib/frameCar): its Frame rows and the frame yield and roll cage rules checks. Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
-- A further tab, **Assumptions and sources**, is a document (features/notes Notes): a sidebar of topics in groups
+- A further tab, **Resources**, is a document (features/notes Notes): a sidebar of topics in groups
   (lib/assumptions TOPIC_GROUPS: Get started, Basics, Suspension, Simulation, Frame, Drivetrain, Checks and optimizers;
   glass, sticky under the navbar) beside the one topic on screen, with previous / next links at its end (the sidebar's
-  order). Each topic has its address, `#ref-<id>`, and `#assumptions` opens the first; a topic opens at the top of the
+  order). Each topic has its address, `#ref-<id>`, and `#resources` (or `#assumptions`, its old name; agents' page
+  `assumptions` too) opens the first; a topic opens at the top of the
   page, and a topic change (not the first load) puts the focus on its title. Where the workspace is under 1100 px (a phone, a drawer open) a framed topic picker (a select) stands in for
   the sidebar. The navbar's second row links to the page's three parts, How to, Terms and Models (the first model), the
   one in use marked (not the groups: four of them share a page link's name), so the page title sits where every page's does. From 1800 px the page is as wide as the navbar and a model's tiles stop at 1680 px.
@@ -80,8 +81,8 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   size, so a tall or wide picture fills; a view that crops the car keeps its crop.
   Terms takes the window when its column has room for two (Notes useRoom: 720 px wide, 460 px of window under it;
   `reference-page--fill`, `terms--split`): the workspace is one window tall and the page fills what the navbar leaves,
-  so nothing scrolls but the list in its tile, and the picture beside it runs from the topic's title to the foot of
-  the window (its canvas fills its box, lib/draw/canvas fitCanvas; the caption has one height, so the drawing keeps
+  so nothing scrolls but the list in its tile, which the topic's title heads (so the list, the picture and the sidebar
+  start on one line), and the picture beside it runs from there to the foot of the window (its canvas fills its box, lib/draw/canvas fitCanvas; the caption has one height, so the drawing keeps
   its size from term to term; from 1800 px the list stops at 620 px and the picture takes the rest, to 1280 px).
   Without that room (a phone, a short window) the page scrolls and the picture opens in the list under the picked
   term, the page moved so that term stays where it was tapped. The picked term is kept while the app is open.
@@ -105,7 +106,7 @@ Units are inches, pounds, degrees. Axes: X forward, Y left (outboard for the lef
 
 ## Shared simulation workspace
 
-The main pages are Suspension (design), Drivetrain (design), Simulation (tests) and Assumptions; Compare is a drawer over any of them.
+The main pages are Suspension (design), Drivetrain (design), Simulation (tests) and Resources; Compare is a drawer over any of them.
 Simulation owns the only playback dock and the Tests settings tab (suspension and drivetrain test conditions together).
 `src/features/sims/SimulationPage.jsx` renders the animated car, powertrain, both response chart
 sections and link loads (the only place they are shown; Static is the ride-height case). Every test shows the same tiles
@@ -173,8 +174,8 @@ and a v2 save from before sizes gets the default size); they do not change vehic
 ```
 index.html              Vite entry (fonts, #root)
 src/main.jsx            mounts <App/>, imports the global stylesheet
-src/Pages.jsx           hash routing between pages (#suspension, #frame, #drivetrain, #simulation, #assumptions; #compare opens the Compare drawer) under one Navbar
-                        and their section anchors (#sec-*, #drive-*; the Assumptions page's #ref-* are its topics, one on
+src/Pages.jsx           hash routing between pages (#suspension, #frame, #drivetrain, #simulation, #resources (#assumptions, its old name); #compare opens the Compare drawer) under one Navbar
+                        and their section anchors (#sec-*, #drive-*; the Resources page's #ref-* are its topics, one on
                         screen at a time: lib/assumptions topicOf); drivetrain wraps page and drawer in DriveWorkspace.
                         A page change is a view transition (turnPage; layout.css "page transitions"): the page slides
                         toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
@@ -230,7 +231,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         separates the parts the page may wrap), where (what the symbols are), home (file#function that
                         holds the calculation) }), assumes, omits, sources }. Text is plain: [label](url) for a source,
                         $LaTeX$ for inline math, **bold** for a control's label, backticks for a command (textParts).
-                        The Assumptions page (features/notes: Notes, ReferenceNav; Tex.jsx sets the math with KaTeX)
+                        The Resources page (features/notes: Notes, ReferenceNav; Tex.jsx sets the math with KaTeX)
                         renders it and describe_model hands it to agents
                         (referenceText). It documents the equations; it never computes with them. A change to a
                         model's equation or constant changes its entry here too (test/reference.test.js).
@@ -474,7 +475,7 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         (solid) and face width (dashed) scaled 0.5–2× from this design, against the 1× allowable line, and ReductionSweep (event time against gearbox
                         reduction) is the fourth Performance chart. DriveSimInputs is the drawer's Sims tab.
 src/styles/             global CSS only (no CSS modules, no stylesheet imported by a component): index.css imports, after
-                        KaTeX's stylesheet (the math on the Assumptions page), tokens.css (every color, type size
+                        KaTeX's stylesheet (the math on the Resources page), tokens.css (every color, type size
                         --fs-*, space --space-N = N × 2 px, radius --radius-*, shadow), base.css, layout.css (page,
                         navbar, sections, bento, tiles, wide-screen rules, page transitions), components/ (one file per
                         component: glass, info, button, segmented, fields, disclosure, display, table, chart, dock,
@@ -529,7 +530,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         profiles (save on one
                         page, load on another, put back, reload; another browser loads it; a downloaded profile opens), objectives (a team objective saved through the API appears in Score against and scores the cars), screen (an agent moves the open page and shows its proposal; its load request is a banner that loads only on a click, or is dismissed; a forced one loads at once, its modal says what changed and Undo load puts it back; a search it shows puts "Agent designing" on the screen while it runs, its best car compared,
                         taken over from there, and its best car saved and compared in its place; focus on a chart opens its page and pulses it until the user clicks, on a metric its Compare row; working puts a border and its note up until false or Take over, which the agent hears; and every chart id is on its page; runs alone in its own project), proposals (an agent's proposal over /mcp appears on an open Compare page, marked with its note; its link shows it; "current" is the car on screen), rebuild (a page reloads onto a rebuilt app when it comes back into use, and only then), page-transitions (a page change slides toward the chosen page, section links don't, a quick second change lands
-                        without errors, reduced motion changes at once), reference (the Assumptions page: a model's equations set as math beside its assumptions, the sidebar's topic links each showing one topic with previous / next, every #ref-* address opening its topic, Terms filling the window with its picture in view while the list scrolls, a phone's topic picker and the picture opening under the tapped term, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height, wheel travel and tire load headers give each axle's limits and flag a lifting wheel). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
+                        without errors, reduced motion changes at once), reference (the Resources page: a model's equations set as math beside its assumptions, the sidebar's topic links each showing one topic with previous / next, every #ref-* address opening its topic, Terms filling the window with its picture in view while the list scrolls, a phone's topic picker and the picture opening under the tapped term, equations fit a phone), drive-sims (the drivetrain dock is the suspension dock, play / pause / scrub, the shaft layout's CVT belt follows the clock, hill inputs and stall message, landing check follows the drop height, wheel travel and tire load headers give each axle's limits and flag a lifting wheel). playwright.config.js builds and serves production on port 4173 (E2E_PORT to run beside another checkout's specs: an existing server on the port is reused), with a fresh profiles database in .e2e-data/.
 server.js               Express 5 (ESM). Dev: Vite as middleware on the same port with HMR. NODE_ENV=production: static dist/.
                         /api from server/api.js. HOST (default 127.0.0.1: local only), PORT (3000); DATA_DIR (./data) holds baja.db.
                         npm run dev (nodemon: watches server.js, server/, vite.config.js), npm run build, npm start

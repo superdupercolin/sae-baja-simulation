@@ -31,6 +31,9 @@ test('view requests are checked against the saved cars before they go out', () =
   const e = store.create('Saved', base);
   assert.deepEqual(readView({ page: 'compare', compare: ['current', e.id], baseline: e.id }, store), { page: 'compare', compare: ['current', e.id], baseline: e.id });
   assert.deepEqual(readView({ show: null, scenario: 'drop', play: true }, store), { show: null, scenario: 'drop', play: true });
+  // the Resources page, also by its old name
+  assert.deepEqual(readView({ page: 'resources' }, store), { page: 'resources' });
+  assert.deepEqual(readView({ page: 'assumptions' }, store), { page: 'resources' });
   for (const [v, why] of [[{}, /Say what to show/], [{ page: 'garage' }, /page must be one of/], [{ show: 'nope' }, /no saved profile/], [{ compare: [] }, /1 to 6 cars/],
     [{ scenario: 'jump' }, /scenario must be one of/], [{ section: '../x' }, /section anchor/], [{ objective: 'nope' }, /no saved objective/]]) {
     assert.throws(() => readView(v, store), why, JSON.stringify(v));

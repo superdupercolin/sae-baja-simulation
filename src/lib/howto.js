@@ -1,4 +1,4 @@
-// The How to section of the Assumptions page (features/notes HowTo): the common jobs, a few steps each, for a new
+// The How to section of the Resources page (features/notes HowTo): the common jobs, a few steps each, for a new
 // team member. A step's text is plain (lib/assumptions textParts): **a control's label** as the pages write it
 // (test/learn.test.js finds each in src/), `a command`. Its `show` is where Show me takes the user:
 //   { focus }                a chart or view by its lib/focus id (state/live applyShow: its page, scrolled to, pulsing)

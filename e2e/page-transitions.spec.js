@@ -37,7 +37,7 @@ test('a second page change before the first has finished lands on the second pag
   const errors = watchErrors(page);
   await open(page, 'suspension');
   await page.evaluate(() => new Promise((done) => {
-    location.hash = '#assumptions';
+    location.hash = '#resources';
     addEventListener('hashchange', () => { location.hash = '#drivetrain'; done(); }, { once: true });
   }));
   await heading(page, 'Drivetrain');

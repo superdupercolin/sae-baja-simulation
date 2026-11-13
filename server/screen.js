@@ -7,7 +7,8 @@ import { DRIVE_SCENARIOS } from '../src/lib/driveSims.js';
 import { carDiff } from '../src/lib/evaluate.js';
 import { FOCUS, FOCUS_BY_ID, FOCUS_ROWS } from '../src/lib/focus.js';
 
-export const PAGES = ['suspension', 'drivetrain', 'simulation', 'compare', 'assumptions'];
+// resources: How to, Terms and Models (the model reference); assumptions is its old name and still opens it
+export const PAGES = ['suspension', 'drivetrain', 'simulation', 'compare', 'resources', 'assumptions'];
 export const SUSPENSION_SCENARIOS = SCENARIOS.filter(s => !['accel', 'hill'].includes(s.value)).map((s) => s.value);
 export const DRIVE_SCENARIO_IDS = DRIVE_SCENARIOS.map((s) => s.value);
 const bad = (message, status = 400) => Object.assign(new Error(message), { status, expose: true });
@@ -18,7 +19,7 @@ const bad = (message, status = 400) => Object.assign(new Error(message), { statu
 export function readView(v, store) {
   const out = {};
   const known = (id) => id === 'current' || !!store.get(id);
-  if (v.page !== undefined) { if (!PAGES.includes(v.page)) throw bad(`page must be one of ${PAGES.join(', ')}.`); out.page = v.page; }
+  if (v.page !== undefined) { if (!PAGES.includes(v.page)) throw bad(`page must be one of ${PAGES.join(', ')}.`); out.page = v.page === 'assumptions' ? 'resources' : v.page; }
   if (v.section !== undefined) {
     if (typeof v.section !== 'string' || !/^(sec|drive|sim)-[a-z-]+$/.test(v.section)) throw bad('section is a section anchor such as sec-travel, sec-geo, sec-sims, sec-loads or drive-sims.');
     out.section = v.section;
