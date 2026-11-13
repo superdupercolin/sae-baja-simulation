@@ -1,4 +1,64 @@
-/* ---- Assumptions and sources (features/notes): per model, a lead line, then its equations beside what it assumes ---- */
+/* ---- Assumptions and sources (features/notes): a document. A sidebar of topics beside the one topic on screen;
+   where the workspace has no room for a sidebar (a phone, a drawer open) a topic picker above it. ---- */
+.reference-page { --ref-side: 212px; padding-bottom: var(--space-14); }   /* no dock on this page */
+.ref-doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-14); align-items: start; }
+.ref-doc__main { container: refmain / inline-size; min-width: 0; display: flex; flex-direction: column; gap: var(--space-12); }
+/* the sidebar: navigation, so glass like the navbar (with a tile's shadow: nothing scrolls under it). Groups of
+   topics, one line each, the one on screen marked as a picked term is */
+.ref-side {
+  display: none; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); border-radius: var(--tile-r);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--tile-shadow);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+.ref-side__group { display: flex; flex-direction: column; gap: var(--space-1); }
+.ref-side__title { padding: 0 var(--space-5); font: 600 var(--fs-small)/18px var(--body); color: var(--muted); }
+.ref-side ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.ref-side a {
+  display: block; padding: 3px var(--space-5); border-radius: var(--radius-sm);
+  font: 500 var(--fs-ui)/18px var(--body); color: var(--ink-2); text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ref-side a:hover { color: var(--ink); background: var(--glass-fill); }
+.ref-side a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* a new topic's title takes the focus (Notes) so a keyboard or screen reader starts there; it isn't a control */
+.ref-doc__main h2[tabindex="-1"]:focus { outline: none; }
+.ref-side a[aria-current] { color: var(--ink); font-weight: 600; background: color-mix(in oklch, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+/* a taller window gives the rows more room */
+@media (min-height: 960px) {
+  .ref-side { gap: var(--space-6); padding: var(--space-5); }
+  .ref-side a { padding: var(--space-2) var(--space-5); }
+}
+/* the picker: one framed select */
+.ref-pick { display: flex; align-items: center; gap: var(--space-5); }
+.ref-pick .ctl-wrap { flex: 1 1 auto; max-width: 320px; }
+@container workspace (min-width: 1100px) {
+  .ref-doc { grid-template-columns: var(--ref-side) minmax(0, 1fr); }
+  .ref-side { display: flex; position: sticky; top: 124px; max-height: calc(100dvh - 124px - var(--space-8)); }
+  .ref-pick { display: none; }
+}
+/* wide screens: the page is as wide as the navbar, so the sidebar sits under the brand; a model's two tiles stop
+   growing where their lines would get too long to read */
+@container workspace (min-width: 1800px) {
+  .reference-page { --page-max: 2800px; --ref-side: 232px; }
+  .ref-topic, .ref-topic ~ .ref-pager { max-width: 1680px; }
+}
+/* previous / next, at the end of a topic */
+.ref-pager { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+.ref-pager__link {
+  justify-self: start; max-width: 100%; display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-4); border-radius: var(--radius-lg);
+  color: var(--ink); text-decoration: none; font: 600 var(--fs-text)/1.3 var(--body);
+}
+.ref-pager__link--next { justify-self: end; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6); text-align: right; }
+.ref-pager__link:hover { background: var(--glass-fill); }
+.ref-pager__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ref-pager__link > span { min-width: 0; display: flex; flex-direction: column; }
+.ref-pager__link b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-pager__link small { font: 500 var(--fs-small)/1.3 var(--body); color: var(--muted); }
+.ref-pager__link svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.ref-pager__link:hover svg { color: var(--accent); }
+
+/* ---- a model topic: a lead line, then its equations beside what it assumes ---- */
 .ref-lead { margin-top: -6px; max-width: 105ch; line-height: 1.5; color: var(--ink-2); }
 /* named rows: an equation (or a definition) beside its name; under it in a narrow tile */
 .eqs { margin: 0; display: flex; flex-direction: column; }
@@ -20,20 +80,54 @@
 }
 .eqs--terms .eq { padding: var(--space-4) 0; }
 .ref-notes { gap: var(--space-8); }
-/* beside the equations, what they assume stays in view while the longer tile scrolls past (under the two-row navbar) */
+/* beside the equations, what they assume stays in view while the longer tile scrolls past (under the two-row navbar);
+   in a topic column too narrow for both (a drawer open), the tiles stack */
 @media (min-width: 1100px) {
   .reference-page .bento { align-items: start; }
   .ref-notes { position: sticky; top: 124px; }
+}
+@container refmain (max-width: 859px) {
+  .ref-topic > .bento > .tile { grid-column: span 12; }
+  .ref-topic .ref-notes { position: static; }
 }
 .ref-notes ul { margin: 0; padding-left: var(--space-9); display: flex; flex-direction: column; gap: var(--space-3); max-width: 78ch; font-size: var(--fs-text); line-height: 1.5; color: var(--ink-2); }
 .ref-table th[scope=row] { font-weight: 600; text-align: left; white-space: nowrap; }
 .ref-table td { color: var(--ink-2); }
 .ref-table__none { color: var(--muted); }
 
-/* ---- Terms (features/notes Glossary): the term list beside a picture of the picked term on the car ---- */
-.glossary { align-items: start; }
-.glossary__list { gap: var(--space-8); }
-.glossary__group h4, .glossary__sources h4 { margin: 0 0 var(--space-2); font: 600 var(--fs-small)/1.3 var(--body); color: var(--muted); }
+/* ---- Terms (features/notes Glossary): the term list and a picture of the picked term on the car.
+   Two columns (Notes sets reference-page--fill and Glossary terms--split when the topic column and the window have
+   room): the topic takes the window under the navbar. The workspace is one window tall and the page fills what the
+   navbar leaves, whatever the navbar's height, so nothing scrolls but the list in its tile, and the picture beside it
+   is as tall as the page. Otherwise (a phone, a short window) the page scrolls as every topic does and the picture
+   opens in the list, under the picked term. ---- */
+.vehicle-workspace:has(> .reference-page--fill) { display: flex; flex-direction: column; height: 100dvh; }
+.vehicle-workspace:has(> .reference-page--fill) > .navbar-wrap { flex: none; width: 100%; }
+.reference-page--fill { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--space-8); }
+.reference-page--fill > .page__head { flex: none; }
+/* under the title: the picker's row (no sidebar) then the topic, or the sidebar beside the topic */
+.reference-page--fill > .ref-doc { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
+.reference-page--fill .ref-doc__main { min-height: 0; }
+@container workspace (min-width: 1100px) {
+  .reference-page--fill > .ref-doc { grid-template-rows: minmax(0, 1fr); }
+  .reference-page--fill .ref-side { position: static; align-self: start; max-height: 100%; }
+}
+.terms--split {
+  flex: 1 1 auto; min-height: 0; display: grid; gap: var(--space-7) var(--gap);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.terms--split > .section__head { grid-column: 1; grid-row: 1; }
+.terms--split > .terms__list { grid-column: 1; grid-row: 2; min-height: 0; }
+.terms--split .terms__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.terms--split > .ref-pager { grid-column: 1; grid-row: 3; }
+.terms--split > .concept { grid-column: 2; grid-row: 1 / -1; }
+/* wide screens: the list stops at a readable width and the picture takes the rest, up to a width a drawing still
+   fills at a monitor's height */
+@container workspace (min-width: 1800px) {
+  .terms--split { grid-template-columns: minmax(0, 620px) minmax(0, 1280px); }
+}
+.terms__scroll { position: relative; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--tile-pad); }
+.glossary__group h3, .glossary__sources h3 { margin: 0 0 var(--space-2); font: 600 var(--fs-small)/1.3 var(--body); color: var(--muted); }
 .glossary__group ul, .glossary__sources ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .glossary__sources ul { gap: var(--space-3); font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); max-width: 78ch; }
 /* a term is a button the width of the list: its name, what it is, and why it matters on dirt */
@@ -48,33 +142,51 @@
 .term__name { grid-row: span 2; font: 600 var(--fs-ui)/1.35 var(--body); padding-top: 1px; }
 .term__what { font-size: var(--fs-text); line-height: 1.45; }
 .term__dirt { font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-2); }
-@container (max-width: 520px) {
+@container (max-width: 560px) {
   .term { grid-template-columns: minmax(0, 1fr); }
   .term__name { grid-row: auto; }
 }
-/* the picture: the car framed on the term, its limits and this car's numbers under it */
-.concept { gap: var(--space-6); margin: 0; scroll-margin-top: 132px; }
-.concept__view { position: relative; }
-.concept__canvas { display: block; width: 100%; }
-.concept__gears { display: flex; height: 300px; }
+/* the picture: the car framed on the term, its limits and this car's numbers under it. The drawing fills a box the
+   layout sizes (lib/draw/canvas fitCanvas takes the height of an absolutely placed canvas): all the tile's caption
+   leaves in two columns, a share of the window in the list. */
+.concept { gap: var(--space-5); margin: 0; }
+.concept__view { position: relative; flex: 1 1 auto; min-height: 0; }
+.concept__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.concept__gears { position: absolute; inset: 0; display: flex; }
 .concept__gears > .drive-gear-fit { aspect-ratio: auto; }
 .concept__ref { font-size: var(--fs-ui); color: var(--accent); }
-/* limits and this car's numbers are sentences: one column, wrapping */
+/* limits and this car's numbers are sentences: one column, wrapping; side by side in a wide picture. In two columns
+   the caption keeps one height from term to term (room for the longest, a shorter one at its foot: the canvas is
+   see-through, so the room left reads as the drawing's), and the drawing keeps its size. */
+.concept figcaption { display: grid; align-content: end; }
 .concept figcaption .kv { grid-template-columns: minmax(0, 1fr); }
+.concept figcaption .kv > div { justify-content: flex-start; }
 .concept figcaption .kv dd { white-space: normal; font-size: var(--fs-text); font-weight: 500; line-height: 1.45; }
-/* beside the list on wide screens the picture stays in view (under the two-row navbar); narrower, it sits above the
-   list and picking a term scrolls back up to it (Glossary) */
-@media (min-width: 1100px) {
-  .concept { position: sticky; top: 124px; z-index: 1; }
+.terms--split figcaption { min-height: 164px; }
+@container (min-width: 560px) {
+  .concept figcaption .kv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .terms--split figcaption { min-height: 118px; }
 }
-@media (max-width: 1099px) {
-  .glossary > .concept { order: -1; }
+@container (min-width: 900px) {
+  .terms--split figcaption { min-height: 78px; }
 }
+/* in the list, under its term: a card of the list's tile, not glass on glass; opened clear of the sticky navbar.
+   Its term is named just above, so its head is only the Equations link, in the drawing's corner. */
+.concept--inline {
+  position: relative; margin: var(--space-2) 0 var(--space-6); padding: var(--space-6); scroll-margin: 132px 0 var(--space-8);
+  background: var(--glass-fill); border-color: var(--line); border-radius: var(--card-r); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.concept--inline > .tile__head { position: absolute; top: var(--space-4); right: var(--space-6); z-index: 1; }
+.concept--inline .concept__view { flex: none; height: clamp(180px, 27dvh, 320px); }
 
 /* ---- How to (features/notes HowTo): a tile per job, its steps numbered, each with a Show me link ---- */
 .reference-page .howto { align-items: stretch; }
 @container workspace (min-width: 1800px) {
   .howto > .span-6 { grid-column: span 3; }
+}
+@container refmain (max-width: 699px) {
+  .howto > .tile { grid-column: span 12; }
 }
 .howto__guide { gap: var(--space-5); }
 .howto__when { margin: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--ink-2); }

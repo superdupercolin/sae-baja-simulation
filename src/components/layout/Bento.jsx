@@ -13,9 +13,9 @@ export function PageHeader({ title, hint }) {
 }
 
 // A titled page section. hint is the explanation behind the title's info button; actions sit to the right.
-export function Section({ id, title, hint, actions, children, label }) {
+export function Section({ id, title, hint, actions, children, label, className }) {
   return (
-    <section className="section" id={id} aria-label={label || (typeof title === 'string' ? title : undefined)}>
+    <section className={cx('section', className)} id={id} aria-label={label || (typeof title === 'string' ? title : undefined)}>
       <header className="section__head">
         <div className="section__title">
           <h2>{title}</h2>

@@ -9,14 +9,15 @@ import { useCompareDrawer, useSettingsDrawer } from './state/settingsDrawer.js';
 import Drivetrain from './features/drivetrain/Drivetrain.jsx';
 import { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/DrivetrainNav.jsx';
 import { DriveWorkspace } from './features/drivetrain/DriveWorkspace.jsx';
-import { Notes, ReferenceNav, REFERENCE_SECTIONS } from './features/notes/Notes.jsx';
+import { Notes, ReferenceNav } from './features/notes/Notes.jsx';
+import { TOPICS } from './lib/assumptions.js';
 import { FRAME_SECTIONS, FrameNav, FramePage } from './features/frame/FramePage.jsx';
 import { CompareButton } from './features/compare/CompareButton.jsx';
 import { CompareDrawer } from './features/compare/CompareDrawer.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
-const pageOf = (hash) => (hash === '#frame' || FRAME_SECTIONS.some(([id]) => hash === `#${id}`) ? 'frame' : ['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' || REFERENCE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'assumptions' : 'suspension');
+const pageOf = (hash) => (hash === '#frame' || FRAME_SECTIONS.some(([id]) => hash === `#${id}`) ? 'frame' : ['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' || TOPICS.some((t) => hash === `#${t.anchor}`) ? 'assumptions' : 'suspension');
 
 // #compare (an old Compare page link, a proposal's link, an agent's show_on_screen) opens the Compare drawer over the
 // page in use, and the address goes back to that page's. Returns whether it did.
@@ -53,13 +54,14 @@ export default function Pages() {
     const update = () => { if (openCompare(at)) return; const from = at; at = location.hash; turnPage(pageOf(from), pageOf(at), () => setHash(at)); };
     window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update);
   }, []);
-  // switching pages starts at the top (section links within a page keep their own scrolling); before paint, so a
-  // page transition captures the new page where it will be
+  // switching pages starts at the top (section links within a page keep their own scrolling), and so does each topic
+  // of the Assumptions page (#ref-*: one topic on screen at a time); before paint, so a page transition captures the
+  // new page where it will be
   const shown = useRef(page);
   useLayoutEffect(() => {
-    const section = hash.startsWith('#drive-') || hash.startsWith('#sec-') || hash.startsWith('#ref-') || hash.startsWith('#frame-') ? document.getElementById(hash.slice(1)) : null;
+    const section = hash.startsWith('#drive-') || hash.startsWith('#sec-') || hash.startsWith('#frame-') ? document.getElementById(hash.slice(1)) : null;
     if (section) section.scrollIntoView();
-    else if (shown.current !== page || hash === '#drivetrain') window.scrollTo(0, 0);
+    else if (shown.current !== page || hash === '#drivetrain' || page === 'assumptions') window.scrollTo(0, 0);
     shown.current = page;
   }, [page, hash]);
   useEffect(() => {
@@ -72,6 +74,6 @@ export default function Pages() {
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
     { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'assumptions' ? <ReferenceNav /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
+  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'assumptions' ? <ReferenceNav hash={hash} /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes hash={hash} /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
   return <DriveWorkspace>{content}</DriveWorkspace>;
 }

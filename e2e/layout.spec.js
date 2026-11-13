@@ -67,6 +67,62 @@ for (const [hash, title] of [['suspension', 'Suspension'], ['frame', 'Frame'], [
   });
 }
 
+// The Assumptions page is a document (a sidebar of topics, one topic on screen), under the same two-row navbar: its
+// title sits where Drivetrain's does on every kind of topic, so a page change keeps the title in place.
+test('the Assumptions page\'s title sits where Drivetrain\'s does, on every kind of topic', async ({ page }) => {
+  const head = async (hash, shown) => {
+    await open(page, hash);
+    await expect(page.locator(shown)).toBeVisible(); // past the page transition
+    return page.locator('.page__head').boundingBox();
+  };
+  const drive = await head('drivetrain', '#drive-gears');
+  for (const [hash, shown] of [['assumptions', '#ref-howto'], ['ref-terms', '#ref-terms'], ['ref-shock', '#ref-shock']]) {
+    const at = await head(hash, shown);
+    expect(Math.abs(at.y - drive.y), `${hash} title height`).toBeLessThanOrEqual(1);
+    expect(Math.abs(at.x - drive.x), `${hash} title's left edge`).toBeLessThanOrEqual(1);
+  }
+});
+
+// Terms: with room for two columns the topic takes the window (the page doesn't scroll; the list does, beside the
+// picture); on a phone the page scrolls and the picture is in the list under the picked term. Its topics are in a
+// sidebar, or a picker where there is no room for one. Never a sideways scroll.
+test('Terms fits the window beside its sidebar, or on a phone opens its picture in the list under a topic picker', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'ref-terms');
+  const terms = page.locator('#ref-terms'), picture = terms.locator('#term-picture'), list = terms.locator('.terms__list');
+  await expect(picture.locator('canvas')).toBeVisible();
+  await page.waitForTimeout(300); // let the canvas settle
+  const { width, height } = page.viewportSize();
+  const over = await page.evaluate(() => ({ across: document.documentElement.scrollWidth - innerWidth, down: document.documentElement.scrollHeight - innerHeight }));
+  expect(over.across, 'page is wider than the window').toBeLessThanOrEqual(0);
+  const [fig, box] = [await picture.boundingBox(), await list.boundingBox()];
+  const sidebar = page.getByRole('navigation', { name: 'Topics', exact: true }), picker = page.getByLabel('Topic', { exact: true });
+  if (width > 760) {
+    await expect(sidebar).toBeVisible();
+    await expect(picker).toBeHidden();
+    expect(over.down, 'the page does not scroll').toBe(0);
+    expect(fig.x, 'the picture is beside the list').toBeGreaterThanOrEqual(box.x + box.width);
+    await expect(picture).toBeInViewport({ ratio: 1 });
+    expect(fig.height, 'the picture has the window\'s height under the title').toBeGreaterThan(height * 0.7);
+    // a wide screen gives the picture the room, not the list
+    if (width >= 1800) expect(fig.width).toBeGreaterThan(box.width * 1.3);
+    // the sidebar starts under the page title, level with the topic
+    const [side, title] = [await sidebar.boundingBox(), await page.locator('.page__head').boundingBox()];
+    expect(side.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(side.x + side.width).toBeLessThanOrEqual(box.x);
+  } else {
+    await expect(sidebar).toBeHidden();
+    await expect(picker).toBeVisible();
+    await expect(picker).toHaveValue('terms');
+    expect(over.down, 'the page scrolls').toBeGreaterThan(0);
+    const term = await terms.getByRole('button', { name: 'Camber', exact: true }).boundingBox();
+    expect(Math.abs(fig.y - (term.y + term.height)), 'the picture is under its term').toBeLessThan(16);
+    expect(fig.x).toBeGreaterThanOrEqual(box.x);
+    expect(fig.x + fig.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  errors.check();
+});
+
 // Settings opens from the navbar's gear on every page, never from the dock; the bar's controls (page links, Profiles,
 // the gear, the theme switch) are one height.
 for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation', 'assumptions']) {
