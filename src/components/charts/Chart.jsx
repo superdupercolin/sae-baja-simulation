@@ -168,6 +168,7 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
       {(pn.bands || []).filter((b) => isFinite(b.y0) && isFinite(b.y1)).map((b, i) => (
         <rect key={`b${i}`} x={L} width={pw} y={Y(Math.max(b.y0, b.y1))} height={Math.abs(Y(b.y0) - Y(b.y1))} fill={b.color} fillOpacity="0.12" />
       ))}
+      {(pn.limits || []).filter((l) => isFinite(l.y)).map((l, i) => <Limit key={`lim${i}`} l={l} layout={layout} C={C} />)}
       <line x1={L} x2={L + pw} y1={B} y2={B} stroke={C.axis} strokeWidth="1" />
       {(pn.xRefs || []).filter((rf) => Number.isFinite(rf.x) && rf.x >= x0 && rf.x <= x1).map((rf, i) => (
         <g key={`xr${i}`}>
@@ -201,3 +202,21 @@ const Plot = memo(function Plot({ layout, C, xZero, xTitle, yTitle, yTitleR }) {
     </g>
   );
 });
+
+// A threshold (lib/checks guideLimits): a dashed line in its status color, the bad side shaded faintly to the plot's
+// edge, and its words ("Warn under 0.35") on the bad side of the line at its right end.
+function Limit({ l, layout, C }) {
+  const { L, pw, T, B, X, Y, x0, x1 } = layout;
+  const a = Math.max(L, X(Math.max(x0, l.x0 ?? x0))), b = Math.min(L + pw, X(Math.min(x1, l.x1 ?? x1)));
+  if (b <= a) return null;
+  const y = Y(l.y), above = l.side === 'above', col = l.state === 'crit' ? C.crit : C.warn;
+  const top = Math.max(T, above ? T : y), bottom = Math.min(B, above ? y : B);
+  if (y < T - 0.5 || y > B + 0.5) return null;
+  return (
+    <g className="chart__limit">
+      {bottom > top && <rect x={a} width={b - a} y={top} height={bottom - top} fill={col} fillOpacity={l.state === 'crit' ? 0.1 : 0.07} />}
+      <line x1={a} x2={b} y1={y} y2={y} stroke={col} strokeWidth="1.25" strokeDasharray="4 3" />
+      {l.label && <text x={b - 4} y={above ? y - 4 : y + 4} textAnchor="end" dominantBaseline={above ? 'auto' : 'hanging'} className="chart__label">{l.label}</text>}
+    </g>
+  );
+}

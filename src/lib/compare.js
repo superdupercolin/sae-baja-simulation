@@ -1,7 +1,7 @@
 // Comparing profiles: each profile's whole car run through the same models, sims and checks the pages use, under
 // one set of test inputs (the suspension sims' and the drivetrain's), and the rows of the comparison table. Pure.
 import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
-import { BENDING_MIN, FRAME_WARN, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, TOE_SLOPE_FAIL, TOE_SLOPE_OK, checkRollCamber, checkToeSlope, rearToesOut, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
+import { BENDING_MIN, FRAME_WARN, GUIDES, unitAfter, GUIDE_AXLE, axleGuides, guideOn, guideText, judgeGuide, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, TOE_SLOPE_FAIL, TOE_SLOPE_OK, checkRollCamber, checkToeSlope, rearToesOut, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
 import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
@@ -97,10 +97,11 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
     const g = geo[ax], M = models[ax], split = travelSplit(M);
     const env = limits && axleEnvelope(limits, ax);
     const shock = ok && sims.scenarios.static ? scenarioLoad('static', 0, sims, geo, models, sim, ax)?.L?.members.find((m) => m.key === 'shock') : null;
+    // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
+    // a trailing arm: the ones that apply to it (lib/geometry trailingMetrics)
+    const geoM = (M.arch === 'trailing-links' ? trailingMetrics(g, M, { ax, wb: veh.wb, cgh: veh.cgh }) : OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim }))) || {};
     return [ax, {
-      // the optimizer's own measurements of the design (camber through travel, packaging), for the Geometry detail rows
-      // a trailing arm: the ones that apply to it (lib/geometry trailingMetrics)
-      geo: (M.arch === 'trailing-links' ? trailingMetrics(g, M, { ax, wb: veh.wb, cgh: veh.cgh }) : OPT.metrics(g, optContext(ax, veh, { ...SIM_DEF_BRAKE, ...sim }))) || {},
+      geo: geoM,
       arch: M.arch,
       travel: wheelTravel(M), bump: split.bump, droop: split.droop,
       // the air spring at ride height, from the sims' axle model (engine/simcore axleModel)
@@ -116,6 +117,8 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
       drop: ok ? checkDrop(sims, ax) : [null, 'warn'], lift: ok ? checkLift(sims, ax) : [null, 'warn'],
       // the worst of every test (lib/sims axleEnvelope) and its checks: null / [null, null] when the tests weren't run
       env, bottom: checkBottom(env, g.shock.stroke), wheelLift: checkWheelLift(env),
+      // the rules of thumb for a dirt car (lib/checks GUIDES): { id: [value, state] }, [null, null] where one doesn't apply
+      guide: axleGuides(ax, geoM, ok ? sims.ax[ax].freq : null, veh),
       shockName: g.shockId in SHOCKS && g.shockId !== 'custom' ? SHOCKS[g.shockId].label.split(',')[0] : 'Custom',
       shockSize: `${g.shock.ext} × ${g.shock.stroke}`,
     }];
@@ -137,6 +140,7 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
     cornerG: corner ? corner.ay : null,
     cornerRoll: corner ? corner.phi : null,
     rollGrad: ok && sims.corner.rows.length ? sims.corner.rollGrad : null,
+    rollGradCheck: judgeGuide('rollGrad', ok && sims.corner.rows.length ? sims.corner.rollGrad : null, veh),
     lltdF: corner ? corner.lltdF : null,
     liftG: ok ? (() => { const g = AXES.map((ax) => sims.corner.lift[ax]).filter((x) => x !== null); return g.length ? Math.min(...g) : null; })() : null,
     simError: ok ? null : sims.error,
@@ -202,6 +206,16 @@ const GEO_ROWS = GEO.flatMap(([key, label, better, about, unit]) => AXES.filter(
   return { id: `geo-${key}-${ax}`, label: `${byAxle(label, ax)}, ${NAME[ax].toLowerCase()}`, unit: unit ?? (t ? t.unit : ''), dec: t ? t.dec : 1, better,
     get: (m) => { const v = m.axle[ax].geo[key]; return Number.isFinite(v) ? v : null; }, about: byAxle(about, ax) + defText(t), source: 'engine/optcore metrics' };
 }));
+
+// A rule of thumb's Checks row (lib/checks GUIDES), per axle or (ax undefined) for the car
+const guideRow = (id, ax) => {
+  const G = GUIDES[id];
+  return {
+    id: `${id.toLowerCase()}check${ax ? `-${ax}` : ''}`, label: ax ? `${G.label}, ${NAME[ax].toLowerCase()}` : G.label, unit: G.unit, num: true, dec: G.dec,
+    check: (m) => (ax ? m.axle[ax].guide[id] : m.rollGradCheck), show: (v, f) => (v === null ? '–' : `${f(v, G.dec)}${unitAfter(G.unit)}`),
+    about: `${G.why} A rule of thumb for a dirt car, not a rule requirement: ${guideText(id)}.`, source: `lib/checks GUIDES.${id} (${G.of || 'engine/optcore metrics'})`,
+  };
+};
 
 export const COMPARE_GROUPS = [
   { title: 'Car', rows: [
@@ -294,6 +308,9 @@ export const COMPARE_GROUPS = [
     ...checkRow('bottomout', 'Bottom-out, every test', 'bottom', '%', (v, f) => (v === null ? '–' : `${f(Math.min(v, 999), 0)}%`), `Most stroke used in any test; warns over ${DROP_WARN}%, fails if the shock bottoms out.`, 0),
     ...checkRow('wheellift', 'Wheel lift, not the drop', 'wheelLift', 'lb', (v, f) => (v === null ? '–' : v <= 0 ? 'Wheel lifts' : `${f(v, 0)} lb`), 'Least tire load in any test but the drop; warns if a wheel leaves the ground (the test turn\'s inside wheel also fails Cornering).', 0),
     ...checkRow('liftcheck', 'Cornering', 'lift', '', (v) => (v === null ? '–' : v ? 'Wheel lifts' : 'No lift'), 'Fails if this axle\'s inside wheel lifts in the test turn.'),
+    // the rules of thumb for a dirt car (lib/checks GUIDES): each a number an objective may aim at
+    ...GUIDE_AXLE.flatMap((id) => AXES.filter((ax) => guideOn(id, ax)).map((ax) => guideRow(id, ax))),
+    guideRow('rollGrad'),
     { id: 'gearcheck', label: 'Gear bending', unit: '×', check: (m) => m.bendingCheck, show: (v, f) => `${f(v, 2)}×`, about: `Smallest gear bending margin at the engine's peak torque; fails under ${BENDING_MIN}×.`, source: 'lib/checks checkBending' },
     { id: 'framecheck', frame: true, label: 'Frame yield', unit: '×', check: (m) => m.frame?.check ?? [null, null], show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `The frame's least margin to yield in any test; fails under 1× (a tube yields), warns under ${FRAME_WARN}×.`, source: 'lib/checks checkFrame', num: true, dec: 2 },
     { id: 'rulescheck', frame: true, label: 'Roll cage rules', unit: '', check: (m) => (m.frame?.rules ? [m.frame.rules.failing, m.frame.rules.state] : [null, null]), show: (v) => (v === null ? '–' : v ? `${v} not met` : 'All met'), about: `The ${RULEBOOK.title} (${RULEBOOK.revision}) roll cage rules of Article B.3 that can be checked on the frame, with the seat as drawn (the default seat for agents): fails if a rule is broken, warns if one can't be checked (a named point or member isn't marked). The value is how many aren't met.`, source: 'lib/frameRules frameRules', num: true, dec: 0 },
@@ -306,13 +323,40 @@ const AXLE_CHECKS = ['width', 'sag', 'limit', 'steer', 'toeSlope', 'rollCamber',
 // The worst check of each part of the car: { front, rear, drivetrain }, so a question about one isn't hidden by another.
 // frame: once the frame has been judged (m.frame), its yield and rules checks.
 const frameStates = (m) => (m.frame ? [m.frame.check?.[1], m.frame.rules?.state] : []);
+// every state of one axle: its checks, its rules of thumb and the car's roll gradient (the suspension's as a whole)
+const axleStates = (m, ax) => [...AXLE_CHECKS.map((k) => m.axle[ax][k][1]), ...GUIDE_AXLE.map((k) => m.axle[ax].guide[k][1]), m.rollGradCheck[1]];
 export const statusBy = (m) => ({
-  ...Object.fromEntries(AXES.map((ax) => [ax, worst(...AXLE_CHECKS.map((k) => m.axle[ax][k][1]))])),
+  ...Object.fromEntries(AXES.map((ax) => [ax, worst(...axleStates(m, ax))])),
   drivetrain: worst(m.bendingCheck[1], m.landingCheck[1]),
   ...(m.frame ? { frame: worst(...frameStates(m)) } : {}),
 });
 // The worst check state of one profile (suspension, gear and, once judged, frame checks), for its column header.
-export const overallState = (m) => worst(...AXES.flatMap((ax) => AXLE_CHECKS.map((k) => m.axle[ax][k][1])), m.bendingCheck[1], m.landingCheck[1], ...frameStates(m));
+export const overallState = (m) => worst(...AXES.flatMap((ax) => axleStates(m, ax)), m.bendingCheck[1], m.landingCheck[1], ...frameStates(m));
+
+// Every check of one car by state, for agents: { crit: [id], warn: [id], unchecked: [{ id, why }] }. A check this run
+// couldn't make is unchecked, with why (the tests a request's metrics left out, the frame, a failed simulation), so
+// a car isn't taken as clean when part of it was never judged.
+const CHECK_ROWS = () => COMPARE_GROUPS.find((g) => g.title === 'Checks').rows;
+export function checkList(m) {
+  const out = { crit: [], warn: [], unchecked: [] };
+  for (const r of CHECK_ROWS()) {
+    const [v, state] = r.check(m);
+    const why = uncheckedWhy(r, m, v, state);
+    if (why) out.unchecked.push({ id: r.id, why });
+    else if (state === 'crit' || state === 'warn') out[state].push(r.id);
+  }
+  return out;
+}
+function uncheckedWhy(r, m, v, state) {
+  if (r.frame) {
+    if (r.id === 'rulescheck' && m.frame?.rules) return null;
+    if (!m.frame) return 'the frame isn\'t solved in this run: evaluate_car or compare_cars with metrics left out (or naming a frame metric) solve it';
+    return m.frame.solved ? null : `the frame isn't solved: ${m.frame.error || 'no answer from the frame solver'}`;
+  }
+  if (/^(bottomout|wheellift)-/.test(r.id) && !m.limits) return m.simError ? `the simulations failed: ${m.simError}` : 'this run left out the tests it needs: leave metrics out, or name bottomout-<axle> or wheellift-<axle>';
+  if (state === null || state === undefined || v === null) return m.simError ? `the simulations failed: ${m.simError}` : 'no value for this car';
+  return null;
+}
 
 // The best columns of a row, compared as shown (rounded to `dec` places), so ties are all marked and a difference
 // too small to show marks nothing. Empty when the row has no better direction, fewer than two numbers, or every

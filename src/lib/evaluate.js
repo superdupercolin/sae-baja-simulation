@@ -8,17 +8,18 @@
 // designs.front.pts.lbj.z (one coordinate: x, y or z), designs.rear.shock.stroke, drive.settings.g2. PARAMETERS lists
 // them with units and limits.
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
-import { bestColumns, buildCar, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
+import { bestColumns, buildCar, checkList, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
 import { DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS } from './driveSims.js';
 import { SCENARIO_INPUTS, SCENARIOS } from './scenarios.js';
 import { referenceText } from './assumptions.js';
+import { GLOSSARY_SOURCES, glossaryText } from './glossary.js';
 import { designOnly, pointMoves } from './designs.js';
 import { describeOptimizer, OPT, optContext, optimizeDesign, optSettings } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitTires, groundDesign, travelSplit } from './geometry.js';
 import { readProfile } from './profiles.js';
 import { addTube, placeNode, removeTube, splitTube } from './frame.js';
 import { architectureOf, pointKeys, TRAILING_POINTS } from './suspensionArchitecture.js';
-import { DROP_WARN } from './checks.js';
+import { DROP_WARN, GUIDES, GUIDE_AXLE, guideLevels, levelText } from './checks.js';
 import { scenarioLimits, strokeAt } from './sims.js';
 
 const AXIS = { x: 0, y: 1, z: 2 };
@@ -352,7 +353,7 @@ export function scoreMetrics(m, objective) {
 // settings (optSettings, over saved: the user's Optimize tab settings, or null for the defaults). The search runs on the design as the pages put it on the car (on its tires, grounded); the
 // result is moved back to the profile's coordinates. Returns { profile (with the result in place, unchanged if
 // nothing better was found), evals, targets: [{ id, label, unit, kind, goal, tol, hard, before, after, met }],
-// broken, binding, moved, atLimit } or { error }.
+// broken, binding, moved, atLimit } or { error }. server/study adds the changed car's checks.
 export function optimizeCar(profile, ax, request = {}, tests = SIM_DEF, saved = null) {
   if (!AXES.includes(ax)) throw new Error('axle must be front or rear.');
   if (architectureOf(profile.designs[ax]) !== 'aarm') throw new Error(`the ${ax} suspension is a trailing arm: the Optimize tab's search moves A-arm points. Use optimize_car with its points as path variables (designs.${ax}.pts.link2I.z, range 1).`);
@@ -434,7 +435,7 @@ export function evaluateCar(profile, tests, { metrics, objective, run = direct }
   const m = run(profile, tests);
   if (m.error) return { status: 'crit', error: m.error, metrics: [] };
   return {
-    status: overallState(m), statusBy: statusBy(m),
+    status: overallState(m), statusBy: statusBy(m), checks: checkList(m),
     ...(objective ? { objective: scoreMetrics(m, objective) } : {}),
     ...(m.simError ? { simError: m.simError } : {}),
     metrics: pick(metrics).map((r) => ({ id: r.id, group: r.group, label: r.label, unit: r.unit || '', ...cell(r, m) })),
@@ -461,7 +462,7 @@ export function compareCars(cars, tests, { baseline = 0, metrics, objective, run
   });
   const scores = objective ? ms.map((m) => (m.error ? null : scoreMetrics(m, objective))) : null;
   return {
-    cars: cars.map((c, i) => ({ name: c.name, status: ms[i].error ? 'crit' : overallState(ms[i]), ...(ms[i].error ? { error: ms[i].error } : { statusBy: statusBy(ms[i]) }),
+    cars: cars.map((c, i) => ({ name: c.name, status: ms[i].error ? 'crit' : overallState(ms[i]), ...(ms[i].error ? { error: ms[i].error } : { statusBy: statusBy(ms[i]), checks: checkList(ms[i]) }),
       ...(scores && scores[i] ? { score: scores[i].score, broken: scores[i].broken } : {}) })),
     baseline, rows: out,
     // the lowest score among the cars that break no limit of the objective
@@ -508,10 +509,15 @@ export function sweepCar(profile, tests, { path, variable, by = false, after = [
     const m = run(p, t);
     if (m.error) return { x, status: 'crit', error: m.error, values: {} };
     const sc = objective ? scoreMetrics(m, objective) : null;
-    return { x, status: overallState(m), statusBy: statusBy(m), ...(sc ? { score: sc.score, broken: sc.broken } : {}), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
+    const failing = checkList(m).crit;
+    return { x, status: overallState(m), statusBy: statusBy(m), ...(failing.length ? { failing } : {}), ...(sc ? { score: sc.score, broken: sc.broken } : {}), values: Object.fromEntries(rs.map((r) => [r.id, cell(r, m).value])) };
   });
   return { path, mode: by || variable ? 'by' : 'value', points, metrics: rs.map((r) => ({ id: r.id, label: r.label, unit: r.unit || '', better: r.check ? null : r.better ?? null })) };
 }
+
+// the rules of thumb's Checks row ids, for GUIDANCE
+const GUIDE_CRIT = Object.keys(GUIDES).flatMap((id) => guideLevels(id).filter((l) => l.state === 'crit').map((l) => `${GUIDES[id].label.toLowerCase()} ${levelText(id, l)}${GUIDES[id].axles ? ` (${GUIDES[id].axles.join(', ')})` : ''}`)).join('; ');
+const GUIDE_IDS = [...GUIDE_AXLE.map((id) => `${id.toLowerCase()}check-<axle>${GUIDES[id].axles ? ` (${GUIDES[id].axles.join(', ')} only)` : ''}`), 'rollgradcheck'].join(', ');
 
 // How the settings behave, learned the hard way: for anyone (or any agent) changing a car through these studies.
 // Each is a fact of the models here, not general advice.
@@ -523,6 +529,8 @@ export const GUIDANCE = [
   'Sag comes from the geometry: the shock\'s length at ride height, set by its mounts. designs.<axle>.sagTarget is only the target of the Design tab\'s Fit shock tool and changes nothing on its own.',
   'The tire sets the wheel center\'s height above the ground: a design is put on the ground on its tire. So designs.<axle>.wc z is the wheel center relative to the hardpoints, and raising it lowers every hardpoint by the same amount (less ground clearance, a lower roll center). A bigger tire (vehicle.tires.<axle>.tireDia) raises the whole design by the change in radius and leaves the wheel travel as it was.',
   'Two checks judge handling on dirt (rules of thumb, not rule requirements): toeslope-<axle>, the steepest toe change per inch within 2 in of ride height (passes under 0.1°/in, fails from 0.25°/in; the rear also warns when it toes out going into bump), and rollcamber-<axle>, the outside tire\'s camber to the ground in the corner test (passes from −3° to +1.5°). Toe near ride height is very sensitive to the tie rod or toe link\'s inner end: 0.1 in of height moves it about 0.1°/in, so end geometry changes with fitTieRod. Camber in the corner moves with camber gain (the arms\' length ratio and the upper arm\'s angle) and static camber.',
+  `More rules of thumb for a Baja car on dirt are checks too, and count in status (lib/checks GUIDES; each Checks row's about text says why and where it warns or fails): ${GUIDE_IDS}. Those that can fail: ${GUIDE_CRIT}; the optimizers treat a failure as a broken limit. The rest only warn. None is a Baja SAE rule, and a team may tune them. When you recommend a car that warns on one, tell the user which and why.`,
+  'Every result says which checks fail (checks.crit), which warn (checks.warn) and which it could not make (checks.unchecked, each with why). A car is only cleared when unchecked is empty: no optimizer or sweep solves the frame, and a request whose metrics leave out every test skips bottomout and wheellift. Run what unchecked names (usually evaluate_car with metrics left out) before calling a design good.',
   'Moving an arm\'s pivots or ball joint changes bump steer unless the tie rod (front) or toe link (rear) moves with it. Its inner point\'s height alone trims the slope of the toe curve but not its curvature; end the changes with { op: "fitTieRod", axle } to search its inner point in Y and Z for the least toe swing (as the Design tab does), or pass it as a sweep\'s after. Always read steer-<axle> after a geometry change.',
   'Air spring progression (designs.<axle>.prog) firms the end of the stroke: less drop bottom-out, a little more peak drop g and a little less body roll. Damping ratios (zetaC, zetaR) change the drop\'s response.',
   'Gear bending margins grow in proportion to face width and roughly with module squared (Lewis). Bigger gears cost outside diameter, shaft span and mass (gearsize, gearspan, gearmass); that mass is not added to vehicle.weight, so add it yourself if it matters.',
@@ -562,6 +570,7 @@ export function describeModel() {
     optimizer: describeOptimizer(),
     objectives: 'An objective scores a whole car: { terms: [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal, tol, priority (low | medium | high), hard }], checks?: "pass" }. Each term costs priority (1, 4, 16) × (miss ÷ tol)², with the optimizer\'s meaning of each kind; lower totals are better. A hard term, and with checks "pass" any failed design check, is reported as a broken limit. The team\'s saved objectives: list_objectives (GET /api/objectives).',
     assumptions: referenceText(),
+    glossary: { terms: glossaryText(), sources: GLOSSARY_SOURCES },
     assumptionsNote: 'The app\'s Assumptions and sources page, one entry per model (conventions, vehicle, linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine and CVT, acceleration, gears): a summary, its equations (LaTeX, with what the symbols are and the function that holds each), what it assumes, what it does not model, and its sources.',
   };
 }

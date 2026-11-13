@@ -47,3 +47,5 @@
 .hp-table tbody tr:not(.hp-table__part) { cursor: pointer; }
 .hp-table tr.is-selected > * { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .hp-table tr.is-selected > th { box-shadow: inset 3px 0 0 var(--accent); color: var(--ink); }
+/* the Design summary's rules of thumb: how many are in range, and Show / Hide for the rest */
+.summary-more { display: inline-flex; align-items: center; gap: var(--space-4); }

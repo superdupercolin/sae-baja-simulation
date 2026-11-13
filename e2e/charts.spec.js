@@ -58,7 +58,8 @@ test('arrow keys read a focused chart', async ({ page }) => {
 
 test('travel curve tiles carry no current-value subtitle', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#sec-travel .tile__head').first()).toHaveText(/^Camber\s*deg, top in is −$/);
+  // the title and its unit only (the "i" holds the explanation and the limits)
+  await expect(page.locator('#sec-travel .tile__title').first().locator(':scope > :not(.info)')).toHaveText(['Camber', 'deg, top in is −']);
 });
 
 test('drivetrain: every chart is the shared chart, and stacked pairs share one crosshair', async ({ page }) => {

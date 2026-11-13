@@ -13,8 +13,8 @@
 //   penalty (engine/search) + 0.01 per (u)² so the smallest change that does the job wins.
 import Search from '../engine/search.js';
 import { AXES } from './constants.js';
-import { BENDING_MIN, STEER_FAIL, WIDTH_MAX } from './checks.js';
-import { overallState, profileMetrics, statusBy } from './compare.js';
+import { BENDING_MIN, GUIDE_AXLE, ROLL_CAMBER_WARN, STEER_FAIL, TOE_SLOPE_FAIL, WIDTH_MAX, guideExcess } from './checks.js';
+import { checkList, overallState, profileMetrics, statusBy } from './compare.js';
 import { applyChanges, grounded, movedPoints, PARAMETERS, readObjective, scoreMetrics, ungrounded, valueAt } from './evaluate.js';
 import { OPT } from './optimizer.js';
 import { bestInnerTieRod, buildModel, fitShock } from './geometry.js';
@@ -92,21 +92,32 @@ function carAt(profile, vars, u, final = false) {
   return p;
 }
 
-// How far past failing each design check is, in rough tolerances (positive = failing): the thresholds are
-// lib/checks'. A lifting inside wheel is measured by how far the lift g is under the test turn's.
+// How far past failing each design check is, in rough tolerances (positive = failing), and whether it fails now:
+// [[id, excess, failing]]. The thresholds are lib/checks'. A lifting inside wheel is measured by how far the lift g is
+// under the test turn's. Every check that can fail is here, the rules of thumb (lib/checks GUIDES) with a 'crit' level
+// too, so the search steers away from each and a result names every one it breaks.
 function checkExcess(m, tests) {
   const out = [];
   for (const ax of AXES) {
-    const a = m.axle[ax];
-    out.push([`width-${ax}`, (a.width[0] - WIDTH_MAX) / 0.25]);
-    out.push([`sag-${ax}`, Math.max(-a.sag[0], a.sag[0] - 100) / 5]);
-    out.push([`steer-${ax}`, (a.steer[0] - STEER_FAIL) / 0.25]);
-    if (a.drop[0] !== null) out.push([`droplimit-${ax}`, a.drop[1] === 'crit' ? Math.max(0.5, (a.drop[0] - 100) / 5) : (a.drop[0] - 100) / 5]);
-    if (a.lift[0] !== null) out.push([`liftcheck-${ax}`, a.lift[0] ? 1 + Math.max(0, latG(tests.V, tests.R) - (m.liftG ?? 0)) / 0.05 : -1]);
+    const a = m.axle[ax], crit = (c) => c[1] === 'crit';
+    out.push([`width-${ax}`, (a.width[0] - WIDTH_MAX) / 0.25, crit(a.width)]);
+    out.push([`sag-${ax}`, Math.max(-a.sag[0], a.sag[0] - 100) / 5, crit(a.sag)]);
+    out.push([`steer-${ax}`, (a.steer[0] - STEER_FAIL) / 0.25, crit(a.steer)]);
+    if (a.toeSlope[0] !== null) out.push([`toeslope-${ax}`, (a.toeSlope[0] - TOE_SLOPE_FAIL) / 0.05, crit(a.toeSlope)]);
+    if (a.rollCamber[0] !== null) {
+      const c = a.rollCamber[0];
+      out.push([`rollcamber-${ax}`, Math.max(ROLL_CAMBER_WARN[0] - c, c - ROLL_CAMBER_WARN[1]) / 0.5, crit(a.rollCamber)]);
+    }
+    if (a.drop[0] !== null) out.push([`droplimit-${ax}`, a.drop[1] === 'crit' ? Math.max(0.5, (a.drop[0] - 100) / 5) : (a.drop[0] - 100) / 5, crit(a.drop)]);
+    if (a.lift[0] !== null) out.push([`liftcheck-${ax}`, a.lift[0] ? 1 + Math.max(0, latG(tests.V, tests.R) - (m.liftG ?? 0)) / 0.05 : -1, crit(a.lift)]);
     // bottoming out in any test: only when the objective's metrics ran every test (profileMetrics need)
-    if (a.bottom[0] !== null) out.push([`bottomout-${ax}`, a.bottom[1] === 'crit' ? Math.max(0.5, (a.bottom[0] - 100) / 5) : (a.bottom[0] - 100) / 5]);
+    if (a.bottom[0] !== null) out.push([`bottomout-${ax}`, a.bottom[1] === 'crit' ? Math.max(0.5, (a.bottom[0] - 100) / 5) : (a.bottom[0] - 100) / 5, crit(a.bottom)]);
+    for (const id of GUIDE_AXLE) {
+      const e = guideExcess(id, a.guide[id][0], m.veh);
+      if (e !== null) out.push([`${id.toLowerCase()}check-${ax}`, e, crit(a.guide[id])]);
+    }
   }
-  out.push(['gearcheck', (BENDING_MIN - m.bendingCheck[0]) / 0.1]);
+  out.push(['gearcheck', (BENDING_MIN - m.bendingCheck[0]) / 0.1, m.bendingCheck[1] === 'crit']);
   return out;
 }
 
@@ -126,6 +137,9 @@ export function carOptimizer(profile, tests, { objective, variables, checks = 'p
   // only what the objective and the checks need is computed (lib/compare profileMetrics need): a car whose objective
   // needs no event times or link loads costs ~30 ms instead of ~0.2 s
   const need = ob.terms.map((t) => t.metric);
+  // toe near ride height on an axle whose geometry moves is set by the tie rod's grid fit at the end (carAt final):
+  // the quick placement during the search says little about it, so it isn't a penalty there (a result still names it)
+  const refit = new Set(AXES.filter((ax) => vars.some((v) => v.kind === 'geo' && v.axle === ax)).map((ax) => `toeslope-${ax}`));
   const metricsOf = (p) => profileMetrics(p, tests, { need });
   const cache = new Map();
   let evals = 0;
@@ -141,7 +155,7 @@ export function carOptimizer(profile, tests, { objective, variables, checks = 'p
         const sc = scoreMetrics(m, ob);
         const over = [
           ...hardTerms.map(([t, i]) => (sc.terms[i].value === null ? 0 : OPT.violation(aim(t), sc.terms[i].value) / t.tol)),
-          ...(holdChecks ? checkExcess(m, tests).map(([, e]) => Math.max(0, e + 0.1)) : []),
+          ...(holdChecks ? checkExcess(m, tests).filter(([id]) => !refit.has(id)).map(([, e]) => Math.max(0, e + 0.1)) : []),
         ];
         const broken = sc.broken.length > 0 || (holdChecks && overallState(m) === 'crit');
         r = { m, sc, over, broken };
@@ -220,11 +234,7 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
   let p = u.some((x) => x !== 0) ? carAt(profile, vars, u, true) : null;
   let m = p && metricsOf(p);
   if (!p || m.error) { p = null; m = null; }
-  const checkIds = (mm) => (holdChecks ? checkExcess(mm, tests).filter(([id]) => {
-    const [ax] = id.split('-').slice(-1);
-    const rule = { width: 'width', sag: 'sag', steer: 'steer', droplimit: 'drop', liftcheck: 'lift', bottomout: 'bottom' }[id.split('-')[0]];
-    return rule ? mm.axle[ax][rule][1] === 'crit' : mm.bendingCheck[1] === 'crit';
-  }).map(([id]) => id) : []);
+  const checkIds = (mm) => (holdChecks ? checkExcess(mm, tests).filter(([, , failing]) => failing).map(([id]) => id) : []);
   const brokenOf = (mm, sc) => [...new Set([...sc.broken, ...checkIds(mm)])];
   const nBroken = (mm, sc) => brokenOf(mm, sc).length;
   const before = start.sc;
@@ -256,6 +266,8 @@ function finish(profile, tests, ob, vars, u, start, metricsOf, { holdChecks, eva
     broken: { before: brokenOf(fullStart, before), after: brokenOf(fullEnd, after) },
     status: { before: overallState(fullStart), after: overallState(fullEnd) },
     statusBy: statusBy(fullEnd),
+    // every check of the result by state, and the ones no optimizer makes (the frame): evaluate_car the result for those
+    checks: checkList(fullEnd),
     improved: Boolean(better), evals, seconds: +seconds.toFixed(1), stopped,
   };
 }

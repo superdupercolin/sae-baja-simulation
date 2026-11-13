@@ -9,7 +9,7 @@ import { apiRouter } from '../server/api.js';
 import { openProfiles } from '../server/db.js';
 import { analyzeFrame, frameHealth, frameUrl } from '../server/frame.js';
 import { SIM_DEF } from '../src/lib/constants.js';
-import { buildCar, profileMetrics, statusBy } from '../src/lib/compare.js';
+import { buildCar, checkList, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { DRIVE_SIM_DEF } from '../src/lib/driveSims.js';
 import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
 import { defaultProfile } from '../src/lib/evaluate.js';
@@ -38,11 +38,21 @@ test('four starting cars, one per layout, each a profile that reads back as itse
   assert.equal(templateById('nope'), null);
 });
 
+// The trailing arm's own traits, flagged by the rules of thumb for a dirt car (lib/checks GUIDES) and none of them a
+// failure: steep camber gain and −18° at full bump, a motion ratio that falls toward bump, and the arm's low point
+// under an inch off the ground at full bump. A change to any of them shows here.
+const KNOWN_WARNINGS = { 'trailing-rear-braced': ['camgaincheck-rear', 'cambcheck-rear', 'mrprogcheck-rear', 'clearancecheck-rear'] };
+KNOWN_WARNINGS['trailing-front-braced'] = KNOWN_WARNINGS['trailing-rear-braced'];
+
 for (const t of TEMPLATES) {
-  test(`${t.name}: every design check passes with the default test inputs`, () => {
+  test(`${t.name}: no design check fails with the default test inputs, and only the layout's known ones warn`, () => {
     const m = profileMetrics(t.profile, TESTS);
     assert.ok(!m.error, m.error);
-    assert.deepEqual(statusBy(m), { front: 'good', rear: 'good', drivetrain: 'good' });
+    const warn = KNOWN_WARNINGS[t.id] || [];
+    assert.deepEqual(statusBy(m), { front: 'good', rear: warn.length ? 'warn' : 'good', drivetrain: 'good' });
+    const list = checkList(m);
+    assert.deepEqual(list.crit, []);
+    assert.deepEqual(list.warn, warn);
   });
 
   test(`${t.name}: every roll cage rule is met, for both of the rules' drivers`, () => {

@@ -1,6 +1,8 @@
 // The app's starting cars: one per layout, the rear suspension (double A-arm or a trailing arm with two lateral
-// links) against the cage's fore-aft bracing (rear or front, B.3.2.13). Each passes every design check, every roll
-// cage rule and the frame's yield margin with the default test inputs and drivetrain (test/templates.test.js). They
+// links) against the cage's fore-aft bracing (rear or front, B.3.2.13). Each fails no design check and meets every roll
+// cage rule and the frame's yield margin with the default test inputs and drivetrain (test/templates.test.js); the
+// trailing arm's rear warns on four rules of thumb for a dirt car (camber gain and at full bump, a falling motion
+// ratio, clearance at full bump), traits of the layout. They
 // share a front: double A-arms with the shock on the lower arm, its top on a tab from the upper front bracing (m7)
 // braced to the SIM's middle; the roof is high enough for the rules' tall driver. Loaded from the Profiles menu's
 // Start from (state/profiles loadTemplate), and by agents as the car "template:<id>" (server/study).

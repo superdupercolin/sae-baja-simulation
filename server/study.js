@@ -209,7 +209,7 @@ export function studyHandlers(x) {
       const proposal = sh.show ? live.endShown(key, r.moved.length ? r.profile : null, sh.name, sh.saveNote(`The ${b.axle} axle optimizer's result (the Optimize tab's search).`)) : null;
       const after = study(() => evaluateCar(r.profile, t, { metrics: b.metrics ?? [`steer-${b.axle}`, `sag-${b.axle}`, `limit-${b.axle}`, `width-${b.axle}`, `droplimit-${b.axle}`, `travel-${b.axle}`, `rc-${b.axle}`, `clearance-${b.axle}`], run }));
       const { profile, ...rest } = r;
-      return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', testsFrom: from, ...rest, status: after.status, statusBy: after.statusBy, metrics: after.metrics,
+      return { name: c.name, axle: b.axle, settingsFrom: saved ? 'the user\'s Optimize tab' : 'the defaults', testsFrom: from, ...rest, status: after.status, statusBy: after.statusBy, checks: after.checks, metrics: after.metrics,
         ...(b.withProfile ? { profile } : {}), ...(sh.show ? { shown: live.pages(), proposal } : {}), _profile: profile };
     },
     // starts the whole-car optimizer as a background job; onDone(job) may add fields once it finishes (a proposal)

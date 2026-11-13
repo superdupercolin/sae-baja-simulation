@@ -59,7 +59,16 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   delete button, and frame files (CSV or JSON: open, download, default frame). Every saved car carries its frame, and
   Compare judges each car's (lib/frameCar): its Frame rows and the frame yield and roll cage rules checks. Pickup nodes are suspension hardpoints (front shifted by the
   wheelbase, right mirrored) and move with them. The Whole car view draws the frame's tubes.
-- A further tab, **Assumptions and sources**, is the model reference: one section per model (conventions, vehicle,
+- A further tab, **Assumptions and sources**, opens with **How to** (lib/howto; features/notes HowTo): the common jobs (set
+  up the car, move a hardpoint, optimize, test, compare, size gears, check the frame, work with an agent), a tile each
+  of numbered steps. A step's Show me goes where it means, as an agent points (state/live applyShow for a lib/focus
+  chart; a Settings tab on its page; the Compare drawer; the Profiles menu), and test/learn.test.js finds each **bold**
+  control label in src/, so a renamed button fails it. Then **Terms** (lib/glossary; features/notes Glossary): each term on
+  the pages (camber, scrub radius, motion ratio, CVT, margin to yield, ...) in a sentence, why it matters on a dirt car,
+  its limits from lib/checks and the car on screen's number, with a picture of the picked term beside the list
+  (features/notes ConceptView: lib/draw/concepts poses the car, frames the Whole car renderer on the part and draws the
+  angle, point or path on it; the drivetrain's terms show the shaft layout, the frame's the Frame page's drawing).
+  Then it is the model reference: one section per model (conventions, vehicle,
   linkage, roll center, spring and damper, road response, drop, cornering, link loads, frame, driver, design checks, optimizer,
   whole-car optimizer, engine and CVT, acceleration, powertrain in the other tests, gears), each with its equations typeset (KaTeX) beside short lists of what it assumes, what it
   doesn't model and its sources; the navbar's second row links to the sections.
@@ -202,10 +211,16 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         table = the design checks' thresholds from lib/checks, or equations: { name, tex (LaTeX; \qquad
                         separates the parts the page may wrap), where (what the symbols are), home (file#function that
                         holds the calculation) }), assumes, omits, sources }. Text is plain: [label](url) for a source,
-                        $LaTeX$ for inline math (textParts). The Assumptions page (features/notes: Notes, ReferenceNav;
-                        Tex.jsx sets the math with KaTeX) renders it and describe_model hands it to agents
+                        $LaTeX$ for inline math, **bold** for a control's label, backticks for a command (textParts).
+                        The Assumptions page (features/notes: Notes, ReferenceNav; Tex.jsx sets the math with KaTeX)
+                        renders it and describe_model hands it to agents
                         (referenceText). It documents the equations; it never computes with them. A change to a
                         model's equation or constant changes its entry here too (test/reference.test.js)
+  howto.js              the How to guides: HOWTO (per job: title, when, steps; a step's text names controls in **bold**
+                        and commands in backticks, and its show is where Show me goes)
+  glossary.js           the Terms: GLOSSARY (per group, each term's what / dirt text, limits from lib/checks, the car's
+                        number, its picture (a lib/draw/concepts id, or cvt / gears / frame) and reference section),
+                        glossaryText (describe_model's glossary), GLOSSARY_SOURCES
   frameRules.js         the Baja SAE roll cage rules (2026, Rev A; RULEBOOK, RULES: one home for their numbers) checked on a
                         placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
                         …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points,
@@ -242,7 +257,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         runs, ~0.2 s; with `need` (metric ids) it leaves out what they don't use: the response tests,
                         full-throttle runs, event times and link loads, ~30 ms for a geometry or cornering objective),
                         COMPARE_GROUPS (the table's rows: value, unit, which way is better), bestColumns
-                        (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain).
+                        (judged at shown precision), signature, statusBy (worst check of front / rear / drivetrain),
+                        checkList (every check by state, for agents: crit, warn, and unchecked with why: the frame,
+                        tests a request's metrics skipped, a failed sim; evaluate, compare, sweep and both optimizers give it).
                         A check row with a number (`num`: width, sag, steer, droplimit, bottomout, wheellift, gears) can
                         be an objective term. Simulations has every test's worst per axle (strokemax, tiremin, and the
                         test and moment of each); Checks has bottomout and wheellift over every test.
@@ -294,7 +311,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   history.js            undo/redo stacks (pure); designs.js: saved-design and design-file helpers, pointMoves; download.js
   checks.js             design-check rules (width, sag, travel limit, bump steer, toe near ride height (checkToeSlope on
                         lib/geometry toeNearRide: the steepest slope within TOE_SPAN in, the rear toeing out into bump),
-                        camber in the corner (checkRollCamber: the corner sim's outside tire camO), drop, cornering lift; over every test
+                        camber in the corner (checkRollCamber: the corner sim's outside tire camO), drop, cornering lift;
+                        GUIDES: the rules of thumb for a dirt car (camber gain and at full bump, caster, trail, scrub, KPI,
+                        motion ratio and its progression, half-track change, clearance at full bump, roll center, ride
+                        frequency, roll gradient) as one-sided levels: judgeGuide judges, guideLimits draws, guideText
+                        words them; they count in a car's status and a 'crit' one is a broken limit to the optimizers; over every test
                         (lib/sims axleEnvelope): checkBottom (stroke used, the drop's thresholds) and checkWheelLift (0 lb
                         in any test but the drop, a warning), [null, null] when the tests weren't run; gear bending and
                         landing shock, checkBending / checkLanding, which Compare and studies count in a car's status), shared by
@@ -306,8 +327,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
-                        (orbit view; the frame's tubes when given), sideView (roll axis), loadsDiagram, frame3d (the Frame
-                        page's view, pickMember); canvas.js helpers
+                        (orbit view; the frame's tubes when given; focus frames one place; returns its projection),
+                        sideView (roll axis), loadsDiagram, frame3d (the Frame page's view, pickMember), concepts (the
+                        Terms' pictures: CONCEPTS per term, conceptPose, drawConcept over scene3d); canvas.js helpers
 
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
                         playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
@@ -376,6 +398,9 @@ src/components/         reusable UI, no app state:
   charts/Chart.jsx      the one line chart (SVG), one plot per tile: series, marks, reference lines, bands, drag-to-scrub, a
                         playback cursor. Hover (or focus + arrow keys) reads every series as a chip in the strip above the plot
                         and x as a chip on the axis, never over the data; hoverX / onHoverX link the crosshair across tiles
+                        limits: thresholds (lib/checks guideLimits), a dashed line in the status color with the bad side
+                        faintly shaded and its words at the line's end; the travel curves draw camber at full bump,
+                        motion ratio, roll center and camber in roll's corner check, and half-track change an allowance band.
                         Axis titles: the y unit turned on its side, beside the tick labels (the margin fits the widest) and centered on the plot
                         (plot.yUnit or the series' units); the x quantity and unit centered under the plot (xLabel, xUnit: "Time (s)"). A compared car's legend
                         key says Comparison, with its name as the tooltip. A second y axis (plot.right, series right: true) is the
@@ -440,7 +465,9 @@ scripts/verify.mjs      the merge gate (the pre-push hook, npm run verify): see 
 scripts/pr-description.mjs  the pull request description check (npm run pr:check, the "description" check): see Pull requests
 docs/screenshots.mjs    regenerates the README's screenshots (docs/images/*.png) from the default designs, against the
                         running dev server: node docs/screenshots.mjs. Rerun after a visible change to a pictured view
-test/defaults.test.js   default-design numbers below (npm test); vehicle.test.js: drive inputs and reading older saves;
+test/defaults.test.js   default-design numbers below (npm test); learn.test.js: the rules of thumb (levels, the default
+                        car passes them, a broken one fails the car and the optimizer names it), checkList's unchecked
+                        reasons, the glossary against the code, every picture posing every starting car; vehicle.test.js: drive inputs and reading older saves;
                         golden.test.js: every Compare row of the default car (the numbers evaluate_car gives agents)
                         against test/golden/default-car.json, within 1e-6 relative; a failure lists each number that
                         moved, old -> new. A change meant to move them: npm run golden:update, commit the file with it
@@ -589,7 +616,8 @@ the motion dock only; the steering rack slider sits with the travel sliders unde
 
 Readouts (the tile titled "Design summary") answers "does this design work?" with fixed numbers for the design as drawn: the ride-height checks (a failed
 travel limit says which end and why, `limitFaults`), wheel travel and its bump / droop split, ground clearance at full
-bump, half-track change over the travel, and the roll axis at ride height. Nothing in it follows the travel slider
+bump, half-track change over the travel, the rules of thumb on dirt (only those that warn or fail, the rest behind
+Show, so the tile stays the drawing's height), and the roll axis at ride height. Nothing in it follows the travel slider
 (the travel curves show the current position and read values on hover) and it doesn't echo inputs from Settings.
 
 Design editing: every design change goes through `editGeo`, which records an undo step per axle (`hist`). Pass a `tag`
@@ -621,7 +649,9 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 - Sign conventions shown to users: camber negative = top in; toe positive = toe-in; loads + = tension, − = compression; wheel travel + = bump.
 - Known check: default front static shock force is 228.7 lb, matching a virtual-work check of 228.6 lb. Keep a test for this.
 - Default results to sanity-check after refactors: front ≈10.3 in wheel travel, RC 6.6 in; rear ≈12.0 in, RC 6.05 in; overall width 62.4 in (64 in rule); 2 ft drop ≈5.0 g; 30 ft radius at 20 mph ≈0.89 g, 2.95° roll; drivetrain: 100 ft in ≈4.77 s, 150 ft in ≈6.13 s, steepest launch grade ≈47% (engine-limited), 2 ft landing ≈4.3× the engine's output torque.
-- The default car passes every design check (test/defaults.test.js): front spring progression 1.7 keeps the 2 ft drop under 90% of
+- The default car passes every design check, the rules of thumb included (test/defaults.test.js, test/learn.test.js);
+  the trailing-arm starting cars fail none and warn on four of the rear's rules of thumb, traits of that layout
+  (test/templates.test.js names them). Front spring progression 1.7 keeps the 2 ft drop under 90% of
   stroke (88.8%); the gearbox (20:66 at module 2, 41 mm face; 18:48 at module 4, 39 mm; 8.8:1) in a 380 MPa carburized steel has
   a 2.2× bending and 1.08× landing shock margin. A change to the defaults keeps them passing. Shared drivetrain `module` /
   `face` are both stages' (setting one sets module1 and module2); a save without per-stage values keeps its shared ones.
