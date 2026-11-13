@@ -676,7 +676,8 @@ without no-descending-specificity. No formatting rules. A rule disabled on a lin
 The merge gate runs on the machine that pushes, not on GitHub. Git hooks in .githooks/ (npm install turns them on:
 package.json `prepare` sets core.hooksPath unless it is already set): pre-commit runs `npm run lint` and `npm test`; pre-push runs
 scripts/verify.mjs, which tests the pushed commit merged with origin/main (a tree exported to a temporary folder, never
-the working files): lint, unit tests, end-to-end tests on a free port, and when Docker is running the Docker image and the frame
+the working files): lint, unit tests, end-to-end tests on a free port (three browsers at once, one retry: a test that
+passes only on its retry is listed as flaky), and when Docker is running the Docker image and the frame
 solver (its image built, test/frame.test.js against it), about 80 s. It then records the `local` check on the commit (`gh`, once the push lands; .git/verify.log), the one check the
 "main pr" ruleset requires. So: push, and the pull request can merge as soon as `local` shows (there is no CI to wait
 for on a pull request). A commit pushed with --no-verify or made on GitHub has no check: `npm run verify` on it records
