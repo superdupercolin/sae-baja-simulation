@@ -170,12 +170,14 @@ for (const hash of ['simulation', 'suspension']) {
     await open(page, hash);
     const head = page.locator('.car-view > .tile__head');
     const mid = async (loc) => { const b = await loc.boundingBox(); return b.y + b.height / 2; };
-    const title = await mid(head.locator('.tile__title h3'));
-    const picker = await mid(head.getByRole('group', { name: 'View', exact: true }));
+    // how far a control's middle is below the title's; polled, because the row settles after the page opens (it was
+    // read 14.5 px off right after opening)
+    const below = async (loc) => (await mid(loc)) - (await mid(head.locator('.tile__title h3')));
+    const picker = head.getByRole('group', { name: 'View', exact: true });
     const phone = page.viewportSize().width < 600;
-    if (hash === 'suspension') expect(Math.abs(await mid(head.getByRole('group', { name: 'Geometry view' })) - title)).toBeLessThanOrEqual(1);
-    if (phone && hash === 'suspension') expect(picker - title).toBeGreaterThan(20);
-    else expect(Math.abs(picker - title)).toBeLessThanOrEqual(1);
+    if (hash === 'suspension') await expect.poll(async () => Math.abs(await below(head.getByRole('group', { name: 'Geometry view' })))).toBeLessThanOrEqual(1);
+    if (phone && hash === 'suspension') await expect.poll(() => below(picker)).toBeGreaterThan(20);
+    else await expect.poll(async () => Math.abs(await below(picker))).toBeLessThanOrEqual(1);
   });
 }
 

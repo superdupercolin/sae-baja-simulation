@@ -130,9 +130,11 @@ test('every test has the same tiles: the powertrain is drawn and plots what each
     sizes[name] = await page.evaluate(() => [document.documentElement.scrollHeight,
       ...[...document.querySelectorAll('.simulation-views > .tile, #drive-sims .tile')].map((t) => Math.round(t.getBoundingClientRect().height))]);
   }
+  // the same tiles at the same heights, to a pixel: the page's height can round either way (3512 or 3513 px)
   for (const name of Object.keys(plots).slice(1)) {
     expect(titles[name], name).toEqual(titles.Acceleration);
-    expect(sizes[name], name).toEqual(sizes.Acceleration);
+    expect(sizes[name].length, name).toBe(sizes.Acceleration.length);
+    sizes[name].forEach((h, i) => expect(Math.abs(h - sizes.Acceleration[i]), `${name}: ${i ? `tile ${i}` : 'page'} height`).toBeLessThanOrEqual(1));
   }
   errors.check();
 });

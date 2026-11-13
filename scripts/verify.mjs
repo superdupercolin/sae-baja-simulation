@@ -163,9 +163,11 @@ async function verifyTree(tree) {
     if (!await dependencies(tree, dir)) return null;
     // the images build while the tests run; the two test suites take turns (both use every core)
     const images = (async () => { const app = await dockerImage(dir, tree); return [app, app === null ? null : await frameSolver(dir, tree)]; })();
+    // the end-to-end tests on three browsers at once and one retry, as the suite on GitHub retries: a test that fails
+    // only once is listed as flaky and the push goes ahead; one that fails twice stops it
     const tests = (async () => await step('lint', () => run('npm run lint --silent', { cwd: dir }))
       && await step('unit tests', () => run('npm test --silent', { cwd: dir }))
-      && await step('end-to-end tests', async () => run('npx playwright test --reporter=line', { cwd: dir, env: { E2E_PORT: String(await freePort()) }, minutes: 15 })))();
+      && await step('end-to-end tests', async () => run('npx playwright test --reporter=line --workers=3 --retries=1', { cwd: dir, env: { E2E_PORT: String(await freePort()) }, minutes: 15 })))();
     const [[imageOk, frameOk], testsOk] = await Promise.all([images, tests]);
     if (imageOk === null) say('Docker is not running: the images were not built nor the frame solver tested (the run on main after the merge does both)');
     if (!testsOk || imageOk === false || frameOk === false) return null;

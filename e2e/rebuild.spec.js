@@ -15,8 +15,11 @@ test('an open page reloads onto a rebuilt app when it comes back into use, and o
   // the server now serves another build: the page reloads, on the same page
   await page.route('**/', async (route) => {
     if (route.request().resourceType() !== 'fetch') return route.continue();
-    const html = await (await route.fetch()).text();
-    return route.fulfill({ contentType: 'text/html', body: html.replace(/(<script[^>]*type="module"[^>]*src=")([^"]+)"/, '$1$2?rebuilt"') });
+    // a second check (the event stream reconnecting, say) can be in flight when the first reloads the page: its
+    // response is gone by then, and it no longer matters
+    const html = await route.fetch().then((r) => r.text()).catch(() => null);
+    if (html === null) return route.abort().catch(() => {});
+    return route.fulfill({ contentType: 'text/html', body: html.replace(/(<script[^>]*type="module"[^>]*src=")([^"]+)"/, '$1$2?rebuilt"') }).catch(() => {});
   });
   await focus(page);
   await expect.poll(() => page.evaluate(() => window.__sameLoad ?? 'reloaded'), { timeout: 10000 }).toBe('reloaded');
