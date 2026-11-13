@@ -1,4 +1,4 @@
-// Math and text of the Assumptions page: LaTeX set by KaTeX (its stylesheet is imported by styles/index.css), and a
+// Math and text of the Resources page: LaTeX set by KaTeX (its stylesheet is imported by styles/index.css), and a
 // text of lib/assumptions with its sources as links and its $inline math$ set.
 import katex from 'katex';
 import { textParts } from '../../lib/assumptions.js';

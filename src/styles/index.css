@@ -1,6 +1,6 @@
 /* Global stylesheet. Tokens first (every color, size, space and radius), then element defaults, the page layout,
    one file per component (styles/components), and the styles of one page or drawer (styles/pages). A page file may
-   override a component in its own context; a component file never names a page. KaTeX: the math on the Assumptions
+   override a component in its own context; a component file never names a page. KaTeX: the math on the Resources
    page (features/notes Tex). */
 @import "katex/dist/katex.min.css";
 @import "./tokens.css";

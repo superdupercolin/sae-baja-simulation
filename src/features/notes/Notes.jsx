@@ -1,8 +1,8 @@
-// The Assumptions and sources page (#assumptions), laid out as a document: a sidebar of topics (lib/assumptions
+// The Resources page (#resources), laid out as a document: a sidebar of topics (lib/assumptions
 // TOPIC_GROUPS) beside the one topic on screen. How to (HowTo: the common jobs, step by step) and Terms (Glossary: what
 // each term means, with a picture of it on the car) come first, then one topic per model, from lib/assumptions
 // REFERENCE, each with its equations (or definitions, or a table) beside what it assumes, what it leaves out and its
-// sources. Every topic keeps its address, #ref-<id>; #assumptions opens the first.
+// sources. Every topic keeps its address, #ref-<id>; #resources (and #assumptions, its old name) opens the first.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Icon } from '../../components/ui/Icon.jsx';
@@ -173,7 +173,7 @@ export function Notes({ hash }) {
   }, [topic.id]);
   return (
     <div className={cx('page reference-page', split && 'reference-page--fill')}>
-      <PageHeader title="Assumptions and sources" hint="How to do the common jobs and what each term means, then for each model: its equations, what it assumes, what it leaves out and where its numbers come from." />
+      <PageHeader title="Resources" hint="How to do the common jobs and what each term means, then for each model: its equations, what it assumes, what it leaves out and where its numbers come from." />
       <div className="ref-doc">
         <TopicNav topic={topic} />
         <div className="ref-doc__main" ref={main}>

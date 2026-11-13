@@ -571,6 +571,6 @@ export function describeModel() {
     objectives: 'An objective scores a whole car: { terms: [{ metric (a numeric metric id), kind (goal | min | max | minimize), goal, tol, priority (low | medium | high), hard }], checks?: "pass" }. Each term costs priority (1, 4, 16) × (miss ÷ tol)², with the optimizer\'s meaning of each kind; lower totals are better. A hard term, and with checks "pass" any failed design check, is reported as a broken limit. The team\'s saved objectives: list_objectives (GET /api/objectives).',
     assumptions: referenceText(),
     glossary: { terms: glossaryText(), sources: GLOSSARY_SOURCES },
-    assumptionsNote: 'The app\'s Assumptions and sources page, one entry per model (conventions, vehicle, linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine and CVT, acceleration, gears): a summary, its equations (LaTeX, with what the symbols are and the function that holds each), what it assumes, what it does not model, and its sources.',
+    assumptionsNote: 'The Models topics of the app\'s Resources page, one entry per model (conventions, vehicle, linkage, roll center, spring and damper, road response, drop, cornering, link loads, design checks, optimizer, engine and CVT, acceleration, gears): a summary, its equations (LaTeX, with what the symbols are and the function that holds each), what it assumes, what it does not model, and its sources.',
   };
 }

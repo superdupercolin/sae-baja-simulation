@@ -17,7 +17,7 @@ import { CompareDrawer } from './features/compare/CompareDrawer.jsx';
 import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 
 // Section links retain their owning page, including direct links and browser history.
-const pageOf = (hash) => (hash === '#frame' || FRAME_SECTIONS.some(([id]) => hash === `#${id}`) ? 'frame' : ['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : hash === '#assumptions' || TOPICS.some((t) => hash === `#${t.anchor}`) ? 'assumptions' : 'suspension');
+const pageOf = (hash) => (hash === '#frame' || FRAME_SECTIONS.some(([id]) => hash === `#${id}`) ? 'frame' : ['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : ['#resources', '#assumptions'].includes(hash) || TOPICS.some((t) => hash === `#${t.anchor}`) ? 'resources' : 'suspension');
 
 // #compare (an old Compare page link, a proposal's link, an agent's show_on_screen) opens the Compare drawer over the
 // page in use, and the address goes back to that page's. Returns whether it did.
@@ -29,7 +29,7 @@ function openCompare(back) {
 }
 
 // The navbar's order, which sets the way a page change slides: to a page further right, the page moves left.
-const ORDER = ['suspension', 'frame', 'drivetrain', 'simulation', 'assumptions'];
+const ORDER = ['suspension', 'frame', 'drivetrain', 'simulation', 'resources'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Changing page is a view transition (layout.css "page transitions"): the old page slides and fades out as the new one
@@ -55,13 +55,13 @@ export default function Pages() {
     window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update);
   }, []);
   // switching pages starts at the top (section links within a page keep their own scrolling), and so does each topic
-  // of the Assumptions page (#ref-*: one topic on screen at a time); before paint, so a page transition captures the
+  // of the Resources page (#ref-*: one topic on screen at a time); before paint, so a page transition captures the
   // new page where it will be
   const shown = useRef(page);
   useLayoutEffect(() => {
     const section = hash.startsWith('#drive-') || hash.startsWith('#sec-') || hash.startsWith('#frame-') ? document.getElementById(hash.slice(1)) : null;
     if (section) section.scrollIntoView();
-    else if (shown.current !== page || hash === '#drivetrain' || page === 'assumptions') window.scrollTo(0, 0);
+    else if (shown.current !== page || hash === '#drivetrain' || page === 'resources') window.scrollTo(0, 0);
     shown.current = page;
   }, [page, hash]);
   useEffect(() => {
@@ -72,8 +72,8 @@ export default function Pages() {
     { href: '#frame', label: 'Frame', current: page === 'frame' },
     { href: '#drivetrain', label: 'Drivetrain', current: page === 'drivetrain' },
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
-    { href: '#assumptions', label: 'Assumptions and sources', short: 'Assumptions', current: page === 'assumptions' },
+    { href: '#resources', label: 'Resources', current: page === 'resources' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'assumptions' ? <ReferenceNav hash={hash} /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'assumptions' ? <Notes hash={hash} /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
+  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'resources' ? <ReferenceNav hash={hash} /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'resources' ? <Notes hash={hash} /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
   return <DriveWorkspace>{content}</DriveWorkspace>;
 }

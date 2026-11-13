@@ -1,4 +1,4 @@
-// The model reference (lib/assumptions REFERENCE: the Assumptions page and describe_model's assumptions): every
+// The model reference (lib/assumptions REFERENCE: the Resources page and describe_model's assumptions): every
 // section is complete, every equation sets in KaTeX and names a function that exists, and the numbers it quotes are
 // the engines' own.
 import assert from 'node:assert/strict';
@@ -99,7 +99,8 @@ test('the page\'s topics: How to and Terms first, then every model once, each at
   // a model keeps its own names
   const drop = TOPICS.find((t) => t.id === 'drop'), ref = REFERENCE.find((s) => s.id === 'drop');
   assert.deepEqual([drop.nav, drop.title], [ref.nav, ref.title]);
-  // the page's own address, and one that names no topic, open the first
+  // the page's own address (and its old one), and one that names no topic, open the first
+  assert.equal(topicOf('#resources'), TOPICS[0]);
   assert.equal(topicOf('#assumptions'), TOPICS[0]);
   assert.equal(topicOf('#ref-nothing'), TOPICS[0]);
 });

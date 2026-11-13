@@ -104,7 +104,7 @@ test('a result says which checks it could not make, and why', () => {
   assert.deepEqual(checkList(withFrame).unchecked, []);
 });
 
-test('the checks table on the Assumptions page lists every rule of thumb in its own numbers', () => {
+test('the checks table on the Resources page lists every rule of thumb in its own numbers', () => {
   const rows = REFERENCE.find((s) => s.id === 'checks').table.rows;
   for (const id of Object.keys(GUIDES)) {
     const r = rows.find((x) => x[0].startsWith(GUIDES[id].label));
