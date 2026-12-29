@@ -225,3 +225,26 @@ test('the helmet leans with the reclined spine, as the clearance capsule does', 
   assert.ok(axis.x !== 0, 'a reclined driver\'s head axis is not vertical');
   model.dispose();
 });
+
+test('the drawn helmet stays within the width and height set for the clearance checks', () => {
+  const { profile } = templateById('wishbone-rear-braced');
+  const { geo, models, veh } = buildCar(profile, SIM_DEF);
+  const placed = placeFrame(profile.frame, geo, veh.wb);
+  const driver = seatedDriver({ recline: 20, helmetHeight: 16, helmetWidth: 8 });
+  const items = ['rear', 'front'].map(ax => ({ ax, g: geo[ax], M: models[ax], cur: rideState(models[ax]), xo: ax === 'rear' ? 0 : veh.wb }));
+  const model = solidModel({ placed, driver, items });
+  const head = model.body.children.find(o => o.isGroup && o.scale.z > o.scale.x * 1.1 && o.children.length > 3);
+  let across = 0, along = 0;
+  for (const part of head.children) {
+    part.updateMatrix();
+    const p = part.geometry.getAttribute('position'), q = new Vector3();
+    for (let i = 0; i < p.count; i++) {
+      q.fromBufferAttribute(p, i).applyMatrix4(part.matrix);
+      across = Math.max(across, Math.abs(q.y));
+      along = Math.max(along, Math.abs(q.z));
+    }
+  }
+  assert.ok(across > 0.95 && across <= 1.0001, `half width ${across}`);
+  assert.ok(along > 0.9 && along <= 1.05, `half height ${along}`);
+  model.dispose();
+});

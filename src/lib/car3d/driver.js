@@ -15,16 +15,88 @@ function helmet(parent, segment, paint) {
   if (axis.lengthSq() > 1e-12) head.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis.normalize());
   head.scale.set(ra, ra, ra + v(a).distanceTo(v(b)) / 2);
   parent.add(head);
-  mesh(head, new SphereGeometry(1, 36, 24), paint.shell);
-  mesh(head, new SphereGeometry(1.008, 36, 24), paint.coat).scale.y = 0.09;
-  const visor = mesh(head, new SphereGeometry(1.022, 28, 10, Math.PI - 1.15, 2.3, 1.1, 0.73), paint.visor);
-  visor.rotation.x = Math.PI / 2;
-  const chin = mesh(head, new TorusGeometry(0.76, 0.21, 10, 32, Math.PI), paint.shell);
-  chin.rotation.z = -Math.PI / 2;
-  chin.position.set(0.22, 0, -0.5);
-  const vent = mesh(head, new SphereGeometry(1, 16, 10), paint.visor);
-  vent.scale.set(0.065, 0.28, 0.09);
-  vent.position.set(1.15, 0, -0.5);
+  mask(head, paint);
+}
+
+const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// The dome and its flared skirt, one sheet around the head's axis. At the front it stops at the brow; past the temples
+// it runs down to the shoulders. x forward, y left, z up, in units of the helmet's half width and half height: the
+// skirt's hem is the widest part, so the helmet keeps the width and height set for the clearance checks.
+function dome() {
+  const around = 72, down = 26, position = [], index = [];
+  for (let i = 0; i <= around; i++) {
+    const angle = (i / around) * 2 * Math.PI - Math.PI, side = Math.abs(angle);
+    const hem = 0.21 - 0.07 * Math.cos(Math.min(side, 1) * Math.PI) - 1.14 * ease(0.9, 1.16, side);
+    for (let j = 0; j <= down; j++) {
+      const t = j / down, z = 1 - (1 - hem) * t ** 1.7;
+      const cap = 0.79 * Math.sqrt(Math.max(0, 1 - Math.max(0, z) ** 2.5));
+      const flare = 0.21 * ease(0.3, -0.95, z) ** 0.8;
+      const r = Math.min(1, cap + flare);
+      position.push(r * Math.cos(angle) * (Math.cos(angle) > 0 ? 1.06 : 1), r * Math.sin(angle), z);
+    }
+  }
+  for (let i = 0; i < around; i++) for (let j = 0; j < down; j++) {
+    const p = i * (down + 1) + j, q = p + down + 1;
+    index.push(p, p + 1, q, p + 1, q + 1, q);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(position, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Flat facets, mirrored left and right: each face is a polygon of [x, y, z] corners on the left side.
+function facets(faces) {
+  const position = [];
+  for (const face of faces) for (const sign of [1, -1]) for (let k = 1; k < face.length - 1; k++) {
+    const corners = [face[0], face[k], face[k + 1]];
+    if (sign > 0) corners.reverse();
+    for (const [x, y, z] of corners) position.push(x, sign * y, z);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(position, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+// A black helmet after a certain film villain's: brow, angled cheeks, round lenses and a triangular grille.
+function mask(head, paint) {
+  paint.shell.side = DoubleSide;
+  mesh(head, dome(), paint.shell);
+  // the ridge over the crown and the brow's rolled edge
+  const ridge = mesh(head, new TorusGeometry(0.8, 0.035, 8, 40, Math.PI * 0.9), paint.shell);
+  ridge.rotation.set(Math.PI / 2, 0, 0);
+  ridge.scale.set(1.05, 1.235, 1);
+  const brow = mesh(head, new TorusGeometry(0.835, 0.05, 8, 36, 2.1), paint.shell);
+  brow.rotation.z = -1.05;
+  brow.scale.set(1.05, 1, 1);
+  brow.position.z = 0.13;
+
+  const nose = [0.95, 0, 0.12], tip = [1.12, 0, -0.16], temple = [0.6, 0.6, 0.16], cheek = [0.86, 0.5, -0.24];
+  const jaw = [0.62, 0.6, -0.46], mouth = [1.04, 0.3, -0.56], chin = [0.88, 0.25, -0.76], under = [0.9, 0, -0.78], lip = [1.08, 0, -0.58];
+  mesh(head, facets([
+    [nose, temple, cheek, tip], [temple, [0.4, 0.74, 0.1], jaw, cheek], [tip, cheek, mouth], [cheek, jaw, mouth],
+    [tip, mouth, lip], [lip, mouth, chin, under], [mouth, jaw, [0.4, 0.55, -0.74], chin],
+  ]), paint.mask);
+
+  for (const sign of [-1, 1]) {
+    const lens = mesh(head, new SphereGeometry(1, 24, 16), paint.visor);
+    lens.scale.set(0.09, 0.205, 0.155);
+    lens.position.set(0.87, sign * 0.3, -0.03);
+    lens.rotation.set(sign * -0.16, 0, sign * 0.5);
+    const tusk = mesh(head, new CylinderGeometry(0.05, 0.05, 0.16, 14), paint.alloy);
+    tusk.rotation.z = -Math.PI / 2;
+    tusk.position.set(0.99, sign * 0.36, -0.6);
+  }
+  // the grille: bars that shorten away from the middle, under the nose
+  for (let k = -3; k <= 3; k++) {
+    const height = 0.36 * (1 - Math.abs(k) / 4.2);
+    const bar = mesh(head, new CylinderGeometry(0.02, 0.02, height, 8), paint.alloy);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(1.105 - Math.abs(k) * 0.013, k * 0.07, -0.56 + height / 2);
+  }
 }
 
 function harness(batch, driver, paint) {
