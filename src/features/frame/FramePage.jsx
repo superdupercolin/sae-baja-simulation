@@ -138,8 +138,11 @@ function FrameView() {
     { kind: 'line', color: 'var(--good)', label: 'Margin' },
   ]} />;
   const note = statusText(st);
-  return <Tile span={8} className="frame-view" data-focus="frame-view" as="figure" title="Frame"
-    actions={!DEMO && <>{legend}<Select label="Test shown" size="sm" value={shown} onChange={setShown} options={options} /></>}
+  return <Tile span={8} className="frame-view tile--open" data-focus="frame-view" as="figure" title="Frame"
+    actions={!DEMO && <div className="frame-view__controls glass">
+      {legend}
+      <Select label="Test shown" size="sm" value={shown} onChange={setShown} options={options} />
+    </div>}
     hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
     <div className="viewport viewport--fill">
       <canvas ref={ref} tabIndex={0} className="drawing drawing--orbit" role="img"

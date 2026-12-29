@@ -72,18 +72,17 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     />
   );
 
-  // The view picker sits in the title row on both pages; on Suspension Geometry's Whole car / 2D switch follows it, at
-  // the right edge as in the 2D drawing's title row. The roll axis view is Suspension's only.
-  const views = <Segmented label="View" className="car-view__cameras" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
+  // Suspension adds the roll axis camera and the switch to the 2D editor.
+  const views = <Segmented label="View" className="car-view__cameras glass" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
   const legend = bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />;
 
   return (
     <Tile
       span={8}
-      className="car-view"
+      className="car-view tile--open"
       data-focus={simulation ? 'sim-car' : 'geo-car'}
       as="figure"
-      title="Whole car"
+      title={simulation ? 'Whole car' : <h3 className="visually-hidden">Whole car</h3>}
       actions={<>{simulation && !DEMO && <FrameLine />}{legend}{views}{!simulation && viewControls}</>}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
@@ -100,7 +99,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       <div className="viewport viewport--fill" hidden={!axisView}>
         <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? `Seated driver in side view, the ${driver.size.label.toLowerCase()}, with estimated driver CG and whole-car CG.` : undefined} />
       </div>
-      {!simulation && <div className="travel-sliders">
+      {!simulation && <div className="travel-sliders glass">
         {travel('front')}
         {travel('rear')}
         <RangeField

@@ -1,29 +1,51 @@
-/* Suspension page: the Whole car title row, Geometry (the 3D car or the 2D drawing beside Readouts), the Design tab of
-   Settings, and its hardpoint table. */
-.car-view .travel-sliders { display: grid; gap: var(--space-2) var(--space-12); }
-@container (min-width: 800px) { .car-view .travel-sliders { grid-template-columns: 1fr 1fr 1fr; } }
-.geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
-.car-view > .tile__head > .tile__actions, .design-view > .tile__head > .tile__actions { margin-left: auto; }
-/* The Whole car title row: the view picker and, on Suspension, Geometry's Whole car / 2D switch are items of the row
-   itself, packed right. Where all three don't fit on one line, the title and the switch share the first and the
-   picker has the second. */
-.car-view > .tile__head > .tile__actions { display: contents; }
-.car-view > .tile__head > .tile__actions > :first-child { margin-left: auto; }
-@container (max-width: 559px) {
-  .car-view .geometry-view-switch { order: 1; margin-left: auto; }
-  .car-view .car-view__cameras { order: 2; margin-left: auto; }
+/* Geometry leads the page. The title carries the help for the active view. */
+.suspension-page { padding-top: var(--space-6); }
+.suspension-page .page__body { --page-gap: var(--space-14); }
+.suspension-page h1 { font-size: clamp(var(--fs-h1), 7cqi, var(--fs-hero)); line-height: .95; }
+/* A direct link to Geometry also brings its title and help into view. */
+#sec-geo { position: relative; scroll-margin-top: 280px; }
+/* The sticky navbar wraps on a tablet and when the drawer narrows the workspace. */
+@container workspace (max-width: 1099px) {
+  .suspension-page .section { scroll-margin-top: 200px; }
+  .suspension-page .curve-tile { grid-column: span 6; }
 }
-/* geometry: the 3D car or the 2D drawing, the same size either way, with Readouts beside it */
+
+/* Keep the glass controls clear of the wheels in Top view and the labels in Roll axis.
+   On wide screens the drawing has enough space around it to sit against both bars. */
+.car-view > .tile__head > .tile__actions { display: contents; }
+.whole-car .tile__head { justify-content: flex-start; }
+.whole-car .tile__title { order: 1; }
+.car-view .travel-sliders {
+  display: grid; gap: var(--space-2) var(--space-12);
+  padding: var(--space-6) var(--space-9); border-radius: var(--radius-3xl);
+}
+@container (min-width: 540px) {
+  .car-view .travel-sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (540px <= width < 900px) {
+  .car-view .travel-sliders { gap: var(--space-6); }
+  .travel-sliders .range-field { grid-template-columns: 1fr auto; gap: var(--space-1); }
+  .travel-sliders .range { grid-row: 2; grid-column: 1 / -1; }
+}
+
+/* Use the available workspace width, including when Settings or Compare is open. */
+.geo-main > * { grid-column: 1 / -1; }
 .geo-main .table__value-col { width: 25%; }
 .geo-main .table--readout td { white-space: normal; }
-@media (min-width: 900px) {
-  .geo-main { grid-template-columns: minmax(0, 1fr) 300px; align-items: stretch; align-content: start; }
+@container workspace (min-width: 900px) {
+  .geo-main { grid-template-columns: minmax(0, 1fr) 300px; }
+  .section > .geo-main > .tile--flush { align-self: start; }
   .geo-main > * { grid-column: auto; }
-  /* the car and the drawing are one fixed height; their canvas takes what the toolbar and sliders / footer leave */
+  .whole-car .car-view { gap: 0; }
   .geo-main > .car-view, .geo-main > .design-view { height: var(--geo-view-h); }
   .geo-main .viewport--fill { flex: 1 1 0; min-height: 0; }
   .geo-main .viewport--fill > canvas { position: absolute; inset: 0; height: 100%; }
 }
+@container workspace (max-width: 699px) {
+  .suspension-page .curve-tile { grid-column: span 12; }
+}
+.geometry-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
+.design-view > .tile__head > .tile__actions { margin-left: auto; }
 .design-view__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-height: 36px; font-size: var(--fs-ui); }
 .design-view__compare { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--ink-2); }
 .design-view__foot .msg { margin: 0; color: var(--crit); }

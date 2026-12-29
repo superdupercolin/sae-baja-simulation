@@ -1,5 +1,6 @@
 /* ---- segmented selector ---- */
-.seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); padding: 3px; border-radius: var(--ctl-r); background: var(--line); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); padding: 3px; border-radius: var(--ctl-r); }
+.seg:where(:not(.glass)) { background: var(--line); }
 .seg button {
   height: 28px; padding: 0 var(--space-6); border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink-2);

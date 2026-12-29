@@ -17,7 +17,7 @@
   /* data */
   --front: #156cdd; --rear: #578c19; --shock: #6741ca; --shaft: #8a7a66; --tire: #3a2d22;
   --ten: #156cdd; --com: #c2255c;
-  --good: #1c8f2e; --warn: #fab219; --crit: #d03b3b;
+  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
   --shaft-cvt: #864f04; --shaft-intermediate: #bd5b7d;   /* the drivetrain's shaft plots */
   /* Physical finishes stay recognizable under both themes. Data markings use the axle colours. */
   --car-paint: #ef5f1e; --car-steel: #343e48; --car-alloy: #b9c1c5; --car-rim: #e9ebea;
@@ -47,6 +47,7 @@
   --fs-h2: 25px;       /* section titles */
   --fs-stat: 30px;     /* a stat's value */
   --fs-h1: 52px;       /* the page title */
+  --fs-hero: 74px;     /* title above the car */
 
   /* space: --space-N is N × 2 px. Margins, padding and gaps use these; an odd pixel left in a rule is an optical
      nudge (a control's inner padding, a 1 px offset), not a step of the scale. */
@@ -68,7 +69,8 @@
   --page-max: 1440px;
   --page-pad: var(--space-14);
   --gap: var(--space-8);          /* between tiles */
-  --tile-pad: var(--space-8); --geo-view-h: 600px; /* the whole-car view and the 2D drawing, wide screens */
+  --tile-pad: var(--space-8);
+  --geo-view-h: clamp(544px, calc(100svh - 356px), 720px); /* car or 2D, with room for the first chart titles */
   --tile-r: 22px;
   --card-r: var(--radius-3xl);
   --section-gap: 44px;
@@ -90,8 +92,7 @@
   /* tiles are glass too, tinted more heavily than floating bars so tables and drawings keep their contrast */
   --tile-tint: color-mix(in srgb, var(--sheet) 90%, transparent);
   --tile-blur: 14px;
-  /* behind the glass, fixed to the window: light from the top left over the page's own colour, as on the project page
-     (the drawers use it too) */
+  /* behind the glass, fixed to the window: light from the top left over the page's own colour, as on the project page */
   --backdrop:
     radial-gradient(70vw 60vh at 6% -8%, #fcf3e0, transparent 70%),
     radial-gradient(60vw 60vh at 100% 45%, #f6e9cd, transparent 70%),
@@ -148,6 +149,6 @@
 @media (max-width: 620px) {
   :root {
     --page-pad: var(--space-8); --gap: var(--space-6); --tile-pad: var(--space-7); --section-gap: 32px;
-    --fs-h1: 36px; --fs-h2: 21px;
+    --fs-h1: 26px; --fs-h2: 21px;
   }
 }
