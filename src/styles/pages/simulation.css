@@ -3,9 +3,10 @@
 .simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .simulation-views > .tile { grid-column: auto; }
-.simulation-views .car-view { height: clamp(280px, 40svh, 380px); min-height: 0; }
+.simulation-views .car-view { padding-bottom: var(--space-2); height: clamp(280px, 40svh, 380px); min-height: 0; }
 .simulation-views .viewport { flex: 1 1 0; min-height: 0; }
 .simulation-views .viewport > canvas { position: absolute; inset: 0; height: 100%; }
+.simulation-views .tile__actions > :first-child { margin-left: auto; }
 /* Both chart sections follow the same rules, so the eight plots are always the same size: one column, then two,
    then four in a row. A tile is as tall as one with a 170 px plot (DRIVE_H): 74 px of padding, title and gap, and the
    chart's 66 px readout strip and time axis; the plot fills it (its own least height is SIM_PLOT_MIN, for the wide
@@ -35,20 +36,17 @@
    1 section titles, 2 and 3 Suspension response charts, 4 its messages, 5 the Speed and powertrain title, 6 and 7 its
    charts, 8 its messages. Every level between the grid and the tiles is a subgrid, so a tile spans the grid's own rows:
    the car rows 2 to 6 (its top level with the first charts, its bottom with the third row), the powertrain row 7.
-   The columns are Suspension's and Drivetrain's (two equal columns, the page's gap apart), and the navbar has their
-   second row of section links, so a page change keeps the frame: the car where Geometry and the gearbox are, the
-   charts where the travel curves and Performance are, every title at the same height.
+   The columns match Drivetrain's, with the car where the gearbox sits and the charts level with Performance.
    The chart rows share the window's height, so on a 32-inch monitor (2560 x 1440, a window about 1300 px tall) all
-   four rows are in view above the dock: 414 px is the 231 px above the first row (the two-row navbar, page title,
-   section title), the second section's title and the gaps between the rows (99 px) and the dock with a gap above it
-   (84 px). They are never taller than a stacked chart (310 px) nor shorter than an 80 px plot (220 px; SIM_PLOT_MIN).
-   One row gap, the tiles' gap, everywhere: rows 4 and 8 are empty without a message, so the gap above the second
-   section's title is two gaps, the page's. The rows are sized by the charts; the car and the powertrain fill what
+   four rows are in view above the dock. Allow 424 px for the navbar and headings, six 12 px row gaps
+   and the dock. Keep at least an 80 px plot (220 px tile, SIM_PLOT_MIN) and cap it at the stacked chart
+   height. Rows 4 and 8 are empty without a message. The car and powertrain fill the chart rows
    they span. Link loads follow underneath at the whole width. */
 @container workspace (min-width: 1800px) {
   .simulation-page, .vehicle-workspace:has(> .simulation-page) .navbar-wrap { --page-max: none; }
   .simulation-columns {
-    --sim-row: clamp(220px, calc((100svh - 414px) / 4), 310px);
+    --gap: var(--space-6);
+    --sim-row: clamp(220px, calc((100svh - 424px) / 4), 310px);
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto var(--sim-row) var(--sim-row) auto auto var(--sim-row) var(--sim-row) auto;
     column-gap: var(--page-gap); row-gap: var(--gap);

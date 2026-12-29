@@ -1,9 +1,20 @@
 /* The Frame page (features/frame): the frame in 3D beside its summary, the tests and the rules beside or under them, then every tube. */
-.frame-page { display: flex; flex-direction: column; gap: 24px; }
-.frame-view .viewport { height: clamp(360px, 66svh, 820px); }
+.frame-page { display: flex; flex-direction: column; gap: var(--space-12); --page-gap: var(--space-12); }
+.frame-view .viewport { height: clamp(340px, min(90cqi, 100svh - 360px), 820px); }
+.frame-view__controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);
+  padding: var(--space-2); border-radius: var(--radius-2xl);
+}
+@container (max-width: 390px) {
+  .frame-view__controls .legend { gap: var(--space-3); }
+}
+@container workspace (max-width: 1099px) {
+  #frame-view .frame-view, #frame-view .frame-summary { grid-column: 1 / -1; }
+}
 /* Beside the drawing (FramePage .frame-side): the summary, then the tests and the rules. Under 1800 px the summary sits
    beside the drawing and the tables run the whole width under them. */
 .frame-side { display: contents; }
+.frame-side .frame-summary { align-self: start; }
 .frame-side > .tile:not(.frame-summary) { grid-column: span 12; }
 /* With 1800+ px (the Settings drawer excluded), the page and its navbar take the whole window, as Simulation does. The
    frame takes two thirds of the row and its whole tile is in the window: the navbar, title and section head above the
@@ -13,7 +24,7 @@
   .frame-page, .vehicle-workspace:has(> .frame-page) .navbar-wrap { --page-max: none; }
   .frame-page .frame-view .viewport { height: clamp(560px, calc(100svh - 420px), 1500px); }
   .frame-side { display: flex; contain: size; }
-  .frame-side > .tile { flex: none; }
+  .frame-side > .tile { flex: none; align-self: stretch; }
   .frame-side > .frame-rules-tile { flex: 1 1 0; min-height: 0; }
   .frame-rules-tile > .table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
   .frame-rules-tile thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
