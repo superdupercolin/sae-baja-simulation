@@ -5,9 +5,9 @@ import { defaultCurve, defaults, gearbox, wheelRpm } from '../src/engine/drivetr
 import { aimCamera } from '../src/lib/car3d/viewport.js';
 import { beltRadii } from '../src/lib/driveSims.js';
 import { beltPose } from '../src/lib/drive3d/cvt.js';
-import { CAMERAS, driveLayout, driveProjection } from '../src/lib/drive3d/layout.js';
+import { CAMERAS, cvtLabel, drivable, driveLayout, driveProjection } from '../src/lib/drive3d/layout.js';
 import { buildDrive } from '../src/lib/drive3d/model.js';
-import { driveStep } from '../src/lib/drive3d/motion.js';
+import { driveStep, playbackMotion } from '../src/lib/drive3d/motion.js';
 
 function design(changes = {}, context = true) {
   const c = { ...defaults, ...changes };
@@ -117,4 +117,78 @@ test('playback only transforms the original meshes and a paused scrub changes th
   for (const g of geometry) g.addEventListener('dispose', () => geometry.delete(g));
   model.dispose();
   assert.equal(geometry.size, 0);
+});
+
+test('a design with a count or size outside the tools\' ranges is not built in 3D, and the saved values are untouched', () => {
+  const ok = (changes = {}) => { const c = { ...defaults, ...changes }; return drivable(gearbox(c, defaultCurve).gears, c.cvt, c.low, c.high); };
+  assert.equal(ok(), true);
+  assert.equal(ok({ p1: 8, g1: 240, p2: 240, g2: 8, module1: 0.5, module2: 12, face1: 3, face2: 200 }), true, 'every limit itself');
+  for (const bad of [{ g1: 100000 }, { p2: 1e9 }, { g1: 241 }, { p1: 7 }, { p1: 20.5 }, { g2: NaN }, { g1: Infinity }, { module1: 0 },
+    { module2: 12.5 }, { face1: 2 }, { face2: 1e6 }, { module1: -2 }, { face1: NaN }, { low: 0.5 }, { low: 7 }, { high: 3 }, { high: NaN }]) {
+    assert.equal(ok(bad), false, JSON.stringify(bad));
+  }
+  assert.equal(ok({ cvt: false, low: 99, high: NaN }), true, 'without a CVT its ratios are not drawn');
+  assert.equal(drivable([], true, 3, 0.9), false);
+});
+
+test('no shaft passes through a gear that is not on it, in a range of valid boxes', () => {
+  const [lo, hi] = [8, 240];
+  const pairs = [[8, 20], [18, 48], [20, 66], [30, 150], [60, 62], [100, 240], [48, 100], [lo, hi]];
+  let boxes = 0, broken = 0;
+  for (const stages of [1, 2]) for (const [p1, g1] of pairs) for (const [p2, g2] of stages === 1 ? [[18, 48]] : pairs) {
+    for (const [module1, module2] of [[1, 1], [2, 4], [4, 2], [12, 12], [0.5, 12]]) for (const cvt of [true, false]) {
+      const c = { ...defaults, stages, p1, g1, p2, g2, module1, module2, cvt };
+      const layout = driveLayout(gearbox(c, defaultCurve).gears, true, cvt, c.low, c.high);
+      boxes++;
+      if (layout.broken) broken++;
+      layout.shafts.forEach((shaft, i) => {
+        // the extent each shaft is drawn over, as the model builds it (the input shaft runs on to the CVT)
+        const reach = i === 0 && layout.belt && !layout.broken ? layout.belt.y - layout.belt.span * 0.2 : shaft.back - 2.1 * shaft.r;
+        const [low, high] = [Math.min(reach, shaft.back), shaft.front + 2.1 * shaft.r];
+        for (const w of layout.wheels) {
+          if (w.i === i || w.y + w.face / 2 < low || w.y - w.face / 2 > high) continue;
+          assert.ok(Math.abs(shaft.x - w.x) >= w.r + shaft.r, `shaft ${i} through the ${w.teeth}-tooth gear of shaft ${w.i}: ${JSON.stringify(c)}`);
+        }
+      });
+    }
+  }
+  assert.ok(boxes > 100 && broken > 0, `${boxes} boxes, ${broken} with the input shaft stopped short`);
+  assert.equal(design().broken, false, 'the default box keeps its shaft through to the CVT');
+  assert.equal(design({ p2: 48 }).broken, true, 'a 48-tooth second pinion reaches the input shaft');
+  assert.equal(design({ p2: 48 }, false).broken, false, 'no CVT, no extension');
+});
+
+test('a label leader ends on its gear however steeply the camera looks down', () => {
+  for (const layout of [design(), design({ stages: 1, cvt: false })]) {
+    for (const cam of [CAMERAS.iso, CAMERAS.side, CAMERAS.top, { yaw: -Math.PI / 4, pitch: 89 * Math.PI / 180 }, { yaw: 2, pitch: -1.2 }]) {
+      const { marks, Pw, sc } = driveProjection(layout, cam, home, 700, 330, 12, false);
+      for (const w of layout.wheels) {
+        const mark = marks.find(m => m.leader && m.text.startsWith(`${w.teeth}T`));
+        if (!mark) continue;
+        const [cx, cy] = Pw([w.x, w.y, 0]);
+        close(mark.target, cx);
+        assert.ok(Math.abs(mark.ty - cy) <= w.r * Math.abs(Math.cos(cam.pitch)) * sc + 1e-6, `${w.teeth}T leader ${mark.ty - cy} px off the center`);
+      }
+    }
+  }
+});
+
+test('the live ratio label has one format', () => {
+  assert.equal(cvtLabel(3), 'CVT 3.00:1');
+  const layout = design({ low: 5, high: 0.4 });
+  const { marks } = driveProjection(layout, CAMERAS.iso, home, 700, 330, 12, true);
+  assert.equal(marks.find(m => m.key === 'cvt').text, cvtLabel(5));
+});
+
+test('playback turns the gearbox only for a playing run with a speed, and not under reduced motion', () => {
+  const row = { mph: 12, rpm: 3000 }, run = { rows: [{ mph: 0 }, row] }, base = { playing: true, still: false, run, row, time: 1, diameter: 22 };
+  assert.deepEqual(playbackMotion(base), { row, run, time: 1, diameter: 22 });
+  assert.equal(playbackMotion({ ...base, playing: false }), null, 'paused');
+  assert.equal(playbackMotion({ ...base, still: true }), null, 'reduced motion');
+  assert.equal(playbackMotion({ ...base, row: null }), null, 'no row');
+  // Drop: no speed channel, which rowAt reads between samples as 0 mph
+  const drop = { rows: [{ time: 0, mph: null }, { time: 1, mph: null }] };
+  assert.equal(playbackMotion({ ...base, run: drop, row: { mph: 0, rpm: null } }), null, 'a run without a speed');
+  assert.equal(playbackMotion({ ...base, run: { rows: [{ mph: 0 }] }, row: { mph: 0, rpm: 0 } }), null, 'at rest');
+  assert.equal(playbackMotion({ ...base, run: null }), null);
 });

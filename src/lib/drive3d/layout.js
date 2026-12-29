@@ -9,6 +9,22 @@ export const CAMERAS = {
   top: { yaw: -Math.PI / 2, pitch: Math.PI / 2 },
 };
 
+// What the 3D model may be built from. A saved or imported design can hold any finite number, and the model's size
+// follows the tooth count, so anything outside the ranges the design tools accept (lib/evaluate's DRIVE limits) is
+// drawn as the 2D diagram instead, and the saved values stay as they are.
+export const DRIVE_DRAWABLE = { teeth: [8, 240], module: [0.5, 12], face: [3, 200], low: [1, 6], high: [0.2, 2] };
+const within = (x, [lo, hi]) => Number.isFinite(x) && x >= lo && x <= hi;
+export function drivable(gears, cvt, low, high) {
+  const range = DRIVE_DRAWABLE;
+  return gears.length > 0 && gears.length <= 2
+    && gears.every(g => Number.isInteger(g.p) && Number.isInteger(g.g) && within(g.p, range.teeth) && within(g.g, range.teeth)
+      && within(g.module, range.module) && within(g.face, range.face) && Number.isFinite(g.center) && g.center > 0)
+    && (!cvt || (within(low, range.low) && within(high, range.high)));
+}
+
+// The live ratio's words, one format for the label and for the width reserved for it.
+export const cvtLabel = ratio => `CVT ${fixed(ratio, 2)}:1`;
+
 export function driveLayout(gears, context, cvt, low, high) {
   const R = Math.max(...gears.flatMap(g => [g.outerP, g.outerG])) / 2;
   const gap = R * 0.32;
@@ -35,8 +51,12 @@ export function driveLayout(gears, context, cvt, low, high) {
     y: belt ? belt.y - span * 0.32 : shafts[0].back - gap, r: R * 0.53 };
   // A new strength limit or vehicle setting also yields a new gearbox
   // result, but it leaves all the meshes intact.
+  // The input shaft runs on through the first stage's plane to the CVT. Where that would carry it through a gear of
+  // the next stage (a large second pinion), it stops short and a dashed link stands for the rest.
+  const input = shafts[0];
+  const broken = !!belt && wheels.some(w => w.i !== 0 && Math.abs(w.x) < w.r + 1.5 * input.r);
   const key = [context, !!belt, belt && low, belt && high, ...gears.flatMap(g => [g.p, g.g, g.module, g.face])].join('/');
-  return { R, gears, shafts, wheels, tire, belt, engine, low, high, key };
+  return { R, gears, shafts, wheels, tire, belt, engine, low, high, broken, key };
 }
 
 // Project a cylinder's two ends and its circular section. This bounds the whole
@@ -68,13 +88,15 @@ export function driveProjection(layout, cam, zoom, w, h, font, live) {
   const labels = [];
   function label(text, part, side, stage, key) {
     const [x, y] = raw([part.x, part.y, 0]);
-    labels.push({ text, x, y: y + side * part.r * ry * 0.86, side, stage, key });
+    // On the circle's own vertical through its center, where the projected ellipse is cp of its radius tall: a leader
+    // from the rim's extreme would end off the gear once the camera looks down on it.
+    labels.push({ text, x, y: y + side * part.r * Math.abs(cp) * 0.86, side, stage, key });
   }
   for (const gear of wheels) label(`${gear.teeth}T, Ø${+fixed(gear.d, 2)}`, gear, gear.stage ? -1 : 1, gear.stage);
   if (engine) {
     label('Engine', { ...engine, r: engine.r * 1.46 }, -1);
     label('Driven wheel', tire, 1);
-    if (belt) label(live ? 'CVT 0.00:1' : `CVT ${fixed(low, 2)}–${fixed(high, 2)}:1`, { ...belt, x: -belt.span / 2, r: (belt.a + belt.b) / 2 }, -1, undefined, 'cvt');
+    if (belt) label(live ? cvtLabel(Math.max(low, high)) : `CVT ${fixed(low, 2)}–${fixed(high, 2)}:1`, { ...belt, x: -belt.span / 2, r: (belt.a + belt.b) / 2 }, -1, undefined, 'cvt');
     else label('Fixed coupling', { x: engine.x / 2, y: engine.y, r: R * 0.12 }, -1);
   }
   const dims = gears.map(({ center }, stage) => ({

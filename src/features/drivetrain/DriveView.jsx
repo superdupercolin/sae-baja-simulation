@@ -5,8 +5,7 @@ import { ZoomTools } from '../../components/ui/ZoomTools.jsx';
 import { useOrbit, ZOOM_RESET } from '../../hooks/useCanvas.js';
 import { ORBIT_KEYS, useSolidViewport } from '../../hooks/useSolidViewport.js';
 import { usePalette } from '../../hooks/useTheme.js';
-import { CAMERAS, driveLayout, driveProjection } from '../../lib/drive3d/layout.js';
-import { fixed } from '../../lib/format.js';
+import { CAMERAS, cvtLabel, drivable, driveLayout, driveProjection } from '../../lib/drive3d/layout.js';
 import { GearDiagram, diagramName } from './GearDiagram.jsx';
 
 const views = [{ value: 'iso', label: 'Iso' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }];
@@ -25,6 +24,7 @@ function Labels({ projection, layout, labels }) {
   return <>
     {tire && link(layout.wheels.at(-1), tire)}
     {engine && !belt && link(layout.wheels[0], engine)}
+    {layout.broken && link({ x: 0, y: layout.shafts[0].back - 2.1 * layout.shafts[0].r, r: 0 }, { x: 0, y: belt.y, r: belt.span * 0.1 })}
     {labels.map(({ x, y, target, ty, side, stage, leader }, i) => leader &&
       <g key={i} className={stage == null ? 'drive-link-end' : `drive-stage-${stage}`}>
         <line x1={x} y1={y - side * 8} x2={target} y2={ty} stroke="currentColor" />
@@ -47,31 +47,36 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, actions, ...t
   const [cam, setCam] = useState(CAMERAS.iso);
   const [zoom, setZoom] = useState(ZOOM_RESET);
   useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, minPitch: -89 });
-  const layout = useMemo(() => driveLayout(box.gears, showDrivetrain, c.cvt, c.low, c.high),
-    [box.gears, showDrivetrain, c.cvt, c.low, c.high]);
+  // A design the model can't be built from safely (see drivable) is drawn as the 2D diagram.
+  const buildable = drivable(box.gears, c.cvt, c.low, c.high);
+  const layout = useMemo(() => buildable ? driveLayout(box.gears, showDrivetrain, c.cvt, c.low, c.high) : null,
+    [buildable, box.gears, showDrivetrain, c.cvt, c.low, c.high]);
+  const solid = view && layout;
   const live = Number.isFinite(ratio);
-  const projection = useMemo(() => view && size.width && size.height
+  const projection = useMemo(() => solid && size.width && size.height
     ? driveProjection(layout, cam, zoom, size.width, size.height, C.fs.small, live) : null,
-  [view, size, layout, cam, zoom, C, live]);
+  [solid, size, layout, cam, zoom, C, live]);
   useLayoutEffect(() => {
-    if (projection) view.draw({ ...projection, layout, C, ratio: ratio ?? c.low, motion });
+    if (!view) return;
+    if (!layout) view.hide();
+    else if (projection) view.draw({ ...projection, layout, C, ratio: ratio ?? c.low, motion });
   }, [projection, layout, C, ratio, c.low, motion, view]);
-  const labels = projection?.marks.map(l => live && l.key === 'cvt' ? { ...l, text: `CVT ${fixed(ratio, 2)}:1` } : l);
-  const description = layout.gears.map((g, i) =>
+  const labels = projection?.marks.map(l => live && l.key === 'cvt' ? { ...l, text: cvtLabel(ratio) } : l);
+  const description = box.gears.map((g, i) =>
     `Stage ${i + 1}, ${g.p} and ${g.g} teeth, pitch diameters ${g.dp} and ${g.dg} mm, centers ${g.center} mm apart.`).join(' ');
-  const controls = view && <>
+  const controls = solid && <>
     <Segmented label="Drivetrain view" className="glass" options={views} value={views.find(v => CAMERAS[v.value] === cam)?.value}
       onChange={key => { setCam(CAMERAS[key]); setZoom(ZOOM_RESET); }} />
     <ZoomTools zoom={zoom} onZoom={setZoom} />
   </>;
   return <Tile {...tile} actions={<>{controls}{actions}</>}>
     <div className="viewport drive-viewport">
-      <svg ref={ref} className="drawing drawing--orbit drive-labels" role="img" aria-hidden={!view} tabIndex={view ? 0 : undefined}
+      <svg ref={ref} className="drawing drawing--orbit drive-labels" role="img" aria-hidden={!solid} tabIndex={solid ? 0 : undefined}
         aria-label={diagramName(box, c, showDrivetrain)}
         aria-description={labels && `${description} ${labels.find(l => l.key === 'cvt')?.text ?? ''} ${ORBIT_KEYS}`}>
         {projection && <Labels projection={projection} layout={layout} labels={labels} />}
       </svg>
-      {!view && <GearDiagram box={box} c={c} showDrivetrain={showDrivetrain} ratio={ratio} fit />}
+      {!solid && <GearDiagram box={box} c={c} showDrivetrain={showDrivetrain} ratio={ratio} fit />}
     </div>
   </Tile>;
 }

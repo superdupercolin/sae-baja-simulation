@@ -166,3 +166,15 @@ test('context recovery restores the same drivetrain camera', async ({ page }) =>
   await expect(viewport.locator('.drive-gear-svg')).toHaveCount(0);
   await expect(top).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a saved design too large to build in 3D is drawn as the 2D diagram and keeps its values', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => localStorage.setItem('baja-drivetrain-v1', JSON.stringify({ g1: 100000 })));
+  await open(page, 'drivetrain');
+  await expect(page.locator('.drive-gear-svg')).toBeVisible();
+  await expect(page.locator('.drive-gear-svg')).toContainText('100000T');
+  await expect(page.locator('.drive-viewport .viewport__solid')).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Drivetrain view' })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('baja-drivetrain-v1')).g1)).toBe(100000);
+  errors.check();
+});

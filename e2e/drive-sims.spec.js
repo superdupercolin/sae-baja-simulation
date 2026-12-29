@@ -246,3 +246,23 @@ test('a steady ratio only redraws the gearbox during playback with motion enable
   await dock(page).getByRole('button', { name: 'Pause', exact: true }).click();
   await quiet();
 });
+
+test('a test with no speed to follow never redraws the gearbox while it plays', async ({ page }) => {
+  await open(page, 'simulation');
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
+  const solid = page.locator('.drive-viewport .viewport__solid');
+  await dock(page).getByRole('button', { name: 'Drop', exact: true }).click();
+  await dock(page).getByRole('button', { name: '0.1×', exact: true }).click();
+  await expect(solid).toBeVisible();
+  await solid.evaluate(c => {
+    const gl = c.getContext('webgl2'), draw = gl.drawElements.bind(gl);
+    window.gearDraws = 0;
+    gl.drawElements = (...args) => { window.gearDraws++; return draw(...args); };
+  });
+  const count = () => page.evaluate(() => window.gearDraws);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const before = await count();
+  await dock(page).getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForTimeout(600);
+  expect(await count()).toBe(before);
+});

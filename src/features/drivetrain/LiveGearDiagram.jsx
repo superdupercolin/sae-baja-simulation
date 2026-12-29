@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { rowAt } from '../../lib/driveSims.js';
 import { useStore } from '../../state/store.js';
+import { playbackMotion } from '../../lib/drive3d/motion.js';
 import { DriveView } from './DriveView.jsx';
 
 const preference = () => window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -18,6 +19,6 @@ export function LiveGearDiagram(props) {
   const run = useStore(s => s.sims.powertrain?.[s.scenario]);
   const still = useSyncExternalStore(subscribe, reduced);
   const row = rowAt(run, t);
-  const motion = playing && !still && row?.mph != null ? { row, run, time: t, diameter: props.c.diameter } : null;
+  const motion = playbackMotion({ playing, still, run, row, time: t, diameter: props.c.diameter });
   return <DriveView {...props} ratio={row?.cvt ?? props.c.low} motion={motion} />;
 }
