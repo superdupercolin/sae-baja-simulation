@@ -1,0 +1,102 @@
+import { BoxGeometry, Group, LatheGeometry, Vector2, Vector3 } from 'three';
+import { disposeObject, materials, mesh, parts } from '../car3d/parts.js';
+import { buildWheel } from '../car3d/wheel.js';
+import { buildCVT } from './cvt.js';
+import { gearGeometry, meshPhase } from './gear.js';
+import { driveStep } from './motion.js';
+
+function ring(parent, y, inner, outer, depth, paint) {
+  const h = depth / 2, b = Math.min(h * 0.22, (outer - inner) * 0.24);
+  const profile = [[inner, -h], [outer - b, -h], [outer, b - h], [outer, h - b], [outer - b, h], [inner, h], [inner, -h]];
+  mesh(parent, new LatheGeometry(profile.map(p => new Vector2(...p)), 48), paint).position.y = y;
+}
+
+function shaft(body, { x, r, front, back }, extension, output, paint) {
+  const rotor = new Group();
+  body.add(rotor);
+  rotor.position.x = x;
+  const { tube, ball, finish } = parts(rotor);
+  const start = extension ?? back - r * 2.1;
+  tube(new Vector3(0, start, 0), new Vector3(0, front + r * 2.1, 0), r, paint.alloy);
+  const y = front + 1.25 * r;
+  ring(rotor, y, r, r * 1.29, r, paint.alloy);
+  ring(rotor, y, r * 1.72, r * 2.04, r, paint.rim);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6;
+    ball(new Vector3(Math.cos(angle) * r * 1.5, y + r * 0.22, Math.sin(angle) * r * 1.5), r * 0.22, paint.rim);
+  }
+  if (output) {
+    ring(rotor, back - r * 1.2, r, r * 2.6, r * 0.6, paint.steel);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, point = d => new Vector3(Math.cos(a) * 2 * r, back - r * d, Math.sin(a) * 2 * r);
+      tube(point(1.5), point(1.88), r * 0.23, paint.rim);
+    }
+  }
+  finish();
+  return rotor;
+}
+
+function engineBlock(body, { x, y, r }, belt, paint) {
+  function block(width, depth, height, z, color) {
+    mesh(body, new BoxGeometry(width * r, depth * r, height * r), color).position.set(x, y, z * r);
+  }
+  block(1.4, 1.08, 1, 0, paint.steel);
+  block(0.98, 0.87, 0.85, 0.88, paint.alloy);
+  for (let i = 0; i < 5; i++) block(1.22, 1, 0.064, 0.63 + i * 0.14, paint.steel);
+  block(1.15, 1.02, 0.2, 1.36, paint.alloy);
+  const { tube, finish } = parts(body);
+  tube(new Vector3(x, y, 0), new Vector3(x, belt ? belt.y + belt.span * 0.2 : y + r, 0), r * 0.16, paint.alloy);
+  finish();
+}
+
+export function buildDrive({ layout }) {
+  const { shafts, wheels, gears, belt, engine, tire } = layout;
+  const body = new Group(), paint = materials();
+  const rotors = shafts.map((s, i) => shaft(body, s, !i && belt ? belt.y - belt.span * 0.2 : null, i === gears.length, paint));
+  if (engine && !belt) {
+    const { back, r } = shafts[0];
+    ring(rotors[0], back - r, r, r * 1.65, r * 1.75, paint.steel);
+    ring(rotors[0], back - r, r * 1.65, r * 1.75, r * 0.38, paint.alloy);
+  }
+  for (const { stage, i, teeth, module, face, y, d } of wheels) {
+    const pinion = stage === i, rotor = rotors[i];
+    const gear = mesh(rotor, gearGeometry(teeth, module, face), pinion ? paint.steel : paint.rim);
+    gear.position.y = y;
+    gear.rotation.x = Math.PI / 2;
+    if (!pinion) gear.rotation.z = meshPhase(teeth);
+    const root = d / 2 - 1.25 * module, hub = root * (teeth >= 32 ? 0.35 : 0.72);
+    const color = stage ? paint.rear : paint.front;
+    for (const sign of [-1, 1]) {
+      ring(rotor, y + sign * (face / 2 + 0.22 * module), shafts[i].r, hub, 0.44 * module, color);
+      ring(rotor, y + sign * (face / 2 + 0.02 * module), root * 0.88, root * 0.92, 0.04 * module, color);
+    }
+  }
+  let wheel;
+  if (engine) {
+    engineBlock(body, engine, belt, paint);
+    wheel = buildWheel({ tireDia: 2 * tire.r, tireW: 0.72 * tire.r, rimDia: tire.r }, { ...paint, coat: paint.steel });
+    body.add(wheel);
+    wheel.position.set(tire.x, tire.y, 0);
+  }
+  const shift = belt && buildCVT(body, belt, paint);
+  let palette, previous, engineAngle = 0;
+  return {
+    body,
+    matches: next => next.layout.key === layout.key,
+    update({ C, ratio, motion }) {
+      if (palette !== C) {
+        for (const material of Object.values(paint)) material.color.set(C[material.name]);
+        palette = C;
+      }
+      if (motion && previous && motion.time > previous.time && motion.run === previous.run) {
+        const step = driveStep(gears, motion.diameter, motion.row, motion.time - previous.time);
+        rotors.forEach((r, i) => { r.rotation.y += step.shafts[i]; });
+        engineAngle += step.engine;
+        if (wheel) wheel.rotation.y = rotors.at(-1).rotation.y;
+      }
+      previous = motion;
+      if (shift) shift(ratio, rotors[0].rotation.y, engineAngle);
+    },
+    dispose() { disposeObject(body); },
+  };
+}

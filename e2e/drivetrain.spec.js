@@ -5,7 +5,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   const errors = watchErrors(page);
   await open(page, 'drivetrain');
   const toggle = page.getByRole('switch', { name: 'Show drivetrain' });
-  const diagram = page.locator('.drive-gear-view > svg');
+  const diagram = page.locator('.drive-gear-view').getByRole('img');
   const summary = page.locator('.drive-readouts');
   const force = page.getByRole('img', { name: 'Tractive force and road resistance', exact: true });
   const reduction = summary.getByRole('row', { name: /Gearbox reduction/ });
@@ -42,6 +42,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   await page.keyboard.press('Space');
   await expect(diagram).toHaveAccessibleName('Gearbox pitch circles drawn to a common millimeter scale');
   await expect(page.locator('.drive-context')).toHaveCount(0);
+  await expect(diagram).not.toContainText(/CVT|Engine|Driven wheel/);
   await expect(page.locator('.drive-readouts')).toHaveText(before, { useInnerText: true });
   await page.reload();
   await expect(toggle).not.toBeChecked();
@@ -52,6 +53,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(diagram).toHaveAccessibleName(/engine, fixed coupling, 1-stage gearbox and driven wheels/);
   await expect(diagram.getByText('Fixed coupling')).toBeVisible();
   await expect(diagram.locator('.drive-context-pulley')).toHaveCount(0);
+  await expect(diagram).not.toContainText(/CVT|48T/);
   await expect(summary.getByRole('columnheader').filter({ hasText: /Stage/ })).toHaveText(['Stage 1']);
   await expect(reduction).toContainText('3.30:1'); // 66 / 20
   await expect(force.getByText(/^Launch tire force/)).toHaveCount(0);
@@ -72,4 +74,95 @@ test('drivetrain context toggles without changing the design and remembers the v
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   errors.check();
+});
+
+test('solid drivetrain labels stay separate through presets and keyboard navigation', async ({ page }) => {
+  const errors = watchErrors(page);
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
+  for (const hash of ['drivetrain', 'simulation']) {
+    await open(page, hash);
+    const labels = page.locator('.drive-labels'), views = page.getByRole('group', { name: 'Drivetrain view' });
+    await expect(page.locator('.drive-viewport .viewport__solid')).toBeVisible();
+    await expect(labels).toHaveAccessibleDescription(/Stage 1, 20 and 66 teeth.*Stage 2, 18 and 48 teeth/);
+    for (const width of [390, 820, 1100, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 940 });
+      for (const name of ['Side', 'Top', 'Iso']) {
+        const button = views.getByRole('button', { name, exact: true });
+        await button.click();
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => labels.evaluate(svg => {
+          const bounds = svg.getBoundingClientRect();
+          const boxes = [...svg.querySelectorAll('text')].map(el => el.getBoundingClientRect());
+          return boxes.length === 9 && boxes.every((b, i) => b.left >= bounds.left && b.right <= bounds.right &&
+            b.top >= bounds.top && b.bottom <= bounds.bottom && boxes.slice(i + 1).every(c =>
+              b.right <= c.left || b.left >= c.right || b.bottom <= c.top || b.top >= c.bottom));
+        })).toBe(true);
+      }
+    }
+    const dots = () => labels.locator('circle').evaluateAll(els => els.map(e => e.getAttribute('cx')));
+    const before = await dots();
+    await labels.press('ArrowLeft');
+    await expect.poll(dots).not.toEqual(before);
+    await labels.press('=');
+    const reset = page.locator('.drive-gear-view, .drive-powertrain').getByRole('button', { name: 'Reset zoom' });
+    await expect(reset).toBeEnabled();
+    await labels.press('Home');
+    await expect(reset).toBeDisabled();
+  }
+  errors.check();
+});
+
+for (const failure of ['unavailable', 'throw']) {
+  test(`drivetrain falls back to the pitch drawing on WebGL failure (${failure})`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(mode => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        if (kind !== 'webgl2') return get.call(this, kind, ...args);
+        if (mode === 'unavailable') { window.simulatedFailure = true; return null; }
+        const gl = get.call(this, kind, ...args);
+        if (gl) gl.drawElements = () => { window.simulatedFailure = true; throw new Error('Simulated draw failure'); };
+        return gl;
+      };
+    }, failure);
+    if (failure === 'throw') test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
+    await open(page, 'drivetrain');
+    await expect.poll(() => page.evaluate(() => window.simulatedFailure)).toBe(true);
+    await expect(page.locator('.drive-gear-svg')).toBeVisible();
+    await expect(page.locator('.drive-gear-svg')).toContainText('20T, Ø40');
+    await expect(page.locator('.drive-context-belt')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Drivetrain view' })).toHaveCount(0);
+    errors.check();
+  });
+}
+
+test('a gear candidate updates the live layout until discarded', async ({ page }) => {
+  await open(page, 'drivetrain');
+  const diagram = page.locator('.drive-gear-view').getByRole('img');
+  await expect(diagram).toContainText('20T, Ø40');
+  await openSettings(page, 'Size gears');
+  await drawer(page).getByRole('button', { name: 'Find candidates' }).click();
+  const original = await diagram.textContent();
+  await drawer(page).getByRole('button', { name: 'Preview design' }).first().click();
+  await expect(diagram).not.toHaveText(original);
+  await drawer(page).getByRole('button', { name: 'Discard preview' }).click();
+  await expect(diagram).toHaveText(original);
+});
+
+test('context recovery restores the same drivetrain camera', async ({ page }) => {
+  await open(page, 'drivetrain');
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')), 'Context recovery unavailable');
+  const viewport = page.locator('.drive-viewport'), solid = viewport.locator('.viewport__solid');
+  const top = page.getByRole('group', { name: 'Drivetrain view' }).getByRole('button', { name: 'Top' });
+  await top.click();
+  await solid.evaluate(c => {
+    window.loss = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.loss.loseContext();
+  });
+  await expect(viewport.locator('.drive-gear-svg')).toBeVisible();
+  await expect(solid).toBeHidden();
+  await page.evaluate(() => window.loss.restoreContext());
+  await expect(solid).toBeVisible();
+  await expect(viewport.locator('.drive-gear-svg')).toHaveCount(0);
+  await expect(top).toHaveAttribute('aria-pressed', 'true');
 });

@@ -42,12 +42,21 @@ test('coupled acceleration: eight response charts, animated CVT, one clock prese
   await dock(page).getByRole('button', { name: 'Back to the start', exact: true }).click();
   await expect(clock).toHaveText('0.00 s');
   const layout = page.getByRole('img', { name: /^Drivetrain layout/ });
-  const before = await layout.locator('.drive-context-belt').getAttribute('d');
+  const solid = page.locator('.drive-viewport .viewport__solid');
+  const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  if (webgl) await expect(solid).toBeVisible();
+  // Compare the rendered hardware without the changing ratio text.
+  const belt = async () => webgl
+    ? (await solid.screenshot({ style: '.drive-labels { visibility: hidden }' })).toString('base64')
+    : layout.locator('.drive-context-belt').getAttribute('d');
+  await expect(layout).toContainText('CVT 3.00:1');
+  const before = await belt();
   await distance(page).scrollIntoViewIfNeeded();
   const b = await distance(page).boundingBox();
   await page.mouse.click(b.x + b.width * .6, b.y + b.height * .5);
   await expect(clock).not.toHaveText('0.00 s');
-  expect(await layout.locator('.drive-context-belt').getAttribute('d')).not.toBe(before);
+  await expect(layout).not.toContainText('CVT 3.00:1');
+  expect(await belt()).not.toBe(before);
   const held = await clock.textContent();
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
   await expect(page.locator('.drive-readouts').getByRole('row', { name: /100 ft from rest/ })).toContainText(split);
@@ -204,4 +213,36 @@ test('wheel travel and tire load say how close each axle comes to its limits in 
   await expect(limits('Tire load')).toHaveText([/^0 lb/, /^0 lb/]);
   await expect(limits('Tire load').getByRole('img')).toHaveCount(2);
   errors.check();
+});
+
+test('a steady ratio only redraws the gearbox during playback with motion enabled', async ({ page }) => {
+  await open(page, 'simulation');
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
+  const solid = page.locator('.drive-viewport .viewport__solid');
+  await dock(page).getByRole('button', { name: 'Bump', exact: true }).click();
+  await dock(page).getByRole('button', { name: '0.1×', exact: true }).click();
+  await expect(solid).toBeVisible();
+  await solid.evaluate(c => {
+    const gl = c.getContext('webgl2'), draw = gl.drawElements.bind(gl);
+    window.gearDraws = 0;
+    gl.drawElements = (...args) => { window.gearDraws++; return draw(...args); };
+  });
+  const count = () => page.evaluate(() => window.gearDraws);
+  const quiet = async () => {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const n = await count();
+    await page.waitForTimeout(250);
+    expect(await count()).toBe(n);
+  };
+  await quiet();
+  const before = await count();
+  await dock(page).getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(count).toBeGreaterThan(before);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await quiet();
+  const held = await count();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(count).toBeGreaterThan(held);
+  await dock(page).getByRole('button', { name: 'Pause', exact: true }).click();
+  await quiet();
 });

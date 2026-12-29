@@ -74,7 +74,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   the pages (camber, scrub radius, motion ratio, CVT, margin to yield, ...) in a sentence, why it matters on a dirt car,
   its limits from lib/checks and the car on screen's number, with a picture of the picked term
   (features/notes ConceptView: lib/draw/concepts poses the car, frames the Whole car renderer on the part and draws the
-  angle, point or path on it; the drivetrain's terms show the shaft layout, the frame's the Frame page's drawing).
+  angle, point or path on it; the drivetrain's terms keep the 2D pitch circles and belt for direct size comparisons, the frame's the Frame page's drawing).
   Each view's focus frames it for a squarish picture; drawConcept then zooms it (up to 1.8×) and centers it on what it
   draws on the canvas over its loop's poses (scene3d renderScene's `box` and the kit's marks), once per view, car and
   size, so a tall or wide picture fills; a view that crops the car keeps its crop.
@@ -125,7 +125,7 @@ animated views in a left column (`.simulation-side`) and the charts in the right
 columns 28 px apart as on Drivetrain (the car where the gearbox sits), share one grid
 of rows (`.simulation-columns`; every level down to the tiles is a subgrid, so `#drive-sims` drops its size
 containment there): plots two to a row, Whole car spans the first three rows of plots and Powertrain the last (its
-GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 220 to 310 px), so on
+DriveView fits the projected model and labels to the row). The rows share the window's height (`--sim-row`, 220 to 310 px), so on
 a 32-inch monitor every row is in view above the dock. Past 3628 px of page (an 1800 px chart column) plots are four to a
 row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
 row. Wheel travel's and Tire load's headers give each axle's most stroke used and least tire load in the test on
@@ -346,10 +346,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         camber, with time and wheel) and axleEnvelope (an axle's worst over them), read by the checks,
                         Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
-  car3d/                lazy three.js view for Whole car and Frame (hooks/useSolidViewport). viewport.js draws on
+  car3d/                lazy three.js views for Whole car, Frame and the drivetrain (hooks/useSolidViewport). viewport.js draws on
                         demand behind the orbit canvas. model.js places the body with playbackFrame's xform. Chassis,
                         driver, wheels and suspension use the same inches and axes as the solver. Frame shows the
                         stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
+  drive3d/              layout.js places the shafts and gear planes in mm, fits the projection and packs SVG labels
+                        into screen-space rows. The lazy viewport imports model.js, gear.js (phased involute teeth),
+                        cvt.js (belt sections and sheaves) and motion.js (slowed shaft rotation from run speeds).
+                        Playback updates transforms only. The 2D GearDiagram covers loading, WebGL loss and draw errors.
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view; the frame's tubes when given; focus frames one place; returns its projection),
                         sideView (roll axis), loadsDiagram, frame3d (the Frame page's view, pickMember), concepts (the
@@ -360,7 +364,7 @@ src/state/store.js      zustand store: designs + models, rack, slider positions,
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
 src/state/settingsDrawer.js  whether the Settings drawer (and its tab) or the Compare drawer is open: one at a time (UI only)
 src/state/drive.js      the saved drivetrain design (settings, engine curve), shared by the drivetrain page and profiles
-src/state/driveSims.js  the drivetrain dock: selected scenario, test inputs (saved; not part of a profile), playback
+src/state/driveSims.js  drivetrain test inputs (saved separately from profiles). The shared store owns playback.
 src/state/profiles.js   the team's profiles, from /api/profiles (fetched when the menu opens): save / update (with
                         the version, so a newer save isn't overwritten) / load (store `loadCar`: one undo step per axle,
                         tag `profile`) / put back what was there before / delete / file export and import / loadTemplate
@@ -456,19 +460,17 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
                         GearSizing and GearSizingActions hold targets, candidate cards and pinned preview/apply/discard
                         actions. Changes to search inputs invalidate candidates. Preview never writes saved settings.
-                        Drivetrain shows gearbox (GearDiagram: side view along one line, labels in rows that never
-                        overlap, text a fixed screen size) + per-stage readouts, four performance charts, shaft comparison and
+                        Drivetrain opens on the frameless DriveView with its solid Design summary, followed by
+                        tooth loads, four performance charts, shaft comparison and
                         tire/gear sweeps, all on charts/Chart (DriveChart: one plot; DrivePlots: plots stacked on one x
                         with a linked crosshair); engine torque (left) and power (right) on two y axes, as on a dyno sheet,
                         and gear sizing's bending margin (left) against the gears' mass (right, engine/drivetrain gearMass). At
                         1800+ available pixels, two columns whose side-by-side sections are the same height (charts
                         fill stretched tiles; a gearbox under 1100 px puts the summary beside the drawing and the
-                        tooth loads below); smaller workspaces stack sections. Simulations (DriveSims) is the same
-                        four plots against time (speed, distance, tire force against grip, engine speed) for the
-                        scenario picked in DriveDock (acceleration run or hill climb), with one crosshair and the
-                        dock's playback cursor; it spans both columns as a row of four on wide screens. The shaft
-                        layout's CVT follows the same clock: its belt is drawn at the selected run's ratio at the
-                        playback time (GearDiagram `ratio`), and its label reads that ratio. The Design summary
+                        tooth loads below); smaller workspaces stack sections.
+                        Simulation shows the applied gearbox in LiveGearDiagram. rowAt supplies the ratio at the
+                        dock time, including while scrubbing. Shaft angles advance only during playback, unless
+                        reduced motion is set. The design view shows the launch ratio and previews candidates. The Design summary
                         (GearReadouts) has per stage the strength checks (full-throttle and landing margins, landing
                         torque, undercut) and packaging, then this design's Performance (reduction, top speed, launch
                         force, 100 / 150 ft, steepest launch grade and its limit): Size gears compares other gearboxes.
@@ -617,14 +619,13 @@ the selected motion, back to ride height (which also leaves sim playback). The s
 navbar's gear, or from Geometry's Optimize button on the Optimize tab. The drawer is a floating glass panel: tabs, then
 one `SettingGroup` card per group of settings, each a list of label / control rows (`row` on NumberField / SelectField) with
 derived values as a KeyValues list under them. Drop and corner add a scrubber and speed.
-The scroll wheel zooms the 3D car view when the pointer is over it. Whole car and Frame also take the arrow keys
-to orbit, Shift with arrows to pan, plus and minus to zoom, and Home to reset zoom and pan. The car opens at the
-Iso preset. Both views use transparent WebGL2 with a pixel ratio capped at two. The canvas wireframe stays active
-while the module loads, without WebGL2 and during context loss. An incompatible frame keeps the pickup outline
-in Whole car. The glossary illustrations and Roll axis side drawing stay on the canvas.
-The drivetrain page has the same dock (features/drivetrain DriveDock on the shared components/layout Dock): acceleration
-/ hill climb, play / pause, back to the start, and always a scrubber. Playing moves a cursor across
-the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
+Whole car, Frame and the drivetrain share useOrbit and ZoomTools. Drag or use the arrow keys to orbit,
+hold Shift to pan, scroll or pinch to zoom, or use plus and minus. Home resets zoom and pan. WebGL2 is
+transparent with a pixel ratio capped at two. The car and frame keep interactive canvas wireframes as
+fallbacks. An incompatible frame keeps the pickup outline in Whole car. Roll axis stays on the canvas.
+Shaft layout and Powertrain have Iso, Side and Top views. Gear pitch diameters, center distances and face
+widths share one scale. The engine, drive connections, CVT and wheel are schematic. Stage 1 uses front
+blue and stage 2 rear green. The belt uses shock violet. The simulation clock drives both 3D views.
 
 Suspension opens with Geometry, then Travel curves, then Ride and roll. The section links follow that order.
 The title carries the help for the current Geometry view. The 3D car sits on the page with glass camera and view
@@ -689,7 +690,7 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. The whole car on Suspension and Simulation and the frame on Frame use `.tile--open` for the same grid and header without a surface. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. On Suspension, Simulation and Frame the data tiles use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. Whole car, Frame and Shaft layout use `.tile--open` for the same grid and header without a surface. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. The Drivetrain design summary and data tiles on Suspension, Simulation and Frame use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
 
 ## Verification so far
 

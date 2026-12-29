@@ -20,7 +20,7 @@ export function materials() {
     gold: paint('car-joint', 0x777777, 34), rubber: paint('car-rubber', 0x171717, 9),
     seat: paint('car-seat', 0x222222, 14), suit: paint('car-suit', 0x171717, 10),
     belt: paint('car-belt', 0x242424, 14), shell: paint('car-shell', 0x999999, 60),
-    visor: paint('car-visor', 0x777777, 42), front: paint('front', 0x333333, 24), rear: paint('rear', 0x333333, 24),
+    shock: paint('shock', 0x272727, 18), visor: paint('car-visor', 0x777777, 42), front: paint('front', 0x333333, 24), rear: paint('rear', 0x333333, 24),
   };
 }
 

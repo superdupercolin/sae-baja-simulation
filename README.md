@@ -77,7 +77,7 @@ the checks before and after, until you apply it (one undo step) or discard it.
 ### Simulation
 
 One page owns Static, Bump, Roll, Drop, Corner, Brake, Acceleration and Hill climb, with shared test inputs,
-scenario selection and playback. The 3D car, CVT animation, response charts and dynamic link loads use one clock.
+scenario selection and playback. The 3D car and drivetrain, response charts and dynamic link loads use one clock.
 Link loads are here only, front and rear side by side (Static gives the ride-height loads). Design pages retain geometry inspection, strength checks and tradeoff sweeps. Switching pages pauses playback and
 preserves its position; design travel sliders do not change the selected test.
 
@@ -97,14 +97,21 @@ shared Vehicle settings.
 Gear reduction, top speed and launch force from an engine torque curve, a CVT and one or two gear stages, with tooth
 bending margins, shaft speed and torque, and tire and gear tradeoff sweeps. Gear sizing proposes candidates and previews
 one in the page's diagrams and charts before Apply saves it. The design summary includes coupled 100/150 ft event
-times, the equilibrium steepest launch grade and the drop test's landing bending margin, with a link to that test.
+times, the equilibrium steepest launch grade and the drop test's landing bending margin.
 Force-versus-speed, engine/CVT curves and acceleration-versus-reduction remain here to support design decisions.
 Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
+**Shaft layout** shows the live gearbox in 3D. Pitch diameters, face widths and shaft center distances share a
+millimeter scale. Blue marks stage 1 and green marks stage 2. **Show drivetrain** adds the engine, CVT or fixed
+coupling and driven wheel. These parts and their connections are schematic. The design view shows the launch ratio.
+On Simulation, **Powertrain** tracks the test ratio during playback and scrubbing. Shaft rotation follows the run at
+reduced speed and stops on pause or with reduced motion. Resources keeps the 2D pitch circles for comparing sizes.
+
 ### 3D controls
 
-Whole car and Frame open as solid models on browsers with WebGL2. The wireframe stays interactive while the model
-loads or when WebGL2 is unavailable. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
+Whole car, Frame and the drivetrain open as solid models on browsers with WebGL2. During loading or WebGL loss,
+the car and frame show interactive wireframes and the drivetrain shows its 2D shaft diagram. The drivetrain has
+Iso, Side and Top presets. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
 drawing focused, use the arrow keys to orbit, Shift and arrows to pan, plus and minus to zoom, and Home to reset
 zoom and pan. The driver's suit, belts and helmet details are illustrative. Clearance checks use the seated body
 and helmet dimensions in Vehicle settings.
@@ -144,12 +151,11 @@ Picking the car to compare (in the Compare drawer, or **Compare** beside it in t
 drawn dashed in the 3D car view, the geometry drawing and the travel and ride curves, and dotted on the simulation charts and the drivetrain's force,
 ratio, engine and reduction charts, until you stop comparing.
 
-The Design summary compares stages with bending margin, factored stress and undercut checks, followed by outside
-diameters for packaging and a comparison of one- and two-stage architectures. Tooth loads, center distances and
+The Drivetrain design summary lists bending and landing margins, undercut checks and outside diameters for packaging. Tooth loads, center distances and
 gearbox reduction stay with the shaft and tooth diagrams. The force-versus-speed graph labels launch tire force,
 predicted top speed and the RPM speed ceiling directly.
 
-![The drivetrain page: shaft layout, tooth loads and a design summary with strength checks and architecture comparison](docs/images/drivetrain.png)
+![The 3D shaft layout beside the drivetrain design summary, with tooth loads below](docs/images/drivetrain.png)
 
 ### Resources
 

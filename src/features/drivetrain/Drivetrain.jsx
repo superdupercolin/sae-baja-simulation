@@ -9,7 +9,7 @@ import { DiameterSweep } from './DiameterSweep.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
 import { EngineChart } from './EngineChart.jsx';
 import { ForceChart } from './ForceChart.jsx';
-import { GearDiagram } from './GearDiagram.jsx';
+import { DriveView } from './DriveView.jsx';
 import { GearReadouts } from './GearReadouts.jsx';
 import { ReductionSweep } from './ReductionSweep.jsx';
 import { DriveChart, PowerFlow, ToothLoads, TradeCurves } from './Visuals.jsx';
@@ -27,9 +27,10 @@ export default function Drivetrain() {
     <div className="drive-layout">
       <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">
         <Bento className="drive-gear-grid">
-          <Tile title="Shaft layout" data-focus="drive-shaft-layout" unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view" hint="Gear pitch circles to scale in mm. Seen from the side, shafts into the page. Engine, CVT, connections and the wheel are schematic; component locations do not define packaging. The CVT is shown at its launch ratio; animated playback is on Simulation. Pulley sizes are schematic. Collinear shaft layout. Numbers under the drawing are stage center distances. Two-stage gears share an intermediate shaft in separate axial planes. Reduction is for the gearbox alone, excluding the CVT." actions={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>}>
-            <GearDiagram box={result.box} c={c} showDrivetrain={showDrivetrain} />
-          </Tile>
+          <DriveView box={result.box} c={c} showDrivetrain={showDrivetrain} title="Shaft layout" data-focus="drive-shaft-layout"
+            unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view tile--open"
+            hint="Gear pitch circles to scale in mm. Labels show teeth, pitch diameter and shaft center distance. Stage 1 is blue and stage 2 is green. Reduction excludes the CVT, shown at launch. Engine, pulleys, connections and wheel are schematic. Drag to orbit, Shift-drag to pan and scroll or pinch to zoom. Play a run on Simulation."
+            actions={<span className="drive-switch glass"><Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch></span>} />
           <div className="drive-tooth-loads">
             {result.box.gears.map((gear, index) => <Tile key={index} data-focus={`drive-tooth-loads-${index + 1}`} title={`Stage ${index + 1} tooth loads`} unit={`${f(gear.sigma, 0)} MPa bending, ${f(c.allowable, 0)} allowable`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page. Bending stress is the Lewis stress at full throttle with the load factor; the allowable is in Settings (Design tab)."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
           </div>

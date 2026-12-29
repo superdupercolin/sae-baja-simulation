@@ -1,6 +1,6 @@
 import { gearbox } from '../../engine/drivetrain.js';
 import { useEffect, useMemo } from 'react';
-import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader, Section } from '../../components/layout/Bento.jsx';
 import { Note } from '../../components/ui/display.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
 import { useStore } from '../../state/store.js';
@@ -63,5 +63,7 @@ export function SimulationPage() {
 // the CVT at its launch ratio.
 function PowertrainView({ c, curve, shifting }) {
   const box = useMemo(() => gearbox(c, curve), [c, curve]);
-  return <Tile title="Powertrain" data-focus="sim-powertrain" unit={shifting ? undefined : 'Launch ratio'} span={4} hint="The CVT belt position follows the test at the playback time: the full-throttle run in Acceleration and Hill climb, the shift law at the test speed in Bump, Roll and Corner. Static, Brake and Drop have no ratio to follow and show it at its launch ratio. Gears are to scale; engine, pulleys, connections and wheel are schematic."><LiveGearDiagram box={box} c={c} showDrivetrain fit /></Tile>;
+  return <LiveGearDiagram box={box} c={c} showDrivetrain title="Powertrain" data-focus="sim-powertrain"
+    className="drive-powertrain" unit={shifting || !c.cvt ? undefined : 'Launch ratio'} span={4}
+    hint="The CVT follows the test ratio. Static, Brake and Drop show the launch ratio. Shaft rotation is slowed for playback. Pitch diameters and shaft centers are in mm. The engine, pulleys, connections and wheel are schematic. Drag to orbit, Shift-drag to pan and scroll or pinch to zoom." />;
 }

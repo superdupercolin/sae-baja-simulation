@@ -89,3 +89,26 @@
   .drive-layout > .section > .bento { flex: 1 1 auto; align-content: stretch; }
   .drive-layout > .section > .tile { flex: 1 1 auto; }
 }
+
+/* Keep the labels clear of the controls even in the short powertrain tile. */
+.drive-readouts { --tile-tint: var(--surface); }
+.drive-switch { padding: var(--space-3) var(--space-6); border-radius: var(--ctl-r); }
+:is(.drive-gear-view, .drive-powertrain) .viewport__tools { position: static; flex-direction: row; }
+:is(.drive-gear-view, .drive-powertrain) .tile__actions { flex-wrap: wrap; }
+.drive-viewport { flex: 1 1 auto; min-height: clamp(230px, 42cqi, 460px); }
+.drive-viewport > .drawing, .drive-viewport > .drive-gear-fit { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.drive-labels[aria-hidden="true"] { visibility: hidden; }
+.drive-labels { font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
+.drive-labels text { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.drive-powertrain .drive-labels text { stroke: var(--surface); }
+.drive-labels line { opacity: .8; }
+.drive-link { stroke: var(--muted); stroke-dasharray: 4 4; }
+.drive-link-end { color: var(--ink-2); }
+.drive-gear-view { container: shaft / inline-size; }
+@container shaft (max-width: 660px) {
+  .drive-gear-view .tile__actions { display: contents; }
+  .drive-gear-view .tile__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); }
+  .drive-gear-view .drive-switch { grid-area: 1 / 2; padding-inline: var(--space-3); }
+  .drive-gear-view .tile__title { column-gap: var(--space-2); }
+  .drive-gear-view .seg, .drive-gear-view .viewport__tools { justify-self: start; }
+}
