@@ -1,5 +1,7 @@
 # Baja SAE suspension design tool
 
+**[Try it in your browser](https://superdupercolin.github.io/sae-baja-simulation/)**, no install needed.
+
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm suspensions on Fox Float 3
 air shocks and answers the questions that come before CAD: where the hardpoints go, what the wheel does through its
 travel, whether the car survives a drop or a hard corner, and what load each link carries. Separate design pages cover suspension and drivetrain (engine, CVT, gear reduction), and a shared Simulation page tests the whole car.
