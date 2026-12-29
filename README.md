@@ -357,5 +357,6 @@ only, and refuses browser requests from other sites.
 
 ## License
 
-[MIT](LICENSE). The dependencies keep their own licenses. OpenSeesPy, which the optional frame solver installs, is free
-for research, education and internal use only (see [Deployment and data](#deployment-and-data)).
+[MIT](LICENSE). The dependencies keep their own licenses. OpenSeesPy, which the frame solver installs (and Docker
+Compose builds by default), is free for research, education and internal use; a commercial product or service built on
+it needs a licence from its authors (see [Deployment and data](#deployment-and-data)).
