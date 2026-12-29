@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Baja car designer: suspension, drivetrain and frame in the browser</title>
-  <meta name="description" content="Design a Baja SAE car in your browser: move the suspension points, size the gears, then drop it, corner it and send it up a hill.">
+  <meta name="description" content="Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs.">
   <meta property="og:title" content="Baja car designer">
-  <meta property="og:description" content="Design a Baja SAE car in your browser: move the suspension points, size the gears, then drop it, corner it and send it up a hill.">
+  <meta property="og:description" content="Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://superdupercolin.github.io/sae-baja-simulation/">
   <meta property="og:image" content="https://superdupercolin.github.io/sae-baja-simulation/images/share.jpg">
@@ -22,7 +22,7 @@
       <a class="glass jump" href="#run">Run your own</a>
       <div class="glass intro">
         <h1>Baja car designer</h1>
-        <p>Lay out the suspension, size the gearbox, then drop the car, corner it and send it up a hill, all in your browser.</p>
+        <p>Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs. Runs in the browser.</p>
         <div class="actions">
           <a href="app/">Open the designer</a>
           <a href="https://github.com/superdupercolin/sae-baja-simulation">Get the code</a>
@@ -36,8 +36,8 @@
       <figure>
         <figcaption>
           <h2>Try it</h2>
-          <p>The recording is the car taking a 2 ft drop at quarter speed. The curves are the camber and tire load at each corner.</p>
-          <p>Open <a href="app/#simulation">Simulation</a>, pick a test and press play. Then change a spring or a hardpoint and run it again.</p>
+          <p>A 2 ft drop at quarter speed, with the camber and tire load at each corner.</p>
+          <p>The <a href="app/#simulation">Simulation</a> page also has bump, roll, corner, brake, acceleration and hill climb tests.</p>
         </figcaption>
         <div class="clip">
           <video muted loop playsinline preload="metadata" poster="media/tour-poster.webp" width="1440" height="900" aria-label="The simulation page playing a drop: the car lands while its camber and tire load curves are traced">
@@ -51,41 +51,41 @@
         <a href="app/#sec-geo">
           <img src="images/suspension.webp" width="1600" height="1000" loading="lazy" alt="The whole car in 3D with its suspension points and a list of design checks">
           <h3>Suspension</h3>
-          <p>Drag the points where the arms meet the frame and watch camber, toe and travel follow. An optimizer can hunt for better ones.</p>
+          <p>Suspension points, camber, toe and travel, with an optimizer for the geometry.</p>
         </a>
         <a href="app/#drivetrain">
           <img src="images/drivetrain.webp" width="1600" height="1000" loading="lazy" alt="The gearbox layout from engine to wheel, with tooth loads and strength checks">
           <h3>Drivetrain</h3>
-          <p>Pick tooth counts and see top speed, launch force and whether the gears survive a landing.</p>
+          <p>Gear sizing, with top speed, launch force and tooth strength.</p>
         </a>
         <a href="app/#frame">
           <img src="images/frame.webp" width="1600" height="1000" loading="lazy" alt="A tube frame around a seated driver">
           <h3>Frame</h3>
-          <p>Edit the tubes around a seated driver. The roll cage is checked against the 2026 Baja SAE rules as you go.</p>
+          <p>A tube frame around a seated driver, checked against the 2026 Baja SAE roll cage rules.</p>
         </a>
         <a href="app/#ref-terms">
           <img src="images/terms.webp" width="1600" height="1000" loading="lazy" alt="A glossary page with a term drawn on the car">
-          <h3>New to suspension?</h3>
-          <p>Every term is explained and drawn on your own car, and every equation is listed with its source.</p>
+          <h3>Reference</h3>
+          <p>Terms, equations and sources, drawn on the current car.</p>
         </a>
       </div>
     </section>
 
     <section>
-      <h2>How far to trust it</h2>
-      <p class="lead">It’s for comparing layouts before you open CAD. It hasn’t been checked against a real car.</p>
+      <h2>Accuracy</h2>
+      <p class="lead">For comparing layouts before CAD. Results have not been checked against a real car.</p>
       <div class="checks">
         <div>
-          <h3>What’s been checked</h3>
-          <p>Each calculation is tested against a second method. The static shock force, for example, matches an independent virtual-work calculation to within 0.01 lb (228.7 lb on the default front design).</p>
+          <h3>Tests</h3>
+          <p>Calculations are tested against a second method. The static shock force matches a virtual-work calculation to within 0.01 lb.</p>
         </div>
         <div>
-          <h3>What’s simplified</h3>
-          <p>Links are rigid, bushings don’t flex and tires only push up. Cornering is a steady turn, not a full maneuver.</p>
+          <h3>Simplifications</h3>
+          <p>Rigid links, no bushing flex, no tire slip and steady-state cornering.</p>
         </div>
         <div>
-          <h3>What’s a guess</h3>
-          <p>The starting car is a typical Baja layout, not a real team’s. Its engine curve and inertias are estimates, so put in your own.</p>
+          <h3>Default car</h3>
+          <p>A typical Baja layout, not a specific team’s car. The engine curve and inertias are estimates.</p>
         </div>
       </div>
     </section>
@@ -95,20 +95,20 @@
       <ol>
         <li>
           <h3>Start the app</h3>
-          <p>You’ll need <a href="https://nodejs.org">Node.js</a> 22.13 or newer. Then open localhost:3000.</p>
+          <p>Needs <a href="https://nodejs.org">Node.js</a> 22.13 or newer. Runs at localhost:3000.</p>
           <pre>git clone https://github.com/superdupercolin/sae-baja-simulation.git
 cd sae-baja-simulation
 npm install
 npm run dev</pre>
         </li>
         <li>
-          <h3>Turn on frame stress</h3>
-          <p>Your own copy can also work out the stress in every frame tube. That part runs in <a href="https://www.docker.com/products/docker-desktop/">Docker</a>.</p>
+          <h3>Frame stress</h3>
+          <p>Stress in every frame tube, solved by OpenSees in <a href="https://www.docker.com/products/docker-desktop/">Docker</a>.</p>
           <pre>docker compose up -d frame</pre>
         </li>
         <li>
-          <h3>Share cars with your team</h3>
-          <p>Your copy also saves whole cars, compares them side by side and lets an AI agent run design studies with you. The <a href="https://github.com/superdupercolin/sae-baja-simulation#readme">README</a> shows how.</p>
+          <h3>Saved cars and AI agents</h3>
+          <p>A local copy also saves and compares whole cars, and gives AI agents access to the design tools. Details are in the <a href="https://github.com/superdupercolin/sae-baja-simulation#readme">README</a>.</p>
         </li>
       </ol>
     </section>
