@@ -134,6 +134,14 @@
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tile { background: var(--surface); } }
 @media (prefers-reduced-transparency: reduce) { .tile { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* Solid ground for data and the 2D editor alongside the open views. */
+.suspension-page, .frame-page, .simulation-page { --tile-tint: var(--surface); }
+/* The car and frame share the tile grid and header, with the page visible behind the drawing. */
+.tile--open {
+  padding: 0; border: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.tile--open .tile__actions { flex-wrap: wrap; }
 .tile--flush { padding: 0; gap: 0; overflow: hidden; }
 .tile--flush > .tile__head { padding: var(--tile-pad) var(--tile-pad) var(--space-4); }
 .tile--accent { border-top: 3px solid var(--axle); }
@@ -168,13 +176,11 @@
 
 /* Available width excludes the open Settings drawer. */
 .vehicle-workspace { container: workspace / inline-size; }
-.suspension-page #sec-sims { order: 4; }
 @container workspace (min-width: 1800px) {
   .suspension-page, .navbar-wrap { --page-max: 2800px; }
   .section > .bento { align-items: stretch; align-content: stretch; }
   .section > .bento > .tile { align-self: stretch; }
   .design-view__foot { margin-top: auto; }
-  .car-view .travel-sliders { margin-top: auto; }
   #sec-loads > .bento { container: monitor-section / inline-size; }
   #sec-loads .bento > * { grid-column: span 12; }
 }
@@ -187,31 +193,6 @@
    tightest range about 8 px to spare on macOS (Linux draws it 2-3 px wider). Below this the axles stack as rows of two. */
 @container monitor-section (min-width: 2190px) {
   #sec-loads .bento > .span-6 { grid-column: span 3; }
-}
-
-/* The suspension page: geometry beside the travel curves (2 × 2), Ride and roll's four curves in a row under both
-   (link loads are on Simulation). Its first row is laid out as Drivetrain's (drivetrain.css .drive-layout), so a page
-   change keeps the same frame: two equal columns 28 px apart, and the same height. Drivetrain's first row is set by
-   Performance, two rows of DRIVE_H chart tiles (702 px of tiles); the 3D car and the 2D drawing are that tall, and the
-   travel curves' 2 × 2 stretches to it, so their tiles are the size of Performance's (e2e/layout checks the match). */
-@container workspace (min-width: 1800px) {
-  .suspension-page .page__body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-    --page-gap: 28px;
-    --geo-view-h: 702px;
-    gap: var(--page-gap);
-  }
-  .suspension-page .page__head { grid-column: 1 / -1; }
-  .suspension-page .page__body > .section { min-width: 0; }
-  .suspension-page #sec-geo { grid-column: 1; grid-row: 2; }
-  .suspension-page #sec-travel { grid-column: 2; grid-row: 2; }
-  .suspension-page #sec-travel > .bento > .curve-tile { grid-column: span 6; }
-  .suspension-page #sec-ride { grid-column: 1 / -1; grid-row: 3; }
-  .suspension-page .page__body > .section > .section__head { min-height: 32px; }
-  .suspension-page .page__body > .section > .bento { flex: 1 1 auto; align-content: stretch; }
-  .suspension-page .geo-main { align-content: start; }
 }
 
 /* ---- page transitions (Pages turnPage): a page change slides the page a little toward the page it goes to and

@@ -40,9 +40,9 @@ async function scenario(page, name, fraction) {
   await dock.locator('input[type=range]').fill(String(Math.round(fraction * 1000)));
 }
 
-// The suspension design page, wide enough for Geometry beside the travel curves and Ride and roll under both.
+// The suspension design page, tall enough for both chart rows below Geometry.
 {
-  const page = await open('suspension', 1900, 1340);
+  const page = await open('suspension', 1440, 1680);
   await shoot(page, 'suspension.png');
 }
 
@@ -55,7 +55,7 @@ async function scenario(page, name, fraction) {
   await drawer.getByRole('group', { name: 'Setup section' }).getByRole('button', { name: 'Optimize', exact: true }).click();
   await drawer.getByRole('button', { name: 'Run optimizer' }).click();
   await drawer.getByRole('button', { name: /^Apply (result|anyway)$/ }).waitFor({ timeout: 45_000 });
-  await shoot(page, 'optimizer.png', '#sec-geo');
+  await shoot(page, 'optimizer.png');
 }
 
 // Simulations and link loads just after touchdown in the drop.

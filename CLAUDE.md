@@ -2,12 +2,11 @@
 
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm (double wishbone) suspensions as independent designs on Fox Float 3 air shocks, and shows:
 
-- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left; the view picker is in the title row, on Suspension
-  before Geometry's Whole car / 2D switch) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
+- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left, glass view picker above
+  the drawing, followed on Suspension by the Whole car / 2D switch) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
 - **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged,
-  with a compare ghost; both are the same size (`--geo-view-h`, canvases fill it) with Readouts beside. The view choice
-  is `edit.show`. The **optimizer** is the Optimize tab of the Settings drawer (the Geometry section's Optimize button
-  opens it), so it sits beside the drawing: cards for the points it may move (preset, or each variable and range), the
+  with a compare ghost; both have the same height (`--geo-view-h`) when the Design summary fits beside them. The view choice
+  is `edit.show`. The **optimizer** is the Optimize tab of the Settings drawer beside the drawing. It holds cards for the points it may move (preset, or each variable and range), the
   limits it must hold and the targets it aims for (only targets in use are listed, one line each that opens to edit;
   others are added from a menu), and the roll axis helper; a pinned footer says what a run will do and holds run /
   apply / discard; a result is the first card (moves, checks before and after). Every typed input (hardpoints grouped by part, shock, spring and damping, wheel alignment, undo/redo,
@@ -66,7 +65,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   `assumptions` too) opens the first; a topic opens at the top of the
   page, and a topic change (not the first load) puts the focus on its title. Where the workspace is under 1100 px (a phone, a drawer open) a framed topic picker (a select) stands in for
   the sidebar. The navbar's second row links to the page's three parts, How to, Terms and Models (the first model), the
-  one in use marked (not the groups: four of them share a page link's name), so the page title sits where every page's does. From 1800 px the page is as wide as the navbar and a model's tiles stop at 1680 px.
+  one in use marked (not the groups: four of them share a page link's name), so the title lines up with the one on Drivetrain. From 1800 px the page is as wide as the navbar and a model's tiles stop at 1680 px.
   It opens with **How to** (lib/howto; features/notes HowTo): the common jobs (set
   up the car, move a hardpoint, optimize, test, compare, size gears, check the frame, work with an agent), a tile each
   of numbered steps. A step's Show me goes where it means, as an agent points (state/live applyShow for a lib/focus
@@ -119,11 +118,11 @@ it is drawn at its launch ratio; Suspension response comes first. The gearbox la
 suspension travel sliders remain available. `simulationView` gates playback in geometry hooks, preserving the
 selected scenario and clock when switching pages. Old `#sec-sims` and `#drive-sims` links open Simulation. Its navbar's
 second row links to its sections (SimulationPage SIM_SECTIONS: #sec-vehicle, #sec-sims, #drive-sims, #sec-loads), as
-the design pages' do, so the page title sits at the same height on every page.
+the design pages do.
 The eight plots (Suspension response, then Speed and powertrain) are one size (tiles as tall as a DRIVE_H plot's;
 SIM_PLOT_MIN is their least height) and follow the same column rules. With 1800+ px available (the Settings drawer excluded), Simulation and its navbar take the whole window: the
 animated views in a left column (`.simulation-side`) and the charts in the right one (`.simulation-main`), two equal
-columns 28 px apart as on Suspension and Drivetrain (the car where Geometry and the gearbox are), share one grid
+columns 28 px apart as on Drivetrain (the car where the gearbox sits), share one grid
 of rows (`.simulation-columns`; every level down to the tiles is a subgrid, so `#drive-sims` drops its size
 containment there): plots two to a row, Whole car spans the first three rows of plots and Powertrain the last (its
 GearDiagram `fit` scales the drawing to the row). The rows share the window's height (`--sim-row`, 220 to 310 px), so on
@@ -158,7 +157,7 @@ Settings' Vehicle tab, Driver illustration, holds Show driver (it turns the Whol
 driver's size (95th percentile man, the default; median man; 5th percentile woman: US adults, NHANES 2015–2018; or
 Custom: typing a stature or weight makes it Custom), and the seat: hip position ahead of the rear axle, hip height at
 ride height, and recline from vertical (Reset puts back only the seat), and the helmet, one size for every driver
-(width and height, crown to chin bar; 10.5 by 11.5 in is a placeholder until the team measures its largest helmet); the Whole car tile has no driver controls of
+(width and height, crown to chin bar; 10.5 by 11.5 in is a placeholder until the team measures its largest helmet); the Whole car view has no driver controls of
 its own. The driver follows orbit and the Roll axis view (its side outline there). The Whole
 car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
 left, Z up), drawn in a fixed corner of the canvas; playback draws no
@@ -181,7 +180,7 @@ src/Pages.jsx           hash routing between pages (#suspension, #frame, #drivet
                         toward the chosen page in navbar order and cross-fades in 220 ms; navbar, dock and Settings
                         drawer have their own transition names and stay put. Section links, reduced motion and browsers
                         without document.startViewTransition change at once
-src/App.jsx             suspension page sections and the motion dock; exports SuspensionNav (section links), shown as
+src/App.jsx             suspension page sections in reading order. Exports SuspensionNav (section links), shown as
                         the navbar's second row
 
 src/engine/             calculation engines, plain ES modules with no DOM use (default export each):
@@ -408,8 +407,7 @@ src/components/         reusable UI, no app state:
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
   layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset) and
                         DockPlayback (scrubber, clock, speed)
-  layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (Compare and the Profiles menu), the Settings gear (every page: the one way to open the drawer, apart from
-                        Geometry's Optimize button), theme switch (system/light/dark, localStorage `baja-theme`, applied before
+  layout/Navbar.jsx     sticky glass app bar: brand, page links, `tools` (Compare and the Profiles menu), the Settings gear (every page), theme switch (system/light/dark, localStorage `baja-theme`, applied before
                         paint by index.html), optional second row for the current page; every control in the bar is one height (`--ctl-h`)
   ui/                   MenuButton (button + popover panel), InfoTip ("i" button + native popover on hover/focus/click), Button, IconButton, Icon, Segmented (toggle group or tabs), fields (Field, NumberInput/NumberField, TextInput,
                         Select/SelectField, Switch, Checkbox, RangeInput/RangeField), display (Status, Swatch, Legend, Note,
@@ -522,7 +520,7 @@ e2e/                    end-to-end specs (Playwright, *.spec.js so node --test s
                         frame solver, FRAME_URL port 9, unless E2E_FRAME_URL): frame (the page without a solver, a tube
                         type edit kept across a reload, the default frame back, the layout card's split and remove on
                         both sides, Compare's frame rows without a solver), layout
-                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, the suspension curves beside / under Geometry or stacked, and so does the Compare drawer over each, sections and
+                        (every page loads with no errors or sideways scroll at 1440 / 1900 / 390 px, the Compare drawer fits over each, both rows of suspension curves below Geometry, sections and
                         default readouts shown, dock inside the window), settings (each tab, Escape, a vehicle edit
                         persists, theme persists), editing (typed hardpoint, undo / redo buttons and Cmd/Ctrl+Z in 2D,
                         reload keeps the design, 2D axle switch), optimizer (run then apply = one undo step; discard
@@ -620,13 +618,16 @@ The drivetrain page has the same dock (features/drivetrain DriveDock on the shar
 / hill climb, play / pause, back to the start, and always a scrubber. Playing moves a cursor across
 the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.
 
-Suspension page order: travel curves (a dot at the current position, values read by pointing at a chart; the
-compared design dashed; the bump steer band on toe) → ride and roll (the same, camber in roll's dots in roll mode only;
-the charts against wheel travel in both sections share one crosshair) → geometry (whole car or 2D, Readouts beside).
-Wide screens (layout.css, workspace container): 1800+ puts the travel curves beside geometry as a 2x2 and Ride and
-roll in a row of four under both. That first row is Drivetrain's frame (two equal columns 28 px apart, as tall as
-Performance's two rows of chart tiles: `--geo-view-h` 702 px), so a page change between them keeps the layout in place;
-Simulation's columns are the same. e2e/layout checks the match. Each value has
+Suspension opens with Geometry, then Travel curves, then Ride and roll. The section links follow that order.
+The title carries the help for the current Geometry view. The 3D car sits on the page with glass camera and view
+switches above it and a single glass bar for both travel sliders and steering below it. The 2D editor keeps its
+solid tile. From 900 px of available workspace the Design summary sits to the right. Below that it follows the
+drawing. The layout uses the width left after opening Settings or Compare. Each group of curves runs four across
+from 1100 px, two from 700 px and one below that. Each plot marks the current position (camber in roll only in
+roll mode), shows values on hover and draws the comparison dashed. Toe has a bump steer band. Plots against
+wheel travel in both sections share a crosshair.
+
+Each value has
 one home: the whole car (weight and CG, unsprung weights, tire sizes and rate, drive axle, friction, road load) is the
 store's `veh` (`VEH_DEF`, saved as `baja-aarm-veh`; `lib/vehicle` `readVehicle` gathers it once from the older keys),
 edited in the drawer's Vehicle tab on every page and read by the drivetrain through `useDriveInputs`; `sim` holds only
@@ -680,7 +681,7 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Bento layout: each section is a title row over a 12-column grid of rounded tiles on the page background. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. Glass: every bento tile is glass (`--tile-tint`, heavier than floating bars so tables and drawings keep contrast) over a fixed `--backdrop`, light from the top left over the page's own hue; floating surfaces (navbar, motion dock, Settings drawer, 3D zoom buttons, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent so the tile shows through. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. The whole car on Suspension and Simulation and the frame on Frame use `.tile--open` for the same grid and header without a surface. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. On Suspension, Simulation and Frame the data tiles use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
 
 ## Verification so far
 

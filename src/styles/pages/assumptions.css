@@ -6,7 +6,7 @@
 /* the sidebar: navigation, so glass like the navbar (with a tile's shadow: nothing scrolls under it). Groups of
    topics, one line each, the one on screen marked as a picked term is */
 .ref-side {
-  display: none; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); border-radius: var(--tile-r);
+  display: none; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--tile-r);
   box-shadow: inset 0 1px 0 var(--glass-edge), var(--tile-shadow);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
 }

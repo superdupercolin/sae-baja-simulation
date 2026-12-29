@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { RangeField } from '../../components/ui/fields.jsx';
+import { InfoTip } from '../../components/ui/InfoTip.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
@@ -89,21 +90,24 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
     />
   );
 
-  // The view picker sits in the title row on both pages; on Suspension Geometry's Whole car / 2D switch follows it, at
-  // the right edge as in the 2D drawing's title row. The roll axis view is Suspension's only.
-  const views = <Segmented label="View" className="car-view__cameras" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
+  // Suspension adds the roll axis camera and the switch to the 2D editor.
+  const views = <Segmented label="View" className="car-view__cameras glass" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
   const legend = bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />;
+
+  // On Suspension the help follows the pickers it is drawn after, so it comes after them in tab order too.
+  const hint = axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.';
+  const info = <InfoTip label={axisView ? 'Roll axis view' : '3D view'}>{hint}</InfoTip>;
 
   return (
     <Tile
       span={8}
-      className="car-view"
+      className="car-view tile--open"
       data-focus={simulation ? 'sim-car' : 'geo-car'}
       as="figure"
-      title="Whole car"
-      actions={<>{simulation && !DEMO && <FrameLine />}{legend}{views}{!simulation && viewControls}</>}
+      title={simulation ? 'Whole car' : <h3 className="visually-hidden">Whole car</h3>}
+      actions={<>{simulation && !DEMO && <FrameLine />}{legend}{views}{!simulation && viewControls}{!simulation && info}</>}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
-      hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
+      hint={simulation ? hint : undefined}
     >
       <div className="viewport viewport--fill" hidden={axisView}>
         <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? `Seated driver in 3D, the ${driver.size.label.toLowerCase()} (${driver.size.stature} in) in a helmet. Diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.` : undefined} />
@@ -116,7 +120,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       <div className="viewport viewport--fill" hidden={!axisView}>
         <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? `Seated driver in side view, the ${driver.size.label.toLowerCase()}, with estimated driver CG and whole-car CG.` : undefined} />
       </div>
-      {!simulation && <div className="travel-sliders">
+      {!simulation && <div className="travel-sliders glass">
         {travel('front')}
         {travel('rear')}
         <RangeField

@@ -42,7 +42,8 @@
   --fs-heading: 21px;  /* large tile titles, the drawer's title */
   --fs-h2: 25px;       /* section titles */
   --fs-stat: 30px;     /* a stat's value */
-  --fs-h1: 32px;       /* the page title */
+  --fs-h1: 52px;       /* the page title */
+  --fs-hero: 74px;     /* title above the car */
 
   /* space: --space-N is N × 2 px. Margins, padding and gaps use these; an odd pixel left in a rule is an optical
      nudge (a control's inner padding, a 1 px offset), not a step of the scale. */
@@ -63,8 +64,9 @@
   /* layout */
   --page-max: 1440px;
   --page-pad: var(--space-14);
-  --gap: var(--space-7);          /* between tiles */
-  --tile-pad: var(--space-8); --geo-view-h: 600px; /* the whole-car view and the 2D drawing, wide screens */
+  --gap: var(--space-8);          /* between tiles */
+  --tile-pad: var(--space-8);
+  --geo-view-h: clamp(544px, calc(100svh - 356px), 720px); /* car or 2D, with room for the first chart titles */
   --tile-r: 22px;
   --card-r: var(--radius-3xl);
   --section-gap: 44px;

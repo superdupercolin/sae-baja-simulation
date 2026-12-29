@@ -56,14 +56,17 @@ gh auth login
 
 ### Suspension
 
-Front and rear are independent designs. Only the left corner is solved; the right is mirrored.
+Suspension opens on the whole car. Choose a camera above the drawing and use the travel and steering sliders below it.
+Select **2D** to edit an axle. The Design summary sits beside the drawing or below it on narrow screens.
+
+Front and rear are independent designs. The solver mirrors the left corner to get the right corner.
 
 | Section | What it shows |
 | --- | --- |
-| Travel curves | Camber, toe, half-track change and caster from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
-| Ride and roll | Motion ratio, wheel rate and roll center from full droop to full bump, and camber to the ground as the body rolls, with the Corner test's roll angle marked. |
 | Geometry | The whole car in 3D, or one axle as a 2D front or side drawing whose points can be dragged, nudged or typed. Undo and redo, saved designs, and a dashed ghost of a compared design. |
 | Design summary | Pass, warn or fail for overall width (64 in rule), sag and what limits travel, then wheel travel, ground clearance at full bump, half-track change and the roll axis. |
+| Travel curves | Camber, toe, half-track change and caster from full droop to full bump, front and rear overlaid, with the allowed bump steer drawn as a band on the toe curve. |
+| Ride and roll | Motion ratio, wheel rate and roll center from full droop to full bump, and camber to the ground as the body rolls, with the Corner test's roll angle marked. |
 
 **Optimizer.** You choose which hardpoints may move and by how much, which limits must hold and which targets to aim
 for. A run never changes the design: the result is drawn dashed over the current design with the points it moved and

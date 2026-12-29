@@ -1,9 +1,9 @@
 // Geometry: the whole car in 3D, or one axle's design drawing (2D), where points can be dragged and nudged. Both
-// views are the same size, with Readouts beside them. Typed design inputs (hardpoints, shock, wheel) are in the Design tab
-// of Settings and the optimizer in its Optimize tab, which the Optimize button here opens beside the drawing.
+// views are the same size, with Readouts beside them when the workspace is 900 px or wider and under them otherwise. Typed design inputs (hardpoints, shock, wheel) are in the Design tab
+// of Settings and the optimizer in its Optimize tab.
 // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo design edits.
 import { useEffect } from 'react';
-import { Bento, Section } from '../../components/layout/Bento.jsx';
+import { Bento, PageHeader } from '../../components/layout/Bento.jsx';
 import { Segmented } from '../../components/ui/Segmented.jsx';
 import { useCurrents } from '../../hooks/useSuspension.js';
 import { useStore } from '../../state/store.js';
@@ -46,20 +46,20 @@ export function Geometry() {
   const view = useStore((s) => s.edit.show);
   const ax = useStore((s) => s.edit.ax);
   const setEdit = useStore((s) => s.setEdit);
-  const viewControls = <Segmented label="Geometry view" className="geometry-view-switch" options={VIEWS} value={view} onChange={(v) => setEdit({ show: v })} />;
+  const viewControls = <Segmented label="Geometry view" className={view === 'car' ? 'geometry-view-switch glass' : 'geometry-view-switch'} options={VIEWS} value={view} onChange={(v) => setEdit({ show: v })} />;
   return (
-    <Section
-      id="sec-geo"
-      title="Geometry"
-      hint={view === 'car'
+    <>
+      <PageHeader title="Suspension" hint={view === 'car'
         ? 'Both suspensions on one chassis, with the roll axis and CG. Move each axle with its slider to inspect travel. Run vehicle tests on Simulation. Vehicle weight and CG are in Settings (the gear in the navigation bar). Switch to 2D to edit the front or rear suspension.'
-        : 'Front and rear are separate designs; pick one to edit. Drag points in the drawing, or open Settings (the gear in the navigation bar) to type hardpoints and set the shock and wheel; the drawer opens beside the drawing. Undo and redo cover every design change (Cmd or Ctrl+Z, Shift for redo). Saved designs and files are in the Designs menu in Settings. The Optimize tab in Settings searches for hardpoints that meet your targets.'}
-    >
-      {view === 'car' ? <WholeCar viewControls={viewControls} /> : <SuspensionEditor
-        ax={ax}
-        viewControls={viewControls}
-        axleControls={<Segmented label="Design to edit" options={AXLES} value={ax} onChange={(v) => setEdit({ ax: v, sel: null })} />}
-      />}
-    </Section>
+        : 'Front and rear are separate designs; pick one to edit. Drag points in the drawing, or open Settings (the gear in the navigation bar) to type hardpoints and set the shock and wheel; the drawer opens beside the drawing. Undo and redo cover every design change (Cmd or Ctrl+Z, Shift for redo). Saved designs and files are in the Designs menu in Settings. The Optimize tab in Settings searches for hardpoints that meet your targets.'} />
+      <section id="sec-geo" className="section" aria-label="Geometry">
+        <h2 className="visually-hidden">Geometry</h2>
+        {view === 'car' ? <WholeCar viewControls={viewControls} /> : <SuspensionEditor
+          ax={ax}
+          viewControls={viewControls}
+          axleControls={<Segmented label="Design to edit" options={AXLES} value={ax} onChange={(v) => setEdit({ ax: v, sel: null })} />}
+        />}
+      </section>
+    </>
   );
 }
