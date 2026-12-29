@@ -10,6 +10,7 @@ export function useSolidViewport(ref) {
   const size = useElementSize(ref);
   useEffect(() => {
     const canvas = ref.current;
+    if (typeof WebGL2RenderingContext === 'undefined') return undefined; // no download for a browser that can't draw it
     let disposed = false, viewport;
     import('../lib/car3d/viewport.js').then(({ createViewport }) => {
       if (disposed) return;

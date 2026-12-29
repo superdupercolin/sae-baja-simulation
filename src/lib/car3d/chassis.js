@@ -5,6 +5,8 @@ import { between, instances, parts, v } from './parts.js';
 
 // Whole car uses one cylinder per tube. Frame uses a section per stress station so
 // switching the test or the theme changes only the instance colours.
+export const PICKUP_FIT = 1.08;
+
 export function buildChassis(parent, placed, paint, analysis) {
   const { nodes, brackets, members } = placed;
   const points = nodes.map(n => v(n.xyz)), radii = points.map(() => 0);
@@ -29,8 +31,11 @@ export function buildChassis(parent, placed, paint, analysis) {
     if (radii[i]) batch.ball(p, radii[i], analysis ? paint.steel : paint.coat);
   });
   for (const b of brackets) batch.tube(v(b.xyz), points[b.on], 0.35, paint.steel);
-  if (analysis) for (const n of [...nodes, ...brackets]) {
-    if (n.pickup) batch.ball(v(n.xyz), 0.94, paint[n.pickup.axle]);
+  // A pickup marker is only just wider than the tubes it sits on, so the stress colours at the tube ends stay visible
+  // (a 0.94 in ball hid the whole end station of the default front box's 7.6 in tubes).
+  if (analysis) {
+    nodes.forEach((n, i) => { if (n.pickup) batch.ball(points[i], radii[i] * PICKUP_FIT, paint[n.pickup.axle]); });
+    for (const b of brackets) if (b.pickup) batch.ball(v(b.xyz), 0.5, paint[b.pickup.axle]);
   }
   batch.finish();
 

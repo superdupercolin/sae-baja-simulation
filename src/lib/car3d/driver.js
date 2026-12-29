@@ -9,6 +9,10 @@ function helmet(parent, segment, paint) {
   const { a, b, ra } = segment;
   const head = new Group();
   head.position.lerpVectors(v(a), v(b), 0.5);
+  // The long axis follows the segment, as the clearance capsule does: a reclined driver's helmet leans with the spine.
+  const axis = v(b).sub(v(a));
+  if (axis.z < 0) axis.negate();
+  if (axis.lengthSq() > 1e-12) head.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis.normalize());
   head.scale.set(ra, ra, ra + v(a).distanceTo(v(b)) / 2);
   parent.add(head);
   mesh(head, new SphereGeometry(1, 36, 24), paint.shell);

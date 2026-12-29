@@ -86,34 +86,59 @@ export function createViewport(overlay, available) {
   const rim = new DirectionalLight(0xe2edff, 1.34);
   scene.add(sky, key, rim);
   let model, ground;
-  const lost = e => { e.preventDefault(); canvas.hidden = true; available(null); };
-  const restored = () => available(view);
+  let last, failed = false;
+  const lost = e => { e.preventDefault(); canvas.hidden = true; last = null; available(null); };
+  const restored = () => { last = null; available(view); };
+  // What a picture depends on. Hover, a pick or a parent re-render change none of it, so they draw nothing.
+  const same = (a, b) => a && a.length === b.length && a.every((x, i) => x === b[i]);
+  const inputs = (data, ratio) => {
+    const { cam, Pw, sc, w, h, C, placed, driver, margins, xform, items, grid } = data;
+    const [x, y] = Pw([0, 0, 0]);
+    return [cam.yaw, cam.pitch, x, y, sc, w, h, ratio, C, placed, driver, margins, xform, grid.x0, grid.x1, grid.y,
+      ...(items ?? []).flatMap(it => [it.g, it.xo, it.cur])];
+  };
   canvas.addEventListener('webglcontextlost', lost);
   canvas.addEventListener('webglcontextrestored', restored);
 
+  const paint = (data, ratio) => {
+    const { w, h } = data;
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
+      renderer.setDrawingBufferSize(w, h, ratio);
+    }
+    if (!model?.matches(data)) {
+      model?.dispose();
+      if (ground) disposeObject(ground.root);
+      model = buildModel(data);
+      ground = floor(data);
+      scene.add(model.body, ground.root);
+    }
+    model.update(data);
+    ground.update(data);
+    aimCamera(camera, data);
+    key.position.set(-0.55, 0.94, 0.92).applyQuaternion(camera.quaternion);
+    rim.position.set(0.5, 0.75, -1).applyQuaternion(camera.quaternion);
+    renderer.render(scene, camera);
+    canvas.hidden = false;
+  };
+
   const view = {
     draw(data) {
-      const { w, h } = data;
+      if (failed) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
-        renderer.setDrawingBufferSize(w, h, ratio);
+      const now = inputs(data, ratio);
+      if (same(last, now) && !canvas.hidden) return;
+      try {
+        paint(data, ratio);
+        last = now;
+      } catch (error) {
+        // The wireframe is the fallback for anything the solid can't draw: drop to it for good.
+        failed = true;
+        canvas.hidden = true;
+        available(null);
+        console.warn('Solid 3D view turned off:', error);
       }
-      if (!model?.matches(data)) {
-        model?.dispose();
-        if (ground) disposeObject(ground.root);
-        model = buildModel(data);
-        ground = floor(data);
-        scene.add(model.body, ground.root);
-      }
-      model.update(data);
-      ground.update(data);
-      aimCamera(camera, data);
-      key.position.set(-0.55, 0.94, 0.92).applyQuaternion(camera.quaternion);
-      rim.position.set(0.5, 0.75, -1).applyQuaternion(camera.quaternion);
-      renderer.render(scene, camera);
-      canvas.hidden = false;
     },
-    hide() { canvas.hidden = true; },
+    hide() { canvas.hidden = true; last = null; },
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Color, Matrix4, OrthographicCamera, Vector3 } from 'three';
 import { buildModel as solidModel } from '../src/lib/car3d/model.js';
+import { PICKUP_FIT } from '../src/lib/car3d/chassis.js';
 import { shockPose } from '../src/lib/car3d/suspension.js';
 import { aimCamera, createViewport } from '../src/lib/car3d/viewport.js';
 import { buildCar } from '../src/lib/compare.js';
 import { CAMS, D2R, DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { seatedDriver } from '../src/lib/driver.js';
 import { FRAME_DEF, placeFrame, STATIONS } from '../src/lib/frame.js';
+import { pickMember } from '../src/lib/draw/frame3d.js';
 import { renderScene } from '../src/lib/draw/scene3d.js';
 import { buildModel, currentState, rideState, rollAxis } from '../src/lib/geometry.js';
 import { SCENARIOS } from '../src/lib/scenarios.js';
@@ -174,4 +176,52 @@ test('car overlay retains the dashed comparison, CG labels, triad and roll axis 
       assert.ok(Math.hypot((p.x + 1) * w / 2 - u, (1 - p.y) * h / 2 - v) < 1e-6);
     }
   }
+});
+
+test('a pickup marker hides little of the end stations of the default frame\'s long tubes beyond the joint', () => {
+  const { profile } = templateById('wishbone-rear-braced');
+  const { geo, veh } = buildCar(profile, SIM_DEF);
+  const placed = placeFrame(profile.frame, geo, veh.wb);
+  const radii = placed.nodes.map(() => 0);
+  for (const { i, j, tube } of placed.members) for (const n of [i, j]) radii[n] = Math.max(radii[n], tube.od / 2);
+  let checked = 0;
+  for (const { i, j, tube } of placed.members) {
+    const length = Math.hypot(...placed.nodes[i].xyz.map((x, k) => x - placed.nodes[j].xyz[k]));
+    if (length < 6) continue;
+    for (const n of [i, j]) {
+      if (!placed.nodes[n].pickup) continue;
+      const covers = r => Math.sqrt(Math.max(0, r * r - (tube.od / 2) ** 2));   // how far along the tube a ball of radius r hides it
+      const added = covers(PICKUP_FIT * radii[n]) - covers(radii[n]), endStation = length / (2 * STATIONS);
+      assert.ok(added < 0.6 * endStation, `the marker hides ${added.toFixed(2)} in more of a ${endStation.toFixed(2)} in end station than the joint`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
+test('a point anywhere on a solid tube picks it, a point off it does not', () => {
+  const segs = [{ k: 3, a: [100, 100], b: [300, 100], r: 15 }, { k: 4, a: [100, 130], b: [300, 130], r: 0 }];
+  assert.equal(pickMember(segs, 200, 112), 3);
+  assert.equal(pickMember(segs, 200, 113), 3, 'on the thick tube, 13 px from its centreline');
+  assert.equal(pickMember(segs, 200, 120), null, 'in the gap between them');
+  assert.equal(pickMember(segs, 200, 128), 4);
+  assert.equal(pickMember(segs, 200, 60), null);
+  assert.equal(pickMember([{ k: 1, a: [0, 0], b: [10, 0] }], 5, 7), 1, 'the old 8 px reach stays for tubes drawn thinner');
+});
+
+test('the helmet leans with the reclined spine, as the clearance capsule does', () => {
+  const { profile } = templateById('wishbone-rear-braced');
+  const { geo, models, veh } = buildCar(profile, SIM_DEF);
+  const placed = placeFrame(profile.frame, geo, veh.wb);
+  const driver = seatedDriver({ recline: 45, helmetHeight: 16, helmetWidth: 8 });
+  const items = ['rear', 'front'].map(ax => ({ ax, g: geo[ax], M: models[ax], cur: rideState(models[ax]), xo: ax === 'rear' ? 0 : veh.wb }));
+  const model = solidModel({ placed, driver, items });
+  const { a, b } = driver.segments.find(s => s.name === 'helmet');
+  const head = model.body.children.find(o => o.isGroup && o.scale.z > o.scale.x * 1.1 && o.children.length > 3);
+  assert.ok(head);
+  near(head.position, vector(a).add(vector(b)).multiplyScalar(0.5));
+  const long = new Vector3(0, 0, 1).applyQuaternion(head.quaternion), axis = vector(b).sub(vector(a)).normalize();
+  assert.ok(Math.abs(long.dot(axis)) > 1 - 1e-9, `${long.toArray()} vs ${axis.toArray()}`);
+  assert.ok(axis.x !== 0, 'a reclined driver\'s head axis is not vertical');
+  model.dispose();
 });

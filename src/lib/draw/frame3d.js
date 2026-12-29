@@ -132,10 +132,11 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     ctx.font = font(C, 'caption'); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   }
-  return { segs: segs.map(({ k, a, b }) => ({ k, a, b })), dots };
+  // `r`: the solid tube's drawn radius in pixels, so a point anywhere on it picks it
+  return { segs: segs.map(({ k, a, b }) => ({ k, a, b, r: opts.solid ? placed.members[k].tube.od / 2 * sc : 0 })), dots };
 }
 
-// The tube under a point (canvas pixels), within 8 px, or null.
+// The tube under a point (canvas pixels), within 8 px or its drawn radius, or null.
 // The node or bracketed pickup nearest (x, y) within 7 px: a dot from renderFrame, or null.
 export function pickDot(dots, x, y) {
   let best = null, bd = 7;
@@ -143,12 +144,12 @@ export function pickDot(dots, x, y) {
   return best;
 }
 export function pickMember(segs, x, y) {
-  let best = null, bd = 8;
-  for (const { k, a, b } of segs) {
+  let best = null, bd = Infinity;
+  for (const { k, a, b, r = 0 } of segs) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
     const d = Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y);
-    if (d < bd) { bd = d; best = k; }
+    if (d < Math.max(8, r) && d < bd) { bd = d; best = k; }
   }
   return best;
 }
