@@ -1,5 +1,5 @@
 // Geometry: the whole car in 3D, or one axle's design drawing (2D), where points can be dragged and nudged. Both
-// views are the same size, with Readouts beside them. Typed design inputs (hardpoints, shock, wheel) are in the Design tab
+// views are the same size, with Readouts beside them when the workspace is 900 px or wider and under them otherwise. Typed design inputs (hardpoints, shock, wheel) are in the Design tab
 // of Settings and the optimizer in its Optimize tab.
 // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo design edits.
 import { useEffect } from 'react';

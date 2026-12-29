@@ -186,6 +186,27 @@ test('Geometry leads both rows of curves, with the default summary and controls 
   }
 });
 
+test('Suspension keeps the whole car and its sliders in a short laptop window', async ({ page }) => {
+  test.skip(page.viewportSize().width !== 1440, 'the short window is a desktop one');
+  await page.setViewportSize({ width: 1440, height: 789 });
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.car-view .drawing--orbit')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.travel-sliders')).toBeInViewport({ ratio: 1 });
+  const summary = await page.locator('[data-focus="geo-summary"]').boundingBox();
+  expect(summary.y + summary.height).toBeLessThan(789);
+});
+
+test('the car\'s help button follows its view pickers in tab order as it does on screen', async ({ page }) => {
+  await open(page);
+  const order = await page.locator('.car-view').evaluate((tile) => {
+    const last = tile.querySelector('.geometry-view-switch button:last-of-type');
+    const help = tile.querySelector('.tile__head .info__button');
+    return help ? Boolean(last.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING) : null;
+  });
+  expect(order).toBe(true);
+});
+
 test('Suspension section links follow the page and land clear of the sticky bar', async ({ page }) => {
   await open(page, 'sec-ride');
   await page.evaluate(() => document.fonts.ready);
