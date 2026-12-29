@@ -3,6 +3,7 @@
 import {
   BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, mesh, parts, v } from './parts.js';
 
 function helmet(parent, segment, paint) {
@@ -16,7 +17,14 @@ function helmet(parent, segment, paint) {
   head.scale.set(ra, ra, ra + v(a).distanceTo(v(b)) / 2);
   parent.add(head);
   mask(head, paint);
+  // The drawing runs from the skirt's hem to the crown ridge, a little short of the capsule's ends: stretch it to fill them.
+  const stretch = 2 / (CROWN - HEM);
+  for (const part of head.children) part.position.z -= (CROWN + HEM) / 2;
+  head.scale.z *= stretch;
 }
+
+// The lowest and highest points of the drawing below, in units of the helmet's half height (the test measures them).
+const HEM = -0.86, CROWN = 1.0311;
 
 const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -40,11 +48,13 @@ function dome() {
     const p = i * (down + 1) + j, q = p + down + 1;
     index.push(p, p + 1, q, p + 1, q + 1, q);
   }
+  // Merged, so the back seam and the crown's pole shade as one surface.
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(position, 3));
   g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
+  const joined = mergeVertices(g);
+  joined.computeVertexNormals();
+  return joined;
 }
 
 // Flat facets, mirrored left and right: each face is a polygon of [x, y, z] corners on the left side.
@@ -77,8 +87,8 @@ function mask(head, paint) {
   const nose = [0.95, 0, 0.12], tip = [1.12, 0, -0.16], temple = [0.6, 0.6, 0.16], cheek = [0.86, 0.5, -0.24];
   const jaw = [0.62, 0.6, -0.46], mouth = [1.04, 0.3, -0.56], chin = [0.88, 0.25, -0.76], under = [0.9, 0, -0.78], lip = [1.08, 0, -0.58];
   mesh(head, facets([
-    [nose, temple, cheek, tip], [temple, [0.4, 0.74, 0.1], jaw, cheek], [tip, cheek, mouth], [cheek, jaw, mouth],
-    [tip, mouth, lip], [lip, mouth, chin, under], [mouth, jaw, [0.4, 0.55, -0.74], chin],
+    [nose, temple, cheek, tip], [temple, [0.3, 0.78, 0.1], [0.3, 0.78, -0.46], jaw, cheek], [tip, cheek, mouth], [cheek, jaw, mouth],
+    [tip, mouth, lip], [lip, mouth, chin, under], [mouth, jaw, [0.3, 0.78, -0.46], [0.3, 0.7, -0.74], chin],
   ]), paint.mask);
 
   for (const sign of [-1, 1]) {

@@ -226,25 +226,30 @@ test('the helmet leans with the reclined spine, as the clearance capsule does', 
   model.dispose();
 });
 
-test('the drawn helmet stays within the width and height set for the clearance checks', () => {
+test('the drawn helmet fills the width and height set for the clearance checks, and no more', () => {
   const { profile } = templateById('wishbone-rear-braced');
   const { geo, models, veh } = buildCar(profile, SIM_DEF);
   const placed = placeFrame(profile.frame, geo, veh.wb);
   const driver = seatedDriver({ recline: 20, helmetHeight: 16, helmetWidth: 8 });
   const items = ['rear', 'front'].map(ax => ({ ax, g: geo[ax], M: models[ax], cur: rideState(models[ax]), xo: ax === 'rear' ? 0 : veh.wb }));
   const model = solidModel({ placed, driver, items });
+  const { a, b, ra } = driver.segments.find(s => s.name === 'helmet');
+  const height = vector(b).sub(vector(a)).length() + 2 * ra;
   const head = model.body.children.find(o => o.isGroup && o.scale.z > o.scale.x * 1.1 && o.children.length > 3);
-  let across = 0, along = 0;
+  // vertices in the helmet's own axes, in inches: x forward, y across, z along its long axis
+  let across = 0, low = Infinity, high = -Infinity;
   for (const part of head.children) {
     part.updateMatrix();
     const p = part.geometry.getAttribute('position'), q = new Vector3();
     for (let i = 0; i < p.count; i++) {
-      q.fromBufferAttribute(p, i).applyMatrix4(part.matrix);
+      q.fromBufferAttribute(p, i).applyMatrix4(part.matrix).multiply(head.scale);
       across = Math.max(across, Math.abs(q.y));
-      along = Math.max(along, Math.abs(q.z));
+      low = Math.min(low, q.z);
+      high = Math.max(high, q.z);
     }
   }
-  assert.ok(across > 0.95 && across <= 1.0001, `half width ${across}`);
-  assert.ok(along > 0.9 && along <= 1.05, `half height ${along}`);
+  assert.ok(Math.abs(across - ra) < 0.02 * ra, `half width ${across} in, set ${ra}`);
+  assert.ok(Math.abs(high - low - height) < 0.02 * height, `crown to chin ${high - low} in, set ${height}`);
+  assert.ok(high <= height / 2 * 1.01 && low >= -height / 2 * 1.01, `within the capsule's ends: ${low} to ${high}, half height ${height / 2}`);
   model.dispose();
 });
