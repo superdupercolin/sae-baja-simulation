@@ -1,137 +1,92 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Baja car designer: suspension, drivetrain and frame in the browser</title>
-  <meta name="description" content="Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs.">
-  <meta property="og:title" content="Baja car designer">
-  <meta property="og:description" content="Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://superdupercolin.github.io/sae-baja-simulation/">
-  <meta property="og:image" content="https://superdupercolin.github.io/sae-baja-simulation/images/share.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baja car designer</title>
+<meta name="description" content="Suspension, drivetrain and frame design for a Baja SAE race car.">
+<link rel="icon" href="data:,">
+<link rel="canonical" href="https://superdupercolin.github.io/sae-baja-simulation/">
+<meta property="og:title" content="Baja car designer">
+<meta property="og:description" content="Suspension, drivetrain and frame design for a Baja SAE race car.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://superdupercolin.github.io/sae-baja-simulation/">
+<meta property="og:image" content="https://superdupercolin.github.io/sae-baja-simulation/images/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3e3c3">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
 </head>
 <body>
-  <header class="hero">
-    <img src="images/hero-2560.webp" srcset="images/hero-1280.webp 1280w, images/hero-2560.webp 2560w" sizes="(max-width: 42rem) 150vw, 100vw"
-         width="2560" height="1440" fetchpriority="high" alt="A green and orange Baja race car in the air over a dirt jump">
-    <div class="wrap">
-      <a class="glass jump" href="#run">Run your own</a>
-      <div class="glass intro">
-        <h1>Baja car designer</h1>
-        <p>Suspension, drivetrain and frame design for a Baja SAE race car, with simulated drops, corners and hill climbs. Runs in the browser.</p>
-        <div class="actions">
-          <a href="app/">Open the designer</a>
-          <a href="https://github.com/superdupercolin/sae-baja-simulation">Get the code</a>
-        </div>
-      </div>
-    </div>
-  </header>
+<nav class="glass" aria-label="Elsewhere"><a href="https://cobell206.github.io/">Colin Bell</a><a href="https://github.com/superdupercolin/sae-baja-simulation">GitHub</a></nav>
+<div class="page">
+ <main>
+  <section class="hero">
+   <h1>Baja car designer</h1>
+   <div class="jump" role="img" aria-label="A Baja race car in the air over a dirt jump">
+    <img class="ground" src="images/ground-2000.webp" srcset="images/ground-1000.webp 1000w, images/ground-2000.webp 2000w" sizes="(max-width: 70rem) 98vw, 64vw" width="2000" height="1946" fetchpriority="high" alt="">
+    <img class="car" src="images/car-2000.webp" srcset="images/car-1000.webp 1000w, images/car-2000.webp 2000w" sizes="(max-width: 70rem) 98vw, 64vw" width="2000" height="1946" fetchpriority="high" alt="">
+   </div>
+   <div class="card glass">
+    <p class="first">Suspension, drivetrain and frame design for a Baja SAE race car.</p>
+    <a class="go" href="app/">Open the designer</a>
+   </div>
+  </section>
 
-  <main class="wrap">
-    <section>
-      <figure>
-        <figcaption>
-          <h2>Try it</h2>
-          <p>A 2 ft drop at quarter speed, with the camber and tire load at each corner.</p>
-          <p>The <a href="app/#simulation">Simulation</a> page also has bump, roll, corner, brake, acceleration and hill climb tests.</p>
-        </figcaption>
-        <div class="clip">
-          <video muted loop playsinline preload="metadata" poster="media/tour-poster.webp" width="1440" height="900" aria-label="The simulation page playing a drop: the car lands while its camber and tire load curves are traced">
-            <source src="media/tour.mp4" type="video/mp4">
-            <source src="media/tour.webm" type="video/webm">
-          </video>
-          <button type="button" aria-label="Play the recording"></button>
-        </div>
-      </figure>
-      <div class="tools">
-        <a href="app/#sec-geo">
-          <img src="images/suspension.webp" width="1600" height="1000" loading="lazy" alt="The whole car in 3D with its suspension points and a list of design checks">
-          <h3>Suspension</h3>
-          <p>Suspension points, camber, toe and travel, with an optimizer for the geometry.</p>
-        </a>
-        <a href="app/#drivetrain">
-          <img src="images/drivetrain.webp" width="1600" height="1000" loading="lazy" alt="The gearbox layout from engine to wheel, with tooth loads and strength checks">
-          <h3>Drivetrain</h3>
-          <p>Gear sizing, with top speed, launch force and tooth strength.</p>
-        </a>
-        <a href="app/#frame">
-          <img src="images/frame.webp" width="1600" height="1000" loading="lazy" alt="A tube frame around a seated driver">
-          <h3>Frame</h3>
-          <p>A tube frame around a seated driver, checked against the 2026 Baja SAE roll cage rules.</p>
-        </a>
-        <a href="app/#ref-terms">
-          <img src="images/terms.webp" width="1600" height="1000" loading="lazy" alt="A glossary page with a term drawn on the car">
-          <h3>Reference</h3>
-          <p>Terms drawn on the current car, with equations and sources.</p>
-        </a>
-      </div>
-    </section>
+  <section class="left apart">
+   <a class="model" tabindex="-1" href="app/#sec-geo" aria-label="Open suspension"><img src="images/axle-2000.webp" srcset="images/axle-1000.webp 1000w, images/axle-2000.webp 2000w" sizes="(max-width: 48rem) 92vw, 60vw" width="2000" height="1041" loading="lazy" alt="The front suspension: two wheels, A-arms and shocks on the nose of the frame"></a>
+   <div class="card glass">
+    <h2>Suspension</h2>
+    <p>Camber, toe and travel for any set of suspension points, with an optimizer for the geometry.</p>
+    <a class="go" href="app/#sec-geo">Open suspension</a>
+   </div>
+  </section>
 
-    <section>
-      <h2>Accuracy</h2>
-      <p class="lead">For comparing layouts before CAD. Results have not been checked against a real car.</p>
-      <div class="checks">
-        <div>
-          <h3>Tests</h3>
-          <p>Calculations are tested against a second method. The static shock force matches a virtual-work calculation to within 0.01 lb.</p>
-        </div>
-        <div>
-          <h3>Simplifications</h3>
-          <p>Rigid links, no bushing flex, tires that only push, no tire slip model and steady-state cornering.</p>
-        </div>
-        <div>
-          <h3>Default car</h3>
-          <p>A typical Baja layout, not a specific team’s car. The engine curve and inertias are estimates.</p>
-        </div>
-      </div>
-    </section>
+  <section class="left right">
+   <a class="model" tabindex="-1" href="app/#drivetrain" aria-label="Open drivetrain"><img src="images/gears-2000.webp" srcset="images/gears-1000.webp 1000w, images/gears-2000.webp 2000w" sizes="(max-width: 48rem) 92vw, 60vw" width="2000" height="752" loading="lazy" alt="A belt CVT driving two stages of gears"></a>
+   <div class="card glass">
+    <h2>Drivetrain</h2>
+    <p>Gear sizing, with top speed, launch force and tooth strength.</p>
+    <a class="go" href="app/#drivetrain">Open drivetrain</a>
+   </div>
+  </section>
 
-    <section id="run">
-      <h2>Run your own</h2>
-      <ol>
-        <li>
-          <h3>Start the app</h3>
-          <p>Needs <a href="https://nodejs.org">Node.js</a> 22.13 or newer. Runs at localhost:3000.</p>
-          <pre>git clone https://github.com/superdupercolin/sae-baja-simulation.git
-cd sae-baja-simulation
-npm install
-npm run dev</pre>
-        </li>
-        <li>
-          <h3>Frame stress</h3>
-          <p>Stress in every frame tube, calculated from OpenSees results. The solver runs in <a href="https://www.docker.com/products/docker-desktop/">Docker</a>.</p>
-          <pre>docker compose up -d frame</pre>
-        </li>
-        <li>
-          <h3>Saved cars and AI agents</h3>
-          <p>A local copy also saves and compares whole cars, and gives AI agents access to the design tools. Details are in the <a href="https://github.com/superdupercolin/sae-baja-simulation#readme">README</a>.</p>
-        </li>
-      </ol>
-    </section>
-  </main>
-  <footer class="wrap">
-    <span>By <a href="https://cobell206.github.io/">Colin Bell</a>, under the <a href="https://github.com/superdupercolin/sae-baja-simulation/blob/main/LICENSE">MIT license</a></span>
-    <nav aria-label="More"><a href="https://github.com/superdupercolin/sae-baja-simulation">GitHub</a></nav>
-  </footer>
-  <script>
-    // the clip plays by itself while it is on screen, unless the visitor paused it or asks for less motion
-    const video = document.querySelector('.clip video'), button = document.querySelector('.clip button');
-    const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    let stopped = calm.matches;
-    const update = () => {
-      button.classList.toggle('playing', !video.paused);
-      button.ariaLabel = video.paused ? 'Play the recording' : 'Pause the recording';
-    };
-    const play = () => video.play().catch(update);
-    video.addEventListener('play', update);
-    video.addEventListener('pause', update);
-    button.addEventListener('click', () => { stopped = !video.paused; if (stopped) video.pause(); else play(); });
-    calm.addEventListener('change', () => { stopped = calm.matches; if (stopped) video.pause(); });
-    new IntersectionObserver(([e]) => { if (!e.isIntersecting) video.pause(); else if (!stopped) play(); }, { threshold: .4 }).observe(video);
-  </script>
+  <section class="left">
+   <a class="model" tabindex="-1" href="app/#frame" aria-label="Open frame"><img src="images/frame-2000.webp" srcset="images/frame-1000.webp 1000w, images/frame-2000.webp 2000w" sizes="(max-width: 48rem) 92vw, 60vw" width="2000" height="1562" loading="lazy" alt="A driver seated in an orange tube frame"></a>
+   <div class="card glass">
+    <h2>Frame</h2>
+    <p>A tube frame checked against the 2026 Baja SAE roll cage rules.</p>
+    <a class="go" href="app/#frame">Open frame</a>
+   </div>
+  </section>
+
+  <section class="tunnel">
+   <div class="window">
+    <video muted loop playsinline preload="metadata" poster="media/tour-poster.webp" width="1440" height="900" aria-label="The simulation page playing a drop, with the camber and tire load curves">
+     <source src="media/tour.mp4" type="video/mp4">
+     <source src="media/tour.webm" type="video/webm">
+    </video>
+   </div>
+   <div class="card glass">
+    <h2>Simulation</h2>
+    <p>A 2 ft drop at quarter speed. Also bump, roll, corner, brake, acceleration and hill climb.</p>
+    <div class="controls"><a class="go" href="app/#simulation">Open the simulation</a><button class="quiet" id="run" type="button" hidden>Pause</button></div>
+   </div>
+  </section>
+
+  <section class="early">
+   <div class="who"><h2>Details</h2><p>For comparing layouts before CAD. Results have not been checked against a real car.</p></div>
+   <ul class="glass">
+    <li><a href="app/#ref-terms"><span>Terms and equations</span><small>Reference</small></a></li>
+    <li><a href="https://github.com/superdupercolin/sae-baja-simulation#how-far-to-trust-it"><span>Accuracy and limits</span><small>README</small></a></li>
+    <li><a href="https://github.com/superdupercolin/sae-baja-simulation#quick-start"><span>Run it locally</span><small>README</small></a></li>
+    <li><a href="https://github.com/superdupercolin/sae-baja-simulation#working-with-an-ai-agent"><span>Use it with an AI agent</span><small>README</small></a></li>
+    <li><a href="https://github.com/superdupercolin/sae-baja-simulation"><span>Source code</span><small>GitHub</small></a></li>
+   </ul>
+  </section>
+ </main>
+</div>
 </body>
 </html>
