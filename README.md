@@ -98,6 +98,14 @@ times, the equilibrium steepest launch grade and the drop test's landing bending
 Force-versus-speed, engine/CVT curves and acceleration-versus-reduction remain here to support design decisions.
 Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
+### 3D controls
+
+Whole car and Frame open as solid models on browsers with WebGL2. The wireframe stays interactive while the model
+loads or when WebGL2 is unavailable. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
+drawing focused, use the arrow keys to orbit, Shift and arrows to pan, plus and minus to zoom, and Home to reset
+zoom and pan. The driver's suit, belts and helmet details are illustrative. Clearance checks use the seated body
+and helmet dimensions in Vehicle settings.
+
 ### Frame
 
 The chassis frame as a 3D frame of round steel tubes, solved by [OpenSees](https://opensees.berkeley.edu) in its own
@@ -199,7 +207,7 @@ flowchart LR
 | Layer | Role |
 | --- | --- |
 | `src/engine` | Plain ES modules. `kin.js` solves the linkage, `simcore.js` and `response.js` integrate the drop and the seven-degree-of-freedom response with RK4, `loads.js` solves a 6×6 system on the upright, `optcore.js` runs Nelder-Mead with restarts and hard-limit penalties, `drivetrain.js` does gearing and performance. |
-| `src/lib` | Pure functions on top of the engines: building a model from a design, roll center and axis, design-check rules, scenario playback, canvas drawing. |
+| `src/lib` | Pure functions on top of the engines: building a model from a design, roll center and axis, design-check rules, scenario playback, canvas drawings and three.js models. |
 | `src/state` | A zustand store. It builds the models and simulation results once per change; everything else reads them. It also owns undo history and persistence. |
 | `src/features` | The page sections. They format numbers and never derive them. |
 | `src/components` | Layout, fields, tables and the chart component. |

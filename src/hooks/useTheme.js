@@ -2,7 +2,8 @@
 // dark mode and the type scale.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
-const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'accent'];
+const NAMES = ['bg', 'surface', 'ink', 'ink-2', 'muted', 'line', 'axis', 'frame', 'front', 'rear', 'shock', 'shaft', 'tire', 'good', 'warn', 'crit', 'ten', 'com', 'field', 'accent',
+  'car-paint', 'car-steel', 'car-alloy', 'car-rim', 'car-joint', 'car-rubber', 'car-seat', 'car-suit', 'car-belt', 'car-shell', 'car-visor'];
 
 let version = 0;
 const listeners = new Set();

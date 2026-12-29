@@ -5,12 +5,15 @@ export const font = (C, size = 'small', weight = 400) => `${weight} ${C.fs[size]
 
 // Sizes the canvas to its CSS width and a height of width × ratio (taller on narrow screens). A canvas the stylesheet
 // positions absolutely (in a .viewport--fill box, wide screens) takes the box's height instead, so the tile sets it.
-export function fitCanvas(cv, ratio, mobileRatio) {
+export function fitCanvas(cv, ratio, mobileRatio, maxRatio = Infinity) {
   const w = cv.clientWidth || cv.parentElement.clientWidth;
   const r = w < 520 ? Math.max(ratio, mobileRatio || ratio) : ratio;
-  const fill = getComputedStyle(cv).position === 'absolute' && cv.clientHeight > 0;
+  const absolute = getComputedStyle(cv).position === 'absolute';
+  // A height left by the phone layout must not override the box after a breakpoint change.
+  if (absolute && cv.style.height) cv.style.height = '';
+  const fill = absolute && cv.clientHeight > 0;
   const h = fill ? cv.clientHeight : Math.max(180, Math.min(460, Math.round(w * r)));
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(maxRatio, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.height = fill ? '' : h + 'px';

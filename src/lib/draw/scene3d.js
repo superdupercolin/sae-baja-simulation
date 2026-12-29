@@ -1,4 +1,5 @@
-// Orbit-camera 3D renderer for one or both axles (painter's algorithm on projected primitives).
+// Shared projection and annotations for the solid car and the canvas wireframe.
+// opts.solid draws the opaque model and grid underneath. Comparisons stay visible through it.
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
@@ -14,7 +15,7 @@ import { driverPrims, drawCGLabel } from './driver.js';
 // drawn in place of the outline joining the pickups.
 // ghosts: [{ ax, g, M, xo }], compared designs drawn dashed at ride height (links, upright, shock, tire outline).
 export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
-  const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio);
+  const { ctx, w, h } = fitCanvas(cv, ratio, mobileRatio, 'solid' in opts ? 2 : Infinity);
   ctx.clearRect(0, 0, w, h);
   let yMax = 0, zMin = Infinity, zMax = -Infinity, xMin = Infinity, xMax = -Infinity;
   items.forEach((it) => {
@@ -39,6 +40,28 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   for (const x of [xMin, xMax]) for (const y of [-yMax, yMax]) for (const z of [zMin, zMax]) corners.push(raw([x, y, z]));
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   corners.forEach((c) => { minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]); minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]); });
+  // Fit the actual roof and tire envelopes in the solid view. The far corners of a full-height
+  // bounding box are empty. Use the sweep, never the current pose, to keep playback framed.
+  if (opts.solid) {
+    minX = minY = Infinity;
+    maxX = maxY = -Infinity;
+    const include = (p, r) => {
+      const [x, y] = raw(p);
+      minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r);
+      minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r);
+    };
+    for (const p of opts.frame.xyz) include(p, 1.5);
+    for (const p of opts.driver?.bounds || []) include(p, 0);
+    for (const { g, M, xo } of items) {
+      for (const sign of [-1, 1]) {
+        for (const p of Object.values(g.pts)) include([xo + p[0], sign * p[1], p[2]], 1);
+        for (const { wc } of [M.sw.pts[0], M.sw.s0, M.sw.pts.at(-1)]) {
+          include([xo + wc[0], sign * wc[1], wc[2]], Math.hypot(g.tireDia, g.tireW) / 2);
+        }
+      }
+    }
+    maxY += (opts.zExtra || 0) * cp;
+  }
   const pad = 8;
   let sc = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxY - minY));
   let ox = w / 2 - (minX + maxX) / 2 * sc, oy = h / 2 + (minY + maxY) / 2 * sc;
@@ -63,12 +86,16 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   // ground grid (world-fixed, not moved by the playback transform)
   ctx.lineWidth = 1; ctx.strokeStyle = C.line;
   const gx0 = Math.floor((xMin - 6) / 6) * 6, gx1 = Math.ceil((xMax + 6) / 6) * 6;
-  for (let x = gx0; x <= gx1; x += 6) { const a = Pw([x, -yMax, 0]), b = Pw([x, yMax, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  for (let y = -Math.floor(yMax / 6) * 6; y <= yMax; y += 6) { const a = Pw([gx0, y, 0]), b = Pw([gx1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (opts.solid) {
+    opts.solid.draw({ cam, Pw, sc, w, h, C, items, placed: opts.frame.placed, driver: opts.driver,
+      xform: opts.xform, grid: { x0: gx0, x1: gx1, y: yMax } });
+  }
+  if (!opts.solid) for (let x = gx0; x <= gx1; x += 6) { const a = Pw([x, -yMax, 0]), b = Pw([x, yMax, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (!opts.solid) for (let y = -Math.floor(yMax / 6) * 6; y <= yMax; y += 6) { const a = Pw([gx0, y, 0]), b = Pw([gx1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
 
   const fw = Math.max(2, Math.min(9, sc * 0.8));
   const frames = [];
-  items.forEach((it) => {
+  if (!opts.solid) items.forEach((it) => {
     const { ax, g, M, cur } = it, Lp = g.pts, col = C[ax];
     const T = (p) => [p[0] + it.xo, p[1], p[2]];
     const aw = Math.max(1.6, Math.min(5, sc * 0.4)), jr = sc < 4 ? 2.2 : 3;
@@ -161,7 +188,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
   // tie the two axle frames together on the whole-car view
   // (with the driver in, each tube in pieces of at most 8 in, so the painter's sort puts each piece in front of or
   // behind the body where it is)
-  if (opts.frame) for (const [i, j, primary] of opts.frame.members) {
+  if (!opts.solid && opts.frame) for (const [i, j, primary] of opts.frame.members) {
     const a = opts.frame.xyz[i], b = opts.frame.xyz[j], n = opts.driver ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 8)) : 1;
     const at = (t) => a.map((v, k) => v + (b[k] - v) * t);
     for (let k = 0; k < n; k++) addLine(at(k / n), at((k + 1) / n), C.frame, primary ? fw * 0.8 : fw * 0.5);
@@ -174,7 +201,7 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
       addLine(f[side].shkU, r[side].shkU, C.frame, fw * 0.7);
     });
   }
-  if (opts.driver) for (const prim of driverPrims(opts.driver, P, sc, C)) prims.push(prim);
+  if (!opts.solid && opts.driver) for (const prim of driverPrims(opts.driver, P, sc, C)) prims.push(prim);
   prims.sort((a, b) => a.d - b.d);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   prims.forEach((p) => {
@@ -203,12 +230,24 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     });
     const pc = P([ra.xcg, 0, opts.cgh]), pa = P([ra.xcg, ra.yAt(ra.xcg), ra.za]);
     ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pc[0], pc[1]); ctx.strokeStyle = C['ink-2']; ctx.lineWidth = 1; ctx.stroke();
+    // Keep labels legible over a wheel, especially dark ink against rubber in light mode.
+    const label = (text, x, y, color, offset = 0) => {
+      ctx.font = font(C); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      if (opts.solid) {
+        const width = ctx.measureText(text).width;
+        y = Math.max(10, Math.min(h - 10, y + offset));
+        const left = y > h - 118 ? 52 : 5; // zoom buttons
+        const right = y > h - 76 ? w - 82 : w - 5; // triad
+        x = Math.min(right - width, Math.max(left, x));
+        ctx.fillStyle = alpha(C.surface, 0.9); ctx.fillRect(x - 3, y - 9, width + 6, 18);
+      }
+      ctx.fillStyle = color; ctx.fillText(text, x, y);
+    };
     if (!opts.driver) {
       cgSymbol(ctx, pc, 6.5, C);
-      ctx.font = font(C); ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CG', pc[0] + 10, pc[1]);
+      label('CG', pc[0] + 10, pc[1], C.ink);
     }
-    ctx.font = font(C); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = C['ink-2']; ctx.fillText('roll axis', pB[0] + 6, pB[1]);
+    label('roll axis', pB[0] + 6, pB[1], C['ink-2'], 15);
   }
   if (opts.driver) {
     drawCGLabel(ctx, P(opts.driver.cg), 'Driver CG (est.)', true, C, w - 56, h - 38);
