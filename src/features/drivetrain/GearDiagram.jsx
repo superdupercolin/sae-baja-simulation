@@ -86,6 +86,10 @@ function layout(box, c, context, k, live, font) {
   return { gears, pos, ctx, above, below, dims, yA, yB, yD, vb: [lo, vy0, hi - lo, vy1 - vy0] };
 }
 
+export function diagramName({ gears }, c, showDrivetrain) {
+  return showDrivetrain ? `Drivetrain layout: engine, ${c.cvt ? 'CVT' : 'fixed coupling'}, ${gears.length}-stage gearbox and driven wheels` : 'Gearbox pitch circles drawn to a common millimeter scale';
+}
+
 export function GearDiagram({ box, c, showDrivetrain = false, ratio, fit = false }) {
   const ref = useRef(null), fitRef = useRef(null);
   const own = useElementWidth(ref), area = useElementSize(fitRef);
@@ -108,7 +112,7 @@ export function GearDiagram({ box, c, showDrivetrain = false, ratio, fit = false
     return Math.abs(y1 - y0) > 4 * k ? <line className="drive-leader" x1={l.lx} y1={y0} x2={l.x} y2={y1} /> : null;
   };
   const svg = <svg ref={ref} className={`drive-gear-svg${showDrivetrain ? ' drive-diagram--context' : ''}`} viewBox={L.vb.join(' ')} style={{ '--k': k }} role="img"
-    aria-label={showDrivetrain ? `Drivetrain layout: engine, ${c.cvt ? 'CVT' : 'fixed coupling'}, ${gears.length}-stage gearbox and driven wheels` : 'Gearbox pitch circles drawn to a common millimeter scale'}>
+    aria-label={diagramName(box, c, showDrivetrain)}>
     {ctx && <g className="drive-context">
       <path className="drive-connection" d={`M${ctx.link[0]} 0 H${ctx.link[1]} M${ctx.out[0]} 0 H${ctx.out[1]}`} />
       {ctx.cvt ? <>

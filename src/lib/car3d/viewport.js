@@ -1,18 +1,22 @@
-// The 2D canvas owns size, orbit and annotations. Match its orthographic projection exactly,
+// The 2D overlay owns size, orbit and annotations. Match its orthographic projection exactly,
 // rendering beneath it only when a pose, camera, design, palette or viewport size changes.
 import {
   BufferGeometry, DataTexture, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial,
   LinearFilter, LineSegments, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { buildDrive } from '../drive3d/model.js';
 import { buildModel } from './model.js';
 import { disposeObject, mesh } from './parts.js';
 
-export function aimCamera(camera, { cam, Pw, sc, w, h }) {
+export function aimCamera(camera, { cam, Pw, sc, w, h, layout }) {
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const right = new Vector3(sy, cy, 0), up = new Vector3(-cy * sp, sy * sp, cp);
   const eye = new Vector3().crossVectors(right, up);
   const [x, y] = Pw([0, 0, 0]);
-  camera.position.copy(eye).multiplyScalar(1000);
+  // The gearbox is in millimeters and can span several meters.
+  const distance = layout ? Math.max(1000, 10 * layout.R) : 1000;
+  camera.far = distance * 2;
+  camera.position.copy(eye).multiplyScalar(distance);
   camera.up.copy(up);
   camera.lookAt(0, 0, 0);
   Object.assign(camera, { left: -x / sc, right: (w - x) / sc, top: y / sc, bottom: (y - h) / sc });
@@ -88,13 +92,15 @@ export function createViewport(overlay, available) {
   let model, ground;
   let last, failed = false;
   const lost = e => { e.preventDefault(); canvas.hidden = true; last = null; available(null); };
-  const restored = () => { last = null; available(view); };
+  const restored = () => { last = null; if (!failed) available(view); };
   // What a picture depends on. Hover, a pick or a parent re-render change none of it, so they draw nothing.
   const same = (a, b) => a && a.length === b.length && a.every((x, i) => x === b[i]);
   const inputs = (data, ratio) => {
     const { cam, Pw, sc, w, h, C, placed, driver, margins, xform, items, grid } = data;
     const [x, y] = Pw([0, 0, 0]);
-    return [cam.yaw, cam.pitch, x, y, sc, w, h, ratio, C, placed, driver, margins, xform, grid.x0, grid.x1, grid.y,
+    const common = [cam.yaw, cam.pitch, x, y, sc, w, h, ratio, C];
+    if (data.layout) return [...common, data.layout.key, data.ratio, data.motion?.run, data.motion?.time];
+    return [...common, placed, driver, margins, xform, grid.x0, grid.x1, grid.y,
       ...(items ?? []).flatMap(it => [it.g, it.xo, it.cur])];
   };
   canvas.addEventListener('webglcontextlost', lost);
@@ -108,12 +114,13 @@ export function createViewport(overlay, available) {
     if (!model?.matches(data)) {
       model?.dispose();
       if (ground) disposeObject(ground.root);
-      model = buildModel(data);
-      ground = floor(data);
-      scene.add(model.body, ground.root);
+      model = data.layout ? buildDrive(data) : buildModel(data);
+      ground = data.layout ? null : floor(data);
+      scene.add(model.body);
+      if (ground) scene.add(ground.root);
     }
     model.update(data);
-    ground.update(data);
+    ground?.update(data);
     aimCamera(camera, data);
     key.position.set(-0.55, 0.94, 0.92).applyQuaternion(camera.quaternion);
     rim.position.set(0.5, 0.75, -1).applyQuaternion(camera.quaternion);
@@ -124,14 +131,14 @@ export function createViewport(overlay, available) {
   const view = {
     draw(data) {
       if (failed) return;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const now = inputs(data, ratio);
-      if (same(last, now) && !canvas.hidden) return;
       try {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const now = inputs(data, ratio);
+        if (same(last, now) && !canvas.hidden) return;
         paint(data, ratio);
         last = now;
       } catch (error) {
-        // The wireframe is the fallback for anything the solid can't draw: drop to it for good.
+        // Keep the 2D fallback for the rest of this viewport’s lifetime.
         failed = true;
         canvas.hidden = true;
         available(null);

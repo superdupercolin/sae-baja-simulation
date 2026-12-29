@@ -107,3 +107,10 @@
 /* a phone's title row has room for the title and the view picker only (e2e/layout): the Frame page has it there */
 @media (max-width: 599px) { .car-view .frame-line { display: none; } }
 .frame-line:hover { color: var(--ink); text-decoration: underline; }
+
+.simulation-views .drive-powertrain { container: powertrain / inline-size; gap: var(--space-3); }
+.simulation-views .drive-powertrain .drive-viewport { min-height: clamp(165px, 36cqi, 300px); }
+.drive-powertrain .seg button { padding-inline: var(--space-4); }
+@container simulation (min-width: 1000px) {
+  .simulation-views .drive-powertrain .drive-viewport { min-height: 0; }
+}

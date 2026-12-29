@@ -3,11 +3,12 @@
 // drawer's Frame tab; the analysis is the frame solver's (state/frame).
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bento, PageHeader, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
+import { ZoomTools } from '../../components/ui/ZoomTools.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { KeyValues, Legend, Message, Status } from '../../components/ui/display.jsx';
 import { Select } from '../../components/ui/fields.jsx';
 import { Table } from '../../components/ui/Table.jsx';
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
+import { useOrbit } from '../../hooks/useCanvas.js';
 import { ORBIT_KEYS, useSolidViewport } from '../../hooks/useSolidViewport.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
@@ -129,7 +130,6 @@ function FrameView() {
     setHover((h) => (h && next && h.kind === next.kind && h.k === next.k && Math.abs(h.x - x) < 2 && Math.abs(h.y - y) < 2) || (!h && !next) ? h : next);
   };
   useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, onHover: over, onTap: (e) => { const k = at(e); setPick(k === null ? null : placed.members[k].id); } });
-  const zoomBy = (f) => { const cv = ref.current; setZoom(zoomAbout(zoom, f, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };
   const tests = Object.keys(results).length ? Object.keys(results) : SCENARIOS.map((s) => s.value);
   const options = [['all', 'All tests'], ...tests.map((t) => [t, testLabel(t)])];
   const legend = <Legend small items={[
@@ -149,11 +149,7 @@ function FrameView() {
         aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"}
         aria-description={`${ORBIT_KEYS} ${driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : ''}`} />
       {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
-      <div className="viewport__tools glass" role="group" aria-label="Zoom">
-        <IconButton size="sm" icon="plus" label="Zoom in" disabled={zoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
-        <IconButton size="sm" icon="minus" label="Zoom out" disabled={zoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />
-        <IconButton size="sm" icon="fit" label="Reset zoom" disabled={zoom.z === 1 && !zoom.px && !zoom.py} onClick={() => setZoom(ZOOM_RESET)} />
-      </div>
+      <ZoomTools zoom={zoom} onZoom={setZoom} />
     </div>
     {note && <p className="frame-view__note">{note}</p>}
   </Tile>;
