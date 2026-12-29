@@ -18,14 +18,17 @@
 .frame-side > .tile:not(.frame-summary) { grid-column: span 12; }
 /* With 1800+ px (the Settings drawer excluded), the page and its navbar take the whole window, as Simulation does. The
    frame takes two thirds of the row and its whole tile is in the window: the navbar, title and section head above the
-   drawing (314 px), the note and tile padding under it (54 px) and a margin. The side column is as tall as the frame's
-   tile (its own size doesn't count: contain), and the rules table, last, scrolls in what is left. Tubes is under both. */
+   drawing (314 px), the note and tile padding under it (54 px) and a margin. The drawing is never under 790 px: the side
+   column is as tall as the frame's tile (its own size doesn't count: contain), and with a solver's answers (summary, eight
+   tests) the rules table, last, scrolls in what is left, which is 200 px or more from that height; a shorter window
+   scrolls the page instead. Tubes is under both. */
 @container workspace (min-width: 1800px) {
   .frame-page, .vehicle-workspace:has(> .frame-page) .navbar-wrap { --page-max: none; }
-  .frame-page .frame-view .viewport { height: clamp(560px, calc(100svh - 420px), 1500px); }
+  .frame-page .frame-view .viewport { height: clamp(790px, calc(100svh - 420px), 1500px); }
   .frame-side { display: flex; contain: size; }
   .frame-side > .tile { flex: none; align-self: stretch; }
   .frame-side > .frame-rules-tile { flex: 1 1 0; min-height: 0; }
+  .frame-rules-tile > .tile__head { flex: none; }
   .frame-rules-tile > .table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
   .frame-rules-tile thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
   .frame-tubes .table-wrap { max-height: max(560px, calc(100svh - 260px)); }
