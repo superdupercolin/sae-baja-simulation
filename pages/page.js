@@ -22,15 +22,22 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
 }
 addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); still.addEventListener('change', queue); queue();
 
-// the recording plays by itself while it is on screen, unless it was paused or the visitor asks for less motion
-const video = document.querySelector('video'), button = document.getElementById('run');
-let stopped = still.matches;
+// the recording plays by itself while it is on screen, unless the visitor paused it or asks for less motion
+const video = document.querySelector('video'), button = document.getElementById('play');
+let stopped = false, visible = false;
 const label = () => { button.textContent = video.paused ? 'Play' : 'Pause'; };
 const play = () => video.play().catch(label);
+video.controls = false; // the markup keeps the browser's own controls for a visitor without scripts
 video.addEventListener('play', label); video.addEventListener('pause', label);
 button.hidden = false; label();
-button.addEventListener('click', () => { stopped = !video.paused; if (stopped) video.pause(); else play(); });
-still.addEventListener('change', () => { stopped = still.matches; if (stopped) video.pause(); });
+button.addEventListener('click', () => {
+  stopped = !video.paused;
+  if (stopped) { video.pause(); return; }
+  if (!visible) video.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
+  play();
+});
+still.addEventListener('change', () => { if (still.matches) video.pause(); else if (visible && !stopped) play(); });
 new IntersectionObserver((entries) => {
-  if (!entries.at(-1).isIntersecting) video.pause(); else if (!stopped) play();
+  visible = entries.at(-1).isIntersecting;
+  if (!visible) video.pause(); else if (!stopped && !still.matches) play();
 }, { threshold: 0.3 }).observe(video);
