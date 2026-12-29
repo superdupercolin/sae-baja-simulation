@@ -22,7 +22,7 @@
   /* Physical finishes stay recognizable under both themes. Data markings use the axle colours. */
   --car-paint: #ef5f1e; --car-steel: #343e48; --car-alloy: #b9c1c5; --car-rim: #e9ebea;
   --car-joint: #dda22a; --car-rubber: #1b1c1e; --car-seat: #202328; --car-suit: #23374c;
-  --car-belt: #bd281f; --car-shell: #f6f4ee; --car-visor: #101c26;
+  --car-belt: #bd281f; --car-shell: #17191d; --car-mask: #3b4048; --car-visor: #1d1112;
   /* roles */
   --bg: var(--paper); --surface: var(--sheet);
   --field: color-mix(in srgb, var(--bg) 60%, var(--surface));
