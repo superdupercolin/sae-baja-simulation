@@ -2,6 +2,7 @@
 // Compare. Opening one closes the other. UI only: the settings themselves live in the app store (vehicle, sims,
 // designs, optimizer) or in DriveWorkspace (drivetrain design), and the compared car in state/overlay.
 import { create } from 'zustand';
+import { DEMO } from '../lib/demo.js';
 
 export const useSettingsDrawer = create((set) => ({
   open: false,
@@ -13,5 +14,9 @@ export const useSettingsDrawer = create((set) => ({
 
 export const useCompareDrawer = create((set) => ({
   open: false,
-  setOpen: (open) => { if (open) useSettingsDrawer.setState({ open: false }); set({ open }); },
+  setOpen: (open) => {
+    if (DEMO) return;
+    if (open) useSettingsDrawer.setState({ open: false });
+    set({ open });
+  },
 }));

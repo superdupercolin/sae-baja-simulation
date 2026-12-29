@@ -9,6 +9,7 @@
 //   metrics), rollArm, sims, veh, drive: { c, box, perf, landing }, frame: { margin, stiffness } | null (solved) }.
 //   Text is plain, as in lib/assumptions.
 import { BENDING_MIN, DROP_WARN, FRAME_WARN, guideText, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, SAG_OK, STEER_FAIL, STEER_OK, TOE_SLOPE_FAIL, TOE_SLOPE_OK, unitAfter, GUIDES, WIDTH_MAX } from './checks.js';
+import { serverOnly } from './demo.js';
 
 const AX = ['front', 'rear'];
 const n = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '–');
@@ -147,7 +148,7 @@ export const GLOSSARY = [
       dirt: 'A hard landing can load the gearbox more than the engine ever does.',
       limits: () => `Warns under ${BENDING_MIN}×.`, now: (c) => (c.drive?.landing ? `${n(Math.min(...c.drive.landing.stages.map((s) => s.safety)), 2)}×.` : null) },
   ] },
-  { group: 'Frame', terms: [
+  ...serverOnly({ group: 'Frame', terms: [
     { id: 'yield', term: 'Margin to yield', view: 'frame', ref: 'frame',
       what: 'A tube\'s yield stress over the highest stress it sees in any test. The Frame page colors each tube by it.',
       dirt: 'Under 1 the tube bends for good. Landings repeat all day, so leave room above the minimum.',
@@ -156,7 +157,7 @@ export const GLOSSARY = [
       what: 'The torque it takes to twist the frame one degree between the front and rear suspension mounts.',
       dirt: 'A frame that twists adds a spring with no damper between the axles, so the car rolls and balances differently from its suspension setup.',
       now: frameNow((f) => (f.stiffness === null ? null : `${n(f.stiffness, 0)} lb·ft/°.`)) },
-  ] },
+  ] }),
 ];
 
 export const TERMS = GLOSSARY.flatMap((g) => g.terms.map((t) => ({ ...t, group: g.group })));

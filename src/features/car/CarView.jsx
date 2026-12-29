@@ -9,6 +9,7 @@ import { Segmented } from '../../components/ui/Segmented.jsx';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { usePlaybackFrame } from '../../hooks/useSuspension.js';
+import { DEMO } from '../../lib/demo.js';
 import { renderScene } from '../../lib/draw/scene3d.js';
 import { drawSideView } from '../../lib/draw/sideView.js';
 import { fmt } from '../../lib/format.js';
@@ -100,7 +101,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       data-focus={simulation ? 'sim-car' : 'geo-car'}
       as="figure"
       title="Whole car"
-      actions={<>{simulation && <FrameLine />}{legend}{views}{!simulation && viewControls}</>}
+      actions={<>{simulation && !DEMO && <FrameLine />}{legend}{views}{!simulation && viewControls}</>}
       infoLabel={axisView ? 'Roll axis view' : '3D view'}
       hint={axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.'}
     >
