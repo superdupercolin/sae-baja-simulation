@@ -1,4 +1,5 @@
-// The frame in 3D (Frame page): tubes as lines, primary heavier, colored by their margin to yield in the test shown;
+// Frame page projection, picking and fallback. opts.solid draws the tubes at their outside diameters.
+// The canvas fallback uses heavier lines for primary tubes. Both show margins in the selected test and
 // pickup nodes dotted in their axle's color. Same orbit camera as the whole-car view (scene3d). Returns the tubes'
 // screen segments, for picking one by pointer (pickMember).
 import { FRAME_WARN, checkFrame } from '../checks.js';
@@ -7,11 +8,16 @@ import { driverPrims } from './driver.js';
 
 // The color of a tube by its margin to yield, as lib/checks checkFrame judges it (lighter when lightly stressed, a
 // margin over 3). No margin: the frame's own color.
-export function marginColor(margin, C) {
-  if (margin === null || margin === undefined) return C.frame;
+export function marginPaint(margin, C) {
+  if (margin == null) return [C.frame, 1];
   const state = checkFrame(margin)[1];
   // with margin: fading from full at the warning line to faint at 4x and over, so the stress along a tube shows
-  return state === 'good' ? alpha(C.good, Math.max(0.3, Math.min(1, 1 - 0.7 * (margin - FRAME_WARN) / (4 - FRAME_WARN)))) : C[state];
+  return [C[state], state === 'good' ? Math.max(0.3, Math.min(1, 1 - 0.7 * (margin - FRAME_WARN) / (4 - FRAME_WARN))) : 1];
+}
+
+export function marginColor(margin, C) {
+  const [color, strength] = marginPaint(margin, C);
+  return strength === 1 ? color : alpha(color, strength);
 }
 
 // placed: lib/frame placeFrame; margins: per member, its margin at each station end i to end j (lib/frame marginsAlong;
@@ -19,7 +25,7 @@ export function marginColor(margin, C) {
 // | 'node' | 'bracket', k }), ratio, driver (lib/driver seatedDriver: drawn in the seat, solid, so the cage can be
 // judged against the body; it never takes the pointer) }. Returns { segs (tubes on screen), dots (nodes and bracketed pickups on screen) }.
 export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
-  const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8);
+  const { ctx, w, h } = fitCanvas(cv, opts.ratio ?? 0.56, 0.8, 'solid' in opts ? 2 : Infinity);
   ctx.clearRect(0, 0, w, h);
   if (!placed?.nodes?.length) return { segs: [], dots: [] };
   const xyz = placed.nodes.map((n) => n.xyz), fit = opts.driver ? [...xyz, ...opts.driver.bounds] : xyz;
@@ -41,8 +47,9 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
   // ground grid
   ctx.lineWidth = 1; ctx.strokeStyle = C.line;
   const g0 = Math.floor((lo[0] - 6) / 6) * 6, g1 = Math.ceil((hi[0] + 6) / 6) * 6, gy = Math.ceil(Math.max(Math.abs(lo[1]), Math.abs(hi[1])) / 6) * 6 + 6;
-  for (let x = g0; x <= g1; x += 6) { const a = P([x, -gy, 0]), b = P([x, gy, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  for (let y = -gy; y <= gy; y += 6) { const a = P([g0, y, 0]), b = P([g1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (opts.solid) opts.solid.draw({ cam, Pw: P, sc, w, h, C, placed, margins, driver: opts.driver, grid: { x0: g0, x1: g1, y: gy } });
+  if (!opts.solid) for (let x = g0; x <= g1; x += 6) { const a = P([x, -gy, 0]), b = P([x, gy, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  if (!opts.solid) for (let y = -gy; y <= gy; y += 6) { const a = P([g0, y, 0]), b = P([g1, y, 0]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
 
   const tw = Math.max(1.5, Math.min(6, sc * 0.9));
   const segs = placed.members.map((m, k) => {
@@ -68,7 +75,14 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     }
     ctx.lineCap = 'round';
   };
-  if (!opts.driver) for (const s of [...segs].sort((p, q) => p.d - q.d)) tube(s);
+  if (opts.solid) {
+    // Highlight through the driver, including a picked member on the far side.
+    for (const s of segs) if (s.k === opts.pick || (opts.hover?.kind === 'member' && opts.hover.k === s.k)) {
+      ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]);
+      ctx.lineWidth = placed.members[s.k].tube.od * sc + 5;
+      ctx.strokeStyle = alpha(C.accent, 0.64); ctx.stroke();
+    }
+  } else if (!opts.driver) for (const s of [...segs].sort((p, q) => p.d - q.d)) tube(s);
   else {
     // with the driver in: each tube in pieces of at most 8 in (its stations' colors kept), sorted with the body's pieces
     const pieces = [];
@@ -118,10 +132,11 @@ export function renderFrame(cv, cam, placed, margins, C, opts = {}) {
     ctx.font = font(C, 'caption'); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, e[0] + (e[0] - o[0]) * 0.35, e[1] + (e[1] - o[1]) * 0.35);
   }
-  return { segs: segs.map(({ k, a, b }) => ({ k, a, b })), dots };
+  // `r`: the solid tube's drawn radius in pixels, so a point anywhere on it picks it
+  return { segs: segs.map(({ k, a, b }) => ({ k, a, b, r: opts.solid ? placed.members[k].tube.od / 2 * sc : 0 })), dots };
 }
 
-// The tube under a point (canvas pixels), within 8 px, or null.
+// The tube under a point (canvas pixels), within 8 px or its drawn radius, or null.
 // The node or bracketed pickup nearest (x, y) within 7 px: a dot from renderFrame, or null.
 export function pickDot(dots, x, y) {
   let best = null, bd = 7;
@@ -129,12 +144,12 @@ export function pickDot(dots, x, y) {
   return best;
 }
 export function pickMember(segs, x, y) {
-  let best = null, bd = 8;
-  for (const { k, a, b } of segs) {
+  let best = null, bd = Infinity;
+  for (const { k, a, b, r = 0 } of segs) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
     const d = Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y);
-    if (d < bd) { bd = d; best = k; }
+    if (d < Math.max(8, r) && d < bd) { bd = d; best = k; }
   }
   return best;
 }

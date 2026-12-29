@@ -1,7 +1,7 @@
 // Whole-car viewport: zoomable 3D orbit view or roll-axis side view, per-axle travel sliders and the steering rack.
 // Rack + moves the rack toward the car's left, which steers right with this rear-steer layout.
 // Motion and sim playback controls live in the floating MotionDock.
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Tile } from '../../components/layout/Bento.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { RangeField } from '../../components/ui/fields.jsx';
@@ -11,7 +11,7 @@ import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '
 import { usePalette } from '../../hooks/useTheme.js';
 import { usePlaybackFrame } from '../../hooks/useSuspension.js';
 import { DEMO } from '../../lib/demo.js';
-import { renderScene } from '../../lib/draw/scene3d.js';
+import { CarViewport } from './CarViewport.jsx';
 import { drawSideView } from '../../lib/draw/sideView.js';
 import { fmt } from '../../lib/format.js';
 import { fracForTravel } from '../../lib/geometry.js';
@@ -21,9 +21,7 @@ import { useBaseline } from '../../hooks/useBaseline.js';
 import { useStore } from '../../state/store.js';
 import { useDriver } from '../../state/driver.js';
 import { seatedDriver } from '../../lib/driver.js';
-import { placeFrame } from '../../lib/frame.js';
 import { FrameLine } from '../frame/FrameLine.jsx';
-import { useFrame } from '../../state/frame.js';
 
 const VIEWS = [
   { value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' },
@@ -46,12 +44,6 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const driver = useMemo(() => driverSettings.show ? seatedDriver(driverSettings) : null, [driverSettings]);
 
   const frame = usePlaybackFrame();
-  // the chassis frame's tubes (state/frame), when it fits the suspensions on the car
-  const frameDesign = useFrame((s) => s.frame);
-  const chassis = useMemo(() => {
-    const p = placeFrame(frameDesign, geo, veh.wb);
-    return p.error ? null : { xyz: p.nodes.map((n) => n.xyz), members: p.members.map((m) => [m.i, m.j, m.type === 'primary']) };
-  }, [frameDesign, geo, veh.wb]);
   // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
   // during playback)
   const baseF = useBaseline('front'), baseR = useBaseline('rear');
@@ -60,16 +52,7 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const differs = (base, ax) => base && !sameGeometry(base.g, geo[ax]);
   const ghosts = [differs(baseR, 'rear') && { ax: 'rear', g: baseR.g, M: baseR.M, xo: 0 }, differs(baseF, 'front') && { ax: 'front', g: baseF.g, M: baseF.M, xo: baseF.wb ?? veh.wb }].filter(Boolean);
 
-  const sceneRef = useCanvas((cv) => {
-    const item = (ax, c, xo) => ({ ax, g: geo[ax], M: models[ax], cur: c, xo });
-    const ratio = Math.min(0.56, 360 / Math.max(1, cv.clientWidth));
-    const driverOptions = { driver, vehicleCG: [veh.wb * veh.fpct / 100, 0, veh.cgh], frame: chassis };
-    if (frame) {
-      renderScene(cv, carCam, [item('rear', frame.cur.rear, 0), item('front', frame.cur.front, veh.wb)], C, ratio, 0.8, { xform: frame.xform, zExtra: frame.zExtra, zoom: carZoom, ghosts, ...driverOptions });
-    } else {
-      renderScene(cv, carCam, [item('rear', cur.rear, 0), item('front', cur.front, veh.wb)], C, ratio, 0.8, { ra, wb: veh.wb, cgh: veh.cgh, zoom: carZoom, ghosts, ...driverOptions });
-    }
-  }, [frame, cur, ra, geo, models, veh, carCam, carZoom, C, axisView, baseF, baseR, driver, chassis]);
+  const sceneRef = useRef(null);
   useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10, view: carZoom, onZoom: setCarZoom });
   // buttons zoom about the canvas center
   const zoomBy = (factor) => { const cv = sceneRef.current; setCarZoom(zoomAbout(carZoom, factor, cv.clientWidth / 2, cv.clientHeight / 2, cv.clientWidth, cv.clientHeight)); };
@@ -110,7 +93,8 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       hint={simulation ? hint : undefined}
     >
       <div className="viewport viewport--fill" hidden={axisView}>
-        <canvas ref={sceneRef} className="drawing drawing--orbit" role="img" aria-label="Whole car in 3D with roll axis and CG" aria-description={driver ? `Seated driver in 3D, the ${driver.size.label.toLowerCase()} (${driver.size.stature} in) in a helmet. Diamond: estimated driver CG. Quartered circle: whole-car CG. Illustration only.` : undefined} />
+        <CarViewport ref={sceneRef} geo={geo} veh={veh} models={models} cur={cur} frame={frame} driver={driver}
+          ghosts={ghosts} cam={carCam} zoom={carZoom} ra={ra} C={C} hidden={axisView} />
         <div className="viewport__tools glass" role="group" aria-label="Zoom">
           <IconButton size="sm" icon="plus" label="Zoom in" disabled={carZoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />
           <IconButton size="sm" icon="minus" label="Zoom out" disabled={carZoom.z <= ZOOM_MIN} onClick={() => zoomBy(0.8)} />

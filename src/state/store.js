@@ -176,7 +176,7 @@ export const useStore = create((set, get) => {
     // ---- whole car ----
     veh: veh0, // the car: the one home of every vehicle value (VEH_DEF), tires included
     carView: 'iso', // camera preset, 'axis' for the side view, null after orbiting
-    carCam: { yaw: -32 * D2R, pitch: 22 * D2R },
+    carCam: { yaw: CAMS.iso.yaw * D2R, pitch: CAMS.iso.pitch * D2R },
     carZoom: { z: 1, px: 0, py: 0 }, // zoom factor and pan (px) of the 3D view
 
     // ---- sims ----

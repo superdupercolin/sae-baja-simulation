@@ -118,7 +118,7 @@ export const OPT_DEF = {
 };
 
 // Camera presets for the whole-car 3D view, in degrees.
-export const CAMS = { iso: { yaw: -38, pitch: 24 }, front: { yaw: 0, pitch: 4 }, side: { yaw: -90, pitch: 4 }, top: { yaw: 0, pitch: 89 } };
+export const CAMS = { iso: { yaw: -46, pitch: 12 }, front: { yaw: 0, pitch: 4 }, side: { yaw: -90, pitch: 4 }, top: { yaw: 0, pitch: 89 } };
 
 // Travel-curve plots, in the order of their tiles: group 'travel' (the wheel's alignment, the Travel curves section)
 // and 'ride' (Ride and roll). Each is against wheel travel (in) from the kinematic sweep's points (its key), except

@@ -1,13 +1,14 @@
 // The Frame page: the chassis frame in 3D colored by each tube's margin to yield, what it weighs and how stiff it is
 // in twist, every test's most stressed tube, and every tube. The frame's tubes and nodes are edited in the Settings
 // drawer's Frame tab; the analysis is the frame solver's (state/frame).
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bento, PageHeader, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { KeyValues, Legend, Message, Status } from '../../components/ui/display.jsx';
 import { Select } from '../../components/ui/fields.jsx';
 import { Table } from '../../components/ui/Table.jsx';
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useCanvas, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, useOrbit, zoomAbout } from '../../hooks/useCanvas.js';
+import { ORBIT_KEYS, useSolidViewport } from '../../hooks/useSolidViewport.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
 import { DEMO, README, serverOnly } from '../../lib/demo.js';
@@ -75,7 +76,7 @@ function statusText({ status, message, current, placed }) {
 export function FramePage() {
   return <main className="page frame-page" id="frame-content" aria-label="Frame">
     <PageHeader title="Frame" hint={DEMO ? "Edit the frame tubes and nodes in Settings." : "The chassis frame as a 3D frame of round steel tubes, solved by OpenSees (the frame solver container). The suspension's pickups are frame nodes, loaded by the link loads of every simulation test at all four corners and held by the body's own inertia. Edit the tubes and nodes in Settings."} />
-    <Section id="frame-view" title={DEMO ? "Layout" : "Stress"} hint={DEMO ? "Primary tubes are drawn heavier. Dots are suspension pickups." : "Each tube colored along its length by its margin to yield over the test shown: yield stress over the peak von Mises stress at each point (the bending moment runs straight between the tube's two end moments, as the solver's beam elements assume). Paler is more margin. Primary tubes are drawn heavier. Dots are suspension pickups."}>
+    <Section id="frame-view" title={DEMO ? "Layout" : "Stress"} hint={DEMO ? "Tube widths follow their outside diameters. Dots are suspension pickups." : "Each tube colored along its length by its margin to yield over the test shown: yield stress over the peak von Mises stress at each point (the bending moment runs straight between the tube's two end moments, as the solver's beam elements assume). Paler is more margin. Tube widths follow their outside diameters. Dots are suspension pickups."}>
       <Bento>
         <FrameView />
         {/* beside the drawing on a wide screen, its height (frame.css); else the summary beside it, the tables under */}
@@ -110,7 +111,13 @@ function FrameView() {
   }, [current, placed, shown, summary, results]);
   const pickIndex = placed.error ? -1 : placed.members.findIndex((m) => m.id === pick);
   const hoverOn = hover && !placed.error && (hover.kind === 'member' ? hover.k < placed.members.length : hover.kind === 'node' ? hover.k < placed.nodes.length : hover.k < (placed.brackets?.length ?? 0)) ? hover : null;
-  const ref = useCanvas((cv) => { drawn.current = placed.error ? { segs: [], dots: [] } : renderFrame(cv, cam, placed, margins, C, { zoom, pick: pickIndex, hover: hoverOn, driver }); }, [placed, margins, cam, zoom, C, pickIndex, hoverOn, driver]);
+  const ref = useRef(null);
+  const { view, size } = useSolidViewport(ref);
+  useLayoutEffect(() => {
+    if (!size.width) return;
+    if (placed.error) view?.hide();
+    drawn.current = renderFrame(ref.current, cam, placed, margins, C, { solid: view, zoom, pick: pickIndex, hover: hoverOn, driver });
+  }, [size, view, placed, margins, cam, zoom, C, pickIndex, hoverOn, driver]);
   const local = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const at = (e) => pickMember(drawn.current.segs, ...local(e));
   const over = (e) => {
@@ -138,7 +145,9 @@ function FrameView() {
     </div>}
     hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
     <div className="viewport viewport--fill">
-      <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"} aria-description={driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : undefined} />
+      <canvas ref={ref} tabIndex={0} className="drawing drawing--orbit" role="img"
+        aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"}
+        aria-description={`${ORBIT_KEYS} ${driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : ''}`} />
       {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
       <div className="viewport__tools glass" role="group" aria-label="Zoom">
         <IconButton size="sm" icon="plus" label="Zoom in" disabled={zoom.z >= ZOOM_MAX} onClick={() => zoomBy(1.25)} />

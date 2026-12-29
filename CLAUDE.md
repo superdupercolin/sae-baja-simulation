@@ -161,7 +161,7 @@ ride height, and recline from vertical (Reset puts back only the seat), and the 
 its own. The driver follows orbit and the Roll axis view (its side outline there). The Whole
 car view's and the link-load diagrams' axis triads are labeled X, Y, Z (ISO 8855, the app's own axes: X forward, Y
 left, Z up), drawn in a fixed corner of the canvas; playback draws no
-text over the car (time and loads are on the dock and the charts). `lib/driver.seatedDriver` supplies the 3D body
+time or load text over the car (those are on the dock and the charts). The CG labels stay with their markers. `lib/driver.seatedDriver` supplies the 3D body
 (tapered capsules sized from stature and weight, posed in the seat, and the helmet as set), its side outline and an explicitly
 illustrative segment-weighted CG (Dempster's shares); accent diamond = estimated driver CG, quartered circle = whole-car
 CG. The driver and both markers follow the chassis transform in simulations. `state/driver` persists these view
@@ -212,7 +212,7 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         acceleration event, the hill climb, steepestGrade and reductionSweep; roadLoad; gripTorque and
                         backdriven (the landing shock through the gears)
 
-src/lib/                pure functions on top of the engines (no React, no DOM except draw/):
+src/lib/                pure functions on top of the engines (no React, no DOM except draw/ and car3d/viewport.js):
   constants.js          shock presets, default designs, vehicle/sim defaults and limits, camera presets, storage keys
   format.js             fmt (true minus, fixed decimals), fixed (plain toFixed, em dash), ticks, clone/clamp, cx (class
                         names), plural, localStorage helpers
@@ -346,6 +346,10 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         camber, with time and wheel) and axleEnvelope (an axle's worst over them), read by the checks,
                         Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
+  car3d/                lazy three.js view for Whole car and Frame (hooks/useSolidViewport). viewport.js draws on
+                        demand behind the orbit canvas. model.js places the body with playbackFrame's xform. Chassis,
+                        driver, wheels and suspension use the same inches and axes as the solver. Frame shows the
+                        stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view; the frame's tubes when given; focus frames one place; returns its projection),
                         sideView (roll axis), loadsDiagram, frame3d (the Frame page's view, pickMember), concepts (the
@@ -427,7 +431,7 @@ src/components/         reusable UI, no app state:
                         its cost): its title reads down the right edge, in its line's color when it carries one, and its ticks
                         sit on the left axis's gridlines (lib/chartLayout rightScale); light: true draws a secondary line
 
-src/features/           one folder per page section: car (CarView, Readouts, MotionDock),
+src/features/           one folder per page section: car (CarView, CarViewport, Readouts, MotionDock),
                         geometry (DesignView; DesignPanel = the Settings Design tab: HardpointTable,
                         DesignSettings (ShockFields, TuningFields, AlignmentFields), DesignsMenu; optimizer/ = the
                         Settings Optimize tab: OptimizerPanel, a file per card (ResultCard, MoveCard, TargetsCard,
@@ -613,7 +617,11 @@ the selected motion, back to ride height (which also leaves sim playback). The s
 navbar's gear, or from Geometry's Optimize button on the Optimize tab. The drawer is a floating glass panel: tabs, then
 one `SettingGroup` card per group of settings, each a list of label / control rows (`row` on NumberField / SelectField) with
 derived values as a KeyValues list under them. Drop and corner add a scrubber and speed.
-The scroll wheel zooms the 3D car view when the pointer is over it.
+The scroll wheel zooms the 3D car view when the pointer is over it. Whole car and Frame also take the arrow keys
+to orbit, Shift with arrows to pan, plus and minus to zoom, and Home to reset zoom and pan. The car opens at the
+Iso preset. Both views use transparent WebGL2 with a pixel ratio capped at two. The canvas wireframe stays active
+while the module loads, without WebGL2 and during context loss. An incompatible frame keeps the pickup outline
+in Whole car. The glossary illustrations and Roll axis side drawing stay on the canvas.
 The drivetrain page has the same dock (features/drivetrain DriveDock on the shared components/layout Dock): acceleration
 / hill climb, play / pause, back to the start, and always a scrubber. Playing moves a cursor across
 the four Simulations charts and the CVT belt in the shaft layout; any change to the run (design, vehicle, test inputs, scenario) stops playback.

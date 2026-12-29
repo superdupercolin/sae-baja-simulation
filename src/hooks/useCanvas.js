@@ -83,6 +83,23 @@ export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, vi
     };
     const dbl = () => { if (s.onZoom) s.onZoom(ZOOM_RESET); };
 
+    // Focusable car and frame canvases use the same camera state as drag and pinch.
+    const key = e => {
+      if (!s.onZoom || e.altKey || e.ctrlKey || e.metaKey) return;
+      const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+      const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+      if (dx || dy) {
+        if (e.shiftKey) s.onZoom({ ...s.view, px: s.view.px + dx * 16, py: s.view.py + dy * 16 });
+        else s.onOrbit({ yaw: s.cam.yaw + dx * 5 * D2R, pitch: Math.max(minPitch * D2R, Math.min(89 * D2R, s.cam.pitch + dy * 5 * D2R)) });
+      } else if (['+', '=', '-'].includes(e.key)) {
+        const [w, h] = size();
+        s.onZoom(zoomAbout(s.view, e.key === '-' ? 0.8 : 1.25, w / 2, h / 2, w, h));
+      } else if (e.key === 'Home') s.onZoom(ZOOM_RESET);
+      else return;
+      e.preventDefault();
+    };
+
+    cv.addEventListener('keydown', key);
     cv.addEventListener('pointerdown', down);
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerup', up);
@@ -91,6 +108,7 @@ export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, vi
     cv.addEventListener('wheel', wheel, { passive: false });
     cv.addEventListener('dblclick', dbl);
     return () => {
+      cv.removeEventListener('keydown', key);
       cv.removeEventListener('pointerdown', down);
       cv.removeEventListener('pointermove', move);
       cv.removeEventListener('pointerup', up);
