@@ -25,7 +25,7 @@ Everything is computed in the browser. There is no account and no database.
 
 ## Quick start
 
-Requires Node 20 or newer.
+Requires Node 22.13 or newer.
 
 ```sh
 git clone https://github.com/superdupercolin/sae-baja-simulation.git

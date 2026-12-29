@@ -58,11 +58,11 @@ async function scenario(page, name, fraction) {
   await shoot(page, 'optimizer.png');
 }
 
-// Simulations and link loads just after touchdown in the drop.
+// The whole car and the charts just after touchdown in the drop, from the top of the page.
 {
-  const page = await open('simulation', 1440, 1000);
+  const page = await open('simulation', 1440, 1300);
   await scenario(page, 'Drop', 0.38);
-  await shoot(page, 'sims.png', '#sec-sims');
+  await shoot(page, 'sims.png');
 }
 
 // The top of the drivetrain page.
