@@ -19,6 +19,7 @@ Everything is computed in the browser. There is no account and no database.
 - [Deployment and data](#deployment-and-data)
 - [Working with an AI agent](#working-with-an-ai-agent)
 - [Further reading](#further-reading)
+- [License](#license)
 
 ## Quick start
 
@@ -353,3 +354,9 @@ only, and refuses browser requests from other sites.
 - [`CLAUDE.md`](CLAUDE.md): module map, conventions and invariants
 - [`docs/optimizer-plan.md`](docs/optimizer-plan.md): the optimizer's design and what remains
 - The Resources page in the app (its Models topics): each model's equations, assumptions and references
+
+## License
+
+[MIT](LICENSE). The dependencies keep their own licenses. OpenSeesPy, which the frame solver installs (and Docker
+Compose builds by default), is free for research, education and internal use; a commercial product or service built on
+it needs a licence from its authors (see [Deployment and data](#deployment-and-data)).
