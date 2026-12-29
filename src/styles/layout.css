@@ -18,7 +18,7 @@
 .navbar { display: flex; flex-direction: column; border-radius: var(--tile-r); container: navbar / inline-size; }
 .navbar__main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-7); min-height: 54px; padding: 7px var(--space-4) 7px var(--space-7); }
 .navbar__brand { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; white-space: nowrap; }
-.navbar__brand span { font: 700 var(--fs-title)/1 var(--display); letter-spacing: .01em; }
+.navbar__brand span { font: 700 var(--fs-title)/1 var(--display); letter-spacing: var(--track); }
 .navbar__brand small { font: 500 var(--fs-ui) var(--body); color: var(--muted); padding-left: 9px; border-left: 1px solid var(--glass-border); }
 .navbar__mark { width: 24px; height: 24px; color: var(--accent); flex: none; }
 .navbar__links { display: flex; gap: var(--space-2); margin-left: var(--space-3); min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -28,7 +28,7 @@
   font: 600 var(--fs-text) var(--body); color: var(--ink-2); text-decoration: none; white-space: nowrap;
 }
 .navbar__links a:hover { color: var(--ink); background: var(--glass-fill); }
-.navbar__links a[aria-current="page"] { color: var(--ink); background: var(--sheet); box-shadow: var(--shadow-raised), 0 0 0 1px var(--rule); }
+.navbar__links a[aria-current="page"] { color: var(--on-accent); background: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
 .navbar__short { display: none; }
 /* a narrow bar (beside an open drawer): short labels, so the brand and every page link stay on one row */
 @container navbar (max-width: 1000px) { .navbar__long { display: none; } .navbar__short { display: inline; } }
@@ -141,7 +141,7 @@
 .tile__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-6); min-height: 30px; }
 .tile__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .tile__title h3 { display: flex; align-items: center; }
-.tile__title-lg { font: 600 var(--fs-heading)/1.15 var(--display); letter-spacing: .005em; }
+.tile__title-lg { font: 600 var(--fs-heading)/1.15 var(--display); letter-spacing: var(--track); }
 .tile__unit { font-size: var(--fs-small); color: var(--muted); }
 .tile__actions { display: flex; align-items: center; gap: var(--space-4); }
 .tile__foot { padding: var(--space-5) var(--tile-pad) var(--tile-pad); }

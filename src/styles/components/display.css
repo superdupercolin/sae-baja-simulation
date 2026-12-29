@@ -30,7 +30,7 @@
 .stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .stat__label { display: flex; align-items: center; font-size: var(--fs-small); color: var(--ink-2); }
 .stat__label .swatch { width: 12px; height: 4px; }
-.stat__value { display: flex; align-items: center; font: 600 var(--fs-stat)/1.1 var(--display); letter-spacing: .005em; font-variant-numeric: tabular-nums; }
+.stat__value { display: flex; align-items: center; font: 600 var(--fs-stat)/1.1 var(--display); letter-spacing: var(--track); font-variant-numeric: tabular-nums; }
 .stat__value .status { width: 18px; height: 18px; font-size: var(--fs-caption); margin-right: var(--space-4); }
 .stat__sub { font-size: var(--fs-small); color: var(--muted); }
 

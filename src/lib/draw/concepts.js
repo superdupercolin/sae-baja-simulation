@@ -55,7 +55,7 @@ function kit(ctx, proj, C, xo) {
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   const grow = (x0, y0, x1 = x0, y1 = y0) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1); };
   const at = (p, world) => { const A = world ? proj.Pw(p) : proj.P(p); grow(A[0], A[1]); return A; };
-  const ink = C.accent, ref = C['ink-2'];
+  const ink = C.shock, ref = C['ink-2'];
   const line = (a, b, { col = ink, w = 2, dash, world } = {}) => {
     const A = at(a, world), B = at(b, world);
     ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]);

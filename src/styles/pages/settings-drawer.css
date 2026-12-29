@@ -12,14 +12,14 @@
   animation: vehicle-enter .18s ease-out;
 }
 .vehicle-drawer.glass {
-  background: linear-gradient(180deg, var(--glass-sheen), transparent 25%), var(--backdrop), color-mix(in srgb, var(--bg) 78%, transparent);
+  background: linear-gradient(180deg, var(--glass-sheen), transparent 25%), color-mix(in srgb, var(--bg) 78%, transparent);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .vehicle-drawer.glass { background: var(--backdrop), var(--bg); }
+  .vehicle-drawer.glass { background: var(--bg); }
   .vehicle-drawer .setting-group { background: var(--surface); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .vehicle-drawer.glass { background: var(--backdrop), var(--bg); }
+  .vehicle-drawer.glass { background: var(--bg); }
   .vehicle-drawer .setting-group { background: var(--surface); }
 }
 .vehicle-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-6) var(--space-5) var(--space-9); }
@@ -42,7 +42,7 @@
   box-shadow: inset 0 1px 0 var(--glass-edge), var(--tile-shadow);
 }
 .setting-group__head { display: flex; align-items: center; gap: var(--space-4); min-height: 26px; margin-bottom: var(--space-1); }
-.setting-group__head h3 { display: flex; align-items: center; font: 600 var(--fs-title)/1.2 var(--display); letter-spacing: .005em; }
+.setting-group__head h3 { display: flex; align-items: center; font: 600 var(--fs-title)/1.2 var(--display); letter-spacing: var(--track); }
 .setting-group__head .swatch { width: 12px; height: 4px; margin-right: var(--space-4); }
 .setting-group__tag { margin-left: auto; font: 500 var(--fs-small) var(--body); color: var(--ink-2); text-align: right; }
 /* the scenario picked in the motion dock */
