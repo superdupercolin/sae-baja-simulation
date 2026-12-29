@@ -232,7 +232,7 @@ The physics tests check each calculation against an independent method rather th
 
 - every rigid link keeps its length through the whole travel
 - the roll center construction matches the contact patch's actual motion
-- static shock force equals the virtual-work value (228.7 lb against 228.6 lb on the default front design)
+- static shock force equals the virtual-work value (228.7 lb on the default front design, within 0.01 lb)
 - the upright and both arms are each in force and moment equilibrium
 - braking settles on the load transfer W · h · a ÷ wheelbase
 - results do not move when the time step is made four times smaller

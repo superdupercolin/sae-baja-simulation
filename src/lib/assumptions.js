@@ -475,7 +475,7 @@ export const REFERENCE = [
     id: 'loads',
     nav: 'Link loads',
     title: 'Link loads',
-    summary: DEMO ? 'The link load table shows the force on each member and its range over the selected test.' : 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. Compare and design studies read each member\'s peak over every test. The default front static shock force, 228.7 lb, agrees with a virtual-work check (228.6 lb).',
+    summary: DEMO ? 'The link load table shows the force on each member and its range over the selected test.' : 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. Compare and design studies read each member\'s peak over every test. The default front static shock force, 228.7 lb, agrees with a virtual-work check to within 0.01 lb.',
     equations: [
       {
         name: 'Tire force',
