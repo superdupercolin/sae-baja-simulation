@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baja car designer: suspension, drivetrain and frame in the browser</title>
+  <meta name="description" content="Design a Baja SAE car in your browser: move the suspension points, size the gears, then drop it, corner it and send it up a hill.">
+  <meta property="og:title" content="Baja car designer">
+  <meta property="og:description" content="Design a Baja SAE car in your browser: move the suspension points, size the gears, then drop it, corner it and send it up a hill.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://superdupercolin.github.io/sae-baja-simulation/">
+  <meta property="og:image" content="https://superdupercolin.github.io/sae-baja-simulation/images/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <img src="images/hero-2560.webp" srcset="images/hero-1280.webp 1280w, images/hero-2560.webp 2560w" sizes="(max-width: 42rem) 150vw, 100vw"
+         width="2560" height="1440" fetchpriority="high" alt="A green and orange Baja race car in the air over a dirt jump">
+    <div class="wrap">
+      <a class="glass jump" href="#run">Run your own</a>
+      <div class="glass intro">
+        <h1>Baja car designer</h1>
+        <p>Lay out the suspension, size the gearbox, then drop the car, corner it and send it up a hill, all in your browser.</p>
+        <div class="actions">
+          <a href="app/">Open the designer</a>
+          <a href="https://github.com/superdupercolin/sae-baja-simulation">Get the code</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <figure>
+        <figcaption>
+          <h2>Try it</h2>
+          <p>The recording is the car taking a 2 ft drop at quarter speed. The curves are the camber and tire load at each corner.</p>
+          <p>Open <a href="app/#simulation">Simulation</a>, pick a test and press play. Then change a spring or a hardpoint and run it again.</p>
+        </figcaption>
+        <div class="clip">
+          <video muted loop playsinline preload="metadata" poster="media/tour-poster.webp" width="1440" height="900" aria-label="The simulation page playing a drop: the car lands while its camber and tire load curves are traced">
+            <source src="media/tour.mp4" type="video/mp4">
+            <source src="media/tour.webm" type="video/webm">
+          </video>
+          <button type="button" aria-label="Play the recording"></button>
+        </div>
+      </figure>
+      <div class="tools">
+        <a href="app/#sec-geo">
+          <img src="images/suspension.webp" width="1600" height="1000" loading="lazy" alt="The whole car in 3D with its suspension points and a list of design checks">
+          <h3>Suspension</h3>
+          <p>Drag the points where the arms meet the frame and watch camber, toe and travel follow. An optimizer can hunt for better ones.</p>
+        </a>
+        <a href="app/#drivetrain">
+          <img src="images/drivetrain.webp" width="1600" height="1000" loading="lazy" alt="The gearbox layout from engine to wheel, with tooth loads and strength checks">
+          <h3>Drivetrain</h3>
+          <p>Pick tooth counts and see top speed, launch force and whether the gears survive a landing.</p>
+        </a>
+        <a href="app/#frame">
+          <img src="images/frame.webp" width="1600" height="1000" loading="lazy" alt="A tube frame around a seated driver">
+          <h3>Frame</h3>
+          <p>Edit the tubes around a seated driver. The roll cage is checked against the 2026 Baja SAE rules as you go.</p>
+        </a>
+        <a href="app/#ref-terms">
+          <img src="images/terms.webp" width="1600" height="1000" loading="lazy" alt="A glossary page with a term drawn on the car">
+          <h3>New to suspension?</h3>
+          <p>Every term is explained and drawn on your own car, and every equation is listed with its source.</p>
+        </a>
+      </div>
+    </section>
+
+    <section>
+      <h2>How far to trust it</h2>
+      <p class="lead">It’s for comparing layouts before you open CAD. It hasn’t been checked against a real car.</p>
+      <div class="checks">
+        <div>
+          <h3>What’s been checked</h3>
+          <p>Each calculation is tested against a second method. The static shock force, for example, matches an independent virtual-work calculation to within 0.01 lb (228.7 lb on the default front design).</p>
+        </div>
+        <div>
+          <h3>What’s simplified</h3>
+          <p>Links are rigid, bushings don’t flex and tires only push up. Cornering is a steady turn, not a full maneuver.</p>
+        </div>
+        <div>
+          <h3>What’s a guess</h3>
+          <p>The starting car is a typical Baja layout, not a real team’s. Its engine curve and inertias are estimates, so put in your own.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="run">
+      <h2>Run your own</h2>
+      <ol>
+        <li>
+          <h3>Start the app</h3>
+          <p>You’ll need <a href="https://nodejs.org">Node.js</a> 22.13 or newer. Then open localhost:3000.</p>
+          <pre>git clone https://github.com/superdupercolin/sae-baja-simulation.git
+cd sae-baja-simulation
+npm install
+npm run dev</pre>
+        </li>
+        <li>
+          <h3>Turn on frame stress</h3>
+          <p>Your own copy can also work out the stress in every frame tube. That part runs in <a href="https://www.docker.com/products/docker-desktop/">Docker</a>.</p>
+          <pre>docker compose up -d frame</pre>
+        </li>
+        <li>
+          <h3>Share cars with your team</h3>
+          <p>Your copy also saves whole cars, compares them side by side and lets an AI agent run design studies with you. The <a href="https://github.com/superdupercolin/sae-baja-simulation#readme">README</a> shows how.</p>
+        </li>
+      </ol>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>By <a href="https://cobell206.github.io/">Colin Bell</a>, under the <a href="https://github.com/superdupercolin/sae-baja-simulation/blob/main/LICENSE">MIT license</a></span>
+    <nav aria-label="More"><a href="https://github.com/superdupercolin/sae-baja-simulation">GitHub</a></nav>
+  </footer>
+  <script>
+    // the clip plays by itself while it is on screen, unless the visitor paused it or asks for less motion
+    const video = document.querySelector('.clip video'), button = document.querySelector('.clip button');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let stopped = calm.matches;
+    const update = () => {
+      button.classList.toggle('playing', !video.paused);
+      button.ariaLabel = video.paused ? 'Play the recording' : 'Pause the recording';
+    };
+    const play = () => video.play().catch(update);
+    video.addEventListener('play', update);
+    video.addEventListener('pause', update);
+    button.addEventListener('click', () => { stopped = !video.paused; if (stopped) video.pause(); else play(); });
+    calm.addEventListener('change', () => { stopped = calm.matches; if (stopped) video.pause(); });
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting) video.pause(); else if (!stopped) play(); }, { threshold: .4 }).observe(video);
+  </script>
+</body>
+</html>

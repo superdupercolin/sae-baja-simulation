@@ -35,6 +35,18 @@
 .navbar__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-4); }  /* wraps to its own line when the row is full */
 /* every control in the bar is one height: page links, Profiles, the Settings gear and the theme switch */
 .navbar__end > .btn { height: var(--ctl-h); }
+.navbar__about { text-decoration: none; }
+/* In the demo the brand and controls fit together even on a phone. Give the page links their own row. */
+@container navbar (max-width: 960px) {
+  .navbar__main:has(.navbar__about) .navbar__links { order: 1; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
+}
+@container navbar (max-width: 480px) {
+  .navbar__main:has(.navbar__about) .navbar__links a { padding-inline: var(--space-1); font-size: var(--fs-small); }
+}
+/* the page-links row makes the bar taller (149 px at 820): keep a section's heading clear of it */
+@media (min-width: 481px) and (max-width: 960px) {
+  body:has(.navbar__about) .section { scroll-margin-top: 172px; }
+}
 .seg.navbar__theme { flex-wrap: nowrap; height: var(--ctl-h); }  /* square buttons */
 .seg.navbar__theme button { width: calc(var(--ctl-h) - 6px); height: calc(var(--ctl-h) - 6px); padding: 0; display: grid; place-items: center; }
 .navbar__theme svg { width: 16px; height: 16px; display: block; }

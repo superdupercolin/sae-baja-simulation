@@ -1,0 +1,153 @@
+:root {
+  --ink: #1a211c;
+  --mute: #3b443d;
+  --accent: #b93f0a;
+  --accent-deep: #8f2f05;
+  --paper: #eceee9;
+  --line: rgb(18 31 40 / .13);
+  --small: 0 1px 3px rgb(9 17 28 / .16), 0 3px 9px -2px rgb(9 17 28 / .18);
+}
+* { box-sizing: border-box }
+html { scroll-behavior: smooth }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--mute);
+  font: 400 1.0625rem/1.55 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { width: min(90%, 72rem); margin-inline: auto }
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3 { color: var(--ink); line-height: 1.12; letter-spacing: -.035em; text-wrap: balance }
+h1 { font-size: clamp(2.3rem, 9vw, 4.25rem); letter-spacing: -.045em }
+h2 { font-size: clamp(2rem, 4vw, 2.875rem); margin-bottom: .9rem }
+h3 { font-size: 1.3rem; font-weight: 650; letter-spacing: -.02em; margin-bottom: .5rem }
+a { color: var(--accent); text-underline-offset: .18em; font-weight: 550 }
+a:hover { color: var(--accent-deep) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
+img, video { display: block; width: 100%; height: auto }
+
+/* the picture, and a glass panel over it */
+.hero { position: relative; isolation: isolate; background: #9dbf8a }
+.hero img { position: absolute; inset: 0; z-index: -1; height: 100%; object-fit: cover; object-position: 72% 50% }
+.hero .wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-height: clamp(34rem, 46vw, 48rem);
+  padding-block: 1.5rem clamp(2rem, 4vw, 4rem);
+  gap: 6rem;
+}
+.glass {
+  background: rgb(248 250 252 / .8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .78), 0 10px 28px -6px rgb(5 14 24 / .3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+.hero a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  padding: .7rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+}
+.hero .jump { align-self: flex-end; font-size: .9375rem }
+.intro { max-width: 35rem; padding: clamp(1.4rem, 2.8vw, 2.5rem); border-radius: 2rem }
+.intro p { max-width: 39ch; margin: .85rem 0 1.65rem; font-size: 1.25rem; line-height: 1.4; text-wrap: pretty }
+.actions { display: flex; gap: .75rem }
+.actions a { min-height: 3.25rem; background: #fff; box-shadow: var(--small) }
+.actions a:first-child { background: var(--accent); color: #fff }
+.hero a:hover { background: #f4f6fa; color: var(--accent) }
+.actions a:first-child:hover { background: var(--accent-deep); color: #fff }
+
+section { padding-block: clamp(2.5rem, 5vw, 4.5rem) }
+section + section, footer { border-top: 1px solid var(--line) }
+figure { display: grid; grid-template-columns: 1fr 2fr; align-items: center; gap: clamp(2rem, 4vw, 4rem); margin: 0 }
+figcaption p + p { margin-top: 1rem }
+.clip { position: relative; border-radius: 1.25rem; box-shadow: 0 2px 8px #09111c1c, 0 24px 48px -24px #09111c70 }
+.clip video { border-radius: inherit; aspect-ratio: 1.6 }
+.clip button {
+  position: absolute; bottom: .9rem; right: .9rem;
+  width: 2.75rem; height: 2.75rem; padding: 0;
+  border: 0; border-radius: 50%; cursor: pointer;
+  background: #fff; box-shadow: var(--small);
+}
+.clip button::after { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(38% 29%, 72% 50%, 38% 71%) }
+.clip button.playing::after {
+  clip-path: polygon(34% 32%, 45% 32%, 45% 68%, 55% 68%, 55% 32%, 66% 32%, 66% 68%, 34% 68%);
+}
+.clip button:hover::after { background: var(--accent) }
+
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: clamp(2rem, 4vw, 3rem) }
+.tools a {
+  display: block;
+  padding-bottom: 1.5rem;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  background: #fbfcfc;
+  box-shadow: 0 2px 8px #09111c12;
+  color: inherit; font-weight: inherit; text-decoration: none;
+}
+.tools img { aspect-ratio: 1.6; object-fit: cover }
+.tools h3, .tools p { padding-inline: 1.5rem }
+.tools h3 { padding-top: 1.35rem; font-size: 1.55rem; transition: color .15s }
+.tools a:hover h3 { color: var(--accent) }
+
+.checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem 3rem; margin-top: 2rem }
+.lead { max-width: 62ch }
+
+#run { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem }
+ol { margin: 0; padding: 0; list-style: none; counter-reset: step }
+li { position: relative; padding-left: 3.5rem; counter-increment: step }
+li + li { margin-top: 2rem }
+li::before {
+  content: counter(step);
+  position: absolute; top: -.3rem; left: 0;
+  display: grid; place-items: center;
+  width: 2.375rem; height: 2.375rem;
+  border-radius: 50%;
+  background: #fff; box-shadow: var(--small);
+  color: var(--accent); font-weight: 650;
+}
+pre {
+  margin: .8rem 0 0; padding: 1rem;
+  border: 1px solid var(--line); border-radius: 1rem;
+  background: #fbfcfc; color: var(--ink);
+  font: 400 .9375rem/1.6 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-user-select: all; user-select: all;
+}
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-block: 2rem; font-size: .9375rem }
+footer nav { display: flex; gap: 1.5rem }
+
+@media (max-width: 52rem) {
+  .checks, #run, figure { grid-template-columns: 1fr }
+  figure { gap: 1.5rem }
+  #run { gap: 1rem }
+}
+@media (max-width: 42rem) {
+  body { font-size: 1rem }
+  .hero { background: transparent }
+  .hero .wrap { min-height: 0; gap: clamp(11rem, 54vw, 18rem); padding-block: 1rem 0 }
+  .hero img {
+    height: clamp(20rem, 84vw, 26rem);
+    object-position: 74% 40%;
+    -webkit-mask-image: linear-gradient(black 84%, transparent);
+    mask-image: linear-gradient(black 84%, transparent);
+  }
+  .hero .jump { font-size: .875rem; padding-inline: 1rem }
+  .intro { max-width: none; border-radius: 1.5rem; background: rgb(248 250 252 / .88) }
+  .intro p { font-size: 1.1rem; margin-bottom: 1.25rem }
+  .actions { flex-direction: column }
+  .actions a { min-height: 3rem }
+  .tools { grid-template-columns: 1fr }
+  li { padding-left: 2.875rem }
+  li::before { width: 2rem; height: 2rem }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: #f4f6f8; -webkit-backdrop-filter: none; backdrop-filter: none } }

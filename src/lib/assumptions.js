@@ -10,6 +10,7 @@
 //   assumes: [text], omits: [text], sources: [text] }]
 // Text is plain: a source is [label](url), inline math is $LaTeX$ (textParts splits them).
 import { BENDING_MIN, DROP_WARN, FRAME_WARN, GUIDES, guideLevels, levelText, limitValue, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, SAG_OK, STEER_FAIL, STEER_OK, TOE_SLOPE_FAIL, TOE_SLOPE_OK, WIDTH_MAX } from './checks.js';
+import { DEMO, serverOnly } from './demo.js';
 import { TOE_SPAN } from './geometry.js';
 
 const T = String.raw;
@@ -31,7 +32,7 @@ export const REFERENCE = [
     id: 'conventions',
     nav: 'Conventions',
     title: 'Units and conventions',
-    summary: 'The same units, axes and signs are used on every page, in every export and in what agents read.',
+    summary: DEMO ? 'Every page and export uses the same units, axes and signs.' : 'The same units, axes and signs are used on every page, in every export and in what agents read.',
     terms: [
       ['Units', 'Inches, pounds and degrees. The drivetrain works in SI (N, N·m, MPa, gear sizes in mm), with road speed in mph and distance in ft.'],
       ['Axes', 'X forward, Y to the left (outboard for the left corner), Z up. The origin is on the ground at the axle centerline.'],
@@ -474,7 +475,7 @@ export const REFERENCE = [
     id: 'loads',
     nav: 'Link loads',
     title: 'Link loads',
-    summary: 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. Compare and design studies read each member\'s peak over every test. The default front static shock force, 228.7 lb, agrees with a virtual-work check (228.6 lb).',
+    summary: DEMO ? 'The link load table shows the force on each member and its range over the selected test.' : 'Static equilibrium of the upright, then of the arm that carries the shock, at the selected moment of the selected test. Compare and design studies read each member\'s peak over every test. The default front static shock force, 228.7 lb, agrees with a virtual-work check to within 0.01 lb.',
     equations: [
       {
         name: 'Tire force',
@@ -500,12 +501,12 @@ export const REFERENCE = [
         where: 'The two pivot loads follow from force and moment balance of that arm, with the load along the pivot axis split evenly.',
         home: 'src/engine/loads.js#linkLoads',
       },
-      {
+      ...serverOnly({
         name: 'Peak load',
         tex: T`P_m = \max_{\text{tests}}\ \max_{t}\ \lvert F_m(t)\rvert`,
         where: T`$F_m(t)$ is member $m$'s force at each recorded sample $t$ of a test, from the signed (min, max) range that Simulation's link load table shows. Tests are static, bump, roll, drop, corner, brake, acceleration and hill climb. Members are the shock, the other arm's front and rear legs and ball joint, the shock arm's ball joint and two pivots, and the tie rod or toe link; $F_m$ is the axial force (+ tension) for the shock, the legs and the tie rod, and the joint force's magnitude for a ball joint or pivot. The test that sets each peak is kept, and Compare shows the member with the largest peak and its test.`,
         home: 'src/lib/compare.js#peakLoads',
-      },
+      }),
     ],
     assumes: [
       'The upright and wheel are one rigid body. The arm without the shock is two two-force legs.',
@@ -523,7 +524,7 @@ export const REFERENCE = [
     id: 'frame',
     nav: 'Frame',
     title: 'Frame',
-    summary: 'The chassis frame as a 3D frame of round steel tubes (beam elements), solved by OpenSees in the frame solver container. The suspension pickups are frame nodes, loaded by every test\'s link loads at all four corners; the sprung mass\'s acceleration balances them (inertia relief), so nothing holds the frame but its own inertia. A test\'s stresses are unit loads at the pickups, solved once per frame, summed over every recorded moment.',
+    summary: DEMO ? 'The frame model uses round tubes and checks how much room the driver has inside the roll cage.' : 'The chassis frame as a 3D frame of round steel tubes (beam elements), solved by OpenSees in the frame solver container. The suspension pickups are frame nodes, loaded by every test\'s link loads at all four corners; the sprung mass\'s acceleration balances them (inertia relief), so nothing holds the frame but its own inertia. A test\'s stresses are unit loads at the pickups, solved once per frame, summed over every recorded moment.',
     equations: [
       {
         name: 'Tube section',
@@ -531,7 +532,7 @@ export const REFERENCE = [
         where: T`$D$ is the outside diameter and $d = D - 2t$ the inside, for wall $t$. A round tube's $I$ is the same about every axis, so how a member's local axes turn doesn't change any result; $J = 2I$ is exact for a circular tube.`,
         home: 'src/engine/frame.js#tube',
       },
-      {
+      ...serverOnly({
         name: 'Beam element',
         tex: T`\mathbf{K}\,\mathbf{u} = \mathbf{P}`,
         where: T`OpenSees's linear elastic beam-column element (elasticBeamColumn, Euler–Bernoulli, six degrees of freedom at each end, axial $EA$, bending $EI$ about both axes, torsion $GJ$), rigidly joined at the nodes. One linear static step solves it. frame/solver.py maps each input to OpenSees's arguments and checks every result's equilibrium: overall and at every node, to within $10^{-6}$ of the loads.`,
@@ -566,7 +567,7 @@ export const REFERENCE = [
         tex: T`k = \frac{T}{\theta} \qquad \theta = \arctan\frac{\bar u_L - \bar u_R}{y_L - y_R}`,
         where: T`The rear arm pivots and shock tops held; the front ones pushed up on the left and down on the right, a torque $T$; $\bar u$ the mean vertical movement of each side's loaded nodes, $y_L - y_R$ the distance between them. In lb·ft per degree.`,
         home: 'src/engine/frame.js#torsionalStiffness',
-      },
+      }),
       {
         name: 'Driver clearance (B.3.3)',
         tex: T`c = \min_{\text{segments},\,s}\big(d(\mathbf{x}(s),\, \partial H) - r(s)\big) + r_t`,
@@ -575,13 +576,17 @@ export const REFERENCE = [
       },
     ],
     assumes: [
-      'Linear elastic, small deflections: no buckling, no yield (a margin under 1 says where the model stops being valid).',
-      'Every joint is rigid and welded at the node; a pickup sits on a node, with no tab or bracket between.',
+      ...serverOnly(
+        'Linear elastic, small deflections: no buckling, no yield (a margin under 1 says where the model stops being valid).',
+        'Every joint is rigid and welded at the node; a pickup sits on a node, with no tab or bracket between.',
+      ),
       'Tubes are straight and round, each one of two sizes; the steel\'s yield is the parent metal\'s.',
       'Driver clearances are to the cage\'s convex hull: a straight edge laid on the outside of the cage lies on its surface, and that surface also covers points no such edge reaches (across a face whose corners no tube joins), so a clearance can be understated, never overstated. The tube walls count by the smallest counted tube\'s radius, also never overstating.',
-      'The sprung mass is spread over the nodes as above, not where the engine, driver and fuel actually sit; the frame\'s rotary inertia follows from those node masses, not from the response model\'s.',
-      'Pickup loads come from the link loads, which are quasi-static at each moment of the simulated test.',
-      'The frame margin is on the Frame page; it isn\'t yet counted in a car\'s status or on Compare.',
+      ...serverOnly(
+        'The sprung mass is spread over the nodes as above, not where the engine, driver and fuel actually sit; the frame\'s rotary inertia follows from those node masses, not from the response model\'s.',
+        'Pickup loads come from the link loads, which are quasi-static at each moment of the simulated test.',
+        'The frame margin is on the Frame page; it isn\'t yet counted in a car\'s status or on Compare.',
+      ),
     ],
     omits: [
       'Stress concentration and the weaker heat-affected metal at welds; tube wall crushing at a pickup.',
@@ -592,8 +597,10 @@ export const REFERENCE = [
       'The default frame is a simple rear-braced cage built to the 2026 Baja SAE rules around the default car and the rules\' range of drivers in the default seat, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
     ],
     sources: [
-      'Solver: [OpenSees](https://opensees.berkeley.edu), through [OpenSeesPy](https://openseespydoc.readthedocs.io).',
-      'Inertia relief: the standard free-body method for unsupported structures, as in MSC Nastran\'s INREL.',
+      ...serverOnly(
+        'Solver: [OpenSees](https://opensees.berkeley.edu), through [OpenSeesPy](https://openseespydoc.readthedocs.io).',
+        'Inertia relief: the standard free-body method for unsupported structures, as in MSC Nastran\'s INREL.',
+      ),
       'Roll cage rules: [Baja SAE Rules 2026, Revision A](https://www.bajasae.net/cdsweb/gen/DownloadDocument.aspx?DocumentID=cd82c643-bb41-4c95-8cca-cbb19d8f2d95), Article B.3 (checked on the Frame page). Steel: AISI 4130, normalized (yield about 63 ksi).',
     ],
   },
@@ -673,7 +680,7 @@ export const REFERENCE = [
         ['Wheel lift, every test but the drop', 'Every tire carries load', 'A tire reaches 0 lb', ''],
         ['Gear bending margin', `${BENDING_MIN} or more`, '', `Under ${BENDING_MIN}`],
         ['Landing shock margin', `${BENDING_MIN} or more`, `Under ${BENDING_MIN}`, ''],
-        ['Frame tube margin to yield', `${FRAME_WARN} or more`, `1 to ${FRAME_WARN}`, 'Under 1'],
+        ...serverOnly(['Frame tube margin to yield', `${FRAME_WARN} or more`, `1 to ${FRAME_WARN}`, 'Under 1']),
         // the rules of thumb for a dirt car, from their one home (lib/checks GUIDES)
         ...Object.keys(GUIDES).map((id) => guideRow(id)),
       ],
@@ -728,7 +735,7 @@ export const REFERENCE = [
       'A guarantee of the global best: a different start can end elsewhere.',
     ],
   },
-  {
+  ...serverOnly({
     id: 'caroptimizer',
     nav: 'Whole-car optimizer',
     title: 'Whole-car optimizer',
@@ -767,7 +774,7 @@ export const REFERENCE = [
       'The per-axle optimizer\'s own geometry targets (camber gain, roll center, packaging): they count only if the objective names their Geometry detail metrics.',
       'Part strength, weight and packaging against the frame, as in the per-axle optimizer.',
     ],
-  },
+  }),
   {
     id: 'powertrain',
     nav: 'Engine and CVT',
@@ -1011,7 +1018,7 @@ const GROUPS = [
   ['simulation', 'Simulation', ['response', 'drop', 'cornering', 'loads']],
   ['frame', 'Frame', ['frame', 'driver']],
   ['drivetrain', 'Drivetrain', ['powertrain', 'acceleration', 'heldspeed', 'gears']],
-  ['checks', 'Checks and optimizers', ['checks', 'optimizer', 'caroptimizer']],
+  ['checks', 'Checks and optimizers', ['checks', 'optimizer', ...serverOnly('caroptimizer')]],
 ];
 const OWN_TOPICS = { howto: { nav: 'How to', title: 'How to' }, terms: { nav: 'Terms', title: 'Terms' } };
 // TOPIC_GROUPS: [{ id, title, topics: [{ id, anchor (ref-<id>, its address), nav (short name), title, group }] }]

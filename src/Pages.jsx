@@ -11,6 +11,7 @@ import { DrivetrainNav, DRIVE_SECTIONS } from './features/drivetrain/DrivetrainN
 import { DriveWorkspace } from './features/drivetrain/DriveWorkspace.jsx';
 import { Notes, ReferenceNav } from './features/notes/Notes.jsx';
 import { TOPICS } from './lib/assumptions.js';
+import { DEMO } from './lib/demo.js';
 import { FRAME_SECTIONS, FrameNav, FramePage } from './features/frame/FramePage.jsx';
 import { CompareButton } from './features/compare/CompareButton.jsx';
 import { CompareDrawer } from './features/compare/CompareDrawer.jsx';
@@ -20,7 +21,7 @@ import { ProfilesMenu } from './features/profiles/ProfilesMenu.jsx';
 const pageOf = (hash) => (hash === '#frame' || FRAME_SECTIONS.some(([id]) => hash === `#${id}`) ? 'frame' : ['#simulation', '#sim-landing'].includes(hash) || SIM_SECTIONS.some(([id]) => hash === `#${id}`) ? 'simulation' : hash === '#drivetrain' || DRIVE_SECTIONS.some(([id]) => hash === `#${id}`) ? 'drivetrain' : ['#resources', '#assumptions'].includes(hash) || TOPICS.some((t) => hash === `#${t.anchor}`) ? 'resources' : 'suspension');
 
 // #compare (an old Compare page link, a proposal's link, an agent's show_on_screen) opens the Compare drawer over the
-// page in use, and the address goes back to that page's. Returns whether it did.
+// page in use, and the address goes back to that page's. The demo only restores the address.
 function openCompare(back) {
   if (location.hash !== '#compare') return false;
   useCompareDrawer.getState().setOpen(true);
@@ -74,6 +75,15 @@ export default function Pages() {
     { href: '#simulation', label: 'Simulation', current: page === 'simulation' },
     { href: '#resources', label: 'Resources', current: page === 'resources' },
   ];
-  const content = <><div className={drawerOpen?'vehicle-workspace vehicle-workspace--open':'vehicle-workspace'}><Navbar pages={pages} tools={<><CompareButton /><ProfilesMenu /></>}>{page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'resources' ? <ReferenceNav hash={hash} /> : null}</Navbar>{page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'resources' ? <Notes hash={hash} /> : <App />}</div><VehicleSetup page={page}/><CompareDrawer /></>;
-  return <DriveWorkspace>{content}</DriveWorkspace>;
+  const tools = DEMO ? <a className="btn btn--quiet navbar__about" href="../">About</a> : <><CompareButton /><ProfilesMenu /></>;
+  return <DriveWorkspace>
+    <div className={drawerOpen ? 'vehicle-workspace vehicle-workspace--open' : 'vehicle-workspace'}>
+      <Navbar pages={pages} tools={tools}>
+        {page === 'suspension' ? <SuspensionNav /> : page === 'drivetrain' ? <DrivetrainNav /> : page === 'simulation' ? <SimulationNav /> : page === 'frame' ? <FrameNav /> : page === 'resources' ? <ReferenceNav hash={hash} /> : null}
+      </Navbar>
+      {page === 'simulation' ? <SimulationPage /> : page === 'frame' ? <FramePage /> : page === 'drivetrain' ? <Drivetrain /> : page === 'resources' ? <Notes hash={hash} /> : <App />}
+    </div>
+    <VehicleSetup page={page} />
+    {!DEMO && <CompareDrawer />}
+  </DriveWorkspace>;
 }

@@ -8,6 +8,7 @@
 //   { menu: 'profiles' }     the navbar's Profiles menu, opened
 // and `label` names it for a screen reader ("Show me <label>").
 import { BENDING_MIN, DROP_WARN, STEER_OK } from './checks.js';
+import { serverOnly } from './demo.js';
 
 export const HOWTO = [
   {
@@ -17,8 +18,10 @@ export const HOWTO = [
     steps: [
       { text: 'Open **Settings** (the gear in the navbar) and pick **Vehicle**. Enter the weight with the driver, the front weight, the CG height and the wheelbase.', show: { settings: 'vehicle', label: 'the Vehicle settings' } },
       { text: 'Set both tire sizes in the same tab. A new diameter moves that axle\'s design up or down with the tire, so the tire stays on the ground.' },
-      { text: 'To begin from one of the app\'s cars instead, open **Profiles**, pick it under **Start from** and press **Load**.', show: { menu: 'profiles', label: 'the Profiles menu' } },
-      { text: 'Name your car in the same menu and press **Save as new**, so you can load it again or compare against it.', show: { menu: 'profiles', label: 'the Profiles menu' } },
+      ...serverOnly(
+        { text: 'To begin from one of the app\'s cars instead, open **Profiles**, pick it under **Start from** and press **Load**.', show: { menu: 'profiles', label: 'the Profiles menu' } },
+        { text: 'Name your car in the same menu and press **Save as new**, so you can load it again or compare against it.', show: { menu: 'profiles', label: 'the Profiles menu' } },
+      ),
     ],
   },
   {
@@ -54,7 +57,7 @@ export const HOWTO = [
       { text: 'Link loads, under the charts, give the force in each arm, link and shock, with its range over the test. Size tubes and rod ends from them.', show: { focus: 'loads-front-table', label: 'the front link loads' } },
     ],
   },
-  {
+  ...serverOnly({
     id: 'compare',
     title: 'Compare two cars',
     when: 'For a trade-off: your change against the car before it, or this year\'s car against last year\'s.',
@@ -64,7 +67,7 @@ export const HOWTO = [
       { text: 'Until you stop comparing, every chart and drawing on every page draws the compared car dashed or dotted.' },
       { text: 'Pick a team objective under **Score against** to give each car one score and list the limits it breaks. An agent can save an objective from the goals and weights you give it.', show: { compare: true, label: 'the Compare drawer' } },
     ],
-  },
+  }),
   {
     id: 'gears',
     title: 'Size the gearbox',
@@ -81,13 +84,15 @@ export const HOWTO = [
     title: 'Check the frame',
     when: 'After you move a pickup point, change a tube or move the seat.',
     steps: [
-      { text: 'The frame is solved by a separate solver. Start it with `docker compose up -d frame` in the project folder; until then the Frame page says it isn\'t running.', show: { page: 'frame', label: 'the Frame page' } },
-      { text: 'Each tube is colored by its margin to yield in the test you pick. The tables under the drawing list each test\'s most stressed tube, then every tube.', show: { section: 'frame-view', label: 'the frame drawing' } },
+      ...serverOnly(
+        { text: 'The frame is solved by a separate solver. Start it with `docker compose up -d frame` in the project folder; until then the Frame page says it isn\'t running.', show: { page: 'frame', label: 'the Frame page' } },
+        { text: 'Each tube is colored by its margin to yield in the test you pick. The tables under the drawing list each test\'s most stressed tube, then every tube.', show: { section: 'frame-view', label: 'the frame drawing' } },
+      ),
       { text: '**Roll cage rules** checks the frame against Article B.3 of the Baja SAE rules. A rule it can\'t check, because a point or member isn\'t marked, is a warning.', show: { section: 'frame-rules', label: 'the roll cage rules' } },
       { text: 'Change the two tube sizes, the nodes and which size each tube is in **Settings**, **Frame**.', show: { page: 'frame', settings: 'frame', label: 'the Frame settings' } },
     ],
   },
-  {
+  ...serverOnly({
     id: 'agent',
     title: 'Work with an AI agent',
     when: 'To try many cars quickly, or to ask why a number is what it is.',
@@ -97,5 +102,5 @@ export const HOWTO = [
       { text: 'A car it shows you is saved as "Proposal: …" and drawn beside yours in **Compare**. Your car changes only if you press **Load**.', show: { compare: true, label: 'the Compare drawer' } },
       { text: 'While it works on your screen, a border pulses round the window. **Take over** stops it.' },
     ],
-  },
+  }),
 ];

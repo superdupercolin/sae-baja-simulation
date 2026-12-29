@@ -2,6 +2,7 @@
 // Show me takes the user to what it is about, the way an agent points at things (state/live applyShow): a chart or
 // view pulses on its page, a Settings tab or the Compare drawer opens, the Profiles menu opens.
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { DEMO, README } from '../../lib/demo.js';
 import { HOWTO } from '../../lib/howto.js';
 import { applyShow } from '../../state/live.js';
 import { useCompareDrawer, useSettingsDrawer } from '../../state/settingsDrawer.js';
@@ -25,7 +26,9 @@ function showStep(at) {
 export function HowTo() {
   return (
     <Section id="ref-howto" title="How to">
-      <p className="ref-lead">The common jobs, a few steps each. <strong>Show me</strong> takes you to the place a step is about.</p>
+      <p className="ref-lead">The common jobs, a few steps each. <strong>Show me</strong> takes you to the place a step is about.
+        {DEMO && <> When you <a href={README}>run the app yourself</a>, you can save and compare whole cars and work with an AI agent.</>}
+      </p>
       <Bento className="howto">
         {HOWTO.map((g) => (
           <Tile key={g.id} span={6} id={`howto-${g.id}`} title={g.title} className="howto__guide">
