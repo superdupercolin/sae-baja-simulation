@@ -28,7 +28,7 @@ export function DockPlayback({ range, t, onSeek, readout, speeds, speed, onSpeed
         min={0}
         max={1000}
         value={b > a ? Math.round(((t - a) / (b - a)) * 1000) : 0}
-        color="var(--shock)"
+        color="var(--accent)"
         label="Playback position"
         onChange={(v) => onSeek(a + (v / 1000) * (b - a))}
       />
