@@ -115,7 +115,7 @@ export function Chart({ plot, label, xLabel, xUnit = '', xZero, fixedX, height, 
               {read.map((se) => { const v = interp(se.pts, hx); return v !== null && isFinite(v) ? <circle key={se.name} cx={layout.X(hx)} cy={layout.Yof(se)(v)} r="4" fill={se.color} stroke={C.surface} strokeWidth="2" /> : null; })}
             </g>
           )}
-          {has(cursorX) && cursorX >= layout.x0 && cursorX <= layout.x1 && <line x1={layout.X(cursorX)} x2={layout.X(cursorX)} y1={layout.T} y2={layout.B} stroke={C.shock} strokeWidth="2" />}
+          {has(cursorX) && cursorX >= layout.x0 && cursorX <= layout.x1 && <line x1={layout.X(cursorX)} x2={layout.X(cursorX)} y1={layout.T} y2={layout.B} stroke={C.accent} strokeWidth="2" />}
         </svg>
       )}
       {on && (

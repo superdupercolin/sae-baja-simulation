@@ -17,7 +17,7 @@
   /* data */
   --front: #156cdd; --rear: #578c19; --shock: #6741ca; --shaft: #8a7a66; --tire: #3a2d22;
   --ten: #156cdd; --com: #c2255c;
-  --good: #1c8f2e; --warn: #fab219; --crit: #d03b3b;
+  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b;
   --shaft-cvt: #864f04; --shaft-intermediate: #bd5b7d;   /* the drivetrain's shaft plots */
   /* roles */
   --bg: var(--paper); --surface: var(--sheet);
@@ -88,8 +88,7 @@
   /* tiles are glass too, tinted more heavily than floating bars so tables and drawings keep their contrast */
   --tile-tint: color-mix(in srgb, var(--sheet) 90%, transparent);
   --tile-blur: 14px;
-  /* behind the glass, fixed to the window: light from the top left over the page's own colour, as on the project page
-     (the drawers use it too) */
+  /* behind the glass, fixed to the window: light from the top left over the page's own colour, as on the project page */
   --backdrop:
     radial-gradient(70vw 60vh at 6% -8%, #fcf3e0, transparent 70%),
     radial-gradient(60vw 60vh at 100% 45%, #f6e9cd, transparent 70%),
@@ -146,6 +145,6 @@
 @media (max-width: 620px) {
   :root {
     --page-pad: var(--space-8); --gap: var(--space-6); --tile-pad: var(--space-7); --section-gap: 32px;
-    --fs-h1: 36px; --fs-h2: 21px;
+    --fs-h1: 26px; --fs-h2: 21px;
   }
 }
