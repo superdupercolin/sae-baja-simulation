@@ -474,7 +474,7 @@
     "gearmass": {
       "label": "Gear mass",
       "unit": "kg",
-      "value": 7.587234499545318
+      "value": 7.333793768893473
     },
     "bending-1": {
       "label": "Gear bending margin, stage 1",

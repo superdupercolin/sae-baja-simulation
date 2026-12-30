@@ -969,7 +969,7 @@ export const REFERENCE = [
     ],
     assumes: [
       'A 20° pressure angle and full-depth spur teeth.',
-      'Driven gears are drawn and weighed with a full-width rim, a 5 mm web and a hub on a 45 mm spline, and pinions as one piece with their shafts. The body was sized for the default gears in a separate stress study. It does not change the margins here.',
+      'Driven gears are drawn and weighed with a full-width rim, a thin web with seven swept windows and a hub on a 45 mm spline, and pinions as one piece with their shafts. The body was sized for the default gears in a separate stress study, where the windows left the driven gears\' teeth about as strong as their pinions\' (an estimate by two methods, not a measured result). It does not change the margins here.',
       'The landing shock is an upper bound: it needs a speed mismatch at the moment of peak load, ignores the torque that only spins the wheels up or down, and a slipping belt would limit what reaches the gears.',
       'Size gears is a bounded search for a first layout, not a global optimum.',
     ],

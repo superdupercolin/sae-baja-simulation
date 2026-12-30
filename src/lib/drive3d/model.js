@@ -2,7 +2,7 @@ import { BoxGeometry, Group, LatheGeometry, Vector2, Vector3 } from 'three';
 import { disposeObject, materials, mesh, parts } from '../car3d/parts.js';
 import { buildWheel } from '../car3d/wheel.js';
 import { buildCVT } from './cvt.js';
-import { gearGeometry, meshPhase, webProfile } from './gear.js';
+import { gearGeometry, meshPhase, webEnds, webPlate } from './gear.js';
 import { driveStep } from './motion.js';
 
 function ring(parent, y, inner, outer, depth, paint) {
@@ -65,7 +65,12 @@ export function buildDrive({ layout }) {
     gear.position.y = y;
     gear.rotation.x = Math.PI / 2;
     if (!pinion) gear.rotation.z = meshPhase(teeth);
-    if (open) mesh(rotor, new LatheGeometry(webProfile(web, face, web.bore).map(p => new Vector2(...p)), 96), paint.rim).position.y = y;
+    if (open) {
+      for (const end of webEnds(web, face, web.bore)) mesh(rotor, new LatheGeometry(end.map(p => new Vector2(...p)), 96), paint.rim).position.y = y;
+      const plate = mesh(rotor, webPlate(web, face), paint.rim);
+      plate.position.y = y;
+      plate.rotation.x = Math.PI / 2;
+    }
     const root = d / 2 - 1.25 * module, bore = web ? web.bore : shafts[i].r;
     // a gear's spline is wider than a shaft that its bearing or pinion keeps thin: the shaft steps up to it inside the gear
     if (bore > shafts[i].r) {

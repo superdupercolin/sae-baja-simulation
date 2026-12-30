@@ -205,7 +205,7 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         torque, shear, larger end moment) and stress (|N|/A + Mc/I with Tc/J, von Mises);
                         inertiaRelief (the rigid-body acceleration that balances loads on a free frame), sprungCG,
                         nodeMasses (the sprung weight on the nodes, centered on the sprung CG), torsionalStiffness
-  drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), gearBody (the driven gears' rim, thin web and hub, from a stress study of the default gears; drawn by lib/drive3d and weighed by gearMass), operatingPoint / performance (ideal CVT, force
+  drivetrain.js         SI. gearbox (ratios, tooth loads, Lewis bending), gearBody (the driven gears' rim, thin web with seven swept windows and hub, from a stress study of the default gears; drawn by lib/drive3d and weighed by gearMass), operatingPoint / performance (ideal CVT, force
                         against speed), sizeGears, shaftPoints; full-throttle runs: acceleration(c, curve, { duration,
                         grade, entry, until, splits, ratio }) is the one run model (launchState: rotating inertia,
                         load transfer onto the driven tires, grip limit solved with the acceleration) behind the
