@@ -147,8 +147,8 @@ test('no shaft passes through a gear that is not on it, in a range of valid boxe
       boxes++;
       layout.shafts.forEach((shaft, i) => {
         // the extent each shaft is drawn over, as the model builds it (the input shaft runs on to the CVT)
-        const reach = i === 0 && layout.belt ? layout.belt.y - layout.belt.span * 0.2 : shaft.back - 2.1 * shaft.r;
-        const [low, high] = [Math.min(reach, shaft.back), shaft.front + 2.1 * shaft.r];
+        const reach = i === 0 && layout.belt ? layout.belt.y - layout.belt.span * 0.2 : shaft.back - 2.1 * shaft.grip;
+        const [low, high] = [Math.min(reach, shaft.back), shaft.front + 2.1 * shaft.grip];
         for (const w of layout.wheels) {
           if (w.i === i || w.y + w.face / 2 < low || w.y - w.face / 2 > high) continue;
           assert.ok(Math.abs(shaft.x - w.x) >= w.r + shaft.r, `shaft ${i} through the ${w.teeth}-tooth gear of shaft ${w.i}: ${JSON.stringify(c)}`);

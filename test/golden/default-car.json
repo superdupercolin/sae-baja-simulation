@@ -472,9 +472,9 @@
       "value": 218
     },
     "gearmass": {
-      "label": "Gear mass, solid discs",
+      "label": "Gear mass",
       "unit": "kg",
-      "value": 16.321672764509202
+      "value": 7.587234499545318
     },
     "bending-1": {
       "label": "Gear bending margin, stage 1",

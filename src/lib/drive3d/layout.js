@@ -1,6 +1,7 @@
 // Gear dimensions come straight from gearbox(), in mm. Shafts run along Y, the
 // input at X = 0. Each stage has its own axial plane, the first beside the CVT and the last nearest the eye, so the
 // input shaft is short and passes no other gear.
+import { gearBody } from '../../engine/drivetrain.js';
 import { sheaveRadii } from '../driveSims.js';
 import { fixed } from '../format.js';
 
@@ -37,12 +38,17 @@ export function driveLayout(gears, context, cvt, low, high) {
     shafts.push({ x: shafts[stage].x + center });
     for (const [i, teeth, d] of [[stage, p, dp], [stage + 1, g, dg]]) {
       const shaft = shafts[i];
-      shaft.r = Math.min(shaft.r ?? R * 0.105, (d / 2 - 1.25 * module) * (teeth >= 32 ? 0.25 : 0.42));
+      const body = i > stage ? gearBody(d, module, face) : null, root = d / 2 - 1.25 * module;
+      // a shaft fits the spline of the gear it carries, leaves its pinion a wall, and on a small gear keeps its bearing
+      // and flange inside the teeth
+      shaft.r = Math.min(shaft.r ?? Infinity, body ? Math.min(body.bore, root * 0.3) : root * 0.65);
       shaft.front = front;
       shaft.back ??= back;
-      wheels.push({ stage, i, teeth, module, face, d, r: d / 2 + module, x: shaft.x, y: front - face / 2 });
+      wheels.push({ stage, i, teeth, module, face, d, r: d / 2 + module, x: shaft.x, y: front - face / 2, body });
     }
   });
+  // how far a bearing and a flange reach along the shaft: never into the next stage's plane
+  for (const shaft of shafts) shaft.grip = Math.min(shaft.r, gap / 2.3);
   const out = shafts.at(-1);
   const end = Math.max(...wheels.map(p => p.x + p.r));
   const tire = context && { x: end + R * 0.98, y: out.back, r: R * 0.62 };
@@ -72,7 +78,7 @@ export function driveProjection(layout, cam, zoom, w, h, font, live) {
     top = Math.min(top, v - dy); bottom = Math.max(bottom, v + dy);
   }
   for (const gear of wheels) include(gear, gear.face / 2);
-  for (const { x, front, back, r } of shafts) include({ x, y: (front + back) / 2, r: 2.1 * r }, (front - back) / 2 + 2.2 * r);
+  for (const { x, front, back, r, grip } of shafts) include({ x, y: (front + back) / 2, r: 2.1 * r }, (front - back) / 2 + 2.2 * grip);
   if (tire) {
     include(tire, tire.r * 0.42);
     include({ ...engine, r: R * 0.87 }, R * 0.35);
