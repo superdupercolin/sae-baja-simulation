@@ -969,11 +969,13 @@ export const REFERENCE = [
     ],
     assumes: [
       'A 20° pressure angle and full-depth spur teeth.',
+      'Driven gears are drawn and weighed with a full-width rim, a 5 mm web and a hub on a 45 mm spline, and pinions as one piece with their shafts. The body was sized for the default gears in a separate stress study. It does not change the margins here.',
       'The landing shock is an upper bound: it needs a speed mismatch at the moment of peak load, ignores the torque that only spins the wheels up or down, and a slipping belt would limit what reaches the gears.',
       'Size gears is a bounded search for a first layout, not a global optimum.',
     ],
     omits: [
       'Contact (pitting) stress, dynamic and load-distribution factors: this is not the full AGMA or KHK/JGMA calculation.',
+      'Rim, web and hub stress: a body for other gears, loads or steel needs its own check.',
       'Shafts, bearings, keys and the case.',
     ],
     sources: [

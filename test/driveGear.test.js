@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gearGeometry, meshPhase } from '../src/lib/drive3d/gear.js';
+import { defaultCurve, defaults, gearbox, gearBody, gearMass } from '../src/engine/drivetrain.js';
+import { gearGeometry, meshPhase, webProfile } from '../src/lib/drive3d/gear.js';
 
 function outline(teeth, module, face) {
   const geometry = gearGeometry(teeth, module, face);
@@ -66,3 +67,31 @@ for (const [driver, driven, module, face] of [[20, 66, 2, 41], [18, 48, 4, 39], 
     }
   });
 }
+
+test('the driven gears weigh what the stress study\'s solid models do, and the mass has no steps', () => {
+  const { gears } = gearbox(defaults, defaultCurve);
+  const pinions = gears.reduce((s, g) => s + 7850e-9 * Math.PI / 4 * g.dp ** 2 * g.face, 0);
+  // the study's CAD masses with teeth, blends and splines: 3.90 kg (48T), 2.06 kg (66T)
+  assert.ok(Math.abs(gearMass(gears) - pinions - 5.96) < 0.06, `${gearMass(gears) - pinions} kg`);
+  for (const key of ['module1', 'module2', 'face1', 'face2']) {
+    let last = 0;
+    for (let k = 0.2; k <= 2.5; k += 0.005) {
+      const mass = gearMass(gearbox({ ...defaults, [key]: defaults[key] * k }, defaultCurve).gears);
+      assert.ok(mass > last && (!last || mass - last < 0.12), `${key} × ${k.toFixed(3)}: ${last} to ${mass} kg`);
+      last = mass;
+    }
+  }
+});
+
+test('a gear\'s web and hub stay inside its rim and face, for any gear the tools accept', () => {
+  for (const teeth of [8, 12, 20, 48, 66, 240]) for (const module of [0.5, 2, 4, 12]) for (const face of [3, 12, 39, 200]) {
+    const body = gearBody(teeth * module, module, face), root = teeth * module / 2 - 1.25 * module;
+    assert.ok(0 < body.bore && body.bore < body.hub && body.hub <= body.inner && body.inner < root && body.web <= face);
+    assert.equal(body.pocket, body.inner - body.hub > 0.5 && face - body.web > 0.5);
+    if (!body.pocket) continue;
+    const profile = webProfile(body, face, body.bore);
+    assert.ok(profile.every(([r, y]) => Number.isFinite(r) && r >= body.bore - 1e-9 && r <= body.inner + 0.2 + 1e-9 && Math.abs(y) <= face / 2 + 1e-9));
+    assert.ok(Math.abs(2 * Math.min(...profile.map(([, y]) => Math.abs(y))) - body.web) < 1e-6, 'the web is as thick as the body says');
+    assert.ok(profile[0][1] < 0 && profile.at(-1)[1] > 0, 'drawn from the back face to the front, so its faces point outward');
+  }
+});

@@ -37,7 +37,9 @@ function flank(teeth) {
   return points;
 }
 
-export function gearGeometry(teeth, module, face) {
+// inner: the radius (mm) of the opening inside the rim, for a gear whose web and hub are drawn apart (webProfile);
+// without one the blank is solid.
+export function gearGeometry(teeth, module, face, inner) {
   const profile = flank(teeth);
   const reverse = [...profile].reverse();
   const rim = [];
@@ -50,14 +52,7 @@ export function gearGeometry(teeth, module, face) {
     rim.push(polar(profile[0][0], (i + 0.5) * step));
   }
   const holes = [];
-  const root = profile[0][0];
-  if (teeth >= 32) {
-    for (let i = 0; i < 6; i++) {
-      const center = polar(root * 0.61, i * Math.PI / 3);
-      holes.push(Array.from({ length: 24 }, (_, j) =>
-        polar(root * 0.21, -j * Math.PI / 12).add(center)));
-    }
-  }
+  if (inner) holes.push(Array.from({ length: 96 }, (_, i) => polar(inner / module, -i * Math.PI / 48)));
   // Two cap vertices and three flat-shaded quads per contour edge.
   // Allocate the buffers once, even for a 240-tooth blank.
   const contours = [rim, ...holes];
@@ -113,4 +108,17 @@ export function gearGeometry(teeth, module, face) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
+}
+
+// Half a section through the web and hub, [radius, along the axis], to turn round the shaft: the hub as wide as the
+// face, a thin web in its middle, and a blend where the web meets the hub and the rim.
+export function webProfile({ inner, hub, web }, face, bore) {
+  const h = face / 2, w = web / 2, blend = Math.min(5, (inner - hub) / 3, (h - w) / 2), bevel = Math.min(1, h / 8);
+  const arc = (x, from) => Array.from({ length: 7 }, (_, i) => {
+    const a = from + i * Math.PI / 12;
+    return [x + blend * Math.cos(a), w + blend + blend * Math.sin(a)];
+  });
+  const upper = [[bore, h], [hub - bevel, h], [hub, h - bevel], ...arc(hub + blend, Math.PI), ...arc(inner - blend, 1.5 * Math.PI),
+    [inner + 0.2, w + blend]];
+  return [...upper.map(([r, y]) => [r, -y]), ...upper.reverse()];
 }

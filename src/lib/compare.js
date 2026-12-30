@@ -152,7 +152,7 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
     stageBending: gears.map((g) => g.safety), stageLanding: landing ? landing.stages.map((s) => s.safety) : null,
     bendingCheck: checkBending(bending), landingCheck: checkLanding(landingMargin),
     // packaging and weight: the largest gear, the shafts' span (collinear shafts, as Size gears assumes) and the
-    // gears as solid steel discs of their outside diameter (an upper bound, for comparing designs)
+    // gears in steel, the driven ones with their rim, web and hub (engine/drivetrain gearMass)
     gearDia: Math.max(...gears.flatMap((g) => [g.outerP, g.outerG])),
     gearSpan: gears.reduce((s, g) => s + g.center, 0),
     gearMass: gearMass(gears),
@@ -264,7 +264,7 @@ export const COMPARE_GROUPS = [
     { id: 'bending', label: 'Gear bending margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.bending, about: 'Smallest Lewis bending margin of any gear (allowable / factored stress) at peak engine torque in the lowest ratio.', source: 'engine/drivetrain gearbox' },
     { id: 'gearsize', label: 'Largest gear, outside diameter', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearDia, about: 'The biggest outside diameter of any gear: packaging (Size gears defaults to a 250 mm limit).', source: 'engine/drivetrain gearbox' },
     { id: 'gearspan', label: 'Shaft span', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearSpan, about: 'Input to output shaft, the sum of the stages\' center distances with the shafts in line (Size gears defaults to a 350 mm limit).', source: 'engine/drivetrain gearbox' },
-    { id: 'gearmass', label: 'Gear mass, solid discs', unit: 'kg', dec: 1, better: 'lower', get: (m) => m.gearMass, about: 'Every gear as a solid steel disc of its outside diameter and face width: an upper bound for comparing designs, not a part weight.', source: 'lib/compare profileMetrics' },
+    { id: 'gearmass', label: 'Gear mass', unit: 'kg', dec: 1, better: 'lower', get: (m) => m.gearMass, about: 'All the gears in steel: pinions solid, driven gears with a full-width rim and hub and a 5 mm web (one no wider than its web is solid). The body is sized from a stress study of the default gears, and its strength is not checked for other designs. Shafts, bearings and case not included.', source: 'engine/drivetrain gearMass' },
     ...[1, 2].map((n) => ({ id: `bending-${n}`, label: `Gear bending margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageBending[n - 1] ?? null, about: `Stage ${n}'s bending margin at the engine's peak torque (the weaker of its pinion and gear); none with fewer stages.`, source: 'engine/drivetrain gearbox' })),
     ...[1, 2].map((n) => ({ id: `landing-${n}`, label: `Landing shock margin, stage ${n}`, unit: '×', dec: 2, better: 'higher', get: (m) => m.stageLanding?.[n - 1] ?? null, about: `Stage ${n}'s margin under the drop's landing shock.`, source: 'lib/driveSims landingCheck' })),
     { id: 'landing', label: 'Landing shock margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.landingMargin, about: 'Smallest gear margin when the drop\'s peak tire load back-drives the gears at the grip limit.', source: 'lib/driveSims landingCheck' },
