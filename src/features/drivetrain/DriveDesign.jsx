@@ -26,7 +26,7 @@ export function DriveDesign() {
         <div className="actions"><Button onClick={() => { if (!applyCurve()) curveInput.current?.focus(); }}>Apply curve</Button></div>
       </Disclosure>
     </SettingGroup>
-    <SettingGroup title="Transmission" hint="The ideal CVT shift law holds target engine RPM within the ratio limits. Defaults are assumptions, not GX9 specifications. Fixed coupling assumes a locked clutch and cannot model launch.">
+    <SettingGroup title="Transmission" hint="The ideal CVT shift law holds target engine RPM within the ratio limits. The ratio limits default to the GX9's nominal 3.90 to 0.90 (8 in driven pulley); efficiency and inertias are assumptions. Fixed coupling assumes a locked clutch and cannot model launch.">
       <SelectField row label="Transmission" value={c.cvt ? 'cvt' : 'fixed'} options={[["cvt", "CVT + gearbox"], ["fixed", "Fixed gearbox"]]} onChange={value => update('cvt', value === 'cvt')} />
       {c.cvt && <>
         {field('low', 'Maximum reduction', ':1', 1, 5, .05)}
