@@ -45,15 +45,17 @@ export function gearBody(d,module,face) {
   const root=d/2-1.25*module, hub=Math.min(32,0.85*root);
   const inner=Math.max(hub,root-Math.max(8,2.75*module)), web=Math.min(4+module/2,face), depth=inner-hub;
   const from=hub+Math.min(8,depth/4), to=inner-Math.min(6,depth/5);
-  return {hub,bore:hub*22.5/32,inner,web,pocket:depth>0.5&&face-web>0.5,from,to,open:Math.min(1,(to-from)/10,(face-web)/5)};
+  return {hub,bore:hub*22.5/32,inner,web,pocket:depth>0.5&&face-web>0.5,from,to,open:Math.max(0,Math.min(1,(to-from-.275)/10,(face-web-.5)/4.5))};
 }
 // The gears' mass in steel, kg. Teeth fill about half their height, so each counts as a disc of its pitch diameter: the
 // pinions solid (they are cut in one piece with their shafts), the driven gears with their body.
 const STEEL=7850; // kg/m³
+// The area of the web the seven windows take out, mm²: the drawn outline's area (lib/drive3d/gear windowOutline) is this.
+export const windowArea=({from,to,open})=>Math.PI*OPEN*open*(to**2-from**2);
 export const gearMass=gears=>gears.reduce((s,{dp,dg,module,face})=>{
-  const {hub,bore,inner,web,from,to,open}=gearBody(dg,module,face);
-  const driven=((dg/2)**2-inner**2+hub**2-bore**2)*face+(inner**2-hub**2-OPEN*open*(to**2-from**2))*web;
-  return s+STEEL*Math.PI*((dp/2)**2*face+driven)*1e-9;
+  const body=gearBody(dg,module,face), {hub,bore,inner,web}=body;
+  const driven=Math.PI*(((dg/2)**2-inner**2+hub**2-bore**2)*face+(inner**2-hub**2)*web)-windowArea(body)*web;
+  return s+STEEL*(Math.PI*(dp/2)**2*face+driven)*1e-9;
 },0);
 export function gearbox(c,curve,stages=c.stages) {
   let torque=Math.max(...curve.map(p=>p[1]))*(c.cvt?c.low*c.efficiency:1);

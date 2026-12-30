@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultCurve, defaults, gearbox, gearBody, gearMass, SPOKES } from '../src/engine/drivetrain.js';
+import { defaultCurve, defaults, gearbox, gearBody, gearMass, SPOKES, windowArea } from '../src/engine/drivetrain.js';
 import { ShapeUtils } from 'three';
-import { gearGeometry, meshPhase, webEnds, webPlate, webProfile, windowOutline } from '../src/lib/drive3d/gear.js';
+import { gearGeometry, meshPhase, plateBevel, plateEdges, webEnds, webPlate, webProfile, windowOutline } from '../src/lib/drive3d/gear.js';
 
 function outline(teeth, module, face) {
   const geometry = gearGeometry(teeth, module, face);
@@ -99,8 +99,9 @@ test('a gear\'s web and hub stay inside its rim and face, for any gear the tools
 
 test('the web\'s windows stay on its flat, clear of each other, and open as much as the mass takes off', () => {
   let windows = 0;
-  for (const teeth of [8, 12, 20, 33, 48, 66, 240]) for (const module of [0.5, 2, 4, 12]) for (const face of [3, 6, 12, 39, 200]) {
+  for (const teeth of [8, 12, 20, 33, 44, 48, 52, 66, 240]) for (const module of [0.5, 2, 4, 12]) for (const face of [3, 6, 7, 12, 20, 39, 200]) {
     const body = gearBody(teeth * module, module, face), name = `${teeth}T, module ${module}, ${face} mm`;
+    assert.equal(body.open > 0, body.pocket, `${name}: windows are drawn and weighed together`);
     if (!body.pocket) continue;
     windows++;
     const outline = windowOutline(body), polar = outline.map(p => [p.length(), p.angle()]);
@@ -119,6 +120,9 @@ test('the web\'s windows stay on its flat, clear of each other, and open as much
       assert.equal(angles.length, 2, name);
       assert.ok(open < 0.65 * 2 * Math.PI / SPOKES, `${name}: spokes left at ${r}`);
     }
+    // a bevel never carries a window's edge across the plate's (a shallow ring: 44T, module 2, 20 mm)
+    const edges = plateEdges(body, face), bevel = plateBevel(body, face);
+    assert.ok(bevel >= 0 && bevel <= 0.5 && body.from - bevel > edges.hub + bevel && body.to + bevel < edges.rim - bevel, `${name}: bevel ${bevel}`);
     // the flat of the web lies between the hub's and the rim's sides, and meets both
     const plate = webPlate(body, face), radii = [];
     for (let i = 0; i < plate.attributes.position.count; i++) radii.push(Math.hypot(plate.attributes.position.getX(i), plate.attributes.position.getY(i)));
@@ -127,10 +131,24 @@ test('the web\'s windows stay on its flat, clear of each other, and open as much
     assert.ok(Math.min(...radii) > body.hub && Math.min(...radii) < Math.max(...hub), name);
     assert.ok(Math.max(...radii) < body.inner && Math.max(...radii) > Math.min(...rim), name);
   }
-  assert.ok(windows > 40);
+  assert.ok(windows > 60, `${windows} gears with windows`);
+});
+
+test('the mass takes off the area the windows are drawn with, and none where none are drawn', () => {
+  const uncut = ({ dp, dg, module, face }) => {
+    const { hub, bore, inner, web } = gearBody(dg, module, face);
+    return 7850 * Math.PI * ((dp / 2) ** 2 * face + ((dg / 2) ** 2 - inner ** 2 + hub ** 2 - bore ** 2) * face + (inner ** 2 - hub ** 2) * web) * 1e-9;
+  };
   const { gears } = gearbox(defaults, defaultCurve);
-  for (const { dg, module, face } of gears) {
-    const body = gearBody(dg, module, face), share = -SPOKES * ShapeUtils.area(windowOutline(body)) / (Math.PI * (body.to ** 2 - body.from ** 2));
-    assert.ok(Math.abs(share - 0.54) < 0.02, `${share}`);
+  const cases = [...gears.map(({ dg, module, face }) => [dg, module, face]), [96, 2, 7], [104, 2, 6.5], [104, 2, 12], [88, 2, 20], [120, 2, 8]];
+  for (const [dg, module, face] of cases) {
+    const body = gearBody(dg, module, face), name = `${dg} mm, module ${module}, ${face} mm`;
+    const gear = { dp: dg / 3, dg, module, face }, drawn = -SPOKES * ShapeUtils.area(windowOutline(body));
+    assert.ok(Math.abs(windowArea(body) - drawn) < 0.04 * drawn, `${name}: ${windowArea(body)} against ${drawn} mm²`);
+    assert.ok(Math.abs(uncut(gear) - gearMass([gear]) - 7850 * windowArea(body) * body.web * 1e-9) < 1e-12, name);
   }
+  // 5.5 mm of face on a 5 mm web has no pocket, so it is drawn solid and weighs solid
+  const solid = { dp: 44, dg: 132, module: 2, face: 5.5 };
+  assert.equal(gearBody(132, 2, 5.5).pocket, false);
+  assert.ok(Math.abs(gearMass([solid]) - uncut(solid)) < 1e-12);
 });

@@ -164,10 +164,20 @@ export function windowOutline({ from, to, open }) {
   ].reverse().map(([r, a]) => new Vector2(r * Math.cos(a), r * Math.sin(a)));
 }
 
-// The flat of the web with its windows. It reaches a little under the blends of webEnds, so no seam shows.
+// The flat of the web with its windows. It reaches a little under the blends of webEnds, so no seam shows. Its edges are
+// beveled by `bevel`, less where a window comes close to the plate's edge (a shallow ring), so a bevel never carries a
+// window's edge across the plate's: each window and each edge moves by one bevel.
+export function plateEdges(body, face) {
+  const lap = blendOf(body, face) * 0.15;
+  return { hub: body.hub + blendOf(body, face) - lap, rim: body.inner - blendOf(body, face) + lap };
+}
+export function plateBevel(body, face) {
+  const { hub, rim } = plateEdges(body, face);
+  return Math.max(0, Math.min(0.5, body.web / 8, (body.from - hub) / 2.5, (rim - body.to) / 2.5));
+}
 export function webPlate(body, face) {
-  const lap = blendOf(body, face) * 0.15, hub = body.hub + blendOf(body, face) - lap, rim = body.inner - blendOf(body, face) + lap;
+  const { hub, rim } = plateEdges(body, face);
   const one = windowOutline(body), zero = new Vector2();
   const windows = Array.from({ length: SPOKES }, (_, i) => one.map(p => p.clone().rotateAround(zero, i * 2 * Math.PI / SPOKES)));
-  return slab([circle(rim, 1), circle(hub, -1), ...windows], body.web, Math.min(0.5, body.web / 8));
+  return slab([circle(rim, 1), circle(hub, -1), ...windows], body.web, plateBevel(body, face));
 }
