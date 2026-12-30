@@ -6,6 +6,7 @@ import { axleWidth, buildModel, mirrorState, rcOf, wheelTravel } from '../src/li
 import { runSims, scenarioLoad } from '../src/lib/sims.js';
 import { defaultProfile, evaluateCar } from '../src/lib/evaluate.js';
 import { readDriveSettings } from '../src/lib/driveSettings.js';
+import { readProfile } from '../src/lib/profiles.js';
 
 const geo = structuredClone(DEFAULTS);
 const models = { front: buildModel(geo.front), rear: buildModel(geo.rear) };
@@ -57,4 +58,17 @@ test('an older drivetrain save keeps its own module and face width on both stage
   assert.deepEqual([s.module1, s.module2, s.face1, s.face2, s.allowable], [4, 4, 70, 70, 180]);
   const own = readDriveSettings({ module: 4, face: 70, module2: 5, face2: 50 });
   assert.deepEqual([own.module1, own.module2, own.face1, own.face2], [4, 5, 70, 50], 'a stage of its own keeps it');
+});
+
+// The default CVT is the Gaged GX9's 3.90 to 0.90 (8 in driven pulley). A save that states its low ratio keeps it
+// (the app saves the whole settings object, so every save of the app's own has one); only a save with no `low` at all
+// takes the default.
+test('an older drivetrain save keeps the low ratio it states; one without takes the default', () => {
+  assert.equal(readDriveSettings({ low: 3, high: 0.9 }).low, 3);
+  assert.equal(readDriveSettings({ ...defaultProfile().drive.settings, low: 3 }).low, 3);
+  assert.equal(readDriveSettings({ p1: 18, g1: 54 }).low, 3.9);
+  const { vehicle, designs } = defaultProfile();
+  assert.equal(readProfile({ vehicle, designs, drive: { settings: { low: 3 } } }).drive.settings.low, 3);
+  assert.equal(readProfile({ vehicle, designs, drive: { settings: { p1: 18 } } }).drive.settings.low, 3.9);
+  assert.equal(readProfile({ vehicle, designs }).drive.settings.low, 3.9);
 });

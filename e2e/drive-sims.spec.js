@@ -49,13 +49,13 @@ test('coupled acceleration: eight response charts, animated CVT, one clock prese
   const belt = async () => webgl
     ? (await solid.screenshot({ style: '.drive-labels { visibility: hidden }' })).toString('base64')
     : layout.locator('.drive-context-belt').getAttribute('d');
-  await expect(layout).toContainText('CVT 3.00:1');
+  await expect(layout).toContainText('CVT 3.90:1');
   const before = await belt();
   await distance(page).scrollIntoViewIfNeeded();
   const b = await distance(page).boundingBox();
   await page.mouse.click(b.x + b.width * .6, b.y + b.height * .5);
   await expect(clock).not.toHaveText('0.00 s');
-  await expect(layout).not.toContainText('CVT 3.00:1');
+  await expect(layout).not.toContainText('CVT 3.90:1');
   expect(await belt()).not.toBe(before);
   const held = await clock.textContent();
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
