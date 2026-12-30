@@ -90,7 +90,12 @@ export function driveProjection(layout, cam, zoom, w, h, font, live) {
     // from the rim's extreme would end off the gear once the camera looks down on it.
     labels.push({ text, x, y: y + side * part.r * Math.abs(cp) * 0.86, side, stage, key });
   }
-  for (const gear of wheels) label(`${gear.teeth}T, Ø${+fixed(gear.d, 2)}`, gear, gear.stage ? -1 : 1, gear.stage);
+  // The stage whose plane projects lower on screen is labelled below, the other above, so the two leaders on the
+  // intermediate shaft never cross each other's gear (Top looks along the shafts' normal, where they would). A tie
+  // (Side) keeps the first stage below.
+  const planeV = stage => raw([0, wheels.find(g => g.stage === stage).y, 0])[1];
+  const lowest = gears.length > 1 && planeV(1) - planeV(0) > 1e-6 ? 1 : 0;
+  for (const gear of wheels) label(`${gear.teeth}T, Ø${+fixed(gear.d, 2)}`, gear, gear.stage === lowest ? 1 : -1, gear.stage);
   if (engine) {
     label('Engine', { ...engine, r: engine.r * 1.46 }, -1);
     label('Driven wheel', tire, 1);

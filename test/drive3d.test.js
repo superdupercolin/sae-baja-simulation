@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OrthographicCamera, Vector3 } from 'three';
+import { Box3, OrthographicCamera, Vector3 } from 'three';
 import { defaultCurve, defaults, gearbox, wheelRpm } from '../src/engine/drivetrain.js';
 import { aimCamera } from '../src/lib/car3d/viewport.js';
 import { beltRadii } from '../src/lib/driveSims.js';
@@ -25,6 +25,8 @@ test('true shaft spacing, pitch diameters and separate axial planes survive proj
   assert.equal(layout.wheels[2].y, layout.wheels[3].y);
   assert.ok(layout.wheels[2].y - 39 / 2 > layout.wheels[1].y + 41 / 2, 'the second stage is nearest the eye');
   assert.ok(layout.wheels[0].y - 41 / 2 > layout.belt.y, 'the first sits between it and the CVT');
+  assert.equal(design({ stages: 1 }).wheels[0].y, -41 / 2, 'a single stage is the plane nearest the eye');
+  assert.ok(design({ cvt: false }).engine.y < layout.shafts[0].back, 'the engine without a CVT sits beyond the input shaft');
   for (const cam of Object.values(CAMERAS)) {
     const projection = driveProjection(layout, cam, home, 690, 330, 12, false);
     const camera = new OrthographicCamera();
@@ -170,6 +172,28 @@ test('a label leader ends on its gear however steeply the camera looks down', ()
       }
     }
   }
+});
+
+test('the labels of the two stages never put leaders through each other\'s gears', () => {
+  for (const layout of [design(), design({ p2: 48 }), design({ cvt: false })]) {
+    for (const cam of [CAMERAS.iso, CAMERAS.side, CAMERAS.top]) {
+      const leaders = driveProjection(layout, cam, home, 700, 330, 12, false).marks.filter(m => m.leader && m.stage != null);
+      for (const [i, a] of leaders.entries()) for (const b of leaders.slice(i + 1)) {
+        if (Math.abs(a.target - b.target) > 2) continue;
+        const span = m => [Math.min(m.y - m.side * 8, m.ty), Math.max(m.y - m.side * 8, m.ty)];
+        const [[a0, a1], [b0, b1]] = [span(a), span(b)];
+        assert.ok(a1 < b0 || b1 < a0, `${a.text} and ${b.text} leaders overlap`);
+      }
+    }
+  }
+});
+
+test('the input shaft is drawn through to the CVT, even under a large second pinion', () => {
+  const layout = design({ p2: 48 }), model = buildDrive({ layout });
+  model.body.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(model.body.children[0]);
+  assert.ok(box.min.y <= layout.belt.y - layout.belt.span * 0.2 + 1e-3, `the input shaft stops at ${box.min.y}`);
+  model.dispose();
 });
 
 test('the live ratio label has one format', () => {
