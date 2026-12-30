@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, ShapeUtils, Vector2 } from 'three';
+import { SPOKES } from '../../engine/drivetrain.js';
 
 // An unrotated tooth points along +X. The mating gap must face -X.
 export function meshPhase(teeth) {
@@ -51,11 +52,16 @@ export function gearGeometry(teeth, module, face, inner) {
     for (const [r, a] of reverse) rim.push(polar(r, i * step + a));
     rim.push(polar(profile[0][0], (i + 0.5) * step));
   }
-  const holes = [];
-  if (inner) holes.push(Array.from({ length: 96 }, (_, i) => polar(inner / module, -i * Math.PI / 48)));
+  return slab(inner ? [rim, circle(inner, -1)] : [rim], face, Math.min(module * 0.06, face / 8));
+}
+
+// A circle's points, counterclockwise for an outline (way 1) and clockwise for a hole (way -1).
+const circle = (r, way) => Array.from({ length: 96 }, (_, i) => new Vector2(r * Math.cos(i * Math.PI / 48), way * r * Math.sin(i * Math.PI / 48)));
+
+// A flat plate `face` thick around z = 0, its edges beveled. contours: the outline, then its holes.
+function slab(contours, face, bevel) {
   // Two cap vertices and three flat-shaded quads per contour edge.
   // Allocate the buffers once, even for a 240-tooth blank.
-  const contours = [rim, ...holes];
   const count = contours.reduce((sum, loop) => sum + loop.length, 0);
   const positions = new Float32Array(14 * count * 3);
   let offset = 0;
@@ -66,7 +72,6 @@ export function gearGeometry(teeth, module, face, inner) {
     return offset / 3 - 1;
   }
   const indices = [];
-  const bevel = Math.min(module * 0.06, face / 8);
   const caps = contours.map(loop => loop.map((p, i) => {
     const prev = loop[(i + loop.length - 1) % loop.length];
     const next = loop[(i + 1) % loop.length];
@@ -111,9 +116,12 @@ export function gearGeometry(teeth, module, face, inner) {
 }
 
 // Half a section through the web and hub, [radius, along the axis], to turn round the shaft: the hub as wide as the
-// face, a thin web in its middle, and a blend where the web meets the hub and the rim.
-export function webProfile({ inner, hub, web }, face, bore) {
-  const h = face / 2, w = web / 2, blend = Math.min(5, (inner - hub) / 3, (h - w) / 2), bevel = Math.min(1, h / 8);
+// face, a thin web in its middle, and a blend where the web meets the hub and the rim. Each blend ends short of the
+// web's windows (engine/drivetrain gearBody).
+const blendOf = ({ inner, hub, web }, face) => Math.min(5, (inner - hub) / 6, (face - web) / 4);
+export function webProfile(body, face, bore) {
+  const { inner, hub, web } = body;
+  const h = face / 2, w = web / 2, blend = blendOf(body, face), bevel = Math.min(1, h / 8);
   const arc = (x, from) => Array.from({ length: 7 }, (_, i) => {
     const a = from + i * Math.PI / 12;
     return [x + blend * Math.cos(a), w + blend + blend * Math.sin(a)];
@@ -121,4 +129,45 @@ export function webProfile({ inner, hub, web }, face, bore) {
   const upper = [[bore, h], [hub - bevel, h], [hub, h - bevel], ...arc(hub + blend, Math.PI), ...arc(inner - blend, 1.5 * Math.PI),
     [inner + 0.2, w + blend]];
   return [...upper.map(([r, y]) => [r, -y]), ...upper.reverse()];
+}
+
+// The same section without the flat of the web, for a web with windows: the hub's side and the rim's.
+export function webEnds(body, face, bore) {
+  const profile = webProfile(body, face, bore), middle = (body.hub + body.inner) / 2;
+  return [profile.filter(([r]) => r < middle), profile.filter(([r]) => r > middle)];
+}
+
+// One window's outline, clockwise: between two spokes that sweep round from the hub to the rim, wider at both ends than
+// in the middle, with rounded corners. Widths are shares of the pitch from one spoke to the next (the stress study's).
+export function windowOutline({ from, to, open }) {
+  const pitch = 2 * Math.PI / SPOKES, depth = to - from;
+  const curve = (r, a, b, c) => { const t = (r - from) / depth; return a + (4 * b - 3 * a - c) * t + 2 * (a + c - 2 * b) * t * t; };
+  const sweep = (15 + 32 * Math.log(to / from)) * Math.PI / 180;
+  const middle = r => pitch / 2 + curve(r, 0, 0.42 * sweep, sweep);
+  const half = r => open * pitch * (1 - curve(r, 0.73, 0.4, 0.425)) / 2;
+  const side = (r, way) => [r, middle(r) + way * half(r)];
+  const round = Math.min(5, depth / 4, half(from) * from * 0.8);
+  // from one side round a corner to the arc along the hub or the rim
+  const corner = (r, way, inward) => {
+    const p = side(r + inward * round, way), q = side(r, way), s = [r, q[1] - way * round / r];
+    return Array.from({ length: 7 }, (_, i) => {
+      const t = i / 6, mix = k => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * q[k] + t * t * s[k];
+      return [mix(0), mix(1)];
+    });
+  };
+  const line = (n, f) => Array.from({ length: n }, (_, i) => f((i + 1) / (n + 1)));
+  const along = way => line(12, t => side(from + round + t * (depth - 2 * round), way));
+  const arc = (r, way) => { const a = side(r, way)[1] - way * round / r, b = side(r, -way)[1] + way * round / r; return line(8, t => [r, a + t * (b - a)]); };
+  return [
+    ...along(-1), ...corner(to, -1, -1), ...arc(to, -1), ...corner(to, 1, -1).reverse(),
+    ...along(1).reverse(), ...corner(from, 1, 1), ...arc(from, 1), ...corner(from, -1, 1).reverse(),
+  ].reverse().map(([r, a]) => new Vector2(r * Math.cos(a), r * Math.sin(a)));
+}
+
+// The flat of the web with its windows. It reaches a little under the blends of webEnds, so no seam shows.
+export function webPlate(body, face) {
+  const lap = blendOf(body, face) * 0.15, hub = body.hub + blendOf(body, face) - lap, rim = body.inner - blendOf(body, face) + lap;
+  const one = windowOutline(body), zero = new Vector2();
+  const windows = Array.from({ length: SPOKES }, (_, i) => one.map(p => p.clone().rotateAround(zero, i * 2 * Math.PI / SPOKES)));
+  return slab([circle(rim, 1), circle(hub, -1), ...windows], body.web, Math.min(0.5, body.web / 8));
 }

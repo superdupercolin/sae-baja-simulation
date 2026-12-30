@@ -29,23 +29,30 @@ export function torqueAt(curve,rpm) {
   for(let i=1;i<curve.length;i++) if(rpm<=curve[i][0]) { const [a,b]=curve[i-1], [c,d]=curve[i]; return b+(d-b)*(rpm-a)/(c-a); }
   return curve.at(-1)[1];
 }
-// The driven gear's body, radii in mm: a full-width rim under the teeth (in to `inner`), a 5 mm web in the middle of the
+// The driven gear's body, radii in mm: a full-width rim under the teeth (in to `inner`), a thin web in the middle of the
 // face and a hub on a 45 mm spline. A small gear's hub shrinks with it, and where the rim reaches the hub (inner = hub)
 // there is no web. `pocket` says whether the drawing has room to show it (mass needs no such test: a pocket with no depth
-// or width weighs nothing). The sizes come from a stress study of the default gears at the 2 ft landing load (one tooth loaded,
-// linear static): the root stress is within 10% of a solid gear's. They are a shape to draw and weigh, not a strength
-// check of another design.
+// or width weighs nothing).
+// The web has SPOKES swept windows from radius `from` to `to`, lib/drive3d/gear windowOutline. `open` (0 to 1) shrinks them
+// to nothing as the web runs out of depth or the pocket out of width, so the mass has no steps.
+// The sizes come from a stress study of the default gears at the 2 ft landing load (one tooth loaded, linear static, 12
+// positions of the windows): the windows are for looks and about 0.25 kg. They raise the root stress of the gear up to 18%
+// over a plain web's, to about its pinion's by the Lewis form factors here, so the margins still hold. They are a shape to
+// draw and weigh, not a strength check of another design.
+export const SPOKES=7;
+const OPEN=.54; // share of the ring between `from` and `to` that the windows take, corners rounded
 export function gearBody(d,module,face) {
   const root=d/2-1.25*module, hub=Math.min(32,0.85*root);
-  const inner=Math.max(hub,root-Math.max(8,2.75*module)), web=Math.min(5,face);
-  return {hub,bore:hub*22.5/32,inner,web,pocket:inner-hub>0.5&&face-web>0.5};
+  const inner=Math.max(hub,root-Math.max(8,2.75*module)), web=Math.min(4+module/2,face), depth=inner-hub;
+  const from=hub+Math.min(8,depth/4), to=inner-Math.min(6,depth/5);
+  return {hub,bore:hub*22.5/32,inner,web,pocket:depth>0.5&&face-web>0.5,from,to,open:Math.min(1,(to-from)/10,(face-web)/5)};
 }
 // The gears' mass in steel, kg. Teeth fill about half their height, so each counts as a disc of its pitch diameter: the
 // pinions solid (they are cut in one piece with their shafts), the driven gears with their body.
 const STEEL=7850; // kg/m³
 export const gearMass=gears=>gears.reduce((s,{dp,dg,module,face})=>{
-  const {hub,bore,inner,web}=gearBody(dg,module,face);
-  const driven=((dg/2)**2-inner**2+hub**2-bore**2)*face+(inner**2-hub**2)*web;
+  const {hub,bore,inner,web,from,to,open}=gearBody(dg,module,face);
+  const driven=((dg/2)**2-inner**2+hub**2-bore**2)*face+(inner**2-hub**2-OPEN*open*(to**2-from**2))*web;
   return s+STEEL*Math.PI*((dp/2)**2*face+driven)*1e-9;
 },0);
 export function gearbox(c,curve,stages=c.stages) {
