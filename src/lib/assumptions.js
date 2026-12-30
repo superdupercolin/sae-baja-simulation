@@ -821,7 +821,7 @@ export const REFERENCE = [
     assumes: [
       'The CVT is ideal: it follows the shift law above exactly, with one fixed efficiency.',
       'The default torque curve is a starter curve, not digitized from a dyno plot. Enter your engine\'s.',
-      'The CVT ratio range, efficiency and the two inertia values are editable estimates, not GX9 specifications.',
+      'The CVT ratio range defaults to Gaged\'s nominal GX9 figures (3.90 to 0.90 with the 8 in driven pulley), and is editable. The efficiency and the two inertia values are editable estimates, not GX9 specifications.',
       'The CVT belt in the powertrain drawing is schematic: an open belt of constant length at the current ratio, not your sheave sizes.',
     ],
     omits: [
@@ -831,7 +831,7 @@ export const REFERENCE = [
     sources: [
       'Engine: the historical Briggs Model 19 (19L232-0054-G1) is documented in the [2017 SAE rules](https://www.bajasae.net/content/2017_BAJA_Rules_11_21_16.pdf). This is not a claim of current eligibility: confirm your event\'s engine rules.',
       'Torque curve: [University of Cincinnati\'s 2013 drivetrain report, Appendix H](https://drc.libraries.uc.edu/server/api/core/bitstreams/1dbcd3ec-f0ca-4974-8fed-f0fd2489c280/content) reproduces historical Briggs power and torque plots. It is a reference, not a validated curve for your engine.',
-      'CVT: [Gaged Engineering lists the GX9](https://www.gagedengineering.com/gx9-specifications/) at 15 to 18 lb assembled, with pulley dimensions. Its [systems page](https://www.gagedengineering.com/gx9-systems/) gives the nominal starting and ending ratios: 3.90 to 1 and 0.90 to 1 with the 8 in driven pulley (3.50 to 1 and 0.85 to 1 with the 7.5 in), the defaults here. It gives no efficiency map.',
+      'CVT: [Gaged Engineering lists the GX9](https://www.gagedengineering.com/gx9-specifications/) at 15 to 18 lb assembled, with pulley dimensions. Its [systems page](https://www.gagedengineering.com/gx9-systems/) gives the nominal starting and ending ratios: 3.90 to 1 and 0.90 to 1 with the 8 in driven pulley, the defaults here (3.50 to 1 and 0.85 to 1 with the 7.5 in). It gives no efficiency map.',
     ],
   },
   {
