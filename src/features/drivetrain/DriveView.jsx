@@ -24,7 +24,6 @@ function Labels({ projection, layout, labels }) {
   return <>
     {tire && link(layout.wheels.at(-1), tire)}
     {engine && !belt && link(layout.wheels[0], engine)}
-    {layout.broken && link({ x: 0, y: layout.shafts[0].back - 2.1 * layout.shafts[0].r, r: 0 }, { x: 0, y: belt.y, r: belt.span * 0.1 })}
     {labels.map(({ x, y, target, ty, side, stage, leader }, i) => leader &&
       <g key={i} className={stage == null ? 'drive-link-end' : `drive-stage-${stage}`}>
         <line x1={x} y1={y - side * 8} x2={target} y2={ty} stroke="currentColor" />

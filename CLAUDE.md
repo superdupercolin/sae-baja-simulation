@@ -355,8 +355,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         cvt.js (belt sections and sheaves) and motion.js (slowed shaft rotation from run speeds).
                         Playback updates transforms only. The 2D GearDiagram covers loading, WebGL loss, draw errors and any design `drivable`
                         refuses (a tooth count outside 8-240 or a module, face width or CVT ratio outside the design tools' limits, e.g.
-                        from an imported profile: the model's size follows the tooth count); the saved values stay. Where a large second
-                        pinion would put the CVT's input shaft through it, the shaft stops short and a dashed link stands for the rest.
+                        from an imported profile: the model's size follows the tooth count); the saved values stay. Each stage has its own
+                        plane, the first beside the CVT and the last nearest the eye, so the input shaft passes no other gear.
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view; the frame's tubes when given; focus frames one place; returns its projection),
                         sideView (roll axis), loadsDiagram, frame3d (the Frame page's view, pickMember), concepts (the

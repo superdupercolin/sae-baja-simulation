@@ -52,7 +52,7 @@ function engineBlock(body, { x, y, r }, belt, paint) {
 export function buildDrive({ layout }) {
   const { shafts, wheels, gears, belt, engine, tire } = layout;
   const body = new Group(), paint = materials();
-  const rotors = shafts.map((s, i) => shaft(body, s, !i && belt && !layout.broken ? belt.y - belt.span * 0.2 : null, i === gears.length, paint));
+  const rotors = shafts.map((s, i) => shaft(body, s, !i && belt ? belt.y - belt.span * 0.2 : null, i === gears.length, paint));
   if (engine && !belt) {
     const { back, r } = shafts[0];
     ring(rotors[0], back - r, r, r * 1.65, r * 1.75, paint.steel);

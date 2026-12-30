@@ -1,5 +1,6 @@
 // Gear dimensions come straight from gearbox(), in mm. Shafts run along Y, the
-// input at X = 0. Each stage has its own axial plane, first stage nearest the eye.
+// input at X = 0. Each stage has its own axial plane, the first beside the CVT and the last nearest the eye, so the
+// input shaft is short and passes no other gear.
 import { sheaveRadii } from '../driveSims.js';
 import { fixed } from '../format.js';
 
@@ -29,34 +30,31 @@ export function driveLayout(gears, context, cvt, low, high) {
   const R = Math.max(...gears.flatMap(g => [g.outerP, g.outerG])) / 2;
   const gap = R * 0.32;
   const shafts = [{ x: 0 }], wheels = [];
-  let back = 0;
+  // where each stage's plane starts: the last stage at 0, the ones before it behind
+  const fronts = gears.map((_, stage) => -gears.slice(stage + 1).reduce((sum, { face }) => sum + face + gap, 0));
   gears.forEach(({ p, g, dp, dg, module, center, face }, stage) => {
+    const front = fronts[stage], back = front - face;
     shafts.push({ x: shafts[stage].x + center });
     for (const [i, teeth, d] of [[stage, p, dp], [stage + 1, g, dg]]) {
       const shaft = shafts[i];
       shaft.r = Math.min(shaft.r ?? R * 0.105, (d / 2 - 1.25 * module) * (teeth >= 32 ? 0.25 : 0.42));
-      shaft.front ??= back;
-      shaft.back = back - face;
-      wheels.push({ stage, i, teeth, module, face, d, r: d / 2 + module, x: shaft.x, y: back - face / 2 });
+      shaft.front = front;
+      shaft.back ??= back;
+      wheels.push({ stage, i, teeth, module, face, d, r: d / 2 + module, x: shaft.x, y: front - face / 2 });
     }
-    back -= face + gap;
   });
   const out = shafts.at(-1);
   const end = Math.max(...wheels.map(p => p.x + p.r));
   const tire = context && { x: end + R * 0.98, y: out.back, r: R * 0.62 };
   const span = 1.87 * R;
   const pulley = context && cvt && sheaveRadii(low, high);
-  const belt = pulley && { span, y: back - 0.26 * span, a: span * pulley.primary, b: span * pulley.secondary };
+  const belt = pulley && { span, y: shafts[0].back - gap - 0.26 * span, a: span * pulley.primary, b: span * pulley.secondary };
   const engine = context && { x: belt ? -span : Math.min(...wheels.map(p => p.x - p.r)) - R * 0.95,
     y: belt ? belt.y - span * 0.32 : shafts[0].back - gap, r: R * 0.53 };
   // A new strength limit or vehicle setting also yields a new gearbox
   // result, but it leaves all the meshes intact.
-  // The input shaft runs on through the first stage's plane to the CVT. Where that would carry it through a gear of
-  // the next stage (a large second pinion), it stops short and a dashed link stands for the rest.
-  const input = shafts[0];
-  const broken = !!belt && wheels.some(w => w.i !== 0 && Math.abs(w.x) < w.r + 1.5 * input.r);
   const key = [context, !!belt, belt && low, belt && high, ...gears.flatMap(g => [g.p, g.g, g.module, g.face])].join('/');
-  return { R, gears, shafts, wheels, tire, belt, engine, low, high, broken, key };
+  return { R, gears, shafts, wheels, tire, belt, engine, low, high, key };
 }
 
 // Project a cylinder's two ends and its circular section. This bounds the whole
@@ -92,7 +90,12 @@ export function driveProjection(layout, cam, zoom, w, h, font, live) {
     // from the rim's extreme would end off the gear once the camera looks down on it.
     labels.push({ text, x, y: y + side * part.r * Math.abs(cp) * 0.86, side, stage, key });
   }
-  for (const gear of wheels) label(`${gear.teeth}T, Ø${+fixed(gear.d, 2)}`, gear, gear.stage ? -1 : 1, gear.stage);
+  // The stage whose plane projects lower on screen is labelled below, the other above, so the two leaders on the
+  // intermediate shaft never cross each other's gear (Top looks along the shafts' normal, where they would). A tie
+  // (Side) keeps the first stage below.
+  const planeV = stage => raw([0, wheels.find(g => g.stage === stage).y, 0])[1];
+  const lowest = gears.length > 1 && planeV(1) - planeV(0) > 1e-6 ? 1 : 0;
+  for (const gear of wheels) label(`${gear.teeth}T, Ø${+fixed(gear.d, 2)}`, gear, gear.stage === lowest ? 1 : -1, gear.stage);
   if (engine) {
     label('Engine', { ...engine, r: engine.r * 1.46 }, -1);
     label('Driven wheel', tire, 1);
