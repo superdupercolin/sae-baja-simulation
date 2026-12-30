@@ -21,7 +21,10 @@ test('true shaft spacing, pitch diameters and separate axial planes survive proj
   assert.deepEqual(layout.shafts.map(s => s.x), [0, 86, 218]);
   assert.deepEqual(layout.wheels.map(s => s.d), [40, 132, 72, 192]);
   assert.deepEqual(layout.wheels.map(s => s.face), [41, 41, 39, 39]);
-  assert.ok(layout.wheels[1].y - 41 / 2 > layout.wheels[2].y + 39 / 2);
+  assert.equal(layout.wheels[0].y, layout.wheels[1].y);
+  assert.equal(layout.wheels[2].y, layout.wheels[3].y);
+  assert.ok(layout.wheels[2].y - 39 / 2 > layout.wheels[1].y + 41 / 2, 'the second stage is nearest the eye');
+  assert.ok(layout.wheels[0].y - 41 / 2 > layout.belt.y, 'the first sits between it and the CVT');
   for (const cam of Object.values(CAMERAS)) {
     const projection = driveProjection(layout, cam, home, 690, 330, 12, false);
     const camera = new OrthographicCamera();
@@ -134,16 +137,15 @@ test('a design with a count or size outside the tools\' ranges is not built in 3
 test('no shaft passes through a gear that is not on it, in a range of valid boxes', () => {
   const [lo, hi] = [8, 240];
   const pairs = [[8, 20], [18, 48], [20, 66], [30, 150], [60, 62], [100, 240], [48, 100], [lo, hi]];
-  let boxes = 0, broken = 0;
+  let boxes = 0;
   for (const stages of [1, 2]) for (const [p1, g1] of pairs) for (const [p2, g2] of stages === 1 ? [[18, 48]] : pairs) {
     for (const [module1, module2] of [[1, 1], [2, 4], [4, 2], [12, 12], [0.5, 12]]) for (const cvt of [true, false]) {
       const c = { ...defaults, stages, p1, g1, p2, g2, module1, module2, cvt };
       const layout = driveLayout(gearbox(c, defaultCurve).gears, true, cvt, c.low, c.high);
       boxes++;
-      if (layout.broken) broken++;
       layout.shafts.forEach((shaft, i) => {
         // the extent each shaft is drawn over, as the model builds it (the input shaft runs on to the CVT)
-        const reach = i === 0 && layout.belt && !layout.broken ? layout.belt.y - layout.belt.span * 0.2 : shaft.back - 2.1 * shaft.r;
+        const reach = i === 0 && layout.belt ? layout.belt.y - layout.belt.span * 0.2 : shaft.back - 2.1 * shaft.r;
         const [low, high] = [Math.min(reach, shaft.back), shaft.front + 2.1 * shaft.r];
         for (const w of layout.wheels) {
           if (w.i === i || w.y + w.face / 2 < low || w.y - w.face / 2 > high) continue;
@@ -152,10 +154,7 @@ test('no shaft passes through a gear that is not on it, in a range of valid boxe
       });
     }
   }
-  assert.ok(boxes > 100 && broken > 0, `${boxes} boxes, ${broken} with the input shaft stopped short`);
-  assert.equal(design().broken, false, 'the default box keeps its shaft through to the CVT');
-  assert.equal(design({ p2: 48 }).broken, true, 'a 48-tooth second pinion reaches the input shaft');
-  assert.equal(design({ p2: 48 }, false).broken, false, 'no CVT, no extension');
+  assert.ok(boxes > 100, `${boxes} boxes`);
 });
 
 test('a label leader ends on its gear however steeply the camera looks down', () => {
