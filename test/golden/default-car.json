@@ -439,27 +439,27 @@
     "launch": {
       "label": "Launch tire force",
       "unit": "N",
-      "value": 1228.8070249914413
+      "value": 1238.3848976885233
     },
     "t100": {
       "label": "Time to 100 ft",
       "unit": "s",
-      "value": 4.772865093048126
+      "value": 4.622721011948426
     },
     "t150": {
       "label": "Time to 150 ft",
       "unit": "s",
-      "value": 6.130500385043695
+      "value": 5.974382117392305
     },
     "steepest": {
       "label": "Steepest grade from rest",
       "unit": "%",
-      "value": 46.84193716872441
+      "value": 57.14782608695644
     },
     "bending": {
       "label": "Gear bending margin",
       "unit": "×",
-      "value": 2.213178973717146
+      "value": 1.7024453643978046
     },
     "gearsize": {
       "label": "Largest gear, outside diameter",
@@ -479,12 +479,12 @@
     "bending-1": {
       "label": "Gear bending margin, stage 1",
       "unit": "×",
-      "value": 2.213178973717146
+      "value": 1.7024453643978046
     },
     "bending-2": {
       "label": "Gear bending margin, stage 2",
       "unit": "×",
-      "value": 2.256763472303516
+      "value": 1.7359719017719355
     },
     "landing-1": {
       "label": "Landing shock margin, stage 1",
@@ -579,7 +579,7 @@
     "load-tie-rear": {
       "label": "Peak load, tie rod or toe link, rear",
       "unit": "lb",
-      "value": 89.14218680885905
+      "value": 108.08534999135935
     },
     "load-pivot-rear": {
       "label": "Peak load, trailing arm, chassis joint, rear",
@@ -885,7 +885,7 @@
     "gearcheck": {
       "label": "Gear bending",
       "unit": "×",
-      "value": 2.213178973717146,
+      "value": 1.7024453643978046,
       "state": "good"
     },
     "framecheck": {
