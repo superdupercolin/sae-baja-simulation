@@ -87,7 +87,8 @@ test('a gear\'s web and hub stay inside its rim and face, for any gear the tools
   for (const teeth of [8, 12, 20, 48, 66, 240]) for (const module of [0.5, 2, 4, 12]) for (const face of [3, 12, 39, 200]) {
     const body = gearBody(teeth * module, module, face), root = teeth * module / 2 - 1.25 * module;
     assert.ok(0 < body.bore && body.bore < body.hub && body.hub <= body.inner && body.inner < root && body.web <= face);
-    if (body.inner - body.hub <= 3 || face <= 2 * body.web) continue;
+    assert.equal(body.pocket, body.inner - body.hub > 0.5 && face - body.web > 0.5);
+    if (!body.pocket) continue;
     const profile = webProfile(body, face, body.bore);
     assert.ok(profile.every(([r, y]) => Number.isFinite(r) && r >= body.bore - 1e-9 && r <= body.inner + 0.2 + 1e-9 && Math.abs(y) <= face / 2 + 1e-9));
     assert.ok(Math.abs(2 * Math.min(...profile.map(([, y]) => Math.abs(y))) - body.web) < 1e-6, 'the web is as thick as the body says');

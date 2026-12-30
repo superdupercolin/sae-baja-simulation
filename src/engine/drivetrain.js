@@ -30,12 +30,14 @@ export function torqueAt(curve,rpm) {
 }
 // The driven gear's body, radii in mm: a full-width rim under the teeth (in to `inner`), a 5 mm web in the middle of the
 // face and a hub on a 45 mm spline. A small gear's hub shrinks with it, and where the rim reaches the hub (inner = hub)
-// there is no web. The sizes come from a stress study of the default gears at the 2 ft landing load (one tooth loaded,
+// there is no web. `pocket` says whether the drawing has room to show it (mass needs no such test: a pocket with no depth
+// or width weighs nothing). The sizes come from a stress study of the default gears at the 2 ft landing load (one tooth loaded,
 // linear static): the root stress is within 10% of a solid gear's. They are a shape to draw and weigh, not a strength
 // check of another design.
 export function gearBody(d,module,face) {
   const root=d/2-1.25*module, hub=Math.min(32,0.85*root);
-  return {hub,bore:hub*22.5/32,inner:Math.max(hub,root-Math.max(8,2.75*module)),web:Math.min(5,face)};
+  const inner=Math.max(hub,root-Math.max(8,2.75*module)), web=Math.min(5,face);
+  return {hub,bore:hub*22.5/32,inner,web,pocket:inner-hub>0.5&&face-web>0.5};
 }
 // The gears' mass in steel, kg. Teeth fill about half their height, so each counts as a disc of its pitch diameter: the
 // pinions solid (they are cut in one piece with their shafts), the driven gears with their body.

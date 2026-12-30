@@ -138,7 +138,7 @@ test('a design with a count or size outside the tools\' ranges is not built in 3
 
 test('no shaft passes through a gear that is not on it, in a range of valid boxes', () => {
   const [lo, hi] = [8, 240];
-  const pairs = [[8, 20], [18, 48], [20, 66], [30, 150], [60, 62], [100, 240], [48, 100], [lo, hi]];
+  const pairs = [[8, 20], [18, 48], [20, 66], [30, 150], [60, 62], [100, 240], [90, 90], [100, 100], [48, 100], [lo, hi]];
   let boxes = 0;
   for (const stages of [1, 2]) for (const [p1, g1] of pairs) for (const [p2, g2] of stages === 1 ? [[18, 48]] : pairs) {
     for (const [module1, module2] of [[1, 1], [2, 4], [4, 2], [12, 12], [0.5, 12]]) for (const cvt of [true, false]) {
@@ -153,10 +153,23 @@ test('no shaft passes through a gear that is not on it, in a range of valid boxe
           if (w.i === i || w.y + w.face / 2 < low || w.y - w.face / 2 > high) continue;
           assert.ok(Math.abs(shaft.x - w.x) >= w.r + shaft.r, `shaft ${i} through the ${w.teeth}-tooth gear of shaft ${w.i}: ${JSON.stringify(c)}`);
         }
+        // its bearing (balls and flange, out to 2.04 r) reaches 1.7 grip past the front plane, never into another shaft's gear
+        for (const w of layout.wheels) {
+          if (w.i === i || w.y + w.face / 2 <= shaft.front + 1e-9 || w.y - w.face / 2 > shaft.front + 1.7 * shaft.grip) continue;
+          assert.ok(Math.abs(shaft.x - w.x) >= w.r + 2.04 * shaft.r, `shaft ${i}'s bearing reaches the ${w.teeth}-tooth gear of shaft ${w.i}: ${JSON.stringify(c)}`);
+        }
+        assert.ok(shaft.r <= layout.R * 0.25 + 1e-9, `shaft ${i} is a quarter of the gearbox's radius at most: ${JSON.stringify(c)}`);
       });
     }
   }
   assert.ok(boxes > 100, `${boxes} boxes`);
+});
+
+test('a gear\'s spline is never narrower than the shaft that carries it, so the shaft steps up inside the gear', () => {
+  for (const c of [defaults, { ...defaults, p1: 30, g1: 36, module1: 1 }, { ...defaults, stages: 1, p1: 90, g1: 90, module1: 2 }]) {
+    const layout = driveLayout(gearbox(c, defaultCurve).gears, true, c.cvt, c.low, c.high);
+    for (const w of layout.wheels) if (w.body) assert.ok(w.body.bore >= layout.shafts[w.i].r - 1e-9, `${w.teeth}T: spline ${w.body.bore} against shaft ${layout.shafts[w.i].r}`);
+  }
 });
 
 test('a label leader ends on its gear however steeply the camera looks down', () => {

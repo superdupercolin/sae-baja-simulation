@@ -39,9 +39,10 @@ export function driveLayout(gears, context, cvt, low, high) {
     for (const [i, teeth, d] of [[stage, p, dp], [stage + 1, g, dg]]) {
       const shaft = shafts[i];
       const body = i > stage ? gearBody(d, module, face) : null, root = d / 2 - 1.25 * module;
-      // a shaft fits the spline of the gear it carries, leaves its pinion a wall, and on a small gear keeps its bearing
-      // and flange inside the teeth
-      shaft.r = Math.min(shaft.r ?? Infinity, body ? Math.min(body.bore, root * 0.3) : root * 0.65);
+      // a shaft is no thicker than the spline of the gear it carries (the gear's boss steps it up), leaves its pinion a
+      // wall, keeps its bearing and flange inside a small gear's teeth, and stays a quarter of the box's radius at most,
+      // inside the CVT's belt
+      shaft.r = Math.min(shaft.r ?? R * 0.25, body ? Math.min(body.bore, root * 0.3) : root * 0.65);
       shaft.front = front;
       shaft.back ??= back;
       wheels.push({ stage, i, teeth, module, face, d, r: d / 2 + module, x: shaft.x, y: front - face / 2, body });

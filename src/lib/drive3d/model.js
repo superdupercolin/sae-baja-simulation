@@ -23,7 +23,7 @@ function shaft(body, { x, r, front, back, grip }, extension, output, paint) {
   ring(rotor, y, r * 1.72, r * 2.04, grip, paint.rim);
   for (let i = 0; i < 12; i++) {
     const angle = i * Math.PI / 6;
-    ball(new Vector3(Math.cos(angle) * r * 1.5, y + grip * 0.22, Math.sin(angle) * r * 1.5), r * 0.22, paint.rim);
+    ball(new Vector3(Math.cos(angle) * r * 1.5, y + grip * 0.22, Math.sin(angle) * r * 1.5), grip * 0.22, paint.rim);
   }
   if (output) {
     ring(rotor, back - grip * 1.2, r, r * 2.6, grip * 0.6, paint.steel);
@@ -59,19 +59,26 @@ export function buildDrive({ layout }) {
     ring(rotors[0], back - r, r * 1.65, r * 1.75, r * 0.38, paint.alloy);
   }
   for (const { stage, i, teeth, module, face, y, d, body: web } of wheels) {
-    const open = web && web.inner - web.hub > 3 && face > 2 * web.web; // room for a pocket
+    const open = web?.pocket;
     const pinion = stage === i, rotor = rotors[i];
     const gear = mesh(rotor, gearGeometry(teeth, module, face, open ? web.inner : undefined), pinion ? paint.steel : paint.rim);
     gear.position.y = y;
     gear.rotation.x = Math.PI / 2;
     if (!pinion) gear.rotation.z = meshPhase(teeth);
-    if (open) mesh(rotor, new LatheGeometry(webProfile(web, face, shafts[i].r).map(p => new Vector2(...p)), 96), paint.rim).position.y = y;
-    const root = d / 2 - 1.25 * module, hub = web ? Math.min(web.hub * 0.92, shafts[i].r * 1.8) : Math.min(root * 0.8, shafts[i].r * 1.8);
+    if (open) mesh(rotor, new LatheGeometry(webProfile(web, face, web.bore).map(p => new Vector2(...p)), 96), paint.rim).position.y = y;
+    const root = d / 2 - 1.25 * module, bore = web ? web.bore : shafts[i].r;
+    // a gear's spline is wider than a shaft that its bearing or pinion keeps thin: the shaft steps up to it inside the gear
+    if (bore > shafts[i].r) {
+      const { tube, finish } = parts(rotor);
+      tube(new Vector3(0, y - face / 2, 0), new Vector3(0, y + face / 2, 0), bore, paint.alloy);
+      finish();
+    }
+    const hub = web ? Math.min(web.hub * 0.92, Math.max(shafts[i].r * 1.8, bore * 1.15)) : Math.min(root * 0.8, shafts[i].r * 1.8);
     // the stage's color: a line on the rim, midway between the teeth and the opening
     const line = open ? (root + web.inner) / 2 : root * 0.95;
     const color = stage ? paint.rear : paint.front;
     for (const sign of [-1, 1]) {
-      ring(rotor, y + sign * (face / 2 + 0.22 * module), shafts[i].r, hub, 0.44 * module, color);
+      ring(rotor, y + sign * (face / 2 + 0.22 * module), bore, hub, 0.44 * module, color);
       ring(rotor, y + sign * (face / 2 + 0.02 * module), line - root * 0.02, line + root * 0.02, 0.04 * module, color);
     }
   }
