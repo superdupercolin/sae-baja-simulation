@@ -157,12 +157,12 @@ test('hill test inputs persist; stalled and invalid powertrains leave other test
   await field(page, 'Grade', 90);
   await expect(page.locator('#drive-sims').getByText(/^The car can't pull away on a 90% grade/)).toBeVisible();
   await expect(dock(page).locator('.dock__playback')).toHaveCount(0);
-  await field(page, 'Grade', 60); await field(page, 'Entry speed', 25);
+  await field(page, 'Grade', 65); await field(page, 'Entry speed', 25);
   await expect(distance(page).getByText(/^Stops after \d+ ft$/)).toBeVisible();
   await page.reload();
   await dock(page).getByRole('button', { name: 'Hill climb', exact: true }).click();
   await openSettings(page, 'Tests');
-  await expect(drawer(page).getByLabel('Grade', { exact: true })).toHaveValue('60');
+  await expect(drawer(page).getByLabel('Grade', { exact: true })).toHaveValue('65');
   await drawer(page).getByRole('button', { name: 'Reset test inputs', exact: true }).click();
   await expect(drawer(page).getByLabel('Grade', { exact: true })).toHaveValue('30');
   await page.getByRole('link', { name: 'Drivetrain', exact: true }).click();
