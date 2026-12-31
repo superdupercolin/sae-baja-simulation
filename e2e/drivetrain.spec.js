@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openSettings, pickView, viewerSettings, watchErrors } from './helpers.js';
 
 test('drivetrain context toggles without changing the design and remembers the view', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'drivetrain');
-  const toggle = page.getByRole('switch', { name: 'Show drivetrain' });
+  const toggle = (await viewerSettings(page)).getByRole('switch', { name: 'Show drivetrain' });
   const diagram = page.locator('.drive-gear-view').getByRole('img');
   const summary = page.locator('.drive-readouts');
   const force = page.getByRole('img', { name: 'Tractive force and road resistance', exact: true });
@@ -21,14 +21,11 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(sizing.locator('.drive-legend > span')).toHaveText(['Stage 1 module', 'Stage 1 face width', 'Stage 2 module', 'Stage 2 face width', 'Bending margin', 'Gear mass']);
   await expect(page.locator('.drive-tooth-loads .tile__unit').first()).toHaveText(/^\d+ MPa bending, 380 allowable$/);
   await expect(summary.getByText('Preliminary bending screen', { exact: true })).toHaveCount(0);
-  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('8.80:1 reduction');
   await expect(force.getByText(/^Launch tire force \d+ N$/)).toBeVisible();
   await expect(force.getByText(/^Predicted top speed [\d.]+ mph$/)).toBeVisible();
   await expect(force.getByText(/^RPM ceiling [\d.]+ mph$/)).toBeVisible();
   const ceilingBefore = await force.getByText(/^RPM ceiling/).textContent();
-  await page.getByRole('button', { name: 'About Shaft layout', exact: true }).focus();
-  await expect(page.locator('.info__panel:popover-open')).toContainText('Gear pitch circles to scale in mm.');
-  await page.keyboard.press('Escape');
+  await expect(await viewerSettings(page)).toContainText('Gears are to scale');
   await expect(summary.getByRole('heading', { name: 'Design summary' })).toBeVisible();
   await expect(summary.getByRole('columnheader').filter({ hasText: /Stage/ })).toHaveText(['Stage 1', 'Stage 2']);
   // the default stages: a 20-tooth pinion at module 2, an 18-tooth one at module 4
@@ -45,6 +42,7 @@ test('drivetrain context toggles without changing the design and remembers the v
   await expect(diagram).not.toContainText(/CVT|Engine|Driven wheel/);
   await expect(page.locator('.drive-readouts')).toHaveText(before, { useInnerText: true });
   await page.reload();
+  await viewerSettings(page);
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await openSettings(page, 'Design');
@@ -63,13 +61,15 @@ test('drivetrain context toggles without changing the design and remembers the v
   await drawer(page).getByLabel('Stage 1 pinion', { exact: true }).press('Tab');
   await expect(summary.getByRole('img', { name: 'Undercut risk: under 18 teeth' })).toBeVisible();
   await expect(summary.getByRole('row', { name: /Pinion outside Ø/ })).toContainText('28.0'); // 12 teeth + 2 at stage 1's module 2
-  await expect(page.locator('.drive-gear-view .tile__unit')).toHaveText('5.50:1 reduction'); // 66 / 12
+  await expect(reduction).toContainText('5.50:1'); // 66 / 12
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).fill('20');
   await drawer(page).getByLabel('Allowable bending stress', { exact: true }).press('Tab');
   await expect(summary.getByRole('img', { name: 'Bending stress above the allowable' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await drawer(page).getByRole('button', { name: /^Close/ }).click();
+  await expect(drawer(page)).toBeHidden();
   for (const width of [390, 900, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
+    await viewerSettings(page);
     await expect(toggle).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
@@ -81,15 +81,14 @@ test('solid drivetrain labels stay separate through presets and keyboard navigat
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
   for (const hash of ['drivetrain', 'simulation']) {
     await open(page, hash);
-    const labels = page.locator('.drive-labels'), views = page.getByRole('group', { name: 'Drivetrain view' });
+    const labels = page.locator('.drive-labels'), viewer = page.locator('.drive-gear-view, .drive-powertrain');
     await expect(page.locator('.drive-viewport .viewport__solid')).toBeVisible();
     await expect(labels).toHaveAccessibleDescription(/Stage 1, 20 and 66 teeth.*Stage 2, 18 and 48 teeth/);
     for (const width of [390, 820, 1100, 1440, 1920]) {
       await page.setViewportSize({ width, height: 940 });
       for (const name of ['Side', 'Top', 'Iso']) {
-        const button = views.getByRole('button', { name, exact: true });
-        await button.click();
-        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await pickView(page, name, viewer);
+        await expect(viewer.getByRole('button', { name: `View: ${name}` })).toBeVisible();
         await expect.poll(() => labels.evaluate(svg => {
           const bounds = svg.getBoundingClientRect();
           const boxes = [...svg.querySelectorAll('text')].map(el => el.getBoundingClientRect());
@@ -131,7 +130,10 @@ for (const failure of ['unavailable', 'throw']) {
     await expect(page.locator('.drive-gear-svg')).toBeVisible();
     await expect(page.locator('.drive-gear-svg')).toContainText('20T, Ø40');
     await expect(page.locator('.drive-context-belt')).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Drivetrain view' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'View settings' })).toBeEnabled();
+    await expect(await viewerSettings(page)).toContainText('Show labels');
+    await expect(page.getByRole('switch', { name: 'Show labels' })).toBeDisabled();
     errors.check();
   });
 }
@@ -153,8 +155,8 @@ test('context recovery restores the same drivetrain camera', async ({ page }) =>
   await open(page, 'drivetrain');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')), 'Context recovery unavailable');
   const viewport = page.locator('.drive-viewport'), solid = viewport.locator('.viewport__solid');
-  const top = page.getByRole('group', { name: 'Drivetrain view' }).getByRole('button', { name: 'Top' });
-  await top.click();
+  const top = page.getByRole('button', { name: 'View: Top' });
+  await pickView(page, 'Top');
   await solid.evaluate(c => {
     window.loss = c.getContext('webgl2').getExtension('WEBGL_lose_context');
     window.loss.loseContext();
@@ -164,7 +166,7 @@ test('context recovery restores the same drivetrain camera', async ({ page }) =>
   await page.evaluate(() => window.loss.restoreContext());
   await expect(solid).toBeVisible();
   await expect(viewport.locator('.drive-gear-svg')).toHaveCount(0);
-  await expect(top).toHaveAttribute('aria-pressed', 'true');
+  await expect(top).toBeVisible();
 });
 
 test('a saved design too large to build in 3D is drawn as the 2D diagram and keeps its values', async ({ page }) => {
@@ -174,7 +176,7 @@ test('a saved design too large to build in 3D is drawn as the 2D diagram and kee
   await expect(page.locator('.drive-gear-svg')).toBeVisible();
   await expect(page.locator('.drive-gear-svg')).toContainText('100000T');
   await expect(page.locator('.drive-viewport .viewport__solid')).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Drivetrain view' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('baja-drivetrain-v1')).g1)).toBe(100000);
   errors.check();
 });

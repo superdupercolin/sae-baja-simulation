@@ -1,0 +1,60 @@
+/* ---- the viewer (components/viewer): one box for every 3D and 2D drawing, one rail of controls at its top right ----
+   The drawing fills the stage; the rail, the corner and the note lie over it, so showing or hiding one never resizes or
+   moves the drawing. */
+.viewer { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; margin: 0; }
+.viewer__stage { position: relative; flex: 1 1 auto; min-height: clamp(320px, 80cqi, 520px); }
+.viewer__drawing, .viewer__drawing > .drawing { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* a drawing with labels out to its edges stops short of the rail */
+.viewer__drawing--inset { right: 48px; width: auto; }
+/* WebGL below the transparent drawing that receives pointer gestures and labels. */
+.viewport__solid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.viewer .drawing:is(.drawing--orbit, .drawing--pan):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.viewer__rail {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  display: flex; flex-direction: column; gap: var(--space-1); padding: 3px; border-radius: var(--radius-lg);
+}
+.viewer__rail .btn:disabled { opacity: .35; background: transparent; border-color: transparent; }
+.viewer__rail .btn[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); border-color: var(--ink-2); }
+
+/* a finger needs more than a pointer */
+@media (pointer: coarse) { .viewer__rail .btn--icon { width: 40px; height: 40px; } .viewer__views button { padding-block: var(--space-5); } }
+
+/* what is shown and its key, top left; a message, bottom */
+.viewer__corner { position: absolute; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); max-width: calc(100% - 56px); font-size: var(--fs-small); color: var(--ink-2); pointer-events: none; }
+.viewer__corner a { pointer-events: auto; }
+.viewer__note {
+  position: absolute; bottom: 0; left: 50%; z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+  padding: var(--space-3) var(--space-6); border-radius: var(--radius-lg); font-size: var(--fs-ui); color: var(--ink); pointer-events: none;
+}
+
+/* a rail button's panel, to its left. The padding reaches back over the gap, so the pointer never leaves on the way */
+.flyout { position: relative; }
+.flyout__panel { position: absolute; top: -3px; right: calc(100% + 9px); width: max-content; padding: var(--space-3); border-radius: var(--radius-lg); font-size: var(--fs-ui); color: var(--ink);
+  /* solid: it opens over the drawing */
+  background: var(--surface); border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow); }
+.flyout__panel::after { content: ""; position: absolute; inset: 0 -10px 0 100%; }
+.viewer__views > [role="group"] { display: flex; flex-direction: column; }
+.viewer__views > [role="group"] + [role="group"] { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--glass-border); }
+.viewer__group { padding: var(--space-2) var(--space-5); font-size: var(--fs-small); color: var(--muted); }
+.viewer__views button {
+  padding: var(--space-3) var(--space-5); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-2);
+  font: 500 var(--fs-ui)/1.3 var(--body); text-align: left; white-space: nowrap; cursor: pointer;
+}
+.viewer__views button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.viewer__views button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); }
+.viewer__settings { width: min(290px, calc(100cqi - 60px)); padding: var(--space-6); }
+.viewer__settings:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-5); }
+.viewer__settings .field__label { white-space: nowrap; }
+.viewer__settings p { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-2); }
+.viewer__settings > p:not(:first-child) { padding-top: var(--space-5); border-top: 1px solid var(--glass-border); }
+
+/* The design pages' first row: the viewer, the page's summary beside it at one width, everything else below. The viewer
+   is one height on every page, so a page change keeps the drawing where it was. */
+.viewer-grid > * { grid-column: 1 / -1; }
+@container workspace (min-width: 900px) {
+  .viewer-grid { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+  .viewer-grid > .viewer { grid-column: 1; height: var(--viewer-h); }
+  .viewer-grid > .viewer + .tile, .viewer-grid > .frame-side > .frame-summary { grid-column: 2; }
+  .viewer-grid .viewer__stage { min-height: 0; }
+}

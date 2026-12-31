@@ -1,12 +1,12 @@
-// Drawing of the design being edited: front view (both corners) or side view (left corner). Points can be
-// grabbed and dragged, or selected and nudged with the arrow keys. A baseline design (Compare) draws as a ghost.
+// What the Suspension viewer shows of one axle in 2D, where it is edited: the front view (both corners) or the side view
+// (left corner). Points can be grabbed and dragged, or selected and nudged with the arrow keys; a drag anywhere else
+// pans. A baseline design (Compare) draws as a ghost.
 import { useMemo, useRef, useState } from 'react';
-import { Tile } from '../../components/layout/Bento.jsx';
-import { Legend, Message } from '../../components/ui/display.jsx';
-import { Select, Switch } from '../../components/ui/fields.jsx';
-import { Segmented } from '../../components/ui/Segmented.jsx';
+import { Legend } from '../../components/ui/display.jsx';
+import { SelectField, Switch } from '../../components/ui/fields.jsx';
+import { ViewerCorner, ViewerNote } from '../../components/viewer/Viewer.jsx';
 import { useBaseline } from '../../hooks/useBaseline.js';
-import { useCanvas } from '../../hooks/useCanvas.js';
+import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { NAME } from '../../lib/constants.js';
 import { drawCornerSide, sideBounds, sideHandles } from '../../lib/draw/cornerSide.js';
@@ -16,20 +16,17 @@ import { clone } from '../../lib/format.js';
 import { stateAtTravel } from '../../lib/geometry.js';
 import { useStore } from '../../state/store.js';
 
-const VIEWS = [{ value: 'front', label: 'Front view' }, { value: 'side', label: 'Side view' }];
 const SNAP = 0.05; // drag moves in 0.05 in steps
 const step = (e) => (e.shiftKey ? 0.25 : e.altKey ? 0.01 : 0.05);
 
-export function DesignView({ ax, cur, viewControls, axleControls }) {
+export function DesignScene({ ax, cur, zoom, onZoom }) {
   const g = useStore((s) => s.geo[ax]);
   const models = useStore((s) => s.models);
   const showRC = useStore((s) => s.showRC[ax]);
   const view = useStore((s) => s.edit.view);
   const sel = useStore((s) => s.edit.sel);
   const compare = useStore((s) => s.compare[ax]);
-  const library = useStore((s) => s.library);
-  const optBase = useStore((s) => s.optBase[ax]);
-  const { setShowRC, setEdit, setCompare } = useStore.getState();
+  const { setEdit } = useStore.getState();
   const C = usePalette(ax);
   // a compared design of either layout is drawn as the ghost (a trailing arm by its members)
   const base = useBaseline(ax);
@@ -50,9 +47,9 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
   }, [g, base]);
 
   const ref = useCanvas((cv) => {
-    const opts = { g, cur, C, ghost, ghostG: base && base.g, sel, hover, xf: drag.current && drag.current.xf };
+    const opts = { g, cur, C, ghost, ghostG: base && base.g, sel, hover, zoom, xf: drag.current && drag.current.xf };
     xfRef.current = side ? drawCornerSide(cv, { ...opts, B: SB }) : drawFrontView(cv, { ...opts, B, showRC });
-  }, [g, cur, B.yMax, B.zMin, B.zMax, SB, showRC, C, ghost, base, sel, hover, side]);
+  }, [g, cur, B.yMax, B.zMin, B.zMax, SB, showRC, C, ghost, base, sel, hover, side, zoom]);
 
   // ---------- pointer: grab, drag, hover ----------
   const local = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -66,7 +63,16 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
     });
     return best;
   };
+  // a press on a point, a drag under way and the selected point's arrow keys are this drawing's; the rest move the view
+  // A second finger turns a drag on a point into a pinch: the point goes back to where it was pressed.
+  const giveUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) useStore.getState().restoreEdit(ax, d.g0, d.hist0);
+  };
+  useOrbit(ref, null, null, { view: zoom, onZoom, onPinch: giveUp, own: (e) => (e.type === 'keydown' ? !!sel && e.key.startsWith('Arrow') : !!hit(e)) });
   const onPointerDown = (e) => {
+    if (!e.isPrimary) return;   // a second finger is a pinch, never a grab
     const h = hit(e);
     if (!h) { setEdit({ sel: null }); return; }
     e.preventDefault();
@@ -76,10 +82,11 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
     st.beginEdit(ax);
     setEdit({ sel: h.key });
     setMsg('');
-    drag.current = { h, at: local(e), xf: xfRef.current, g0: clone(useStore.getState().geo[ax]), tag: `drag-${Date.now()}`, moved: false };
+    drag.current = { h, pid: e.pointerId, hist0: useStore.getState().hist[ax], at: local(e), xf: xfRef.current, g0: clone(useStore.getState().geo[ax]), tag: `drag-${Date.now()}`, moved: false };
   };
   const onPointerMove = (e) => {
     const d = drag.current;
+    if (d && e.pointerId !== d.pid) return;   // only the finger that grabbed the point moves it
     if (!d) { const h = hit(e); const k = h ? h.key : null; if (k !== hover) setHover(k); return; }
     const [x, y] = local(e), dx = x - d.at[0], dy = y - d.at[1];
     if (!d.moved && Math.hypot(dx, dy) < 3) return;
@@ -89,10 +96,11 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
     const r = useStore.getState().movePoints(ax, movedBy(d.g0, d.h.key, delta, e.altKey ? 0.01 : SNAP), { tag: d.tag, merge: Infinity, sims: false });
     setMsg(r.ok ? '' : 'The linkage does not assemble there.');
   };
-  const endDrag = () => {
+  const endDrag = (e) => {
     const d = drag.current;
+    if (!d || e.pointerId !== d.pid) return;
     drag.current = null;
-    if (d && d.moved) useStore.getState().flushSims();
+    if (d.moved) useStore.getState().flushSims();
   };
 
   // ---------- keyboard: arrows nudge the selected point ----------
@@ -109,29 +117,8 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
     setMsg(r.ok ? '' : 'The linkage does not assemble there.');
   };
 
-  const compareOptions = [
-    ['', base && base.profile ? `Compared profile: ${base.label}` : 'Nothing'], ['default', 'Default design'],
-    ...(optBase ? [['optimizer', 'Before last optimizer run']] : []),
-    ...library.filter((d) => d.ax === ax).map((d) => [d.id, d.name]),
-  ];
-
-  return (
-    <Tile
-      span={8}
-      className="tile--accent design-view"
-      data-focus={`geo-${ax}`}
-      as="figure"
-      title={<h3 className="tile__title-lg">{NAME[ax]} suspension</h3>}
-      infoLabel={`${NAME[ax]} suspension drawing`}
-      hint={`${g.arch === 'trailing-links' ? 'Trailing arm with two lateral links: the arm and carrier are one rigid body on a spherical front joint' : `Double A-arm with ${ax === 'front' ? 'rack steering' : 'a fixed toe link'}`}. Drag a point to move it (0.05 in steps, hold Alt for 0.01). Click a point, then use the arrow keys to nudge it 0.05 in (Shift 0.25, Alt 0.01). The front view moves Y and Z and grabs both pivots of an arm together; the side view moves X and Z and each pivot on its own. Editing puts this axle at ride height with the wheels straight.`}
-      actions={viewControls}
-    >
-      <div className="geometry-toolbar">
-          {axleControls}
-          <Segmented label="Drawing" options={VIEWS} value={view} onChange={(v) => setEdit({ view: v })} />
-          {!side && <Switch checked={showRC} onChange={(on) => setShowRC(ax, on)}>Roll center</Switch>}
-      </div>
-      <div className="viewport viewport--fill">
+  return <>
+    <div className="viewer__drawing">
       <canvas
         ref={ref}
         className={['drawing', 'drawing--edit', hover ? 'is-grab' : ''].join(' ')}
@@ -146,17 +133,31 @@ export function DesignView({ ax, cur, viewControls, axleControls }) {
         onPointerLeave={() => { if (!drag.current) setHover(null); }}
         onKeyDown={onKeyDown}
       />
-      </div>
-      <figcaption className="design-view__foot">
-        <label className="design-view__compare">
-          <span>Compare with</span>
-          <Select value={compare || ''} options={compareOptions} onChange={(v) => setCompare(ax, v)} label="Compare with" />
-        </label>
-        {base && <Legend small items={[{ kind: 'line', color: 'var(--ink)', label: 'This design' }, { kind: 'dash', label: base.label }]} />}
-        {compare && !base && <span className="note">That design does not assemble, so it can't be drawn.</span>}
-        {base && base.candidate && <span className="note">Showing the optimizer result{compare ? ' instead of the compared design' : ''} until you apply or discard it.</span>}
-        <Message>{msg}</Message>
-      </figcaption>
-    </Tile>
-  );
+    </div>
+    <ViewerCorner>
+      <Legend small items={[
+        { kind: 'line', color: `var(--${ax})`, label: `${NAME[ax]} suspension, ${side ? 'side' : 'front'}` },
+        ...(base ? [{ kind: 'dash', label: base.label }] : []),
+      ]} />
+    </ViewerCorner>
+    <ViewerNote role="status">{msg || (compare && !base ? 'That design does not assemble, so it can\'t be drawn.'
+      : base?.candidate ? `Showing the optimizer result${compare ? ' instead of the compared design' : ''} until you apply or discard it.` : '')}</ViewerNote>
+  </>;
+}
+
+// The 2D drawing's own options.
+export function DesignOptions({ ax }) {
+  const showRC = useStore((s) => s.showRC[ax]), side = useStore((s) => s.edit.view === 'side');
+  const compare = useStore((s) => s.compare[ax]), library = useStore((s) => s.library), optBase = useStore((s) => s.optBase[ax]);
+  const { setShowRC, setCompare } = useStore.getState();
+  const base = useBaseline(ax);
+  const options = [
+    ['', base && base.profile ? `Compared profile: ${base.label}` : 'Nothing'], ['default', 'Default design'],
+    ...(optBase ? [['optimizer', 'Before last optimizer run']] : []),
+    ...library.filter((d) => d.ax === ax).map((d) => [d.id, d.name]),
+  ];
+  return <>
+    {!side && <Switch checked={showRC} onChange={(on) => setShowRC(ax, on)}>Show roll center</Switch>}
+    <SelectField row label="Compare with" size="sm" value={compare || ''} options={options} onChange={(v) => setCompare(ax, v)} />
+  </>;
 }

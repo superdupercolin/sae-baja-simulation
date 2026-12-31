@@ -2,11 +2,8 @@
    simulation workspace, for the wide-screen grid). */
 .simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-.simulation-views > .tile { grid-column: auto; }
-.simulation-views .car-view { padding-bottom: var(--space-2); height: clamp(280px, 40svh, 380px); min-height: 0; }
-.simulation-views .viewport { flex: 1 1 0; min-height: 0; }
-.simulation-views .viewport > canvas { position: absolute; inset: 0; height: 100%; }
-.simulation-views .tile__actions > :first-child { margin-left: auto; }
+.simulation-views > .viewer { grid-column: auto; height: clamp(300px, 44svh, 420px); }
+.simulation-views .viewer__stage { min-height: 0; }
 /* Both chart sections follow the same rules, so the eight plots are always the same size: one column, then two,
    then four in a row. A tile is as tall as one with a 170 px plot (DRIVE_H): 74 px of padding, title and gap, and the
    chart's 66 px readout strip and time axis; the plot fills it (its own least height is SIM_PLOT_MIN, for the wide
@@ -18,8 +15,6 @@
 }
 @container simulation (min-width: 1000px) {
   .simulation-page .simulation-views:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  /* the powertrain beside the car takes the car's height */
-  .simulation-views .drive-gear-fit { aspect-ratio: auto; }
 }
 @container simulation (min-width: 1400px) {
   .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 3; }
@@ -61,18 +56,18 @@
   .simulation-main { grid-column: 2; grid-row: 1 / 9; }
   .simulation-columns .section { grid-row: 1 / -1; }
   .simulation-columns .section > .section__head { grid-row: 1; }
-  .simulation-columns .section > .bento { grid-row: 2 / -1; }
+  .simulation-columns .section > .bento { grid-row: 1 / -1; }
   .simulation-main > #sec-sims { grid-row: 1 / 5; }
   .simulation-main > #drive-sims { grid-row: 5 / 9; }
   .simulation-main > .section > .bento { grid-row: 2 / 4; }
   .simulation-main > .section > .sim-notes { grid-row: 4; }
   .simulation-main > .note { grid-row: 2 / 4; } /* no suspension response: the reason, where its charts would be */
   .simulation-page .simulation-side .simulation-views { grid-template-columns: minmax(0, 1fr); }
-  .simulation-views > .car-view { grid-row: 1 / 6; height: auto; min-height: 0; }
-  .simulation-views > .tile:last-child { grid-row: 6 / 7; }
+  .simulation-views > .viewer { height: auto; min-height: 0; }
+  .simulation-views > .car-view { grid-row: 1 / 7; }
+  .simulation-views > .drive-powertrain { grid-row: 7 / 8; }
   .simulation-page :is(.response-chart, .drive-sim-chart) { min-height: 0; }
   .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 6; }
-  .simulation-views .drive-gear-fit { aspect-ratio: auto; }
 }
 /* A very wide chart column (1800+ px, a 4K screen) has room for each set of four charts in one row, each as wide as two
    to a row at 1900 px: the rows are 1 titles, 2 charts, 3 messages, 4 title, 5 charts, 6 messages, and the car sits
@@ -87,8 +82,8 @@
   .simulation-main > .section > .bento { grid-row: 2 / 3; }
   .simulation-main > .section > .sim-notes { grid-row: 3; }
   .simulation-main > .note { grid-row: 2 / 3; }
-  .simulation-views > .car-view { grid-row: 1 / 2; }
-  .simulation-views > .tile:last-child { grid-row: 4 / 5; }
+  .simulation-views > .car-view { grid-row: 1 / 3; }
+  .simulation-views > .drive-powertrain { grid-row: 5 / 6; }
   .simulation-page :is(.drive-sim-grid, .simulation-grid) > * { grid-column: span 3; }
 }
 
@@ -104,13 +99,4 @@
 /* the frame's least margin in the test on screen, in the Whole car title row (features/frame FrameLine), styled as the
    charts' limits: a link to the Frame page */
 .frame-line { text-decoration: none; }
-/* a phone's title row has room for the title and the view picker only (e2e/layout): the Frame page has it there */
-@media (max-width: 599px) { .car-view .frame-line { display: none; } }
 .frame-line:hover { color: var(--ink); text-decoration: underline; }
-
-.simulation-views .drive-powertrain { container: powertrain / inline-size; gap: var(--space-3); }
-.simulation-views .drive-powertrain .drive-viewport { min-height: clamp(165px, 36cqi, 300px); }
-.drive-powertrain .seg button { padding-inline: var(--space-4); }
-@container simulation (min-width: 1000px) {
-  .simulation-views .drive-powertrain .drive-viewport { min-height: 0; }
-}

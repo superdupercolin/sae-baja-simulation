@@ -29,7 +29,7 @@ export const HOWTO = [
     title: 'Move a hardpoint and see what changes',
     when: 'The everyday loop of suspension design.',
     steps: [
-      { text: 'On Suspension, set Geometry to **2D** and pick front or rear. Drag a point, or click it and nudge it with the arrow keys: 0.05 in a press, Shift for 0.25, Alt for 0.01.', show: { focus: 'geo-front', label: 'the front suspension drawing' } },
+      { text: 'On Suspension, open the view menu on the drawing and pick a 2D view, such as **Front suspension, front**. Drag a point, or click it and nudge it with the arrow keys: 0.05 in a press, Shift for 0.25, Alt for 0.01.', show: { focus: 'geo-front', label: 'the front suspension drawing' } },
       { text: 'To type exact coordinates, open **Settings**, **Design**. The shock, spring, damping and wheel alignment are there too.', show: { page: 'suspension', settings: 'design', label: 'the Design settings' } },
       { text: 'The **Design summary** beside the drawing judges the car at ride height and names any rule of thumb it breaks.', show: { focus: 'geo-summary', label: 'the Design summary' } },
       { text: `Then read the travel curves. Toe should stay inside its shaded band, which allows ${STEER_OK}° of bump steer from droop to bump. Cmd or Ctrl+Z undoes a change.`, show: { focus: 'travel-toe', label: 'the toe curve' } },

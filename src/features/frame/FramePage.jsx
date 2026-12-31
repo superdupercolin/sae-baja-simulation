@@ -3,10 +3,10 @@
 // drawer's Frame tab; the analysis is the frame solver's (state/frame).
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bento, PageHeader, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
-import { ZoomTools } from '../../components/ui/ZoomTools.jsx';
+import { Viewer, ViewerCorner, ViewerNote } from '../../components/viewer/Viewer.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { KeyValues, Legend, Message, Status } from '../../components/ui/display.jsx';
-import { Select } from '../../components/ui/fields.jsx';
+import { SelectField } from '../../components/ui/fields.jsx';
 import { Table } from '../../components/ui/Table.jsx';
 import { useOrbit } from '../../hooks/useCanvas.js';
 import { ORBIT_KEYS, useSolidViewport } from '../../hooks/useSolidViewport.js';
@@ -14,6 +14,8 @@ import { usePalette } from '../../hooks/useTheme.js';
 import { checkFrame, FRAME_WARN } from '../../lib/checks.js';
 import { DEMO, README, serverOnly } from '../../lib/demo.js';
 import { pickDot, pickMember, renderFrame } from '../../lib/draw/frame3d.js';
+import { CAMS, D2R } from '../../lib/constants.js';
+import { ZOOM_RESET } from '../../lib/draw/canvas.js';
 import { fmt } from '../../lib/format.js';
 import { frameSummary, marginsAlong, placeFrame } from '../../lib/frame.js';
 import { freeLabel } from '../../lib/frameCar.js';
@@ -24,6 +26,7 @@ import { SCENARIOS } from '../../lib/scenarios.js';
 import { resultsCurrent, useFrame } from '../../state/frame.js';
 import { useSettingsDrawer } from '../../state/settingsDrawer.js';
 import { useStore } from '../../state/store.js';
+import { CAR_VIEWS, DriverSwitch, ORBIT_HELP } from '../car/CarView.jsx';
 
 export const FRAME_SECTIONS = [['frame-view', DEMO ? 'Layout' : 'Stress'], ...serverOnly(['frame-tests', 'Tests']), ['frame-rules', 'Rules'], ['frame-tubes', 'Tubes']];
 export function FrameNav() {
@@ -46,6 +49,7 @@ function hoverText(placed, h, margins) {
   return `${n.id}${n.point ? ` (point ${n.point[0]})` : ''}: ${what} ${xyzText(n.xyz)}`;
 }
 
+const FRAME_VIEWS = [{ options: CAR_VIEWS }], VIEW_IDS = CAR_VIEWS.map((v) => v.value);
 const testLabel = (test) => SCENARIOS.find((s) => s.value === test)?.label || test;
 const ksi = (psi) => fmt(psi / 1000, 1);
 
@@ -77,8 +81,9 @@ function statusText({ status, message, current, placed }) {
 export function FramePage() {
   return <main className="page frame-page" id="frame-content" aria-label="Frame">
     <PageHeader title="Frame" hint={DEMO ? "Edit the frame tubes and nodes in Settings." : "The chassis frame as a 3D frame of round steel tubes, solved by OpenSees (the frame solver container). The suspension's pickups are frame nodes, loaded by the link loads of every simulation test at all four corners and held by the body's own inertia. Edit the tubes and nodes in Settings."} />
-    <Section id="frame-view" title={DEMO ? "Layout" : "Stress"} hint={DEMO ? "Tube widths follow their outside diameters. Dots are suspension pickups." : "Each tube colored along its length by its margin to yield over the test shown: yield stress over the peak von Mises stress at each point (the bending moment runs straight between the tube's two end moments, as the solver's beam elements assume). Paler is more margin. Tube widths follow their outside diameters. Dots are suspension pickups."}>
-      <Bento>
+    <section id="frame-view" className="section" aria-label="The frame">
+      <h2 className="visually-hidden">{DEMO ? 'Layout' : 'Stress'}</h2>
+      <Bento className="viewer-grid">
         <FrameView />
         {/* beside the drawing on a wide screen, its height (frame.css); else the summary beside it, the tables under */}
         <Stack span={4} className="frame-side">
@@ -87,7 +92,7 @@ export function FramePage() {
           <FrameRules />
         </Stack>
       </Bento>
-    </Section>
+    </section>
     <Section id="frame-tubes" title="Tubes" hint={DEMO ? "Pick a row to find the tube in the drawing." : "Every tube's peak stress over all tests, least margin first. Pick a row to find the tube in the drawing."}>
       <Bento><FrameTubes /></Bento>
     </Section>
@@ -137,22 +142,22 @@ function FrameView() {
     { kind: 'line', color: 'var(--warn)', label: `Under ${FRAME_WARN}×` },
     { kind: 'line', color: 'var(--good)', label: 'Margin' },
   ]} />;
-  const note = statusText(st);
-  return <Tile span={8} className="frame-view tile--open" data-focus="frame-view" as="figure" title="Frame"
-    actions={!DEMO && <div className="frame-view__controls glass">
-      {legend}
-      <Select label="Test shown" size="sm" value={shown} onChange={setShown} options={options} />
-    </div>}
-    hint="Drag to orbit, scroll or pinch to zoom, shift-drag to pan. Point at a tube or node for its name; tap a tube to pick it. Axes as in ISO 8855: X forward, Y left, Z up.">
-    <div className="viewport viewport--fill">
+  return <Viewer label="Frame" className="frame-view" data-focus="frame-view" views={FRAME_VIEWS} view={VIEW_IDS.find((v) => CAMS[v].yaw * D2R === cam.yaw && CAMS[v].pitch * D2R === cam.pitch)}
+    onView={(v) => { setCam({ yaw: CAMS[v].yaw * D2R, pitch: CAMS[v].pitch * D2R }); setZoom(ZOOM_RESET); }} zoom={zoom} onZoom={setZoom}
+    settings={<>
+      <DriverSwitch />
+      {!DEMO && <SelectField row label="Test shown" size="sm" value={shown} onChange={setShown} options={options} />}
+    </>}
+    help={`${ORBIT_HELP} Point at a tube or node for its name; tap a tube to pick it. ${DEMO ? '' : 'Each tube is colored along its length by its margin to yield in the test shown; paler is more margin. '}Tube widths follow their outside diameters, and dots are suspension pickups.`}>
+    <div className="viewer__drawing">
       <canvas ref={ref} tabIndex={0} className="drawing drawing--orbit" role="img"
         aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"}
         aria-description={`${ORBIT_KEYS} ${driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : ''}`} />
       {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
-      <ZoomTools zoom={zoom} onZoom={setZoom} />
     </div>
-    {note && <p className="frame-view__note">{note}</p>}
-  </Tile>;
+    {!DEMO && <ViewerCorner><span>{shown === 'all' ? 'All tests' : testLabel(shown)}</span>{legend}</ViewerCorner>}
+    <ViewerNote role="status">{statusText(st)}</ViewerNote>
+  </Viewer>;
 }
 
 function FrameSummaryTile() {

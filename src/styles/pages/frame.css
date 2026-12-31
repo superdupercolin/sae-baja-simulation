@@ -1,21 +1,9 @@
 /* The Frame page (features/frame): the frame in 3D beside its summary, the tests and the rules beside or under them, then every tube. */
 .frame-page { display: flex; flex-direction: column; gap: var(--space-12); --page-gap: var(--space-12); }
-.frame-view .viewport { height: clamp(340px, min(90cqi, 100svh - 360px), 820px); }
-.frame-view__controls {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);
-  padding: var(--space-2); border-radius: var(--radius-2xl);
-}
-@container (max-width: 390px) {
-  .frame-view__controls .legend { gap: var(--space-3); }
-}
-@container workspace (max-width: 1099px) {
-  #frame-view .frame-view, #frame-view .frame-summary { grid-column: 1 / -1; }
-}
 /* Beside the drawing (FramePage .frame-side): the summary, then the tests and the rules. Under 1800 px the summary sits
    beside the drawing and the tables run the whole width under them. */
 .frame-side { display: contents; }
-.frame-side .frame-summary { align-self: start; }
-.frame-side > .tile:not(.frame-summary) { grid-column: span 12; }
+.frame-side > .tile { grid-column: 1 / -1; }
 /* With 1800+ px (the Settings drawer excluded), the page and its navbar take the whole window, as Simulation does. The
    frame takes two thirds of the row and its whole tile is in the window: the navbar, title and section head above the
    drawing (314 px), the note and tile padding under it (54 px) and a margin. The drawing is never under 790 px: the side
@@ -24,8 +12,9 @@
    scrolls the page instead. Tubes is under both. */
 @container workspace (min-width: 1800px) {
   .frame-page, .vehicle-workspace:has(> .frame-page) .navbar-wrap { --page-max: none; }
-  .frame-page .frame-view .viewport { height: clamp(790px, calc(100svh - 420px), 1500px); }
-  .frame-side { display: flex; contain: size; }
+  .frame-page .viewer-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+  .frame-page .frame-view { height: clamp(790px, calc(100svh - 256px), 1500px); }
+  .viewer-grid > .frame-side { display: flex; grid-column: 2; contain: size; }
   .frame-side > .tile { flex: none; align-self: stretch; }
   .frame-side > .frame-rules-tile { flex: 1 1 0; min-height: 0; }
   .frame-rules-tile > .tile__head { flex: none; }
@@ -33,13 +22,11 @@
   .frame-rules-tile thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
   .frame-tubes .table-wrap { max-height: max(560px, calc(100svh - 260px)); }
 }
-.frame-view .viewport > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the name of the tube or node under the pointer, beside it (left / top set inline) */
 .frame-view__hover {
   position: absolute; z-index: 1; pointer-events: none; transform: translate(12px, -50%); max-width: min(420px, 70%);
   padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); font-size: var(--fs-small); color: var(--ink);
 }
-.frame-view__note { margin: var(--space-4) 0 0; font-size: var(--fs-small); color: var(--ink-2); }
 .frame-summary .msg { margin-top: var(--space-6); }
 /* a long value (Off the frame lists points) wraps under its label's line, right-aligned, rather than past the tile */
 .frame-summary .kv dd { white-space: normal; text-align: right; }

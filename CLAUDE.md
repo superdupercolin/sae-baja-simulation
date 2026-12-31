@@ -2,11 +2,17 @@
 
 A browser tool for a Baja SAE team's suspension lead. It models front and rear double A-arm (double wishbone) suspensions as independent designs on Fox Float 3 air shocks, and shows:
 
-- **Whole car** – 3D orbit view (iso / front / side / top / roll axis; zoom buttons bottom left, glass view picker above
-  the drawing, followed on Suspension by the Whole car / 2D switch) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
-- **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged,
-  with a compare ghost; both have the same height (`--geo-view-h`) when the Design summary fits beside them. The view choice
-  is `edit.show`. The **optimizer** is the Optimize tab of the Settings drawer beside the drawing. It holds cards for the points it may move (preset, or each variable and range), the
+- **The viewer** (components/viewer `Viewer`) – the one box behind every 3D and 2D drawing: the car, the suspension
+  drawings, the frame and the drivetrain. It is in the same place at the same height (`--viewer-h`) on every design page,
+  with nothing above it but the page's title, and has one rail of controls at its top right, always in this order: view (one
+  button, its list opens on hover, click or Enter), zoom in, zoom out, fit, settings (the drawing's own options, then how
+  to use it). A control a drawing can't use is disabled, never left out, and what a drawing says (its key, a message) lies
+  over it (ViewerCorner, ViewerNote), so nothing moves when the view changes. A new drawing goes in a Viewer; a new option
+  goes in its settings, not in a row above it. e2e/viewer.spec.js holds all of this.
+- **Whole car** – 3D orbit view (iso / front / side / top / roll axis) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
+- **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged
+  (a drag elsewhere pans), with a compare ghost, all from the one view menu; the travel sliders under the viewer stay for
+  both. The view choice is `edit.show`, `edit.ax` and `edit.view`. The **optimizer** is the Optimize tab of the Settings drawer beside the drawing. It holds cards for the points it may move (preset, or each variable and range), the
   limits it must hold and the targets it aims for (only targets in use are listed, one line each that opens to edit;
   others are added from a menu), and the roll axis helper; a pinned footer says what a run will do and holds run /
   apply / discard; a result is the first card (moves, checks before and after). Every typed input (hardpoints grouped by part, shock, spring and damping, wheel alignment, undo/redo,
@@ -500,7 +506,7 @@ src/styles/             global CSS only (no CSS modules, no stylesheet imported 
                         --fs-*, space --space-N = N × 2 px, radius --radius-*, shadow), base.css, layout.css (page,
                         navbar, sections, bento, tiles, wide-screen rules, page transitions), components/ (one file per
                         component: glass, info, button, segmented, fields, disclosure, display, table, chart, dock,
-                        viewport, menu, agent) and pages/ (one file per page or drawer: settings-drawer, geometry,
+                        viewer, menu, agent) and pages/ (one file per page or drawer: settings-drawer, geometry,
                         optimizer, assumptions, compare, drivetrain, simulation), in that order
 docs/optimizer-plan.md  Phase 2 plan: optimizer targets, variables, hard limits, preview
 scripts/verify.mjs      the merge gate (the pre-push hook, npm run verify): see Verification so far
@@ -637,18 +643,16 @@ the selected motion, back to ride height (which also leaves sim playback). The s
 navbar's gear, or from Geometry's Optimize button on the Optimize tab. The drawer is a floating glass panel: tabs, then
 one `SettingGroup` card per group of settings, each a list of label / control rows (`row` on NumberField / SelectField) with
 derived values as a KeyValues list under them. Drop and corner add a scrubber and speed.
-Whole car, Frame and the drivetrain share useOrbit and ZoomTools. Drag or use the arrow keys to orbit,
+Every viewer shares useOrbit; a flat drawing passes no onOrbit, and drags pan it (lib/draw/canvas `zoomed`). Drag or use the arrow keys to orbit,
 hold Shift to pan, scroll or pinch to zoom, or use plus and minus. Home resets zoom and pan. WebGL2 is
 transparent with a pixel ratio capped at two. The car and frame keep interactive canvas wireframes as
 fallbacks. An incompatible frame keeps the pickup outline in Whole car. Roll axis stays on the canvas.
-Shaft layout and Powertrain have Iso, Side and Top views. Gear pitch diameters, center distances and face
+Shaft layout and Powertrain have Iso, Side and Top views and a Show labels setting. Gear pitch diameters, center distances and face
 widths share one scale. The engine, drive connections, CVT and wheel are schematic. Stage 1 uses front
 blue and stage 2 rear green. The belt uses shock violet. The simulation clock drives both 3D views.
 
 Suspension opens with Geometry, then Travel curves, then Ride and roll. The section links follow that order.
-The title carries the help for the current Geometry view. The 3D car sits on the page with glass camera and view
-switches above it and a single glass bar for both travel sliders and steering below it. The 2D editor keeps its
-solid tile. From 900 px of available workspace the Design summary sits to the right. Below that it follows the
+A single glass bar under the viewer holds both travel sliders and steering, in 3D and 2D alike. From 900 px of available workspace the Design summary sits to the right. Below that it follows the
 drawing. The layout uses the width left after opening Settings or Compare. Each group of curves runs four across
 from 1100 px, two from 700 px and one below that. Each plot marks the current position (camber in roll only in
 roll mode), shows values on hover and draws the comparison dashed. Toe has a bump steer band. Plots against
@@ -708,7 +712,7 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. Whole car, Frame and Shaft layout use `.tile--open` for the same grid and header without a surface. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. The Drivetrain design summary and data tiles on Suspension, Simulation and Frame use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. The viewers have no tile and no surface (styles/components/viewer.css). Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. The Drivetrain design summary and data tiles on Suspension, Simulation and Frame use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
 
 ## Verification so far
 

@@ -46,8 +46,8 @@
   --fs-heading: 21px;  /* large tile titles, the drawer's title */
   --fs-h2: 25px;       /* section titles */
   --fs-stat: 30px;     /* a stat's value */
-  --fs-h1: 52px;       /* the page title */
-  --fs-hero: 74px;     /* title above the car */
+  --fs-page-title: 36px; /* every app page's title */
+  --fs-h1: 52px;       /* a title anywhere else */
 
   /* space: --space-N is N × 2 px. Margins, padding and gaps use these; an odd pixel left in a rule is an optical
      nudge (a control's inner padding, a 1 px offset), not a step of the scale. */
@@ -70,7 +70,7 @@
   --page-pad: var(--space-14);
   --gap: var(--space-8);          /* between tiles */
   --tile-pad: var(--space-8);
-  --geo-view-h: clamp(544px, calc(100svh - 356px), 720px); /* car or 2D, with room for the first chart titles */
+  --viewer-h: clamp(520px, calc(100svh - 256px), 860px); /* the viewer on every design page (components/viewer), with the next heading in the window */
   --tile-r: 22px;
   --card-r: var(--radius-3xl);
   --section-gap: 44px;

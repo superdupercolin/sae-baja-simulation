@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { D2R } from '../lib/constants.js';
+import { ZOOM_RESET, zoomAbout } from '../lib/draw/canvas.js';
 import { useElementSize } from './useElementWidth.js';
 
 // Calls draw(canvas) after layout whenever deps or the canvas size change. Returns the canvas ref.
@@ -12,24 +13,16 @@ export function useCanvas(draw, deps) {
   return ref;
 }
 
-export const ZOOM_MIN = 0.5;
-export const ZOOM_MAX = 6;
-export const ZOOM_RESET = { z: 1, px: 0, py: 0 };
-
-// Zoom view { z, px, py } by factor f about canvas point (mx, my), keeping that point fixed on screen.
-// Screen position under the view: x' = w/2 + (x − w/2)·z + px (same for y).
-export function zoomAbout(view, f, mx, my, w, h) {
-  const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, view.z * f)), k = z / view.z;
-  return { z, px: (mx - w / 2) - (mx - w / 2 - view.px) * k, py: (my - h / 2) - (my - h / 2 - view.py) * k };
-}
-
 // Pointer controls for a 3D canvas.
 //   drag: orbit, onOrbit({ yaw, pitch }); click without drag: onTap(event); hover: onHover(event | null).
 // With onZoom (view = { z, px, py }):
 //   scroll wheel or pinch: zoom at the pointer; shift-drag or two-finger drag: pan; double-click: reset.
-export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, view, onZoom } = {}) {
+// onOrbit null: a flat drawing, where a drag and the arrow keys pan. own(event) true: the drawing uses this press or key
+// itself (a point it lets you drag), so it doesn't move the view; the press is still counted as a finger, so a second one
+// starts a pinch, and onPinch() then tells the drawing to give up what it was doing with the first.
+export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, view, onZoom, own, onPinch } = {}) {
   const st = useRef({});
-  useLayoutEffect(() => { Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom }); });
+  useLayoutEffect(() => { Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom, own, onPinch }); });
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return undefined;
@@ -43,13 +36,15 @@ export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, vi
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], view: s.view };
       drag = null;
+      s.onPinch?.();
     };
     const down = (e) => {
+      const owned = s.own?.(e);
       cv.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, local(e));
       if (pointers.size === 2 && s.onZoom) { startPinch(); return; }
-      if (pointers.size > 1) return;
-      drag = { x: e.clientX, y: e.clientY, yaw: s.cam.yaw, pitch: s.cam.pitch, view: s.view, pan: !!(e.shiftKey && s.onZoom), moved: false };
+      if (owned || pointers.size > 1) return;
+      drag = { x: e.clientX, y: e.clientY, yaw: s.cam?.yaw, pitch: s.cam?.pitch, view: s.view, pan: !!((e.shiftKey || !s.onOrbit) && s.onZoom), moved: false };
     };
     const move = (e) => {
       if (pointers.has(e.pointerId)) pointers.set(e.pointerId, local(e));
@@ -85,11 +80,11 @@ export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, vi
 
     // Focusable car and frame canvases use the same camera state as drag and pinch.
     const key = e => {
-      if (!s.onZoom || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!s.onZoom || e.altKey || e.ctrlKey || e.metaKey || s.own?.(e)) return;
       const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
       const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
       if (dx || dy) {
-        if (e.shiftKey) s.onZoom({ ...s.view, px: s.view.px + dx * 16, py: s.view.py + dy * 16 });
+        if (e.shiftKey || !s.onOrbit) s.onZoom({ ...s.view, px: s.view.px + dx * 16, py: s.view.py + dy * 16 });
         else s.onOrbit({ yaw: s.cam.yaw + dx * 5 * D2R, pitch: Math.max(minPitch * D2R, Math.min(89 * D2R, s.cam.pitch + dy * 5 * D2R)) });
       } else if (['+', '=', '-'].includes(e.key)) {
         const [w, h] = size();
