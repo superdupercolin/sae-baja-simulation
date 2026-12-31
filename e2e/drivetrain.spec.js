@@ -111,6 +111,23 @@ test('solid drivetrain labels stay separate through presets and keyboard navigat
   errors.check();
 });
 
+test('the case is hidden until picked, and the choice survives a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
+  await open(page, 'drivetrain');
+  const choice = async () => (await viewerSettings(page)).getByRole('group', { name: 'Case' });
+  await expect((await choice()).getByRole('button', { name: 'Hidden' })).toHaveAttribute('aria-pressed', 'true');
+  await (await choice()).getByRole('button', { name: 'See-through' }).click();
+  await expect((await choice()).getByRole('button', { name: 'See-through' })).toHaveAttribute('aria-pressed', 'true');
+  await (await choice()).getByRole('button', { name: 'Solid' }).click();
+  await expect((await choice()).getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.drive-viewport .viewport__solid')).toBeVisible();
+  await page.reload();
+  await expect((await choice()).getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('baja-drivetrain-case-v1')))).toBe('solid');
+  errors.check();
+});
+
 for (const failure of ['unavailable', 'throw']) {
   test(`drivetrain falls back to the pitch drawing on WebGL failure (${failure})`, async ({ page }) => {
     const errors = watchErrors(page);

@@ -66,8 +66,9 @@ export function driveLayout(gears, context, cvt, low, high) {
 
 // Project a cylinder's two ends and its circular section. This bounds the whole
 // sweep, including the CVT at either limit, so neither rotation nor shift pumps the zoom.
+// cased: leave room for the case round the gears (case.js), which reaches less than this past them.
 // pad: kept clear at each side, px (the viewer's rail).
-export function driveProjection(layout, cam, zoom, width, h, font, live, pad = 0) {
+export function driveProjection(layout, cam, zoom, width, h, font, live, pad = 0, cased = false) {
   const w = width - 2 * pad;
   const { R, wheels, shafts, tire, engine, belt, gears, low, high } = layout;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
@@ -80,7 +81,8 @@ export function driveProjection(layout, cam, zoom, width, h, font, live, pad = 0
     left = Math.min(left, u - dx); right = Math.max(right, u + dx);
     top = Math.min(top, v - dy); bottom = Math.max(bottom, v + dy);
   }
-  for (const gear of wheels) include(gear, gear.face / 2);
+  const room = cased ? 0.24 * R : 0;
+  for (const gear of wheels) include({ ...gear, r: gear.r + room }, gear.face / 2 + room / 3);
   for (const { x, front, back, r, grip } of shafts) include({ x, y: (front + back) / 2, r: 2.1 * r }, (front - back) / 2 + 2.2 * grip);
   if (tire) {
     include(tire, tire.r * 0.42);

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, OrthographicCamera, Vector3 } from 'three';
+import { Box3, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera, Raycaster, Vector3 } from 'three';
 import { defaultCurve, defaults, gearbox, wheelRpm } from '../src/engine/drivetrain.js';
 import { aimCamera } from '../src/lib/car3d/viewport.js';
 import { beltRadii } from '../src/lib/driveSims.js';
+import { caseGeometry, caseShape, screwPlaces } from '../src/lib/drive3d/case.js';
 import { beltPose } from '../src/lib/drive3d/cvt.js';
 import { CAMERAS, cvtLabel, drivable, driveLayout, driveProjection } from '../src/lib/drive3d/layout.js';
 import { buildDrive } from '../src/lib/drive3d/model.js';
@@ -227,4 +228,106 @@ test('playback turns the gearbox only for a playing run with a speed, and not un
   assert.equal(playbackMotion({ ...base, run: drop, row: { mph: 0, rpm: null } }), null, 'a run without a speed');
   assert.equal(playbackMotion({ ...base, run: { rows: [{ mph: 0 }] }, row: { mph: 0, rpm: 0 } }), null, 'at rest');
   assert.equal(playbackMotion({ ...base, run: null }), null);
+});
+
+// designs the case is checked on: the default, one stage, very unequal gears either way, and the largest tooth counts
+const CASED = [{}, { stages: 1 }, { stages: 1, cvt: false }, { cvt: false }, { p1: 8, g1: 240 }, { p1: 8, g1: 20, p2: 12, g2: 90 },
+  { p1: 60, g1: 62, p2: 48, g2: 48 }, { p1: 100, g1: 240, p2: 30, g2: 150, module1: 4, module2: 4 }, { p1: 90, g1: 30, p2: 90, g2: 30 },
+  { p1: 240, g1: 240, p2: 240, g2: 240 }, { face1: 3, face2: 120 }, { module1: 0.5, module2: 12 }, { stages: 1, p1: 8, g1: 8, module1: 12 }, { stages: 1, p1: 20, g1: 98, module1: 2, face1: 3.5 }, { stages: 1, p1: 20, g1: 98, module1: 2, face1: 3 }];
+
+test('the case closes round every gear with a clearance, whatever the design', () => {
+  for (const changes of CASED) {
+    const layout = design(changes), name = JSON.stringify(changes), shape = caseShape(layout);
+    const casting = new Mesh(caseGeometry(shape), new MeshBasicMaterial({ side: DoubleSide })), ray = new Raycaster();
+    assert.ok(['position', 'normal'].every(k => casting.geometry.getAttribute(k).array.every(Number.isFinite)), name);
+    const wall = (from, way) => { ray.set(from, way); return ray.intersectObject(casting)[0]?.distance; };
+    for (const w of layout.wheels) for (let i = 0; i < 24; i++) {
+      const a = (i + 0.31) * Math.PI / 12, out = new Vector3(Math.cos(a), 0, Math.sin(a));
+      for (const end of [-1, 1]) {
+        const y = w.y + end * w.face / 2, side = wall(new Vector3(w.x, y, 0), out);
+        assert.ok(side > w.r + 0.02 * layout.R, `${name}: the ${w.teeth}T gear's teeth, ${side} against ${w.r}`);
+        const rim = out.clone().multiplyScalar(w.r).add(new Vector3(w.x, y, 0));
+        // only a shaft's own hole, or the opening round a fixed coupling, lets a ray out
+        if (layout.shafts.some((q, k) => Math.hypot(rim.x - q.x, rim.z) < q.r * (!k && !layout.belt ? 1.86 : 1))) continue;
+        const past = wall(rim, new Vector3(0, end, 0));
+        assert.ok(past > 0.4 * w.module, `${name}: the ${w.teeth}T gear's face, ${past}`);
+      }
+    }
+    casting.geometry.dispose();
+  }
+});
+
+test('each shaft leaves the case through a seat, and the case stays clear of what is round it', () => {
+  for (const changes of CASED) {
+    const layout = design(changes), name = JSON.stringify(changes), shape = caseShape(layout), geometry = caseGeometry(shape);
+    const { shafts, belt, tire, engine } = layout;
+    shafts.forEach((shaft, i) => {
+      const ends = shape.seats.filter(s => s.i === i && !s.closed);
+      assert.ok(ends.length, `${name}: shaft ${i} has no seat`);
+      for (const s of ends) assert.ok(s.x === shaft.x && s.outer > shaft.r && (s.bore ?? Infinity) > shaft.r, `${name}: shaft ${i}`);
+      // a cup's floor lies beyond the colored ring on the nearest gear's face (0.44 of its module), or the cup is open
+      const nearest = layout.wheels.findLast(w => w.i === i);
+      for (const s of ends.filter(e => e.way === 1 && e.floor != null)) assert.ok(s.floor >= shaft.front + 0.44 * nearest.module, `${name}: shaft ${i}'s cup floor is inside the gear's ring`);
+    });
+    // [center x, radius, inner radius, from, to] of the parts turning on the shafts, then what stands beside the box
+    const taken = shafts.map(({ x, r, front, grip }) => [x, 2.04 * r, 1.29 * r, front + 0.75 * grip, front + 1.75 * grip]);
+    const out = shafts.at(-1);
+    taken.push([out.x, 2.6 * out.r, 1.05 * out.r, out.back - 1.5 * out.grip, out.back - 0.9 * out.grip]);
+    if (belt) taken.push([0, belt.b, 0, belt.y - 0.2 * belt.span, belt.y + 0.2 * belt.span], [engine.x, belt.a, 0, belt.y - 0.2 * belt.span, belt.y + 0.2 * belt.span]);
+    else taken.push([0, 1.75 * shafts[0].r, 1.05 * shafts[0].r, shafts[0].back - 1.87 * shafts[0].r, shafts[0].back - 0.13 * shafts[0].r]);
+    const p = geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      for (const [cx, r, inner, from, to] of taken) {
+        const d = Math.hypot(x - cx, z);
+        assert.ok(y <= from || y >= to || d >= r || d <= inner, `${name}: the case at ${[x, y, z].map(v => v.toFixed(1))} is in the part at ${cx.toFixed(1)}`);
+      }
+      assert.ok(x < tire.x - tire.r, `${name}: the case reaches the tire`);
+      assert.ok(Math.abs(y - engine.y) > 0.62 * engine.r || x > engine.x + 0.75 * engine.r, `${name}: the case reaches the engine`);
+    }
+    // a few screws, evenly spaced (a straight line between two is no longer than the way round) and mirrored
+    const screws = screwPlaces(shape), steps = screws.map((q, i) => q.distanceTo(screws[(i + 1) % screws.length]));
+    assert.ok(screws.length >= 6 && screws.length <= 10);
+    assert.ok(Math.min(...steps) > 0.6 * Math.max(...steps), `${name}: ${steps.map(v => v.toFixed(0))}`);
+    screws.forEach((q, i) => { close(q.x, screws.at(-1 - i).x); close(q.y, -screws.at(-1 - i).y); });
+    geometry.dispose();
+  }
+});
+
+test('choosing how the case is drawn keeps the gears and their angles, and disposing leaves nothing', () => {
+  const layout = design(), model = buildDrive({ layout }), C = {}, run = {};
+  const all = () => { const found = new Set(); model.body.traverse(o => { if (o.isMesh) found.add(o); }); return found; };
+  const motion = { run, time: 0, diameter: 22, row: { rpm: 3300, mph: 25 } };
+  model.update({ C, ratio: 3, motion, casing: 'hidden' });
+  model.update({ C, ratio: 3, motion: { ...motion, time: 0.02 }, casing: 'hidden' });
+  const gears = all(), angles = () => model.body.children.slice(0, 3).map(o => o.rotation.y), before = angles();
+  assert.equal(model.body.getObjectByName('case'), undefined, 'not built until it is asked for');
+  let cased;
+  for (const casing of ['glass', 'solid', 'hidden', 'glass']) {
+    model.update({ C, ratio: 3, motion: { ...motion, time: 0.02 }, casing });
+    assert.ok(model.matches({ layout: design() }));
+    assert.equal(model.body.getObjectByName('case').visible, casing !== 'hidden');
+    assert.deepEqual(angles(), before);
+    const now = all();
+    assert.ok([...gears].every(m => now.has(m)));
+    cased ??= now;
+    assert.deepEqual([...now], [...cased], 'the case is built once');
+  }
+  model.update({ C, ratio: 3, motion: { ...motion, time: 0.04 }, casing: 'glass' });
+  assert.notDeepEqual(angles(), before, 'the animation goes on');
+  const kept = new Set();
+  for (const m of cased) for (const part of [m.geometry, m.material]) {
+    kept.add(part);
+    part.addEventListener('dispose', () => kept.delete(part));
+  }
+  model.dispose();
+  assert.equal(kept.size, 0);
+});
+
+test('the projection leaves room for the case only when it is shown, and only where the gears set the scale', () => {
+  const scale = (layout, cased) => driveProjection(layout, CAMERAS.iso, home, 500, 300, 12, false, 48, cased).sc;
+  const gears = design({}, false), car = design();
+  assert.equal(scale(gears, false), driveProjection(gears, CAMERAS.iso, home, 500, 300, 12, false, 48).sc);
+  assert.ok(scale(gears, true) < scale(gears, false) && scale(gears, true) > 0.8 * scale(gears, false));
+  assert.equal(scale(car, true), scale(car, false), 'the engine and tire already set the scale');
 });
