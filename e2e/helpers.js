@@ -31,3 +31,16 @@ export async function openSettings(page, tab) {
   await expect(drawer(page)).toBeVisible();
   if (tab) await drawer(page).getByRole('group', { name: 'Setup section' }).getByRole('button', { name: tab, exact: true }).click();
 }
+
+// The viewer (components/viewer): pick a view from its menu, or open its settings panel. tile: the viewer, if the page has two.
+export async function pickView(page, name, tile = page.locator('.viewer').first()) {
+  await tile.getByRole('button', { name: /^View(:|$)/ }).click();
+  await tile.getByRole('menuitemradio', { name, exact: true }).click();
+  await expect(tile.getByRole('menu')).toBeHidden();
+}
+export async function viewerSettings(page, tile = page.locator('.viewer').first()) {
+  const panel = tile.getByRole('dialog', { name: 'View settings' });
+  if (!(await panel.isVisible())) await tile.getByRole('button', { name: 'View settings' }).click();
+  await expect(panel).toBeVisible();
+  return panel;
+}

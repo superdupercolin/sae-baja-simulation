@@ -80,6 +80,8 @@ input.ctl::-webkit-outer-spin-button, input.ctl::-webkit-inner-spin-button { -we
 }
 .switch input:checked { background: var(--accent-d); }
 .switch input:checked::after { transform: translateX(14px); }
+.switch:has(input:disabled) { opacity: .45; cursor: default; }
+.switch input:disabled { cursor: default; }
 
 /* checkbox */
 .check {

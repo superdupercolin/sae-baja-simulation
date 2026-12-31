@@ -5,11 +5,9 @@
 .drive-provenance { font-size: var(--fs-small); color: var(--ink-2); }
 .drive-page .tile p { font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
 .drive-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-8); border-radius: var(--tile-r); font-size: var(--fs-ui); border: 1px solid var(--accent); }
-.drive-page .bento > * { grid-column: span 12; }
+.drive-page .bento > * { grid-column: 1 / -1; }
 .drive-page .drive-gear-grid { align-items: stretch; }
 #drive-gears { container: gearbox / inline-size; }
-.drive-gear-view .tile__head { flex-wrap: wrap; }
-.drive-gear-view .switch { font-size: var(--fs-small); white-space: nowrap; }
 /* Shaft layout (GearDiagram): drawn in millimeters, --k millimeters per screen pixel keeps text and strokes one size */
 .drive-gear-svg { display: block; width: 100%; height: auto; max-height: 440px; margin: auto; color: var(--ink); }
 /* GearDiagram fit: the box takes the height its tile is given (a stretched grid row) and the drawing is scaled to fit
@@ -69,12 +67,13 @@
 @container drive-sims (min-width: 1400px) {
   .drive-page .drive-sim-grid > * { grid-column: span 3; }
 }
-/* the shaft layout over the tooth loads (side by side), the design summary beside both */
+/* the tooth loads side by side, under the viewer; the design summary beside both where the viewer has it beside */
 @container gearbox (min-width: 700px) {
-  .drive-page .drive-gear-grid { grid-template-columns: minmax(0, 1fr) 330px; }
-  .drive-page .drive-gear-grid > .drive-gear-view { grid-column: 1; grid-row: 1; }
-  .drive-page .drive-gear-grid > .drive-tooth-loads { grid-column: 1; grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .drive-page .drive-tooth-loads { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
   .drive-tooth-loads > .tile { grid-column: auto; }
+}
+@container workspace (min-width: 900px) {
+  .drive-page .drive-gear-grid > :is(.drive-gear-view, .drive-tooth-loads) { grid-column: 1; }
   .drive-page .drive-gear-grid > .drive-readouts { grid-column: 2; grid-row: 1 / span 2; }
 }
 @container drive-charts (min-width: 700px) {
@@ -90,25 +89,11 @@
   .drive-layout > .section > .tile { flex: 1 1 auto; }
 }
 
-/* Keep the labels clear of the controls even in the short powertrain tile. */
 .drive-readouts { --tile-tint: var(--surface); }
-.drive-switch { padding: var(--space-3) var(--space-6); border-radius: var(--ctl-r); }
-:is(.drive-gear-view, .drive-powertrain) .viewport__tools { position: static; flex-direction: row; }
-:is(.drive-gear-view, .drive-powertrain) .tile__actions { flex-wrap: wrap; }
-.drive-viewport { flex: 1 1 auto; min-height: clamp(230px, 42cqi, 460px); }
-.drive-viewport > .drawing, .drive-viewport > .drive-gear-fit { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.drive-viewport > .drive-gear-fit { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .drive-labels[aria-hidden="true"] { visibility: hidden; }
 .drive-labels { font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
 .drive-labels text { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
-.drive-powertrain .drive-labels text { stroke: var(--surface); }
 .drive-labels line { opacity: .8; }
 .drive-link { stroke: var(--muted); stroke-dasharray: 4 4; }
 .drive-link-end { color: var(--ink-2); }
-.drive-gear-view { container: shaft / inline-size; }
-@container shaft (max-width: 660px) {
-  .drive-gear-view .tile__actions { display: contents; }
-  .drive-gear-view .tile__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); }
-  .drive-gear-view .drive-switch { grid-area: 1 / 2; padding-inline: var(--space-3); }
-  .drive-gear-view .tile__title { column-gap: var(--space-2); }
-  .drive-gear-view .seg, .drive-gear-view .viewport__tools { justify-self: start; }
-}

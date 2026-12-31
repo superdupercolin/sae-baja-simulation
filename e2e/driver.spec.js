@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openSettings, pickView, watchErrors } from './helpers.js';
 
 const car = page => page.locator('.car-view');
 const canvas = page => car(page).getByRole('img', { name: 'Whole car in 3D with roll axis and CG', exact: true });
 const dock = page => page.getByRole('toolbar', { name: 'Global scenario' });
-// The driver's controls are in Settings (Vehicle tab), not on the Whole car tile.
+// The driver's size and seat are in Settings (Vehicle tab); the viewer's own settings only show or hide them.
 async function driverGroup(page) {
   await openSettings(page, 'Vehicle');
   const group = drawer(page).locator('#driver-illustration');
@@ -27,17 +27,16 @@ test('driver toggle, posture controls, reset and persistence share one illustrat
   const errors = watchErrors(page);
   await captureLabels(page);
   await open(page, 'simulation');
-  await expect(car(page).getByRole('switch', { name: 'Show driver' })).toHaveCount(0);
   await expect(car(page).getByRole('button', { name: 'Driver position' })).toHaveCount(0);
   // shown by default, in the view the page opens in; turning it on again switches to the Side camera
   await expect(canvas(page)).toHaveAttribute('aria-description', /estimated driver CG/);
-  await expect(car(page).getByRole('button', { name: 'Iso', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(car(page).getByRole('button', { name: 'View: Iso' })).toBeVisible();
   const group = await driverGroup(page);
   await expect(showDriver(page)).toBeChecked();
   await showDriver(page).uncheck();
   await expect(canvas(page)).not.toHaveAttribute('aria-description', /driver/);
   await showDriver(page).check();
-  await expect(car(page).getByRole('button', { name: 'Side', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(car(page).getByRole('button', { name: 'View: Side' })).toBeVisible();
   await expect(canvas(page)).toHaveAttribute('aria-description', /estimated driver CG/);
   await expect.poll(() => page.evaluate(() => Object.keys(window.cgLabels))).toEqual(['Driver CG (est.)', 'Whole-car CG']);
   const before = await group.locator('.kv').textContent();
@@ -49,7 +48,7 @@ test('driver toggle, posture controls, reset and persistence share one illustrat
   await expect(drawer(page).getByLabel('CG height', { exact: true })).toHaveValue('20');
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Suspension', exact: true }).click();
-  await car(page).getByRole('button', { name: 'Roll axis', exact: true }).click();
+  await pickView(page, 'Roll axis');
   await expect(car(page).getByRole('img', { name: /^Side view of front/ })).toHaveAttribute('aria-description', /estimated driver CG/);
   await page.reload();
   await driverGroup(page);

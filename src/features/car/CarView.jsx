@@ -1,49 +1,37 @@
-// Whole-car viewport: zoomable 3D orbit view or roll-axis side view, per-axle travel sliders and the steering rack.
-// Rack + moves the rack toward the car's left, which steers right with this rear-steer layout.
-// Motion and sim playback controls live in the floating MotionDock.
+// What a viewer (components/viewer) shows of the whole car: the 3D orbit view, or the roll axis from the side. Used on
+// Suspension (features/geometry) and Simulation, whose dock drives it.
 import { useMemo, useRef } from 'react';
-import { Tile } from '../../components/layout/Bento.jsx';
-import { ZoomTools } from '../../components/ui/ZoomTools.jsx';
-import { RangeField } from '../../components/ui/fields.jsx';
-import { InfoTip } from '../../components/ui/InfoTip.jsx';
-import { Segmented } from '../../components/ui/Segmented.jsx';
+import { ViewerCorner } from '../../components/viewer/Viewer.jsx';
+import { Legend } from '../../components/ui/display.jsx';
+import { RangeField, Switch } from '../../components/ui/fields.jsx';
+import { useBaseline } from '../../hooks/useBaseline.js';
 import { useCanvas, useOrbit } from '../../hooks/useCanvas.js';
-import { usePalette } from '../../hooks/useTheme.js';
 import { usePlaybackFrame } from '../../hooks/useSuspension.js';
-import { DEMO } from '../../lib/demo.js';
-import { CarViewport } from './CarViewport.jsx';
+import { usePalette } from '../../hooks/useTheme.js';
+import { sameGeometry } from '../../lib/designs.js';
 import { drawSideView } from '../../lib/draw/sideView.js';
+import { seatedDriver } from '../../lib/driver.js';
 import { fmt } from '../../lib/format.js';
 import { fracForTravel } from '../../lib/geometry.js';
-import { sameGeometry } from '../../lib/designs.js';
-import { Legend } from '../../components/ui/display.jsx';
-import { useBaseline } from '../../hooks/useBaseline.js';
-import { useStore } from '../../state/store.js';
 import { useDriver } from '../../state/driver.js';
-import { seatedDriver } from '../../lib/driver.js';
-import { FrameLine } from '../frame/FrameLine.jsx';
+import { useStore } from '../../state/store.js';
+import { CarViewport } from './CarViewport.jsx';
 
-const VIEWS = [
-  { value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' },
-  { value: 'top', label: 'Top' }, { value: 'axis', label: 'Roll axis' },
-];
+export const CAR_VIEWS = [{ value: 'iso', label: 'Iso' }, { value: 'front', label: 'Front' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }];
+export const ORBIT_HELP = 'Drag to orbit, scroll or pinch to zoom, Shift-drag to pan, double-click to reset.';
 
-export function CarView({ cur, ra, viewControls, simulation = false }) {
+export function CarScene({ cur, ra, axis = false, children }) {
   const geo = useStore((s) => s.geo);
   const models = useStore((s) => s.models);
   const veh = useStore((s) => s.veh);
-  const f = useStore((s) => s.f);
-  const rack = useStore((s) => s.rack);
-  const carView = useStore((s) => s.carView);
-  const carCam = useStore((s) => s.carCam);
-  const carZoom = useStore((s) => s.carZoom);
-  const { setCarView, orbitCar, setTravel, setCarZoom, setRack } = useStore.getState();
+  const cam = useStore((s) => s.carCam);
+  const zoom = useStore((s) => s.carZoom);
+  const { orbitCar, setCarZoom } = useStore.getState();
   const C = usePalette();
-  const axisView = !simulation && carView === 'axis';
-  const driverSettings = useDriver(s => s.settings);
-  const driver = useMemo(() => driverSettings.show ? seatedDriver(driverSettings) : null, [driverSettings]);
-
+  const driverSettings = useDriver((s) => s.settings);
+  const driver = useMemo(() => (driverSettings.show ? seatedDriver(driverSettings) : null), [driverSettings]);
   const frame = usePlaybackFrame();
+
   // the compared designs (as in the 2D drawing), dashed at ride height on their own wheelbase (carried with the body
   // during playback)
   const baseF = useBaseline('front'), baseR = useBaseline('rear');
@@ -53,10 +41,36 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
   const ghosts = [differs(baseR, 'rear') && { ax: 'rear', g: baseR.g, M: baseR.M, xo: 0 }, differs(baseF, 'front') && { ax: 'front', g: baseF.g, M: baseF.M, xo: baseF.wb ?? veh.wb }].filter(Boolean);
 
   const sceneRef = useRef(null);
-  useOrbit(sceneRef, carCam, orbitCar, { minPitch: -10, view: carZoom, onZoom: setCarZoom });
+  useOrbit(sceneRef, cam, orbitCar, { minPitch: -10, view: zoom, onZoom: setCarZoom });
+  const sideRef = useCanvas((cv) => { if (axis) drawSideView(cv, { ra, veh, geo, cur, C, driver, zoom }); }, [axis, ra, veh, geo, cur, C, driver, zoom]);
+  useOrbit(sideRef, null, null, { view: zoom, onZoom: setCarZoom });
 
-  const sideRef = useCanvas((cv) => { if (axisView) drawSideView(cv, { ra, veh, geo, cur, C, driver }); }, [axisView, ra, veh, geo, cur, C, driver]);
+  return <>
+    <div className="viewer__drawing" hidden={axis}>
+      <CarViewport ref={sceneRef} geo={geo} veh={veh} models={models} cur={cur} frame={frame} driver={driver}
+        ghosts={ghosts} cam={cam} zoom={zoom} ra={ra} C={C} hidden={axis} />
+    </div>
+    <div className="viewer__drawing" hidden={!axis}>
+      <canvas ref={sideRef} tabIndex={0} className="drawing drawing--pan" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? `Seated driver in side view, the ${driver.size.label.toLowerCase()}, with estimated driver CG and whole-car CG.` : undefined} />
+    </div>
+    <ViewerCorner>
+      {children}
+      {bases.length > 0 && !axis && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />}
+    </ViewerCorner>
+  </>;
+}
 
+export function DriverSwitch() {
+  const show = useDriver((s) => s.settings.show);
+  return <Switch checked={show} onChange={(on) => useDriver.getState().update({ show: on })}>Show driver</Switch>;
+}
+
+// Both axles' travel and the steering rack, under the drawing. Rack + moves the rack toward the car's left, which steers
+// right with this rear-steer layout.
+export function TravelSliders({ cur }) {
+  const models = useStore((s) => s.models), f = useStore((s) => s.f), rack = useStore((s) => s.rack);
+  const { setTravel, setRack } = useStore.getState();
+  const frame = usePlaybackFrame();
   const travel = (ax) => (
     <RangeField
       label={ax === 'front' ? 'Front travel' : 'Rear travel'}
@@ -69,46 +83,11 @@ export function CarView({ cur, ra, viewControls, simulation = false }) {
       output={`${fmt(cur[ax].L.travel, 2, true)} in`}
     />
   );
-
-  // Suspension adds the roll axis camera and the switch to the 2D editor.
-  const views = <Segmented label="View" className="car-view__cameras glass" options={simulation ? VIEWS.filter(v => v.value !== 'axis') : VIEWS} value={carView} onChange={setCarView} />;
-  const legend = bases.length > 0 && !axisView && <Legend small items={[{ kind: 'dash', label: bases.every((b) => b.candidate) ? 'Optimizer result' : 'Comparison', title: [...new Set(bases.map((b) => b.label))].join(', ') }]} />;
-
-  // On Suspension the help follows the pickers it is drawn after, so it comes after them in tab order too.
-  const hint = axisView ? 'Side view, front on the left, with roll centers, roll axis and CG.' : 'Drag to orbit, scroll or pinch to zoom, shift-drag to pan. The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.';
-  const info = <InfoTip label={axisView ? 'Roll axis view' : '3D view'}>{hint}</InfoTip>;
-
   return (
-    <Tile
-      span={8}
-      className="car-view tile--open"
-      data-focus={simulation ? 'sim-car' : 'geo-car'}
-      as="figure"
-      title={simulation ? 'Whole car' : <h3 className="visually-hidden">Whole car</h3>}
-      actions={<>{simulation && !DEMO && <FrameLine />}{legend}{views}{!simulation && viewControls}{!simulation && info}</>}
-      infoLabel={axisView ? 'Roll axis view' : '3D view'}
-      hint={simulation ? hint : undefined}
-    >
-      <div className="viewport viewport--fill" hidden={axisView}>
-        <CarViewport ref={sceneRef} geo={geo} veh={veh} models={models} cur={cur} frame={frame} driver={driver}
-          ghosts={ghosts} cam={carCam} zoom={carZoom} ra={ra} C={C} hidden={axisView} />
-        <ZoomTools zoom={carZoom} onZoom={setCarZoom} />
-      </div>
-      <div className="viewport viewport--fill" hidden={!axisView}>
-        <canvas ref={sideRef} className="drawing" role="img" aria-label="Side view of front and rear roll centers, roll axis and CG" aria-description={driver ? `Seated driver in side view, the ${driver.size.label.toLowerCase()}, with estimated driver CG and whole-car CG.` : undefined} />
-      </div>
-      {!simulation && <div className="travel-sliders glass">
-        {travel('front')}
-        {travel('rear')}
-        <RangeField
-          label="Steering"
-          min={-200}
-          max={200}
-          value={Math.round(rack * 100)}
-          onChange={(v) => setRack(v / 100)}
-          output={`${fmt(rack, 2, true)} in rack`}
-        />
-      </div>}
-    </Tile>
+    <div className="travel-sliders glass">
+      {travel('front')}
+      {travel('rear')}
+      <RangeField label="Steering" min={-200} max={200} value={Math.round(rack * 100)} onChange={(v) => setRack(v / 100)} output={`${fmt(rack, 2, true)} in rack`} />
+    </div>
   );
 }

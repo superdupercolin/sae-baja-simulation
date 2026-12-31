@@ -56,8 +56,8 @@ gh auth login
 
 ### Suspension
 
-Suspension opens on the whole car. Choose a camera above the drawing and use the travel and steering sliders below it.
-Select **2D** to edit an axle. The Design summary sits beside the drawing or below it on narrow screens.
+Suspension opens on the whole car. Choose a camera from the view menu at the top right of the drawing, and use the travel and steering sliders under it.
+Pick a 2D view from the menu at the top right of the drawing to edit an axle. The Design summary sits beside the drawing or below it on narrow screens.
 
 Front and rear are independent designs. The solver mirrors the left corner to get the right corner.
 
@@ -111,7 +111,7 @@ reduced speed and stops on pause or with reduced motion. Resources keeps the 2D 
 
 Whole car, Frame and the drivetrain open as solid models on browsers with WebGL2. During loading or WebGL loss,
 the car and frame show interactive wireframes and the drivetrain shows its 2D shaft diagram. The drivetrain has
-Iso, Side and Top presets. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
+Iso, Side and Top presets in the view menu at the top right of each drawing, above zoom, fit and settings. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
 drawing focused, use the arrow keys to orbit, Shift and arrows to pan, plus and minus to zoom, and Home to reset
 zoom and pan. The driver's suit, belts and helmet details are illustrative, and so are the engine, CVT and gearbox
 behind the seat: no result uses them. They sit inside a frame long enough for them, else behind the axle, and are left

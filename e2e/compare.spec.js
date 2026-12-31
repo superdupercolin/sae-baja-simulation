@@ -2,7 +2,7 @@
 // with each number's difference from the car on screen, the same choice draws the car on the charts beside it, and it
 // is kept across a reload. Specs share one profiles database, so this one uses its own names.
 import { expect, test } from '@playwright/test';
-import { compareDrawer, drawer, open, openCompare, openSettings, watchErrors } from './helpers.js';
+import { compareDrawer, drawer, open, openCompare, openSettings, pickView, watchErrors } from './helpers.js';
 
 const unique = (name) => `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -105,11 +105,10 @@ test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D,
   await expect(row('Kingpin inclination, rear (°)').locator('td').last()).toHaveText(/^[–-]/);
   await page.keyboard.press('Escape');
   // the rear's 2D drawing draws it as the dashed comparison, in front and side view
-  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
-  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
-  await expect(page.locator('[aria-label="Rear suspension design"]')).toBeVisible();
+  await pickView(page, 'Rear suspension, front');
+  await expect(page.getByRole('application', { name: /^Rear suspension/ })).toBeVisible();
   await expect(page.locator('#sec-geo')).toContainText(name);
-  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: 'Whole car' }).click();
+  await pickView(page, 'Iso');
   await open(page, 'simulation');
   await expect(page.locator('#sec-sims').getByRole('img')).toHaveCount(4);
   // the Profiles menu puts it on the pages
@@ -119,9 +118,8 @@ test('a saved car with a trailing-arm rear: compared on every page, drawn in 3D,
   await expect(menu).toContainText(`Loaded "${name}"`);
   await page.keyboard.press('Escape');
   await open(page, 'suspension');
-  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
-  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
-  await expect(page.locator('[aria-label="Rear suspension design"]')).toBeVisible();
+  await pickView(page, 'Rear suspension, front');
+  await expect(page.getByRole('application', { name: /^Rear suspension/ })).toBeVisible();
   // its own points, typed into
   await openSettings(page, 'Design');
   const joint = drawer(page).getByLabel('Trailing arm, Chassis joint Z');

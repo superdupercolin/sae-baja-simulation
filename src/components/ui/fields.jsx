@@ -122,10 +122,10 @@ export function SelectField({ label, id, row, ...rest }) {
   );
 }
 
-export function Switch({ checked, onChange, children }) {
+export function Switch({ checked, onChange, disabled, children }) {
   return (
     <label className="switch">
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{children}</span>
     </label>
   );

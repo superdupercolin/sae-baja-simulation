@@ -40,9 +40,8 @@ test('the whole car view draws the frame', async ({ page }) => {
   await expect(page.locator('.car-view canvas').first()).toBeVisible();
 });
 
-test('the Whole car title gives the frame for the test on screen, and says when the solver is away', async ({ page }) => {
+test('the Whole car viewer gives the frame for the test on screen, and says when the solver is away', async ({ page }) => {
   const errors = watchErrors(page);
-  test.skip(page.viewportSize().width < 600, 'not shown on a phone: the title row has room for the view picker only');
   await open(page, 'simulation');
   const line = page.locator('.car-view .frame-line');
   await expect(line).toContainText('Frame margin');

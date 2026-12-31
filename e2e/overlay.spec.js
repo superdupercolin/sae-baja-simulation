@@ -2,7 +2,7 @@
 // and the drawing) beside the car on screen on both pages, kept across a reload, and gone when it is no longer shown. Specs share one profiles
 // database, so this one uses its own name.
 import { expect, test } from '@playwright/test';
-import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openSettings, pickView, viewerSettings, watchErrors } from './helpers.js';
 
 const unique = (name) => `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const dotted = (section) => section.locator('path[stroke-dasharray="2 3"]');
@@ -40,12 +40,12 @@ test('a saved profile drawn on both pages\' charts beside the car on screen', as
   const legend = (scope) => scope.getByTitle(name, { exact: true });
   await expect(legend(page.locator('#sec-travel'))).toBeVisible();
   await expect(legend(page.locator('#sec-travel'))).toHaveText('Comparison');
-  // the 3D car draws it dashed, and the 2D drawing's Compare with menu names it
+  // the 3D car draws it dashed, and the 2D drawing's Compare with setting names it
   const geo = page.locator('#sec-geo');
   await expect(legend(geo)).toBeVisible();
-  await geo.getByRole('button', { name: '2D', exact: true }).click();
-  await expect(geo.getByLabel('Compare with').locator('option:checked')).toHaveText(`Compared profile: ${name}`);
-  await geo.getByRole('button', { name: 'Whole car', exact: true }).click();
+  await pickView(page, 'Front suspension, front');
+  await expect((await viewerSettings(page)).getByLabel('Compare with').locator('option:checked')).toHaveText(`Compared profile: ${name}`);
+  await pickView(page, 'Iso');
   await open(page, 'simulation');
   const sims = page.locator('#sec-sims');
   await expect(legend(sims)).toBeVisible();

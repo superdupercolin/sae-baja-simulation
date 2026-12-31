@@ -7,6 +7,9 @@
 }
 /* The page title (components/layout PageHeader): first, full width, and 16 px above the first section, closer than
    sections are to each other. A page that spaces its children sets --page-gap to that gap. Size: h1 in base.css. */
+/* every page has one short title in one place; the design pages' viewer starts right under it */
+:is(.suspension-page, .frame-page, .drive-page, .simulation-page, .reference-page) { padding-top: var(--space-6); }
+:is(.suspension-page, .frame-page, .drive-page, .simulation-page, .reference-page) h1 { font-size: var(--fs-page-title); line-height: 1; }
 .page__head { display: flex; align-items: center; gap: var(--space-5); margin-bottom: calc(var(--space-8) - var(--page-gap, 0px)); }
 
 /* ---- navbar: brand, page links, theme; optional second row for the current page ---- */
@@ -134,14 +137,8 @@
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tile { background: var(--surface); } }
 @media (prefers-reduced-transparency: reduce) { .tile { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-/* Solid ground for data and the 2D editor alongside the open views. */
+/* Solid ground for data alongside the viewers. */
 .suspension-page, .frame-page, .simulation-page { --tile-tint: var(--surface); }
-/* The car and frame share the tile grid and header, with the page visible behind the drawing. */
-.tile--open {
-  padding: 0; border: 0; background: none; box-shadow: none;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.tile--open .tile__actions { flex-wrap: wrap; }
 .tile--flush { padding: 0; gap: 0; overflow: hidden; }
 .tile--flush > .tile__head { padding: var(--tile-pad) var(--tile-pad) var(--space-4); }
 .tile--accent { border-top: 3px solid var(--axle); }
@@ -180,7 +177,6 @@
   .suspension-page, .navbar-wrap { --page-max: 2800px; }
   .section > .bento { align-items: stretch; align-content: stretch; }
   .section > .bento > .tile { align-self: stretch; }
-  .design-view__foot { margin-top: auto; }
   #sec-loads > .bento { container: monitor-section / inline-size; }
   #sec-loads .bento > * { grid-column: span 12; }
 }
