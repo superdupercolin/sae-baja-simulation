@@ -233,7 +233,7 @@ test('playback turns the gearbox only for a playing run with a speed, and not un
 // designs the case is checked on: the default, one stage, very unequal gears either way, and the largest tooth counts
 const CASED = [{}, { stages: 1 }, { stages: 1, cvt: false }, { cvt: false }, { p1: 8, g1: 240 }, { p1: 8, g1: 20, p2: 12, g2: 90 },
   { p1: 60, g1: 62, p2: 48, g2: 48 }, { p1: 100, g1: 240, p2: 30, g2: 150, module1: 4, module2: 4 }, { p1: 90, g1: 30, p2: 90, g2: 30 },
-  { p1: 240, g1: 240, p2: 240, g2: 240 }, { face1: 3, face2: 120 }, { module1: 0.5, module2: 12 }, { stages: 1, p1: 8, g1: 8, module1: 12 }];
+  { p1: 240, g1: 240, p2: 240, g2: 240 }, { face1: 3, face2: 120 }, { module1: 0.5, module2: 12 }, { stages: 1, p1: 8, g1: 8, module1: 12 }, { stages: 1, p1: 20, g1: 98, module1: 2, face1: 3.5 }, { stages: 1, p1: 20, g1: 98, module1: 2, face1: 3 }];
 
 test('the case closes round every gear with a clearance, whatever the design', () => {
   for (const changes of CASED) {
@@ -265,6 +265,9 @@ test('each shaft leaves the case through a seat, and the case stays clear of wha
       const ends = shape.seats.filter(s => s.i === i && !s.closed);
       assert.ok(ends.length, `${name}: shaft ${i} has no seat`);
       for (const s of ends) assert.ok(s.x === shaft.x && s.outer > shaft.r && (s.bore ?? Infinity) > shaft.r, `${name}: shaft ${i}`);
+      // a cup's floor lies beyond the colored ring on the nearest gear's face (0.44 of its module), or the cup is open
+      const nearest = layout.wheels.findLast(w => w.i === i);
+      for (const s of ends.filter(e => e.way === 1 && e.floor != null)) assert.ok(s.floor >= shaft.front + 0.44 * nearest.module, `${name}: shaft ${i}'s cup floor is inside the gear's ring`);
     });
     // [center x, radius, inner radius, from, to] of the parts turning on the shafts, then what stands beside the box
     const taken = shafts.map(({ x, r, front, grip }) => [x, 2.04 * r, 1.29 * r, front + 0.75 * grip, front + 1.75 * grip]);
@@ -319,4 +322,12 @@ test('choosing how the case is drawn keeps the gears and their angles, and dispo
   }
   model.dispose();
   assert.equal(kept.size, 0);
+});
+
+test('the projection leaves room for the case only when it is shown, and only where the gears set the scale', () => {
+  const scale = (layout, cased) => driveProjection(layout, CAMERAS.iso, home, 500, 300, 12, false, 48, cased).sc;
+  const gears = design({}, false), car = design();
+  assert.equal(scale(gears, false), driveProjection(gears, CAMERAS.iso, home, 500, 300, 12, false, 48).sc);
+  assert.ok(scale(gears, true) < scale(gears, false) && scale(gears, true) > 0.8 * scale(gears, false));
+  assert.equal(scale(car, true), scale(car, false), 'the engine and tire already set the scale');
 });
