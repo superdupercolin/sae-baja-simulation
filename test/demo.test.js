@@ -60,16 +60,19 @@ test('demo Resources keep the browser models without links or readouts for the s
 globalThis.requestAnimationFrame ??= () => 0;
 // The demo's stores for a browser with these saves. runnerImport loads a module graph afresh, so one entry module
 // brings the stores that share it.
-const visit = async (saves = {}) => {
+// refuses(key, value): a write the browser turns down (storage full). `saves`: what is kept as the page opens, before any
+// reset below saves more.
+const visit = async (saves = {}, refuses = () => false) => {
   const kept = new Map(Object.entries(saves).map(([k, v]) => [k, JSON.stringify(v)])), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) } });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { if (refuses(k, v)) throw new Error('storage full'); kept.set(k, v); }, removeItem: (k) => kept.delete(k) } });
   try {
     const all = await demo('../test/fixtures/demo-stores.js');
+    const opening = Object.fromEntries([...kept].map(([k, v]) => [k, JSON.parse(v)]));
     all.useStore.getState().resetDesign('rear');
     all.useStore.getState().resetDesign('front');
     const reset = all.currentProfile();
     all.useFrame.getState().resetFrame();
-    return { ...all, reset, resetFrame: all.currentProfile(), saves: Object.fromEntries([...kept].map(([k, v]) => [k, JSON.parse(v)])) };
+    return { ...all, reset, resetFrame: all.currentProfile(), saves: opening };
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
 };
 
@@ -81,7 +84,10 @@ test('the demo opens with the engine inside the frame, and its resets go back to
     assert.deepEqual(v.reset, inside, `${who}, both designs reset`);
     assert.deepEqual(v.resetFrame, inside, `${who}, the frame too`);
     assert.equal(v.useDriver.getState().settings.show, who === 'a first visit', 'the driver stays as they had it');
-    // and on the next visit, with one point moved
+    assert.deepEqual(v.baselineSource({ ...v.useStore.getState(), compare: { rear: 'default' }, candidate: null }, 'rear').g, inside.designs.rear, 'the Default design comparison');
+    // and on the next visit, with one point moved: that alone was saved since
+    assert.equal(v.saves['baja-demo-car'], true);
+    assert.equal(FRAME_KEY in v.saves, false);
     const geo = structuredClone(v.useStore.getState().geo);
     geo.front.pts.tri[2] += 0.25;
     const again = await visit({ ...v.saves, [STORE_KEYS.geo]: geo });
@@ -106,6 +112,36 @@ test('a demo visitor who had changed the built-in car keeps it whole', async () 
     assert.deepEqual(v.reset.designs, defaultProfile().designs, `${what}: resets are the built-in car's`);
     assert.deepEqual(v.resetFrame.frame, FRAME_DEF);
   }
+});
+
+test('a demo visitor who had moved only the seat keeps it, and the built-in car', async () => {
+  const seat = { ...DRIVER_DEFAULTS, seatX: 22.5, recline: 24 };
+  for (const key of ['baja-driver-view-v2', 'baja-driver-view-v1']) {
+    const saves = { [STORE_KEYS.veh]: { ...VEH_DEF }, [key]: seat }, v = await visit(saves);
+    assert.equal(v.opened.vehicle.wb, VEH_DEF.wb, key);
+    assert.deepEqual([v.useDriver.getState().settings.seatX, v.useDriver.getState().settings.recline], [22.5, 24], key);
+    assert.deepEqual(v.saves[key], seat, key);
+    assert.equal('baja-demo-car' in v.saves, false, key);
+  }
+  // a driver setting that isn't the seat doesn't hold the car back
+  const tall = await visit({ [STORE_KEYS.veh]: { ...VEH_DEF }, 'baja-driver-view-v2': { ...DRIVER_DEFAULTS, size: 'p95m' } });
+  assert.equal(tall.opened.vehicle.wb, templateById('wishbone-engine-inside').profile.vehicle.wb);
+  assert.equal(tall.useDriver.getState().settings.size, 'p95m');
+});
+
+test('a browser that can\'t save the move keeps the built-in car whole, and moves on a later visit', async () => {
+  const inside = templateById('wishbone-engine-inside').profile;
+  const saves = { [STORE_KEYS.veh]: { ...VEH_DEF }, 'baja-driver-view-v2': { ...DRIVER_DEFAULTS, size: 'p95m' } };
+  for (const stuck of Object.keys(saves)) {
+    const v = await visit(saves, (k, value) => k === stuck && value !== JSON.stringify(saves[k]));
+    assert.equal(v.opened.vehicle.wb, VEH_DEF.wb, stuck);
+    assert.equal(v.useDriver.getState().settings.seatX, DRIVER_DEFAULTS.seatX, stuck);
+    assert.deepEqual((await visit(v.saves)).opened, inside, stuck);
+  }
+  // only the mark refused: the next visit still has this car
+  const v = await visit(saves, (k) => k === 'baja-demo-car');
+  assert.deepEqual(v.opened, inside);
+  assert.deepEqual((await visit(v.saves)).opened, inside);
 });
 
 test('the full app opens with the built-in car', async () => {
