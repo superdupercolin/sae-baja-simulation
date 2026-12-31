@@ -22,14 +22,19 @@ import { ViewIcon } from './ViewIcon.jsx';
 export function Viewer({ label, className, views, view, onView, zoom, onZoom, settings, help, foot, fullFoot, disabled, children, ...rest }) {
   const [open, setOpen] = useState(null);   // the rail's one open panel (see Flyout)
   const panel = { open, setOpen };
-  const slot = useRef(null), box = useRef(null);
+  const slot = useRef(null), box = useRef(null), fullButton = useRef(null);
   const [full, setFull] = useState(null);   // the slot's height while the box is off it, or null
-  useLayoutEffect(() => { if (full !== null) box.current.showPopover(); }, [full]);   // leaving, the attribute goes and with it the popover
+  useLayoutEffect(() => { if (full !== null) box.current.showPopover?.(); }, [full]);   // leaving, the attribute goes and with it the popover; without the API the fixed box still covers the page
+  // back to the page; a focused control that leaves with the box (the dock's) hands the focus to the button
+  const leave = () => {
+    setFull(null);
+    requestAnimationFrame(() => { if (document.activeElement === document.body) fullButton.current?.focus(); });
+  };
   const onKey = useEffectEvent((e) => {
-    if (e.key === 'Escape' && !open) { e.preventDefault(); setFull(null); return; }
+    if (e.key === 'Escape' && !open) { e.preventDefault(); leave(); return; }
     if (e.key !== 'Tab') return;
     // focus stays in the box
-    const all = [...box.current.querySelectorAll('button, input, select, a[href], [tabindex="0"]')].filter((el) => !el.disabled && el.checkVisibility());
+    const all = [...box.current.querySelectorAll('button, input, select, a[href], [tabindex="0"]')].filter((el) => !el.disabled && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0));
     const out = !box.current.contains(document.activeElement), last = document.activeElement === (e.shiftKey ? all[0] : all.at(-1));
     if (out || last) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0).focus(); }
   });
@@ -38,11 +43,11 @@ export function Viewer({ label, className, views, view, onView, zoom, onZoom, se
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [full]);
-  const expand = () => setFull(full === null ? slot.current.offsetHeight : null);
+  const expand = () => (full === null ? setFull(slot.current.offsetHeight) : leave());
   const by = (factor) => onZoom(zoomAbout(zoom, factor, 0, 0, 0, 0));
   return (
     <div ref={slot} className={cx('viewer-slot', className)} style={full === null ? undefined : { height: full }} {...rest}>
-    <figure ref={box} className="viewer" aria-label={label} onPointerDown={(e) => { if (full !== null && e.target === box.current) setFull(null); }}
+    <figure ref={box} className="viewer" aria-label={label} onPointerDown={(e) => { if (full !== null && e.target === box.current) leave(); }}
       {...(full !== null && { popover: 'manual', role: 'dialog', 'aria-modal': true })}>
       <div className="viewer__stage">
         {children}
@@ -55,7 +60,7 @@ export function Viewer({ label, className, views, view, onView, zoom, onZoom, se
             {settings}
             {help && <p>{help}</p>}
           </Flyout>
-          <button type="button" className="btn btn--icon btn--sm" aria-label={full === null ? 'Full page' : 'Leave full page'} title={full === null ? 'Full page' : 'Leave full page (Esc)'} onClick={expand}>
+          <button ref={fullButton} type="button" className="btn btn--icon btn--sm" aria-label={full === null ? 'Full page' : 'Leave full page'} title={full === null ? 'Full page' : 'Leave full page (Esc)'} onClick={expand}>
             <ViewIcon name={full === null ? 'expand' : 'collapse'} />
           </button>
         </div>
@@ -78,7 +83,7 @@ function ViewMenu({ views, view, onView, disabled, ...panel }) {
     items[(to + items.length) % items.length].focus();
   };
   return (
-    <Flyout name="view" {...panel} icon={<ViewIcon name={current?.value ?? 'iso'} />} label={current ? `View: ${current.name ?? current.label}` : 'View'} role="menu" className="viewer__views" disabled={disabled} onKeyDown={onKeyDown}>
+    <Flyout name="view" {...panel} icon={<ViewIcon name={view ?? 'iso'} />} label={current ? `View: ${current.name ?? current.label}` : 'View'} role="menu" className="viewer__views" disabled={disabled} onKeyDown={onKeyDown}>
       {views.map((group, i) => (
         <div key={group.label ?? i} role="group" aria-label={group.label}>
           {group.label && <span className="viewer__group" aria-hidden="true">{group.label}</span>}
