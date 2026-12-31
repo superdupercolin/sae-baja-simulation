@@ -49,7 +49,8 @@ async function scenario(page, name, fraction) {
 // The 2D drawing with a previewed optimizer result beside the Optimize tab.
 {
   const page = await open('suspension', 1440, 900);
-  await page.locator('#sec-geo').getByRole('button', { name: '2D', exact: true }).click();
+  await page.getByRole('button', { name: 'View: Iso' }).click();
+  await page.getByRole('menuitemradio', { name: 'Front suspension, front' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const drawer = page.locator('#vehicle-setup-drawer');
   await drawer.getByRole('group', { name: 'Setup section' }).getByRole('button', { name: 'Optimize', exact: true }).click();

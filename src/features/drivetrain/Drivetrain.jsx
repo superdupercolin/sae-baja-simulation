@@ -22,21 +22,20 @@ export default function Drivetrain() {
   }
   const { c, curve, result, comparisons, landing, compared, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
-    <PageHeader title="Drivetrain" />
+    <PageHeader title="Drivetrain" hint="The gearbox, CVT and engine, and what they do for the car. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab)." />
     {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate.</strong> Page results show this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
-      <Section id="drive-gears" title="Gearbox" hint="Pitch circles share a common scale. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab).">
-        <Bento className="drive-gear-grid">
-          <DriveView box={result.box} c={c} showDrivetrain={showDrivetrain} title="Shaft layout" data-focus="drive-shaft-layout"
-            unit={`${f(result.box.ratio, 2)}:1 reduction`} className="drive-gear-view tile--open"
-            hint="Gear pitch circles to scale in mm. Labels show teeth, pitch diameter and shaft center distance. Stage 1 is blue and stage 2 is green. Reduction excludes the CVT, shown at launch. Engine, pulleys, connections and wheel are schematic. Drag to orbit, Shift-drag to pan and scroll or pinch to zoom. Play a run on Simulation."
-            actions={<span className="drive-switch glass"><Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch></span>} />
+      <section id="drive-gears" className="section" aria-label="Gearbox">
+        <h2 className="visually-hidden">Gearbox</h2>
+        <Bento className="viewer-grid drive-gear-grid">
+          <DriveView label="Shaft layout" className="drive-gear-view" data-focus="drive-shaft-layout" box={result.box} c={c} showDrivetrain={showDrivetrain}
+            settings={<Switch checked={showDrivetrain} onChange={toggleDrivetrain}>Show drivetrain</Switch>} help="The CVT is drawn at launch. Play a run on Simulation." />
           <div className="drive-tooth-loads">
             {result.box.gears.map((gear, index) => <Tile key={index} data-focus={`drive-tooth-loads-${index + 1}`} title={`Stage ${index + 1} tooth loads`} unit={`${f(gear.sigma, 0)} MPa bending, ${f(c.allowable, 0)} allowable`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page. Bending stress is the Lewis stress at full throttle with the load factor; the allowable is in Settings (Design tab)."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
           </div>
           <GearReadouts gears={result.box.gears} comparisons={comparisons} landing={landing} c={c} />
         </Bento>
-      </Section>
+      </section>
       <Section id="drive-performance" title="Performance" hint="Preliminary estimates using the current vehicle, engine and gearing. Settings holds the engine curve and RPM limits.">
         <Bento className="drive-chart-grid">
           <Tile span={6} title="Tractive force versus speed" data-focus="drive-force" className="drive-chart-tile" hint="Available tire force after traction limiting, compared with rolling resistance and aerodynamic drag. Predicted top speed is the highest sampled speed with enough force to overcome resistance within the engine data. The RPM speed ceiling comes from the RPM limit and gearing; it may not be reachable."><ForceChart c={c} result={result} /></Tile>

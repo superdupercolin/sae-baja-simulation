@@ -4,7 +4,7 @@
 // stresses are then the unit cases summed over the test's samples (lib/frame testStress), one test per tick, off the
 // render, whenever the analysis or the sims change. Results are only shown for the car they were worked out for.
 import { create } from 'zustand';
-import { AXES, D2R } from '../lib/constants.js';
+import { AXES, CAMS, D2R } from '../lib/constants.js';
 import { clone, loadJSON, saveJSON } from '../lib/format.js';
 import { FRAME_KEY, TUBE_TYPES, TYPE_LIMITS, addTube, placeFrame, placeNode, readFrame, removeTube, splitTube, testStress, unitTable } from '../lib/frame.js';
 import { frameLoadSampler } from '../lib/sims.js';
@@ -29,7 +29,7 @@ export const useFrame = create((set, get) => {
     resultsFor: null, // { key, sims }
     shown: 'all',     // the test the drawing colors by, or 'all' (the worst of every test)
     pick: null,       // a member id picked in the table or the drawing
-    cam: { yaw: -32 * D2R, pitch: 22 * D2R },   // the 3D view's camera and zoom
+    cam: { yaw: CAMS.iso.yaw * D2R, pitch: CAMS.iso.pitch * D2R },   // the 3D view's camera and zoom
     zoom: { z: 1, px: 0, py: 0 },
     setCam: (cam) => set({ cam }),
     setZoom: (zoom) => set({ zoom }),

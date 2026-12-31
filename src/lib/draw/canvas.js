@@ -4,7 +4,7 @@
 export const font = (C, size = 'small', weight = 400) => `${weight} ${C.fs[size]}px ${C.family}`;
 
 // Sizes the canvas to its CSS width and a height of width × ratio (taller on narrow screens). A canvas the stylesheet
-// positions absolutely (in a .viewport--fill box, wide screens) takes the box's height instead, so the tile sets it.
+// positions absolutely (the viewer's, components/viewer) takes the box's height instead, so the viewer sets it.
 export function fitCanvas(cv, ratio, mobileRatio, maxRatio = Infinity) {
   const w = cv.clientWidth || cv.parentElement.clientWidth;
   const r = w < 520 ? Math.max(ratio, mobileRatio || ratio) : ratio;
@@ -64,3 +64,17 @@ export function ground(ctx, C, a, b, step) {
   for (let k = 0; k < len; k += step) { const x = a[0] + ux * k, y = a[1]; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 6); ctx.stroke(); }
   ctx.restore();
 }
+
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 6;
+export const ZOOM_RESET = { z: 1, px: 0, py: 0 };
+
+// Zoom view { z, px, py } by factor f about canvas point (mx, my), keeping that point fixed on screen.
+// Screen position under the view: x' = w/2 + (x − w/2)·z + px (same for y).
+export function zoomAbout(view, f, mx, my, w, h) {
+  const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, view.z * f)), k = z / view.z;
+  return { z, px: (mx - w / 2) - (mx - w / 2 - view.px) * k, py: (my - h / 2) - (my - h / 2 - view.py) * k };
+}
+
+// A flat drawing's transform { sc, ox, oy } (world to screen) under a zoom view, in a w x h canvas.
+export const zoomed = ({ sc, ox, oy }, { z, px, py }, w, h) => ({ sc: sc * z, ox: w / 2 + (ox - w / 2) * z + px, oy: h / 2 + (oy - h / 2) * z + py });

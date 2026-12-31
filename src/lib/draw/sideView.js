@@ -1,9 +1,9 @@
 // Side view of the whole car: wheels, roll centers, roll axis, CG and its moment arm. Front on the left.
 import { fmt } from '../format.js';
-import { font, alpha, cgSymbol, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, cgSymbol, fitCanvas, ground, pen, zoomed, ZOOM_RESET } from './canvas.js';
 import { drawDriver, drawCGLabel } from './driver.js';
 
-export function drawSideView(cv, { ra, veh, geo, cur, C, driver }) {
+export function drawSideView(cv, { ra, veh, geo, cur, C, driver, zoom = ZOOM_RESET }) {
   const Rf = geo.front.tireDia / 2, Rr = geo.rear.tireDia / 2, R = Math.max(Rf, Rr);
   const xMin = Math.min(-R - 6, ...(driver?.bounds.map(p => p[0] - 4) || [])), xMax = Math.max(veh.wb + R + 6, ...(driver?.bounds.map(p => p[0] + 4) || []));
   const zMax = Math.max(veh.cgh + 6, 2 * R + 10, ...(driver?.bounds.map(p => p[2] + 4) || []));
@@ -13,9 +13,9 @@ export function drawSideView(cv, { ra, veh, geo, cur, C, driver }) {
   ctx.clearRect(0, 0, w, h);
   const { line, dot } = pen(ctx, C);
   const pad = 12, foot = 34;
-  const sc = Math.min((w - 2 * pad) / (xMax - xMin), (h - pad - foot) / (zMax - zMin + 2));
-  const ox = (w - (xMax - xMin) * sc) / 2;
-  const S = (x, z) => [ox + (xMax - x) * sc, h - foot - (z - zMin) * sc];
+  const fit = Math.min((w - 2 * pad) / (xMax - xMin), (h - pad - foot) / (zMax - zMin + 2));
+  const { sc, ox, oy } = zoomed({ sc: fit, ox: (w - (xMax - xMin) * fit) / 2, oy: h - foot }, zoom, w, h);
+  const S = (x, z) => [ox + (xMax - x) * sc, oy - (z - zMin) * sc];
 
   ground(ctx, C, S(xMax, 0), S(xMin, 0), 3 * sc);
   // wheels at their current height (body-fixed frame)

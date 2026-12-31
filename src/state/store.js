@@ -424,7 +424,7 @@ export const useStore = create((set, get) => {
     },
 
     // whole-car camera
-    setCarView: (view) => set(view === 'axis' ? { carView: view } : { carView: view, carCam: { yaw: CAMS[view].yaw * D2R, pitch: CAMS[view].pitch * D2R }, carZoom: { z: 1, px: 0, py: 0 } }),
+    setCarView: (view) => set(view === 'axis' ? { carView: view, carZoom: { z: 1, px: 0, py: 0 } } : { carView: view, carCam: { yaw: CAMS[view].yaw * D2R, pitch: CAMS[view].pitch * D2R }, carZoom: { z: 1, px: 0, py: 0 } }),
     setCarZoom: (carZoom) => set({ carZoom }),
     orbitCar: (carCam) => set({ carCam, carView: null }),
 

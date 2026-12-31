@@ -69,7 +69,7 @@ function LoadsDiagram({ axle }) {
 
   return (
     <Tile span={6} as="figure" data-focus={`loads-${axle}-diagram`} title={<h3><Swatch color={`var(--${axle})`} />{NAME[axle]} force diagram</h3>} infoLabel={`${NAME[axle]} force diagram`} hint="Hover or tap a number, or a table row, to see where that load acts on both corners. Drag to orbit both diagrams.">
-      <div className="viewport loads-view">
+      <div className="loads-view">
         <canvas ref={ref} className="drawing drawing--orbit" role="img" aria-label={`${NAME[axle]} left corner with numbered links, force arrows and tire force`} />
       </div>
       <Legend

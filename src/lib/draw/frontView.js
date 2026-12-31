@@ -4,7 +4,7 @@ import { handlesFor, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
 import { mir, rollCenter, tireRect } from '../geometry.js';
 import { modelMembers } from '../suspensionModel.js';
-import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, fitCanvas, ground, pen, zoomed, ZOOM_RESET } from './canvas.js';
 
 export function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
   const comp = g.shock.ext - g.shock.stroke, bodyLen = Math.max(1, comp - 1.4);
@@ -19,8 +19,8 @@ export function drawShock2D(ctx, top, bot, curLen, g, sc, C) {
 
 // Screen transform for bounds B in a w × h canvas: screen = (ox + y·sc, oy − z·sc).
 export function frontTransform(B, w, h) {
-  const pad = 14;
-  const sc = Math.min((w - 2 * pad) / (2 * B.yMax), (h - 2 * pad - 14) / (B.zMax - B.zMin));
+  const pad = 14, side = 52;   // side: the viewer's rail (components/viewer) stands clear of the wheels
+  const sc = Math.min((w - 2 * side) / (2 * B.yMax), (h - 2 * pad - 14) / (B.zMax - B.zMin));
   return { sc, ox: w / 2, oy: h - pad - 14 - (-B.zMin) * sc };
 }
 
@@ -35,14 +35,14 @@ export function frontHandles(cur, xf) {
 }
 
 // B: bounds (both designs combined, so front and rear draw at one scale). Optional: ghost = baseline corner
-// states { L, R }; sel / hover = selected and hovered selection keys; xf = a fixed transform (held during a drag).
-// Returns the transform used.
-export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, hover, xf: xfFixed }) {
+// states { L, R }; sel / hover = selected and hovered selection keys; xf = a fixed transform (held during a drag);
+// zoom = the viewer's { z, px, py }. Returns the transform used.
+export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, hover, xf: xfFixed, zoom = ZOOM_RESET }) {
   const fit = Math.max(0.5, Math.min(0.75, (B.zMax - B.zMin) / (2 * B.yMax) + 0.1));
   const { ctx, w, h } = fitCanvas(cv, fit, fit + 0.06);
   ctx.clearRect(0, 0, w, h);
   const { line, dot } = pen(ctx, C);
-  const xf = xfFixed || frontTransform(B, w, h), { sc, ox, oy } = xf;
+  const xf = xfFixed || zoomed(frontTransform(B, w, h), zoom, w, h), { sc, ox, oy } = xf;
   const P = (p) => [ox + p[1] * sc, oy - p[2] * sc];
   const Q = (yz) => [ox + yz[0] * sc, oy - yz[1] * sc];
 
@@ -162,9 +162,8 @@ export function drawFrontView(cv, { g, cur, B, showRC, C, ghost, ghostG, sel, ho
   if (sel) ring(handleFor(sel), true);
 
   // labels and scale bar
-  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
-  ctx.textAlign = 'right'; ctx.fillText('Left', w - 8, 8);
-  ctx.textAlign = 'left'; ctx.fillText('Right', 8, 8);
+  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+  for (const [name, s] of [['Left', cur.L], ['Right', cur.R]]) { const at = P(s.cp); ctx.fillText(name, at[0], at[1] + 12); }
   const sb0 = [8, h - 10], sb1 = [8 + 12 * sc, h - 10];
   line(sb0, sb1, C['ink-2'], 1.5); line([sb0[0], sb0[1] - 4], [sb0[0], sb0[1] + 2], C['ink-2'], 1.5); line([sb1[0], sb1[1] - 4], [sb1[0], sb1[1] + 2], C['ink-2'], 1.5);
   ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';

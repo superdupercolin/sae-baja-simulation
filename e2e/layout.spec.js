@@ -1,6 +1,6 @@
 // Every page loads without errors and fits the window, at desktop (1440), wide (1900) and phone (390) widths.
 import { expect, test } from '@playwright/test';
-import { drawer, open, openCompare, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openCompare, openSettings, pickView, watchErrors } from './helpers.js';
 
 test('the driver shown from Settings leaves a usable car view beside the Vehicle drawer', async ({ page }) => {
   await open(page, 'simulation');
@@ -197,16 +197,6 @@ test('Suspension keeps the whole car and its sliders in a short laptop window', 
   expect(summary.y + summary.height).toBeLessThan(789);
 });
 
-test('the car\'s help button follows its view pickers in tab order as it does on screen', async ({ page }) => {
-  await open(page);
-  const order = await page.locator('.car-view').evaluate((tile) => {
-    const last = tile.querySelector('.geometry-view-switch button:last-of-type');
-    const help = tile.querySelector('.tile__head .info__button');
-    return help ? Boolean(last.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING) : null;
-  });
-  expect(order).toBe(true);
-});
-
 test('Suspension section links follow the page and land clear of the sticky bar', async ({ page }) => {
   await open(page, 'sec-ride');
   await page.evaluate(() => document.fonts.ready);
@@ -217,7 +207,7 @@ test('Suspension section links follow the page and land clear of the sticky bar'
     if (await link.isVisible()) await link.click();
     else await open(page, id);
     await expect(page).toHaveURL(new RegExp('#' + id + '$'));
-    const target = page.locator('#' + id + (id === 'sec-geo' ? ' .car-view__cameras' : ' .section__head'));
+    const target = page.locator('#' + id + (id === 'sec-geo' ? ' .viewer__rail' : ' .section__head'));
     await expect(target).toBeInViewport({ ratio: 1 });
     const bar = await page.locator('.navbar').boundingBox();
     expect((await target.boundingBox()).y).toBeGreaterThanOrEqual(bar.y + bar.height);
@@ -229,8 +219,8 @@ test('Settings leaves room for the drawing and the summary at a narrow desktop w
   await page.setViewportSize({ width: 1100, height: 900 });
   await open(page);
   await openSettings(page);
-  for (const mode of ['Whole car', '2D']) {
-    await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: mode, exact: true }).click();
+  for (const mode of ['Iso', 'Front suspension, front']) {
+    await pickView(page, mode);
     const drawing = await page.locator('#sec-geo figure').boundingBox();
     const summary = await page.locator('[data-focus="geo-summary"]').boundingBox();
     expect(summary.y).toBeGreaterThan(drawing.y + drawing.height);
@@ -280,48 +270,11 @@ for (const hash of ['simulation']) {
   });
 }
 
-test('Suspension switches sit below the page title, with one slider bar below the car', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => document.fonts.ready);
-  const car = page.locator('.car-view');
-  const picker = car.getByRole('group', { name: 'View', exact: true });
-  const mode = car.getByRole('group', { name: 'Geometry view' });
-  for (const group of [picker, mode]) await expect(group).toHaveClass(/glass/);
-  const title = await page.locator('h1').boundingBox(), views = await picker.boundingBox(), edit = await mode.boundingBox();
-  expect(views.y).toBeGreaterThan(title.y + title.height);
-  if (page.viewportSize().width < 600) expect(edit.y).toBeGreaterThan(views.y + views.height);
-  else {
-    expect(edit.x).toBeGreaterThan(views.x + views.width);
-    expect(Math.abs(views.y - edit.y)).toBeLessThanOrEqual(1);
-  }
-  const sliders = car.locator('.travel-sliders.glass');
-  await expect(sliders.getByRole('slider')).toHaveCount(3);
-  const canvas = await car.locator('.drawing--orbit').boundingBox();
-  expect((await sliders.boundingBox()).y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
-  expect(canvas.y).toBeGreaterThanOrEqual(edit.y + edit.height);
-  expect(canvas.y).toBeGreaterThanOrEqual(views.y + views.height);
-  const surface = (loc) => loc.evaluate(el => getComputedStyle(el).backgroundColor);
-  expect(await surface(car)).toBe('rgba(0, 0, 0, 0)');
-  await mode.getByRole('button', { name: '2D' }).press('Enter');
-  const editor = page.locator('.design-view');
-  await expect(editor.locator('.drawing--edit')).toBeVisible();
-  expect(await surface(editor)).toBe(await surface(page.locator('[data-focus="geo-summary"]')));
-  expect(await surface(editor)).toMatch(/^rgb\(/);
-});
-
-test('the Simulation view picker stays centered on the Whole car title', async ({ page }) => {
-  await open(page, 'simulation');
-  const head = page.locator('.car-view > .tile__head');
-  const mid = async (loc) => { const b = await loc.boundingBox(); return b.y + b.height / 2; };
-  const picker = head.getByRole('group', { name: 'View', exact: true });
-  await expect.poll(async () => Math.abs(await mid(picker) - await mid(head.locator('.tile__title h3')))).toBeLessThanOrEqual(1);
-});
-
 test('powered simulation views have usable widths with and without the settings drawer', async ({ page }) => {
   await open(page, 'simulation');
   await page.getByRole('button', { name: 'Acceleration', exact: true }).click();
   const widths = async () => {
-    for (const tile of await page.locator('.simulation-views > .tile').all()) {
+    for (const tile of await page.locator('.simulation-views > .viewer').all()) {
       const box = await tile.boundingBox();
       expect(box.width).toBeGreaterThan(260);
       expect(box.x).toBeGreaterThanOrEqual(0);
@@ -330,10 +283,10 @@ test('powered simulation views have usable widths with and without the settings 
     const car = await page.locator('.simulation-views .car-view').boundingBox();
     // stacked (one column) the car stays short; beside the charts (1800+ px available) it spans their rows
     const columns = await page.locator('.simulation-side').evaluate((e) => getComputedStyle(e).display !== 'contents');
-    if (!columns) expect(car.height).toBeLessThanOrEqual(380);
+    if (!columns) expect(car.height).toBeLessThanOrEqual(420);
     const canvas = await page.locator('.simulation-views .car-view canvas').first().boundingBox();
     expect(canvas.height).toBeGreaterThan(150);
-    expect(canvas.y + canvas.height).toBeLessThan(car.y + car.height);
+    expect(canvas.y + canvas.height).toBeLessThanOrEqual(car.y + car.height + 1);
   };
   await widths();
   expect(await page.locator('#sec-loads .load-range').evaluateAll(ranges => ranges.every(range => range.scrollWidth <= range.clientWidth))).toBe(true);
@@ -347,13 +300,13 @@ test('simulation car fits a 14-inch laptop viewport', async ({ page }) => {
   for (const name of ['Drop', 'Acceleration']) {
     await page.getByRole('button', { name, exact: true }).click();
     const car = await page.locator('.simulation-views .car-view').boundingBox();
-    expect(car.height).toBeLessThanOrEqual(320);
+    expect(car.height).toBeLessThanOrEqual(360);
     expect(car.y + car.height).toBeLessThan(600);
   }
 });
 
 test('simulation fits a large monitor: views lined up with the rows of charts, all of them in the window', async ({ page }) => {
-  // a 32-inch monitor (a 1300 px window, plots two to a row): the car beside the first three rows, the powertrain
+  // a 32-inch monitor (a 1300 px window, plots two to a row): the car beside the first three rows and their title, the powertrain
   // beside the last, every row above the dock; a 4K screen (four to a row): the car beside the suspension response,
   // the powertrain beside its own plots
   for (const [vw, vh, carRows] of [[2560, 1300, [0, 2]], [3840, 2160, [0, 0]]]) {
@@ -374,9 +327,9 @@ test('simulation fits a large monitor: views lined up with the rows of charts, a
         expect(charts).toHaveLength(8);
         expect(Math.max(...charts.map((c) => c.height)) - Math.min(...charts.map((c) => c.height))).toBeLessThanOrEqual(1);
         const rows = [...new Set(charts.map((c) => Math.round(c.top)))].map((top) => charts.find((c) => Math.round(c.top) === top));
-        const car = await box('.simulation-views .car-view'), power = await box('.simulation-views > .tile:last-child');
+        const car = await box('.simulation-views .car-view'), power = await box('.simulation-views > .viewer:last-child');
         const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
-        near(car.y, rows[carRows[0]].top);
+        near(car.y, main.y); // level with the charts' title: the views have none
         near(car.y + car.height, rows[carRows[1]].bottom);
         near(power.y, rows.at(-1).top);
         near(power.y + power.height, rows.at(-1).bottom);

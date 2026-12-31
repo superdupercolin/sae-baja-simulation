@@ -2,7 +2,7 @@
 // so they survive a reload and another browser sees them; a profile file opens into the list. Specs share one
 // database, so each uses its own profile names.
 import { expect, test } from '@playwright/test';
-import { drawer, open, openSettings, watchErrors } from './helpers.js';
+import { drawer, open, openSettings, pickView, watchErrors } from './helpers.js';
 
 const menu = (page) => page.getByRole('dialog', { name: 'Profiles' });
 const openMenu = async (page) => {
@@ -63,8 +63,7 @@ test('a profile saved on one page loads on another and survives a reload', async
 test('a starting car loads from Start from, and Undo load puts the car back', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'suspension');
-  await page.getByRole('group', { name: 'Geometry view' }).getByRole('button', { name: '2D' }).click();
-  await page.locator('#sec-geo').getByRole('group', { name: 'Design to edit' }).getByRole('button', { name: 'Rear' }).click();
+  await pickView(page, 'Rear suspension, front');
   const joint = () => drawer(page).getByLabel('Trailing arm, Chassis joint Z');
   await openMenu(page);
   await menu(page).getByLabel('Starting car').selectOption('trailing-front-braced');

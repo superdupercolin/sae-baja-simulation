@@ -2,7 +2,7 @@
 // view hides: fore-aft (X) positions, arm sweep, caster and the tie rod's height along the car.
 import { handlesFor, overlaps, pointIn } from '../editPoints.js';
 import { fmt } from '../format.js';
-import { font, alpha, fitCanvas, ground, pen } from './canvas.js';
+import { font, alpha, fitCanvas, ground, pen, zoomed, ZOOM_RESET } from './canvas.js';
 import { drawShock2D } from './frontView.js';
 import { modelMembers } from '../suspensionModel.js';
 
@@ -15,8 +15,8 @@ export function sideBounds(g) {
 
 // screen = (ox − x·sc, oy − z·sc): +X (forward) runs to the left.
 export function sideTransform(B, w, h) {
-  const pad = 14, foot = 26;
-  const sc = Math.min((w - 2 * pad) / (B.xMax - B.xMin), (h - pad - foot) / (B.zMax + 1));
+  const pad = 14, side = 52, foot = 26;   // side: clear of the viewer's rail
+  const sc = Math.min((w - 2 * side) / (B.xMax - B.xMin), (h - pad - foot) / (B.zMax + 1));
   const ox = w / 2 + ((B.xMax + B.xMin) / 2) * sc;
   return { sc, ox, oy: h - foot };
 }
@@ -25,15 +25,16 @@ export function sideHandles(cur, xf) {
   return handlesFor(cur.L, true).map((key) => { const p = pointIn(cur.L, key); return { key, side: 'L', at: [xf.ox - p[0] * xf.sc, xf.oy - p[2] * xf.sc] }; });
 }
 
-export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf: xfFixed, ratio = 0.62 }) {
+export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf: xfFixed, zoom = ZOOM_RESET, ratio = 0.62 }) {
   const { ctx, w, h } = fitCanvas(cv, ratio, ratio + 0.06);
   ctx.clearRect(0, 0, w, h);
   const { line, dot } = pen(ctx, C);
-  const xf = xfFixed || sideTransform(B, w, h), { sc, ox, oy } = xf;
+  const xf = xfFixed || zoomed(sideTransform(B, w, h), zoom, w, h), { sc, ox, oy } = xf;
   const P = (p) => [ox - p[0] * sc, oy - p[2] * sc];
   const s = cur.L;
 
-  ground(ctx, C, [8, P([0, 0, s.cp[2]])[1]], [w - 8, P([0, 0, s.cp[2]])[1]], 1.4 * sc);
+  const floor = P([0, 0, s.cp[2]])[1];
+  ground(ctx, C, [8, floor], [w - 8, floor], 1.4 * sc);
 
   // tire and rim (circles in this view)
   const wc = P(s.wc);
@@ -103,9 +104,9 @@ export function drawCornerSide(cv, { g, cur, B, C, ghost, ghostG, sel, hover, xf
   if (hover && !overlaps(hover, sel)) handlesFor(s, true).filter((k) => overlaps(k, hover)).forEach((k) => ring(k, false));
   if (sel) handlesFor(s, true).filter((k) => overlaps(k, sel)).forEach((k) => ring(k, true));
 
-  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'top';
-  ctx.textAlign = 'left'; ctx.fillText('Front', 8, 8);
-  ctx.textAlign = 'right'; ctx.fillText('Rear', w - 8, 8);
+  ctx.font = font(C, 'small', 600); ctx.fillStyle = C.muted; ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'left'; ctx.fillText('Front', 8, floor - 6);
+  ctx.textAlign = 'right'; ctx.fillText('Rear', w - 8, floor - 6);
   const sb0 = [8, h - 6], sb1 = [8 + 6 * sc, h - 6];
   line(sb0, sb1, C['ink-2'], 1.5);
   ctx.font = font(C); ctx.fillStyle = C['ink-2']; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
