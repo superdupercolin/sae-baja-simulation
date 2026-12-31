@@ -39,7 +39,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   percentile man and the 5th percentile woman (lib/driver seatedDriver), helmet on, in the seat as set (frameRules
   ruleSeat), measured to the convex hull of the rules' members (helmet 6 in and body 3 in to its sides, helmet 6 in
   under the RHO/BLC/CLC roof, everything inside the side-view outline), each test's most stressed tube, and every tube. The
-  default frame is a simple rear-braced cage built to those rules around the default car and the rules' range of drivers in the default seat,
+  default frame is a simple cage, braced behind the rear roll hoop and ahead of it, built to those rules around the default car and the rules' range of drivers in the default seat,
   not the team's: it meets every check. Its front is a box: the front arms' rear pivots on the bulkhead's straight vertical
   (FBM-low, point F the lower rear pivot: a node may be both a pickup and a named point, up to D); the lower front
   pivot is the box's bottom front corner and its front vertical leans forward through the upper front pivot; the
@@ -243,7 +243,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         glossaryText (describe_model's glossary), GLOSSARY_SOURCES
   frameRules.js         the Baja SAE roll cage rules (2026, Rev A; RULEBOOK, RULES: one home for their numbers) checked on a
                         placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
-                        …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points,
+                        …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points
+                        (a longer one needs a 'support' tube from its middle, or its bend, to a named point),
                         cross members, RRH lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
                         D and F past the feet, FBM angle, fore-aft bracing (rear: point R, the B–R–S or A triangle and the
                         RLC; front: point P, a FAB member from the FBM up within 5 in of C down to P on the SIM, P held up

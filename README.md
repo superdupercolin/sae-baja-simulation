@@ -127,8 +127,8 @@ carries any. The page shows the frame colored by each tube's margin to yield, th
 each test's most stressed tube and every tube, and checks the roll cage against the 2026 Baja SAE rules (Article B.3:
 tube material, member lengths, roll hoop size and lean, overhead height, side impact height, bracing) from the frame's
 named points and member roles and the seated driver. Settings has the two tube sizes and their steel, the nodes, each
-tube's size, and frame files (CSV for a spreadsheet or CAD export, or JSON). The default frame is a simple rear-braced
-cage built to those rules around the default car: open your own before trusting a number. Needs the frame solver running (`docker compose up -d frame`).
+tube's size, and frame files (CSV for a spreadsheet or CAD export, or JSON). The default frame is a simple cage,
+braced behind the rear roll hoop and ahead of it, built to those rules around the default car: open your own before trusting a number. Needs the frame solver running (`docker compose up -d frame`).
 
 ### Vehicle and profiles
 

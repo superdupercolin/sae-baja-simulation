@@ -25,8 +25,23 @@ const node = (f, id) => { const n = f.nodes.find((x) => x.id === id); assert.ok(
 const both = (f, id, fn) => ['L', 'R'].forEach((s) => fn(node(f, id.replace(/L$/, s)), s === 'L' ? 1 : -1));
 
 const IDS = ['material-kb', 'material-sb', 'material-sy', 'material-wall', 'material-secondary', 'primary-members', 'required', 'member-length', 'lc-length',
-  'rrh-lean', 'rrh-width', 'rrh-seat', 'ldb-ends', 'ldb-angle', 'rho-height', 'rho-ahead', 'sim-height', 'sim-reach', 'lfs-reach', 'fbm-angle', 'fab-angles', 'fab-rlc', 'ust',
+  'rrh-lean', 'rrh-width', 'rrh-seat', 'ldb-ends', 'ldb-angle', 'rho-height', 'rho-ahead', 'sim-height', 'sim-reach', 'lfs-reach', 'fbm-angle', 'fab-angles', 'fab-rlc', 'fab-front-c', 'fab-front-angles', 'fab-front-pq', 'ust',
   ...['p95m', 'p5f'].flatMap((size) => ['helmet', 'body', 'roof', 'side'].map((c) => `clear-${c}-${size}`))];
+
+const ends = (f, a, b) => { const m = f.members.find((x) => (x.i === a && x.j === b) || (x.i === b && x.j === a)); assert.ok(m, `no tube ${a}-${b}`); return m; };
+// the default frame, braced both ways, with its front bracing taken as plain support tubes (C to the SIM's middle, the
+// LFS's middle to S): P and Q aren't points then
+const rearBraced = (fn = () => {}) => {
+  const f = structuredClone(FRAME_DEF);
+  for (const s of ['L', 'R']) {
+    delete node(f, `simMid${s}`).point;
+    delete node(f, `lfsMid${s}`).point;
+    ends(f, `simMid${s}`, `C${s}`).role = 'support';
+    Object.assign(ends(f, `lfsMid${s}`, `simMid${s}`), { i: `lfsMid${s}`, j: `S${s}`, role: 'support' });
+  }
+  fn(f);
+  return f;
+};
 
 test('the default frame passes every roll cage rule checked', () => {
   const rows = check(FRAME_DEF);
@@ -82,7 +97,6 @@ const BREAKS = [
   ['rrh-seat', 'points A moved ahead of the seat back', (f) => both(f, 'AL', (n) => { n.x = 18; })],
   ['rho-ahead', 'points C moved back toward the seat', (f) => both(f, 'CL', (n) => { n.x = 28; })],
   ['sim-height', 'the SIM raised past 14 in', (f) => ['SL', 'simMidL'].forEach((id) => both(f, id, (n) => { n.z = 27; }))],
-  ['fbm-angle', 'points C moved back, laying the upper front bracing flatter than 45 deg', (f) => both(f, 'CL', (n) => { n.x = 22; })],
   ['sim-reach', 'points D moved behind the toes', (f) => both(f, 'DL', (n) => { n.x = 54; })],
   ['lfs-reach', 'the front lower rear pivots (points F) moved behind the heels', (f, g) => { g.front.pts.lcaR[0] = 48 - VEH_DEF.wb; }],
   ['primary-members', 'an RRH member in secondary tube', (f) => { f.members.find((m) => m.role === 'RRH').type = 'secondary'; }],
@@ -93,7 +107,7 @@ const BREAKS = [
   ['material-wall', 'a primary wall under 0.062 in', (f) => { f.types.primary.wall = 0.058; }],
   ['lc-length', 'an FLC under 8 in (the front lower rear pivots near the centreline)', (f, g) => { g.front.pts.lcaR[1] = 3; }],
   ['ust', 'no under seat tube', (f) => { f.members = f.members.filter((m) => m.role !== 'UST'); }],
-  ['member-length', 'no support tubes, so the LFS and SIM run over 40 in', (f) => { f.members = f.members.filter((m) => m.role !== 'support'); }],
+  ['member-length', 'no front bracing, so the LFS and SIM run over 40 in', (f) => { for (const n of f.nodes) if (/^[PQ]/.test(n.point || '')) delete n.point; }],
   ['ldb-ends', 'the LDB ending at the shoulder belt bar, not B', (f) => { const m = f.members.find((x) => x.role === 'LDB'); m.j = m.j === 'BR' ? 'beltR' : m.j; m.i = m.i === 'BR' ? 'beltR' : m.i; }],
   ['fab-angles', 'point R moved onto the RRH line', (f) => both(f, 'RL', (n) => { n.x = 3.4; n.z = 40; })],
   ['fab-rlc', 'no RLC', (f) => { f.members = f.members.filter((m) => m.role !== 'RLC'); }],
@@ -167,10 +181,152 @@ test('both drivers of the rules\' range fit the default frame in the default sea
   assert.equal(rowOf(frameRules(placed, ruleSeat({ seatX: 23 })), 'clear-side-p95m').state, 'crit');
 });
 
+// ---- additional support tubes (B.3.2.4) ----
+const lengthRow = (f) => rowOf(check(f), 'member-length');
+
+test('rear braced only, the default frame passes with its SIM and LFS each supported from the middle to a named point', () => {
+  const rows = check(rearBraced());
+  assert.deepEqual(rows.map((r) => r.id).sort(), IDS.filter((id) => !id.startsWith('fab-front')).sort());
+  for (const r of rows) assert.equal(r.state, 'good', `${r.id} (${r.rule}): ${r.value} against ${r.limit}`);
+});
+
+test('a support tube that ends at no named point doesn\'t count, whatever it joins there', () => {
+  // the LFS's to the SIM's middle, itself supported to C
+  const r = lengthRow(rearBraced((f) => ['L', 'R'].forEach((s) => { ends(f, `lfsMid${s}`, `S${s}`).j = `simMid${s}`; })));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /^44\.5 in \(LFS, its support ends at no named point\)/);
+});
+
+test('one side\'s support tube missing fails', () => {
+  const r = lengthRow(rearBraced((f) => { f.members = f.members.filter((m) => m !== ends(f, 'lfsMidR', 'SR')); }));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /LFS, no support tube/);
+});
+
+test('a support tube ends within 2 in of its named point (B.3.2.1)', () => {
+  const near = (d) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const S = node(f, `S${s}`);
+    f.nodes.push({ id: `end${s}`, x: S.x, y: S.y, z: S.z + d });
+    ends(f, `lfsMid${s}`, `S${s}`).j = `end${s}`;
+  }));
+  assert.equal(lengthRow(near(1.9)).state, 'good');
+  assert.equal(lengthRow(near(2.1)).state, 'crit');
+});
+
+test('a straight member\'s support joins it within 5 in of the middle (B.3.2.4.1)', () => {
+  // the joint moved along the LFS, which stays straight
+  const moved = (d) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const n = node(f, `lfsMid${s}`), a = node(f, `A${s}`), L = Math.hypot(n.x - a.x, n.y - a.y, n.z - a.z);
+    for (const k of ['x', 'y', 'z']) n[k] += d * (n[k] - a[k]) / L;
+  }));
+  assert.equal(lengthRow(moved(4.5)).state, 'good');
+  const r = lengthRow(moved(6));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /LFS, its support is \d\.\d in from the middle/);
+});
+
+test('a bent member\'s support joins it at the bend (B.3.2.4)', () => {
+  // the SIM, bent 15 deg at its middle; its support moved to a joint 4 in ahead of the bend
+  const r = lengthRow(rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `simMid${s}`), d = node(f, `D${s}`), L = Math.hypot(d.x - a.x, d.y - a.y, d.z - a.z), sim = ends(f, `simMid${s}`, `D${s}`);
+    f.nodes.push({ id: `off${s}`, x: a.x + 4 / L * (d.x - a.x), y: a.y + 4 / L * (d.y - a.y), z: a.z + 4 / L * (d.z - a.z) });
+    f.members.push({ ...sim, id: `${sim.id}b`, i: `off${s}`, j: `D${s}` });
+    Object.assign(sim, { i: `simMid${s}`, j: `off${s}` });
+    ends(f, `simMid${s}`, `C${s}`).i = `off${s}`;
+  })));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /SIM, 15° bend, its support isn't at the bend/);
+});
+
+test('a support tube drawn in two pieces counts while it runs straight on', () => {
+  const split = (off) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `lfsMid${s}`), b = node(f, `S${s}`), m = ends(f, `lfsMid${s}`, `S${s}`);
+    f.nodes.push({ id: `half${s}`, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 + off });
+    f.members.push({ ...m, id: `${m.id}b`, i: `half${s}`, j: `S${s}` });
+    Object.assign(m, { i: `lfsMid${s}`, j: `half${s}` });
+  }));
+  assert.equal(lengthRow(split(0)).state, 'good');
+  assert.equal(lengthRow(split(4)).state, 'crit');
+});
+
+test('a support tube in pieces is judged where it ends, not at a joint near a named point', () => {
+  // past S: a joint 1.9 in under it, and a second piece straight on into space
+  const past = (fork) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `lfsMid${s}`), S = node(f, `S${s}`), m = ends(f, `lfsMid${s}`, `S${s}`), j = { x: S.x, y: S.y, z: S.z - 1.9 };
+    f.nodes.push({ id: `near${s}`, ...j }, { id: `far${s}`, x: j.x + (j.x - a.x) / 4, y: j.y + (j.y - a.y) / 4, z: j.z + (j.z - a.z) / 4 });
+    m.i = `lfsMid${s}`; m.j = `near${s}`;
+    // a fork: a second straight run, to S itself, listed after or before the one into space
+    const on = { ...m, id: `on${s}`, i: `near${s}`, j: `far${s}` };
+    const back = { ...m, id: `back${s}`, i: `far${s}`, j: `S${s}` };
+    f.members.push(...(fork ? [on, back] : [on]));
+  }));
+  assert.equal(lengthRow(past(false)).state, 'crit');
+  assert.equal(lengthRow(past(true)).state, 'crit', 'a run that turns back to S isn\'t straight');
+});
+
+test('where a support tube forks, the order its pieces are listed in doesn\'t matter', () => {
+  const fork = (first) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `lfsMid${s}`), S = node(f, `S${s}`), m = ends(f, `lfsMid${s}`, `S${s}`), half = ['x', 'y', 'z'].map((k) => (a[k] + S[k]) / 2);
+    f.nodes.push({ id: `half${s}`, x: half[0], y: half[1], z: half[2] });
+    f.nodes.push({ id: `stub${s}`, x: half[0] + (S.x - a.x) / 4, y: half[1] + (S.y - a.y) / 4, z: half[2] + (S.z - a.z) / 4 + 0.3 });
+    Object.assign(m, { i: `lfsMid${s}`, j: `half${s}` });
+    const good = { ...m, id: `good${s}`, i: `half${s}`, j: `S${s}` }, stub = { ...m, id: `stub${s}`, i: `half${s}`, j: `stub${s}` };
+    f.members.push(...(first ? [stub, good] : [good, stub]));
+  }));
+  assert.equal(lengthRow(fork(true)).state, 'good');
+  assert.equal(lengthRow(fork(false)).state, 'good');
+});
+
+test('a joint of up to 5 deg is a butt joint in a straight member, past it a bend (B.3.2.1)', () => {
+  // an RHO about 38 in long, over the bent limit and under the straight one, turned at its middle
+  const turned = (deg, L = 38) => {
+    const f = structuredClone(FRAME_DEF);
+    for (const s of ['L', 'R']) {
+      const b = node(f, `B${s}`), c = node(f, `C${s}`), m = ends(f, `B${s}`, `C${s}`), h = deg / 2 * Math.PI / 180;
+      Object.assign(c, { x: b.x + L, y: b.y, z: b.z });
+      f.nodes.push({ id: `rho${s}`, x: b.x + L / 2, y: b.y, z: b.z + L / 2 * Math.tan(h) });
+      f.members.push({ ...m, id: `${m.id}b`, i: `rho${s}`, j: `C${s}` });
+      Object.assign(m, { i: `B${s}`, j: `rho${s}` });
+    }
+    return lengthRow(f);
+  };
+  assert.equal(turned(4).state, 'good');
+  // exactly 5 deg, at lengths whose rounding falls on either side of it
+  for (const L of [37.5, 37.6, 37.7, 37.8, 37.9, 38]) assert.equal(turned(5, L).state, 'good', `5 deg, ${L} in`);
+  const r = turned(6);
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /^38\.\d in \(RHO, 6° bend, no support tube\)/);
+});
+
+test('no support lets a primary member\'s bend past 30 deg, and one to the member\'s own end is none', () => {
+  // the LFS bent out at its middle, supported there to S
+  const wide = (y) => rearBraced((f) => both(f, 'lfsMidL', (n, s) => { n.y = y * s; }));
+  assert.equal(lengthRow(wide(14)).state, 'good');
+  const r = lengthRow(wide(20));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /LFS, \d+° bend, bent too far/);
+  const own = lengthRow(rearBraced((f) => ['L', 'R'].forEach((s) => { ends(f, `lfsMid${s}`, `S${s}`).j = `A${s}`; })));
+  assert.equal(own.state, 'crit');
+  assert.match(own.value, /LFS, its support ends at no named point/);
+});
+
+test('a secondary member past both its length and the bend limit needs supports to two named points (B.3.2.4.2)', () => {
+  // the SIM bent out 40 deg or so at its middle, both its supports from the bend
+  const wide = (second) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const n = node(f, `simMid${s}`);
+    n.y = (s === 'L' ? 1 : -1) * 22;
+    if (second) f.members.push({ id: `two${s}`, i: `simMid${s}`, j: `${second}${s}`, type: 'secondary', group: 'SIM support', role: 'support' });
+  }));
+  const one = lengthRow(wide(null));
+  assert.equal(one.state, 'crit');
+  assert.match(one.value, /SIM, 40° bend, needs supports to two named points/);
+  assert.equal(lengthRow(wide('A')).state, 'good');
+  assert.equal(lengthRow(wide('C')).state, 'crit', 'two supports to the same point');
+});
+
 // The default frame as a 'nose' design (B.3.2.9, B.3.2.10, Figure B-10): its box's top corners are points G (the SIM
 // carried on to them) and its lower front pivots points E (the LFS carried on to them), each pair joined by a primary
 // cross member, GLC and ELC.
-const ends = (f, a, b) => { const m = f.members.find((x) => (x.i === a && x.j === b) || (x.i === b && x.j === a)); assert.ok(m, `no tube ${a}-${b}`); return m; };
 const noseFrame = (fn = () => {}) => {
   const f = structuredClone(FRAME_DEF);
   for (const s of ['L', 'R']) {
@@ -224,17 +380,12 @@ test('a nose\'s SIM, D to G, isn\'t held to the SIM\'s height above the seat (B.
   assert.equal(rowOf(check(high), 'sim-height').state, 'good');
 });
 
-// The default frame front braced (B.3.2.13.1, Figure B-11): its SIM support (C down to the SIM's middle) and LFS support
-// (the SIM's middle down to the LFS's) become the front bracing, the SIM's middle point P and the LFS's point Q; the
-// rear triangle loses its roles (its tubes stay: the rear shock's post is on them) and point R.
+// The default frame front braced alone (B.3.2.13.1, Figure B-11): the rear triangle loses its roles (its tubes stay: the
+// rear shock's post is on them) and point R.
 const frontBraced = (fn = () => {}) => {
   const f = structuredClone(FRAME_DEF);
   for (const s of ['L', 'R']) {
-    node(f, `simMid${s}`).point = `P${s}`;
-    node(f, `lfsMid${s}`).point = `Q${s}`;
     delete node(f, `R${s}`).point;
-    Object.assign(ends(f, `simMid${s}`, `C${s}`), { role: 'FAB', group: 'Front bracing' });
-    Object.assign(ends(f, `lfsMid${s}`, `simMid${s}`), { role: 'FAB', group: 'Front bracing' });
     f.members = f.members.filter((m) => !(m.role === 'FAB' && [m.i, m.j].includes(`B${s}`)));
     for (const m of f.members) if (m.role === 'FAB' && [m.i, m.j].some((k) => k === `R${s}` || k === `fabShk${s}`)) m.role = 'frame';
   }
@@ -242,7 +393,7 @@ const frontBraced = (fn = () => {}) => {
   fn(f);
   return f;
 };
-const FRONT_IDS = [...IDS.filter((id) => !['fab-angles', 'fab-rlc'].includes(id)), 'fab-front-c', 'fab-front-angles', 'fab-front-pq'];
+const FRONT_IDS = IDS.filter((id) => !['fab-angles', 'fab-rlc'].includes(id));
 
 test('a front-braced frame passes every rule, its bracing checked as front bracing', () => {
   const rows = check(frontBraced());
@@ -251,8 +402,8 @@ test('a front-braced frame passes every rule, its bracing checked as front braci
 });
 
 test('with front bracing the upper front bracing has no angle limit (B.3.2.12)', () => {
-  const flat = (f) => both(f, 'CL', (n) => { n.x = 22; });   // as fbm-angle's own break above
-  assert.equal(rowOf(check(...broken(flat)), 'fbm-angle').state, 'crit');
+  const flat = (f) => both(f, 'CL', (n) => { n.x = 22; });   // points C moved back: flatter than 45 deg
+  assert.equal(rowOf(check(rearBraced(flat)), 'fbm-angle').state, 'crit');
   assert.equal(rowOf(check(frontBraced(flat)), 'fbm-angle').state, 'good');
 });
 
@@ -284,13 +435,7 @@ test('fab-front-pq fails with nothing holding P up to the LFS', () => {
 });
 
 test('front and rear bracing together are each checked', () => {
-  const bothFab = structuredClone(FRAME_DEF);
-  for (const s of ['L', 'R']) {
-    node(bothFab, `simMid${s}`).point = `P${s}`;
-    node(bothFab, `lfsMid${s}`).point = `Q${s}`;
-    ends(bothFab, `simMid${s}`, `C${s}`).role = 'FAB';
-    ends(bothFab, `lfsMid${s}`, `simMid${s}`).role = 'FAB';
-  }
-  const ids = check(bothFab).map((r) => r.id);
-  for (const id of ['fab-angles', 'fab-rlc', 'fab-front-c', 'fab-front-angles', 'fab-front-pq']) assert.ok(ids.includes(id), id);
+  const front = check(frontBraced()).map((r) => r.id), ids = check(FRAME_DEF).map((r) => r.id);
+  for (const id of ['fab-front-c', 'fab-front-angles', 'fab-front-pq']) assert.ok(ids.includes(id) && front.includes(id), id);
+  for (const id of ['fab-angles', 'fab-rlc']) assert.ok(ids.includes(id) && !front.includes(id), id);
 });

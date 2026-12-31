@@ -13,6 +13,9 @@
 // with point P marked (B.3.2.13.1: a member from the FBM up within 5 in of C down to P on the SIM, P held up to Q on the
 // LFS, and then no FBM angle limit), or both.
 //
+// A member past the length limit needs a support tube (role 'support') from its middle, or its bend, to a named point
+// (B.3.2.4): one ending anywhere else doesn't count.
+//
 // The driver clearances of B.3.3 are checked for the two drivers of B.1.2's range, the 95th percentile man and the 5th
 // percentile woman (lib/driver seatedDriver's 3D body, helmet on), in the seat as set (its position and recline).
 // Not checked: the gusset at C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the
@@ -25,6 +28,9 @@ export const RULES = {
   straightMax: 40,       // B.3.2.1: straight members between named points, in
   bentMax: 33,           // B.3.2.1: bent members between named points, in
   bendMax: 30,           // B.3.2.1: an individual bend not at a named point, deg
+  miterMax: 5,           // B.3.2.1: a mitered joint past this is a bend, under it a butt joint in a straight member, deg
+  junction: 2,           // B.3.2.1, B.3.2.4.2: a tube joining a named point ends within this of it, in
+  supportReach: 5,       // B.3.2.4.1: a straight member's support joins it within this of its middle, in
   lcMin: 8,              // B.3.2.5: lateral cross members (8.01 in in the rules' metric), in
   rrhLeanMax: 20,        // B.3.2.6: RRH from vertical, side view, deg
   rrhWidthMin: 29,       // B.3.2.6: RRH width, in …
@@ -102,41 +108,79 @@ export function frameRules(placed, seat) {
   const absentPts = (nose ? NOSE_POINTS : POINTS).flatMap((p) => ['L', 'R'].map((s) => p + s)).filter((p) => !at.has(p));
   row('required', 'B.3.2.2', 'Required members and named points marked', absent.length || absentPts.length ? `Missing ${[...absent, ...absentPts].join(', ')}` : 'All', 'All', absent.length || absentPts.length ? null : true);
 
-  // member lengths between named points (support tubes split a member where they join it)
+  // member lengths between named points (B.3.2.1), and the additional support tubes of the ones past them (B.3.2.4)
   const named = new Set(at.values());
-  const supportEnds = new Set(byRole('support').flatMap((m) => [m.i, m.j]));
+  const supports = byRole('support');
+  // past the rule's angles, with room for rounding; each joint is judged on its own, as the rule does
+  const isBend = (a) => a > RULES.miterMax + 1e-6, tooSharp = (a) => a > RULES.bendMax + 1e-6;
+  // the named point a support tube leaving node k ends at (within the junction distance), or null. A tube drawn in
+  // pieces is followed while it runs straight on, to a named point's own node or to its far end: a joint partway that
+  // is only near a named point isn't its end. Where it runs on more than one way, any that gets there counts.
+  const supportPoint = (m, k, seen = new Set()) => {
+    const end = m.i === k ? m.j : m.i, dir = sub(xyz(end), xyz(k));
+    if (named.has(end)) return placed.nodes[end].point;
+    seen.add(m);
+    const on = supports.filter((x) => !seen.has(x) && (x.i === end || x.j === end) && !isBend(angleBetween(dir, sub(xyz(x.i === end ? x.j : x.i), xyz(end)))));
+    for (const x of on) { const point = supportPoint(x, end, seen); if (point) return point; }
+    if (on.length) return null;
+    const [name, d] = [...at].map(([p, n]) => [p, len(sub(xyz(n), xyz(end)))]).reduce((x, p) => (p[1] < x[1] ? p : x), [null, Infinity]);
+    return d <= RULES.junction ? name : null;
+  };
   const chains = [];
   for (const role of ['RRH', 'RHO', 'FBM-up', 'FBM-low', 'LFS', 'SIM', 'FAB']) {
     const ms = byRole(role), deg2 = new Map();
     ms.forEach((m) => { deg2.set(m.i, (deg2.get(m.i) || 0) + 1); deg2.set(m.j, (deg2.get(m.j) || 0) + 1); });
-    const stop = (k) => named.has(k) || supportEnds.has(k) || deg2.get(k) !== 2;
+    const stop = (k) => named.has(k) || deg2.get(k) !== 2;
     const used = new Set();
     for (const m0 of ms) {
       if (used.has(m0)) continue;
-      // walk both ways from this member to the stops
-      const chain = [m0]; used.add(m0);
-      const grow = (end, front) => {
-        let k = end;
-        while (!stop(k)) {
-          const next = ms.find((m) => !used.has(m) && (m.i === k || m.j === k));
-          if (!next) break;
-          used.add(next); front ? chain.unshift(next) : chain.push(next);
-          k = next.i === k ? next.j : next.i;
-        }
-      };
-      grow(m0.i, true); grow(m0.j, false);
-      // the extra FAB connection (R to whichever of A or S is not in the triangle) is exempt (B.3.2.13.2)
-      if (role === 'FAB' && chain.length === 1 && fabExtra(m0)) continue;
-      const total = chain.reduce((a, m) => a + m.length, 0);
-      let bend = 0;
-      for (let k = 1; k < chain.length; k++) {
-        const a = chain[k - 1], b = chain[k], shared = [a.i, a.j].find((n) => n === b.i || n === b.j);
-        const u = sub(xyz(shared), xyz(a.i === shared ? a.j : a.i)), v = sub(xyz(b.i === shared ? b.j : b.i), xyz(shared));
-        bend = Math.max(bend, angleBetween(u, v));
+      // walk both ways from this member to the stops: the nodes along it
+      const path = [m0.i, m0.j]; used.add(m0);
+      for (const front of [true, false]) for (;;) {
+        const k = front ? path[0] : path.at(-1);
+        const next = stop(k) ? null : ms.find((m) => !used.has(m) && (m.i === k || m.j === k));
+        if (!next) break;
+        used.add(next);
+        front ? path.unshift(next.i === k ? next.j : next.i) : path.push(next.i === k ? next.j : next.i);
       }
-      const bent = bend > 1, max = bent ? RULES.bentMax : RULES.straightMax;
-      chains.push({ role, total, bend, max, ok: total <= max && bend <= RULES.bendMax });
+      // the extra FAB connection (R to whichever of A or S is not in the triangle) is exempt (B.3.2.13.2)
+      if (role === 'FAB' && path.length === 2 && fabExtra(m0)) continue;
+      chains.push({ role, ...memberLength(path, PRIMARY_ROLES.includes(role)) });
     }
+  }
+  // A member along the nodes `path`: its length and largest bend against the limits, or with its support tubes, the
+  // longest piece they leave. A straight member's support joins it near the middle, a bent one's at the bend, and the
+  // other end is at a named point (B.3.2.4); a secondary member past both the length and the bend limit needs two, to
+  // two points. No support lets a primary member's bend past its limit (B.3.2.4.1).
+  function memberLength(path, primaryMember) {
+    const s = [0], bends = path.map(() => 0);
+    for (let k = 1; k < path.length; k++) {
+      s.push(s[k - 1] + len(sub(xyz(path[k]), xyz(path[k - 1]))));
+      if (k > 1) bends[k - 1] = angleBetween(sub(xyz(path[k - 1]), xyz(path[k - 2])), sub(xyz(path[k]), xyz(path[k - 1])));
+    }
+    const span = (a, b) => {
+      const bend = Math.max(0, ...bends.slice(a + 1, b)), max = isBend(bend) ? RULES.bentMax : RULES.straightMax;
+      return { total: s[b] - s[a], bend, max, ok: s[b] - s[a] <= max && !tooSharp(bend) };
+    };
+    const last = path.length - 1, whole = span(0, last), bent = isBend(whole.bend), sharp = tooSharp(whole.bend);
+    if (whole.ok) return whole;
+    const own = new Set([path[0], path[last]].map((k) => placed.nodes[k].point));
+    const joined = [];
+    for (let k = 1; k < last; k++) for (const m of supports) if (m.i === path[k] || m.j === path[k]) {
+      const point = supportPoint(m, path[k]), off = Math.abs(s[k] - s[last] / 2);
+      joined.push({ k, point: own.has(point) ? null : point, off, placed: bent ? isBend(bends[k]) : off <= RULES.supportReach });
+    }
+    const good = joined.filter((j) => j.point && j.placed);
+    const cuts = [0, ...new Set(good.map((j) => j.k)), last], pieces = cuts.slice(1).map((k, i) => span(cuts[i], k));
+    const enough = !sharp || (!primaryMember && (whole.total <= whole.max || new Set(good.map((j) => j.point)).size > 1));
+    if (good.length && enough && pieces.every((p) => p.ok)) {
+      return { ...pieces.reduce((a, p) => (p.total / p.max > a.total / a.max ? p : a)), support: `support to ${[...new Set(good.map((j) => j.point))].join(' and ')}` };
+    }
+    // why it fails: what its support tubes, if any, lack
+    const why = !joined.length ? 'no support tube' : !joined.some((j) => j.point) ? 'its support ends at no named point'
+      : !good.length ? (bent ? 'its support isn\'t at the bend' : `its support is ${f1(Math.min(...joined.filter((j) => j.point).map((j) => j.off)))} in from the middle`)
+        : !enough ? (primaryMember ? 'bent too far' : 'needs supports to two named points') : 'too long with its support';
+    return { ...whole, support: why };
   }
   // the worst: a failing one if any, else the nearest its limit
   const ratio = (c) => c.total / c.max;
@@ -152,7 +196,10 @@ export function frameRules(placed, seat) {
     }
     return false;
   }
-  if (worst) row('member-length', 'B.3.2.1', 'Longest member between named points', `${f1(worst.total)} in (${worst.role}${worst.bend > 1 ? `, ${worst.bend.toFixed(0)}° bend` : ''})`, `≤ ${worst.max} in${worst.bend > 1 ? `, bends ≤ ${RULES.bendMax}°` : ''}`, worst.ok);
+  if (worst) {
+    const bent = isBend(worst.bend), notes = [worst.role, bent && `${worst.bend.toFixed(0)}° bend`, worst.support].filter(Boolean).join(', ');
+    row('member-length', 'B.3.2.1', 'Longest member between named points', `${f1(worst.total)} in (${notes})`, `≤ ${worst.max} in${bent ? `, bends ≤ ${RULES.bendMax}°` : ''}`, worst.ok);
+  }
 
   // lateral cross members
   const lcs = placed.members.filter((m) => ['ALC', 'BLC', 'CLC', 'DLC', 'ELC', 'FLC', 'GLC', 'RLC'].includes(m.role));
