@@ -25,7 +25,7 @@ export function buildModel({ placed, driver, items }) {
   if (driver) buildDriver(body, driver, paint, items?.find(it => it.ax === 'front'));
   const hub = items?.find(it => it.ax === 'rear')?.M.sw0.s0.wc[2], layout = hub ? layoutFor(placed, hub) : null;
   if (layout) buildPowertrain(body, layout, hub, paint);
-  const axles = items?.map(item => buildAxle(body, item, paint, layout?.ahead));
+  const axles = items?.map(item => buildAxle(body, item, paint, layout ?? undefined));
   let palette;
   return {
     body,

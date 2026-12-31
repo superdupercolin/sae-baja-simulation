@@ -171,8 +171,8 @@ const stand = ({ angle, origin: [x, y, z], ...sign }, scale = IN) => {
   return new Matrix4().set(sign.x * c, -s, 0, x, 0, 0, sign.z * scale, y, sign.x * s, c, 0, z, 0, 0, 0, 1);
 };
 
-// layout: one of lib/powertrain's LAYOUTS. hub: the wheel centers' height at ride height, in, which the output shaft
-// is level with.
+// layout: one of lib/powertrain's LAYOUTS. hub: the wheel centers' height at ride height, in, which the
+// layout's heights are from.
 export function buildPowertrain(parent, layout, hub, paint) {
   const at = places(layout), root = new Group();
   root.name = 'powertrain';

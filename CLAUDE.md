@@ -52,7 +52,7 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
   front shock top is on a rigid bracket to a node of the top rail (a pickup with `on`: its force and the moment of
   its offset go into that node, no tube). The rear arms' front pivots are on the RRH's side legs between A and S (the
   firewall), their rear pivots on one straight rear vertical up to R, with engine-bay rails between them; the rear
-  shock top is on a short post to the S–R bar (primary). The RRH flares out to the shoulder belt bar and angles in to
+  shock top is on a short post to the S–R bar (primary). The RRH is flat (one plane through A and S), flares out to the shoulder belt bar and angles in to
   B; the SIM flares out at its middle for the knees, with posts up to C and down to the LFS. The tie rod and toe link
   inner ends aren't frame nodes: free in space, their loads aren't applied (lib/frame testStress `free`, listed on
   the page). Simulation's Whole car title row gives the frame's least margin in the test on screen with its check, as the
@@ -251,8 +251,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         placed frame through its named points (node point AL, BR, …) and member roles (RRH, RHO, FBM-up,
                         …): materials (primaryStrength: Kb = E·I, Sb = Sy·I/c), member lengths between named points
                         (a longer one needs a 'support' tube from its middle, or its bend, to a named point),
-                        cross members, RRH lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
-                        D and F past the feet, FBM angle, fore-aft bracing (rear: point R, the B–R–S or A triangle and the
+                        cross members, the RRH with its cross members, LDB and belt bar in one plane (and the roof in one), RRH
+                        lean / width / seat ahead, LDB, RHO height and C ahead of the seat, SIM height,
+                        D and F past the feet, the shoes 1 in behind the front (under that a warning: more structure over the toes), FBM angle, fore-aft bracing (rear: point R, the B–R–S or A triangle and the
                         RLC; front: point P, a FAB member from the FBM up within 5 in of C down to P on the SIM, P held up
                         to Q on the LFS, its triangle with the FBM and SIM, and then no FBM angle limit; or both), UST; the
                         seat from lib/driver seatReference. A
@@ -262,7 +263,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   driver.js             the seated driver: DRIVER_SIZES (NHANES 2015–2018 presets), readDriver, driverSize,
                         seatedDriver (segments: tapered capsules and the helmet, what the 3D views draw and the
                         clearances measure; seat as 3D quads; side-view shapes; joints; an illustrative CG), seatReference
-                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back)
+                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back, and the seat position the drivers are placed at)
   frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
@@ -362,7 +363,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
                         powertrain.js draws the engine, CVT and gearbox behind the firewall on Whole car, for looks: no
                         model reads them
-  powertrain.js         where that drawing stands: LAYOUTS (inside the frame over the axle, or behind it), the SPACE each
+  powertrain.js         where that drawing stands: LAYOUTS (inside the frame over the axle, its output shaft above the wheel centers so the case clears the lower rails, or behind it), the SPACE each
                         shape takes in its own axes, and layoutFor, the first layout with no frame tube's centerline
                         through it, or null (the trailing-arm templates' narrow rear, an edited frame: no engine). Changing
                         the drawing changes SPACE (test/powertrain.test.js holds one inside the other)

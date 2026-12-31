@@ -47,9 +47,10 @@ const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I',
 // ahead of it, sized for the rules' range of drivers in the default seat (B.3.3: the 95th percentile man's helmet 6 in
 // under the roof). A starting point, not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
 //   RRH: from A (x 13.3, just behind the seat back's foot) up and back at 18 deg (parallel to the seat back), 30 in wide,
-//        to B at 56.5 in (44.7 in over the seat bottom); S where the SIM meets it (25.5 in up, so the bent member S to
-//        B stays under 33 in), a shoulder belt bar at 35 in
-//   RHO: B to C (x 38.5, 19 in ahead of the seat's template point, so the FBM up to D stays under 40 in); FBM up: C to
+//        to B at 56.2 in (44.4 in over the seat bottom), all in one plane with its cross members, diagonal and shoulder
+//        belt bar (B.3.2.6); S where the SIM meets it (25.5 in up, so the bent member S to B stays under 33 in), the
+//        belt bar at 35 in
+//   RHO: B to C (x 38, 19 in ahead of the seat's template point, so the FBM up to D stays under 40 in); FBM up: C to
 //        D (D: below)
 //   front box: the front arms' rear pivots are on the front bulkhead's vertical, FBM-low, one straight tube from F (the
 //        lower rear pivot) through the upper rear pivot up to D; their front pivots on the box's front vertical, one
@@ -67,12 +68,14 @@ const onLine = (a, b, z) => { const t = (z - a[2]) / (b[2] - a[2]); return a.map
 const atX = (a, b, x) => { const t = (x - a[0]) / (b[0] - a[0]); return a.map((v, k) => +(v + t * (b[k] - v)).toFixed(3)); };
 const D_ = onLine(pivot('front', 'lcaR'), pivot('front', 'ucaR'), 23.5);
 const BOX_TOP = onLine(pivot('front', 'lcaF'), pivot('front', 'ucaF'), 23.5);   // the front vertical runs through both front pivots
-const R_ = onLine(pivot('rear', 'lcaR'), pivot('rear', 'ucaR'), 25), S_ = [8.1, 15, 25.5], C_ = [38.5, 12, 57.5], SIM_MID = [34.7, 16, 23.3];
+const R_ = onLine(pivot('rear', 'lcaR'), pivot('rear', 'ucaR'), 25), S_ = [8.1, 15, 25.5], C_ = [38, 12, 57.2], SIM_MID = [34.7, 16, 23.3];
 const A_ = [13.3, 15, 9.5], LFS_MID = [35.15, 10.75, 10.25];
+// a point of the RRH's plane (through A and S; the same all the way across) at height z, y from the centerline
+const onHoop = (y, z) => [onLine(A_, S_, z)[0], y, z];
 // the point of segment a-b nearest p
 const nearest = (a, b, p) => { const d = b.map((v, k) => v - a[k]), t = d.reduce((s, v, k) => s + v * (p[k] - a[k]), 0) / d.reduce((s, v) => s + v * v, 0); return a.map((v, k) => +(v + t * d[k]).toFixed(3)); };
 const FREE = {
-  AL: A_, SL: S_, beltL: [5.0, 16.5, 35], BL: [-0.83, 12, 56.5],   // rear roll hoop
+  AL: A_, SL: S_, beltL: onHoop(16.5, 35), BL: onHoop(12, 56.2),   // rear roll hoop
   CL: C_,                                                                      // named points
   DL: D_,
   RL: R_,

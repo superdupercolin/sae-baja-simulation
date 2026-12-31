@@ -7,12 +7,12 @@
 const MM = 25.4, OUTPUT = 218, CENTERS = 215.9, MIDDLE = 86.5, CRANK_Z = 80, RAD = Math.PI / 180;
 
 // turn: the gearbox tipped up about its output shaft; cvt: the way from the input shaft to the crank; both in degrees
-// up from the car's front. ahead: the output shaft ahead of the wheel centers, in. turned: the engine faces the back
+// up from the car's front. ahead, up: the output shaft ahead of the wheel centers and above them at ride height, in. turned: the engine faces the back
 // of the car, with the CVT on the left. The first one that a frame has room for is drawn: a bay long enough takes the
 // engine over the gearbox and inside the frame, a short one only behind the axle.
 export const LAYOUTS = [
-  { id: 'inside', turn: 26, cvt: 108, ahead: 1.06, turned: true },
-  { id: 'behind', turn: 100, cvt: 195, ahead: 2, turned: false },
+  { id: 'inside', turn: 26, cvt: 108, ahead: 0.7, up: 3.5, turned: true },
+  { id: 'behind', turn: 100, cvt: 195, ahead: 2, up: 0, turned: false },
 ];
 export const JOINT = 4.5;                             // in, the half shafts' inner joints from the centerline
 
@@ -41,10 +41,10 @@ export const SPACE = {
 const rotate = (angle, x, z) => [x * Math.cos(angle) + z * Math.sin(angle), z * Math.cos(angle) - x * Math.sin(angle)];
 // Each part's place in the car: angle (its front up from the car's), origin (in; z from the wheel centers), and
 // whether it is turned round (engine) or mirrored (gearbox and CVT, whose belt changes sides).
-export function places({ turn, cvt, ahead, turned }) {
+export function places({ turn, cvt, ahead, up, turned }) {
   const side = turned ? -1 : 1, a = turn * RAD, b = cvt * RAD;
   const y = -side * MIDDLE / MM;
-  const input = [ahead + OUTPUT / MM * Math.cos(a), y, OUTPUT / MM * Math.sin(a)];
+  const input = [ahead + OUTPUT / MM * Math.cos(a), y, up + OUTPUT / MM * Math.sin(a)];
   const crank = [input[0] + CENTERS / MM * Math.cos(b), y + side * CRANK_Z / MM, input[2] + CENTERS / MM * Math.sin(b)];
   return {
     gearbox: { angle: a, origin: input, x: -1, z: side }, engine: { angle: 0, origin: crank, x: -side, z: side },

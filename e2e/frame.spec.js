@@ -9,7 +9,7 @@ test('the frame page: the default frame, its tubes, and what to do without a sol
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Frame');
   const summary = page.locator('.frame-summary');
   await expect(summary).toContainText('74 (35 primary)');
-  await expect(summary).toContainText('56.6 lb');
+  await expect(summary).toContainText('56.7 lb');
   await expect(summary).toContainText('docker compose up -d frame');
   await expect(page.getByRole('img', { name: /frame in 3D/ })).toBeVisible();
   await expect(page.locator('.frame-tubes tbody tr')).toHaveCount(74);
@@ -26,12 +26,12 @@ test('the frame tab: a thicker primary tube weighs more, and the default frame c
   const wall = drawer(page).getByLabel('Wall', { exact: true }).first();
   await wall.fill('0.083');
   await wall.press('Enter');
-  await expect(page.locator('.frame-summary')).not.toContainText('56.6 lb');
+  await expect(page.locator('.frame-summary')).not.toContainText('56.7 lb');
   await page.reload();
-  await expect(page.locator('.frame-summary')).not.toContainText('56.6 lb');   // kept on this device
+  await expect(page.locator('.frame-summary')).not.toContainText('56.7 lb');   // kept on this device
   await openSettings(page, 'Frame');
   await drawer(page).getByRole('button', { name: 'Default frame' }).click();
-  await expect(page.locator('.frame-summary')).toContainText('56.6 lb');
+  await expect(page.locator('.frame-summary')).toContainText('56.7 lb');
   errors.check();
 });
 
@@ -67,7 +67,7 @@ test('the frame tab\'s layout: a node added and the roll hoop split at it, on bo
   await d.getByLabel('Node to split it at').selectOption('n1L');
   await d.getByRole('button', { name: 'Split' }).click();
   await expect(summary).toContainText('76 (37 primary)');
-  await expect(summary).toContainText('56.6 lb');   // the same tube, in two pieces
+  await expect(summary).toContainText('56.7 lb');   // the same tube, in two pieces
   await d.getByText(/^Tubes \(76\)$/).click();
   await d.getByRole('button', { name: 'Remove m75 and its twin' }).click();
   await expect(summary).toContainText('74 (35 primary)');
@@ -85,7 +85,7 @@ test('Compare judges the car\'s frame: its weight, tubes and rules, and why ther
   await open(page, 'frame');
   const d = await openCompare(page);
   const row = (label) => d.locator('.compare-table tr', { has: page.getByRole('rowheader', { name: label }) });
-  await expect(row('Frame tube weight (lb)')).toContainText('56.6');
+  await expect(row('Frame tube weight (lb)')).toContainText('56.7');
   await expect(row('Frame tubes')).toContainText('74');
   await expect(row('Roll cage rules')).toContainText('All met');
   await expect(row('Frame torsional stiffness (lb·ft/°)')).toContainText('–');

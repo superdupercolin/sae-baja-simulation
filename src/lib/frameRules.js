@@ -18,7 +18,7 @@
 //
 // The driver clearances of B.3.3 are checked for the two drivers of B.1.2's range, the 95th percentile man and the 5th
 // percentile woman (lib/driver seatedDriver's 3D body, helmet on), in the seat as set (its position and recline).
-// Not checked: the gusset at C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the
+// Not checked: whether members are continuous tubes, the gusset at C when the RHO and FBM are separate tubes, welding, butt joints and bolted joints, and the
 // materials' paperwork.
 import { DRIVER_DEFAULTS, seatReference, seatedDriver } from './driver.js';
 import { ROLE_INFO } from './frame.js';
@@ -33,6 +33,8 @@ export const RULES = {
   supportReach: 5,       // B.3.2.4.1: a straight member's support joins it within this of its middle, in
   lcMin: 8,              // B.3.2.5: lateral cross members (8.01 in in the rules' metric), in
   rrhLeanMax: 20,        // B.3.2.6: RRH from vertical, side view, deg
+  planeOff: 0.125,       // B.3.2.6, B.3.2.8: how far off one plane still reads as in it, in (this app's allowance; the rules give none)
+  footEdge: 1,           // B.3.2.10: a shoe's clearance to a straight edge across the front of the cage, in
   rrhWidthMin: 29,       // B.3.2.6: RRH width, in …
   rrhWidthAt: 27,        // … at this height above the seat bottom, in
   ldbReach: 5,           // B.3.2.7: LDB ends within this of points A and B, in
@@ -205,6 +207,19 @@ export function frameRules(placed, seat) {
   const lcs = placed.members.filter((m) => ['ALC', 'BLC', 'CLC', 'DLC', 'ELC', 'FLC', 'GLC', 'RLC'].includes(m.role));
   if (lcs.length) { const short = lcs.reduce((a, m) => (m.length < a.length ? m : a)); row('lc-length', 'B.3.2.5', 'Shortest lateral cross member', `${f1(short.length)} in (${short.role})`, `≥ ${RULES.lcMin} in`, short.length >= RULES.lcMin); }
 
+  // the RRH, its cross members, the LDB and the shoulder belt bar in one plane (B.3.2.6), and the roof (B.3.2.8): the
+  // farthest of the members' ends from the plane of three points
+  const plane = (id, rule, label, roles, [a, b, c]) => {
+    if (missing([a, b, c]).length) return;
+    const [u, v] = [sub(b, a), sub(c, a)], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const ends = roles.flatMap(byRole).flatMap((m) => [m.i, m.j]);
+    if (!ends.length || len(n) < 1e-9) return row(id, rule, label, ends.length ? 'Points on a line' : 'Members not marked', '', null);
+    const off = Math.max(...ends.map((k) => Math.abs(sub(xyz(k), a).reduce((t, d, i) => t + d * n[i], 0)) / len(n)));
+    row(id, rule, label, `${off.toFixed(2)} in off`, `≤ ${RULES.planeOff} in`, off <= RULES.planeOff);
+  };
+  plane('rrh-plane', 'B.3.2.6', 'RRH, its cross members, diagonal and belt bar in one plane', ['RRH', 'ALC', 'BLC', 'LDB', 'belt'], ['AL', 'AR', 'BL'].map(pt));
+  plane('rho-plane', 'B.3.2.8', 'RHO, BLC and CLC in one plane', ['RHO', 'BLC', 'CLC'], ['BL', 'BR', 'CL'].map(pt));
+
   // RRH: lean, width, the seat ahead of it
   const [AL, AR, BL, BR] = ['AL', 'AR', 'BL', 'BR'].map(pt);
   if (missing([AL, AR, BL, BR]).length) row('rrh', 'B.3.2.6', 'Rear roll hoop', 'Points A and B not marked', '', null);
@@ -281,6 +296,17 @@ export function frameRules(placed, seat) {
     const d = Math.min(DL[0], DR[0]) - seat.toeX, f = Math.min(FL[0], FR[0]) - seat.heelX;
     row('sim-reach', 'B.3.2.10', 'Points D ahead of the toes', `${f1(d)} in`, '> 0', d > 0);
     row('lfs-reach', 'B.3.2.9', 'Points F ahead of the heels', `${f1(f)} in`, '> 0', f > 0);
+  }
+
+  // the shoes against a straight edge across the front of the cage (its tubes' inner side, in side view): 1 in, or the
+  // rules want more structure over the toes, which this can't see, so less is a warning. A nose's feet-behind row above
+  // says whether they are through the edge, this one how far clear of it with the tube's own width. Both of the rules' drivers
+  const front = (nose ? [['GL', 'EL'], ['GR', 'ER']] : [['DL', 'FL'], ['DR', 'FR']]).map((e) => e.map(pt)).filter((e) => !missing(e).length);
+  if (front.length) {
+    const od = (byRole(nose ? 'GLC' : 'FBM-low')[0] ?? { tube: { od: 0 } }).tube.od;
+    const feet = CLEARANCE_DRIVERS.flatMap((size) => seatReference({ ...DRIVER_DEFAULTS, ...seat.position, size }).feet);
+    const gap = Math.min(...front.flatMap(([[ax, , az], [bx, , bz]]) => feet.map(({ at: [x, z], r }) => ((az - bz) * (ax - x) - (ax - bx) * (az - z)) / Math.hypot(ax - bx, az - bz) - r - od / 2)));
+    row('feet-edge', 'B.3.2.10', 'Shoes behind the front of the cage', `${f1(gap)} in${gap < RULES.footEdge ? ' (more structure needed over the toes)' : ''}`, `≥ ${RULES.footEdge} in`, gap >= RULES.footEdge ? true : gap > 0 ? null : false);
   }
 
   // fore-aft bracing (B.3.2.13): rear bracing (point R marked), front bracing (point P marked), or both
