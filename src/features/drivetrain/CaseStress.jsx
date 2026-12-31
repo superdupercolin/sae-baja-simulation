@@ -158,14 +158,17 @@ function Marks({ surface, projection, shown, peak, corner, load, width }) {
   const inside = (x, half) => Math.max(half + 6, Math.min(width - half - 6, x));
   const stubs = surface.shafts.map(({ id, at: [x, , z] }) => ({ id, from: projection.Pw([x, front + 2 * way, z]), to: projection.Pw([x, front + 26 * way, z]) }))
     .filter(({ to: [x] }) => x >= 0 && x <= width);   // the rest are zoomed past
-  const around = ({ x, y }) => [x - 10, y - 10, x + 10, y + 10];
-  const taken = [...stubs.map(({ from, to }) => [Math.min(from[0], to[0] - 42), Math.min(from[1], to[1]), Math.max(from[0], to[0] + 42), Math.max(from[1], to[1] + 20)]), around(peak), ...(corner ? [around(corner)] : [])];
+  const marks = [peak, corner].filter(Boolean);
+  // a shaft's name goes under its dot, or over it where a mark is there
+  for (const s of stubs) { const [x, y] = s.to; s.name = marks.some((m) => Math.abs(m.x - x) < 52 && m.y > y && m.y < y + 32) ? -9 : 16; }
+  const taken = [...stubs.map(({ from, to: [x, y], name }) => [Math.min(from[0], x - 42), Math.min(from[1], y, y + name - 12), Math.max(from[0], x + 42), Math.max(from[1], y, y + name + 4)]),
+    ...marks.map(({ x, y }) => [x - 10, y - 10, x + 10, y + 10])];
   const words = `${mpa(load.peak.stress)} MPa peak${whereabouts(peak)}${load.peak.settled ? '' : ', not settled'}`;
   const spot = placeWords(peak, 6.8 * words.length, width, taken);
   const cornerWords = corner && `${mpa(load.raw.stress)} MPa, sharp corner${width < 520 ? '' : whereabouts(corner)}`;
   return <>
-    {stubs.map(({ id, from: [a, b], to: [c, d] }) => <g key={id} className="case-stress__shaft">
-      <line x1={a} y1={b} x2={c} y2={d} /><circle cx={c} cy={d} r="2.5" /><text x={inside(c, 40)} y={d + 16} textAnchor="middle">{shaftName(id, width)}</text>
+    {stubs.map(({ id, from: [a, b], to: [c, d], name }) => <g key={id} className="case-stress__shaft">
+      <line x1={a} y1={b} x2={c} y2={d} /><circle cx={c} cy={d} r="2.5" /><text x={inside(c, 40)} y={d + name} textAnchor="middle">{shaftName(id, width)}</text>
     </g>)}
     {corner && <Mark at={corner} words={cornerWords} spot={placeWords(corner, 6.6 * cornerWords.length, width, [...taken, spot.box])} className="case-stress__corner" shape={DIAMOND} />}
     <Mark at={peak} words={words} spot={spot} className="case-stress__peak" shape={RING} />

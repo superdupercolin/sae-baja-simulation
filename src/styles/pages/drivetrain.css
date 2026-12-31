@@ -134,7 +134,7 @@
 .stress-key__ticks i { position: absolute; font-style: normal; }
 .stress-key__ticks > span:first-child { transform: none; }
 .case-stress__view .viewer__settings .ctl-wrap--select { width: 192px; }
-.case-stress__marks { font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
+.case-stress__marks { user-select: none; font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
 .case-stress__marks text { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .case-stress__shaft line { stroke: var(--ink-2); stroke-width: 1.5; }
 .case-stress__shaft circle { fill: var(--ink-2); }
