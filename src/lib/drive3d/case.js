@@ -43,8 +43,11 @@ export function caseShape({ R, shafts, wheels, gears, belt, engine }) {
   });
   // the front bearing sits in its cup with its face just inside the lip
   const bearing = (i, half) => {
-    const { r, front: face, grip } = shafts[i], { module } = wheels.find(w => w.i === i);
-    return cup(i, half, 2.13 * r, face + (0.44 * module + 0.75 * grip) / 2, face + 1.8 * grip);
+    const { r, front: face, grip } = shafts[i], { module } = wheels.findLast(w => w.i === i);   // the gear nearest the eye
+    // the cup's floor stays beyond the gear's colored ring (0.44 of a module proud); where a large module leaves no room for
+    // a floor under the lip, the cup is open there
+    const ring = 0.44 * module, floor = Math.max((ring + 0.75 * grip) / 2, ring + 0.05 * grip);
+    return cup(i, half, 2.13 * r, floor < 1.6 * grip ? face + floor : null, face + 1.8 * grip);
   };
   const seats = { front: [], back: [] };
   for (let i = two ? 1 : 0; i <= last; i++) seats.front.push(bearing(i, front));
@@ -224,7 +227,7 @@ function seat(cast, { x, way, r, bore, floor, top, outer, foot, closed }, h, R) 
 
 export function caseGeometry(shape) {
   const { R, front, back, waist, half, circles, seats } = shape, cast = casting();
-  const flange = outline(circles), edge = 0.018 * R, groove = 0.007 * R, inside = -edge;
+  const flange = outline(circles), edge = 0.018 * R, groove = Math.min(0.007 * R, half / 2), inside = -edge;   // the groove stays inside the flange
   const footOf = s => loop(outline([{ x: s.x, r: 0 }]), s.outer + s.foot);
   for (const part of [front, back]) {
     const { way, top, base } = part, wall = outline(part.circles), mine = seats.filter(s => s.way === way);
