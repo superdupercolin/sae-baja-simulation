@@ -32,6 +32,13 @@
   padding: var(--space-3) var(--space-6); border-radius: var(--radius-lg); font-size: var(--fs-ui); color: var(--ink); pointer-events: none;
 }
 
+/* what is under the pointer, named beside it (left / top set inline) */
+.viewer__hover {
+  position: absolute; z-index: 1; pointer-events: none; transform: translate(12px, -50%); max-width: min(420px, 70%);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); font-size: var(--fs-small); color: var(--ink);
+}
+.viewer__hover--left { transform: translate(calc(-100% - 12px), -50%); }
+
 /* a rail button's panel, to its left. The padding reaches back over the gap, so the pointer never leaves on the way */
 .flyout { position: relative; }
 .flyout__panel { position: absolute; top: -3px; right: calc(100% + 9px); width: max-content; padding: var(--space-3); border-radius: var(--radius-lg); font-size: var(--fs-ui); color: var(--ink);

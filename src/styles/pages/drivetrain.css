@@ -97,3 +97,43 @@
 .drive-labels line { opacity: .8; }
 .drive-link { stroke: var(--muted); stroke-dasharray: 4 4; }
 .drive-link-end { color: var(--ink-2); }
+
+/* Case stress (CaseStress): the saved study's drawing, its load cases beside it. On a wide screen it takes a row of its
+   own under Gearbox and Performance, which keep theirs. */
+.case-stress { min-width: 0; }
+@container workspace (min-width: 900px) {
+  .drive-page .case-stress .viewer-slot { grid-column: 1; }
+  .drive-page .case-stress__numbers:not(.is-alone) { grid-column: 2; }
+}
+@container workspace (min-width: 1800px) {
+  .drive-layout { grid-auto-flow: dense; }
+  .drive-layout > #drive-case { grid-column: 1 / -1; }
+  .case-stress > .viewer-grid { grid-template-columns: minmax(0, 1fr) 420px; }
+}
+.case-stress__numbers { --tile-tint: var(--surface); }
+.case-stress__numbers .table { font-size: var(--fs-ui); }
+.case-stress__numbers .table th, .case-stress__numbers .table td { padding-inline: var(--space-2); }
+.case-stress__numbers tbody th { font-weight: 500; }
+.case-stress__words .status--sm { margin: 0 var(--space-2) 0 0; vertical-align: -2px; }
+.case-stress__pick { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.case-stress__words { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6) var(--tile-pad) var(--tile-pad); border-top: 1px solid var(--line); }
+.case-stress__words p strong { color: var(--ink); }
+.case-stress__words ul { margin: 0; padding-left: var(--space-8); font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
+.case-stress__other { display: flex; align-items: flex-start; padding: 0 var(--tile-pad) var(--space-5); }
+.case-stress__other .status { margin-top: 2px; }
+.stress-key { display: grid; gap: var(--space-2); width: 220px; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.stress-key__case { font-size: var(--fs-ui); font-weight: 600; color: var(--ink); }
+.stress-key__ramp { height: 10px; border-radius: var(--radius-xs); }
+.stress-key__ticks { position: relative; height: 14px; font-variant-numeric: tabular-nums; }
+.stress-key__ticks > span { position: absolute; transform: translateX(-50%); }
+.stress-key__ticks > span:first-child { transform: none; }
+.stress-key__ticks > span:last-child { transform: translateX(-100%); }
+.case-stress__marks { font: 500 var(--fs-small) var(--body); font-variant-numeric: tabular-nums; }
+.case-stress__marks text { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.case-stress__shaft line { stroke: var(--ink-2); stroke-width: 1.5; }
+.case-stress__shaft circle { fill: var(--ink-2); }
+.case-stress__shaft text { fill: var(--ink-2); }
+.case-stress__peak { fill: none; stroke: var(--ink); stroke-width: 2; }
+.case-stress__peak text { font-weight: 600; stroke-dasharray: none; }
+.case-stress__marks .case-stress__halo { stroke: var(--bg); stroke-width: 5; stroke-dasharray: none; opacity: .75; }
+.case-stress__peak.is-hidden { stroke-dasharray: 3 3; }
