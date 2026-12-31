@@ -232,6 +232,7 @@ test('a 2D drawing zooms and pans, and a point still drags', async ({ page }) =>
 test('the settings panel holds each drawing\'s own options', async ({ page }) => {
   for (const [hash, options] of [['suspension', ['Show driver']], ['frame', ['Show driver', 'Test shown']], ['drivetrain', ['Show drivetrain', 'Show labels']]]) {
     await open(page, hash);
+    await page.waitForTimeout(400); // past the page transition, which keeps the last page's viewer first for a moment
     const panel = await viewerSettings(page);
     for (const name of options) await expect(panel.getByLabel(name)).toBeVisible();
     await expect(panel).toContainText('Drag to orbit');
