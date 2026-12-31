@@ -177,7 +177,8 @@ function Marks({ surface, projection, shown, peak, corner, load, width }) {
 }
 
 // What the study says the factor leaves out: its assumptions that name the factor, whole, so both kinds of sharp corner are
-// said in every load case, not only the one the picked case's highest reading is at.
+// said in every load case, not only the one the picked case's highest reading is at. A study without one gives the reading's
+// own reason.
 const leftOut = ({ assumes }) => assumes.filter((a) => /\bfactor\b/.test(a));
 
 function CaseNumbers({ study, k, setCase, drawn }) {
@@ -206,7 +207,7 @@ function CaseNumbers({ study, k, setCase, drawn }) {
     <div className="case-stress__words">
       {rough && <p><Status size="sm" state="warn" label="Not settled" /> Not settled: this peak was still changing as the mesh was made finer.</p>}
       <p><strong>{load.label}.</strong> {load.what} The peak is on the {partLabel(study, load)}.</p>
-      {raw && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at sharp corners.</strong> The highest reading, {mpa(raw.stress)} MPa, is not in the factor. {[raw.why, ...more].join(' ')}</p>}
+      {raw && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at sharp corners.</strong> The highest reading, {mpa(raw.stress)} MPa, is not in the factor. {more.length ? more.join(' ') : raw.why}</p>}
       <p>Saved results for a case designed for the built-in gears (the Gearbox view's case is a schematic shape, not this one), solved ahead of time with CalculiX, its two halves as one piece. They don't change with the gears, and a case you mean to make needs its own checks.</p>
       {!drawn && <p>The drawing needs WebGL, which this browser doesn't have or has turned off.</p>}
       {study.assumes.length > 0 && <Disclosure summary="What the study assumes"><ul>{study.assumes.map((a) => <li key={a}>{a}</li>)}</ul></Disclosure>}
