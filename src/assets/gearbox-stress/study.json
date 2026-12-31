@@ -18,8 +18,8 @@
  },
  "mesh": {
   "size": 9,
-  "elements": 130762,
-  "nodes": 242865
+  "elements": 125992,
+  "nodes": 235879
  },
  "assumes": [
   "The two halves are joined as one piece over the whole joint face. Screws, preload, dowels, the seal and any slipping or opening of the joint are left out, so the joint is stiffer here than a bolted one.",
@@ -27,8 +27,8 @@
   "Each bearing pushes evenly on the whole of its seat. A real bearing presses on one side of it.",
   "Bearing forces are worked out from the gear forces and a 1,500 N belt pull on the input shaft. Shafts, bearings and gears are not in the model.",
   "The landing shock is a steady 1,700 N·m at the output shaft, 3.3 times full throttle, standing in for a 2 ft drop. It is not a time history of the impact.",
-  "Two kinds of place are left out of the factor because they are sharp inside corners, where this model has no true answer: the joint face at the waist, and the groove between the input and middle bearing seats on the CVT side half. The groove is sharp in the design too, so it needs a fillet and a new run before its strength is known.",
-  "Elements are up to 9 mm across, and 0.6 to 0.9 mm at the places that carry the most stress. The surface shown is a finer copy of the shape, thinned out for the web, with the solved values read onto it.",
+  "One kind of place is left out of the factor because it is a sharp inside corner, where this model has no true answer: the joint face at the waist, where the edges of the two gear pockets cross. Its strength is not known.",
+  "Elements are up to 9 mm across, and 0.9 mm at the places that carry the most stress. The surface shown is a finer copy of the shape, thinned out for the web, with the solved values read onto it.",
   "The metal is 6061-T6 that stays elastic, with a yield strength of 276 MPa. Fatigue, heat, the weight of the parts, casting flaws and machining stress are left out."
  ],
  "parts": [
@@ -37,32 +37,32 @@
    "label": "CVT side half",
    "vertices": [
     0,
-    20008
+    19873
    ],
    "triangles": [
     0,
-    35678
+    35504
    ]
   },
   {
    "id": "far",
    "label": "Wheel side half",
    "vertices": [
-    20008,
-    17647
+    19873,
+    17729
    ],
    "triangles": [
-    35678,
-    30320
+    35504,
+    30494
    ]
   }
  ],
- "vertices": 37655,
+ "vertices": 37602,
  "triangles": 65998,
  "position": {
   "min": [
    -62.3,
-   -131,
+   -130.999,
    -20
   ],
   "max": [
@@ -101,8 +101,8 @@
    "label": "Full throttle",
    "what": "Steady full throttle, taken as 516 N·m at the output shaft.",
    "torque": 58.6,
-   "stressMax": 56.75,
-   "moveMax": 0.04656,
+   "stressMax": 56.95,
+   "moveMax": 0.04699,
    "peak": {
     "stress": 32.9,
     "at": [
@@ -114,7 +114,7 @@
     "settled": true
    },
    "raw": {
-    "stress": 56.7,
+    "stress": 56.9,
     "at": [
      115.6,
      -66.7,
@@ -123,17 +123,17 @@
     "why": "It is at a sharp inside corner on the joint face, where the edges of the two gear pockets cross at the waist. A sharp corner has no true value in this kind of model: the number keeps climbing as the mesh gets finer."
    },
    "factor": 8.39,
-   "movement": 0.062
+   "movement": 0.063
   },
   {
    "id": "landing",
    "label": "Landing shock, driving",
    "what": "The shock of landing from a 2 ft drop while driving, taken as 1,700 N·m at the output shaft.",
    "torque": 193.2,
-   "stressMax": 149.15,
-   "moveMax": 0.12928,
+   "stressMax": 149.18,
+   "moveMax": 0.13024,
    "peak": {
-    "stress": 101.2,
+    "stress": 100.9,
     "at": [
      89.7,
      -47.8,
@@ -143,7 +143,7 @@
     "settled": true
    },
    "raw": {
-    "stress": 149.1,
+    "stress": 149.2,
     "at": [
      115.6,
      -66.7,
@@ -151,7 +151,7 @@
     ],
     "why": "It is at a sharp inside corner on the joint face, where the edges of the two gear pockets cross at the waist. A sharp corner has no true value in this kind of model: the number keeps climbing as the mesh gets finer."
    },
-   "factor": 2.73,
+   "factor": 2.74,
    "movement": 0.131
   },
   {
@@ -159,28 +159,19 @@
    "label": "Landing shock, reversed",
    "what": "The same landing shock with the torque the other way, as when the wheels drive the engine.",
    "torque": 193.2,
-   "stressMax": 138.54,
-   "moveMax": 0.12758,
+   "stressMax": 101.8,
+   "moveMax": 0.12741,
    "peak": {
-    "stress": 102.3,
+    "stress": 101.8,
     "at": [
-     87.7,
-     47.7,
-     112.8
+     88,
+     47.8,
+     112.7
     ],
     "part": "far",
     "settled": true
    },
-   "raw": {
-    "stress": 138.5,
-    "at": [
-     41,
-     -9.5,
-     -7
-    ],
-    "why": "It is at a sharp inside corner on the outside of the CVT side half, in the groove where the input and middle bearing seats meet. A sharp corner has no true value in this kind of model: the number keeps climbing as the mesh gets finer."
-   },
-   "factor": 2.7,
+   "factor": 2.71,
    "movement": 0.128
   }
  ]

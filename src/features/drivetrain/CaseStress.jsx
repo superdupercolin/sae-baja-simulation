@@ -176,9 +176,8 @@ function Marks({ surface, projection, shown, peak, corner, load, width }) {
   </>;
 }
 
-// What the study says the factor leaves out: its assumptions that name the factor, whole, so both kinds of sharp corner are
-// said in every load case, not only the one the picked case's highest reading is at. A study without one gives the reading's
-// own reason.
+// What the study says the factor leaves out: its assumptions that name the factor, whole, said in every load case, also one
+// whose highest reading is not at such a place. A study without one gives the reading's own reason.
 const leftOut = ({ assumes }) => assumes.filter((a) => /\bfactor\b/.test(a));
 
 function CaseNumbers({ study, k, setCase, drawn }) {
@@ -187,7 +186,7 @@ function CaseNumbers({ study, k, setCase, drawn }) {
   const load = study.cases[k], { raw } = load, gears = result.box.gears, same = sameGears(study, gears);
   const rough = study.cases.some((c) => !c.peak.settled), more = leftOut(study);
   return <Tile title="Load cases" className={cx('case-stress__numbers', !drawn && 'is-alone')} flush
-    hint={`Highest: the highest von Mises stress anywhere. In this kind of model it sits at a sharp inside corner, where it climbs without end as the mesh gets finer, so it says little. Peak: the highest away from those corners, which holds as the mesh gets finer. Factor: the yield stress of ${study.material.name}, ${study.material.yield} MPa, over that peak, so it is not for the sharp corners. Moves: the farthest any point goes. Solved with ${study.solver}.`}>
+    hint={`Highest: the highest von Mises stress anywhere. Where it is above the peak it sits at a sharp inside corner. There this kind of model has no true value: the number climbs without end as the mesh gets finer, so it says little. Peak: the highest away from those corners, which holds as the mesh gets finer. Factor: the yield stress of ${study.material.name}, ${study.material.yield} MPa, over that peak, so it is not for the sharp corners. Moves: the farthest any point goes. Solved with ${study.solver}.`}>
     {!same && <div className="case-stress__other" role="status"><Status state="warn" label="Different gears" /><p>These numbers are not for this car's gears. The case was solved for {studyGears(study).map(stageText).join(', and ')}. The car has {gears.map(stageText).join(', and ')}.</p></div>}
     <Table className="frame-table" wrap={false}>
       <thead>
@@ -207,7 +206,7 @@ function CaseNumbers({ study, k, setCase, drawn }) {
     <div className="case-stress__words">
       {rough && <p><Status size="sm" state="warn" label="Not settled" /> Not settled: this peak was still changing as the mesh was made finer.</p>}
       <p><strong>{load.label}.</strong> {load.what} The peak is on the {partLabel(study, load)}.</p>
-      {raw && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at sharp corners.</strong> The highest reading, {mpa(raw.stress)} MPa, is not in the factor. {more.length ? more.join(' ') : raw.why}</p>}
+      {(raw || more.length > 0) && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at sharp corners.</strong> {raw && `The highest reading, ${mpa(raw.stress)} MPa, is not in the factor. `}{more.length ? more.join(' ') : raw.why}</p>}
       <p>Saved results for a case designed for the built-in gears (the Gearbox view's case is a schematic shape, not this one), solved ahead of time with CalculiX, its two halves as one piece. They don't change with the gears, and a case you mean to make needs its own checks.</p>
       {!drawn && <p>The drawing needs WebGL, which this browser doesn't have or has turned off.</p>}
       {study.assumes.length > 0 && <Disclosure summary="What the study assumes"><ul>{study.assumes.map((a) => <li key={a}>{a}</li>)}</ul></Disclosure>}

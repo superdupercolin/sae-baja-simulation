@@ -41,13 +41,15 @@ test('a load case is picked from the table or the settings, and both follow', as
     await expect(tile(page).locator('.stress-key__case')).toHaveText(c.label);
     await expect(tile(page).getByRole('img')).toHaveAccessibleName(new RegExp(`Peak ${mpa(c.peak.stress)} MPa`));
     await expect(tile(page).locator('.case-stress__peak text')).toContainText(`${mpa(c.peak.stress)} MPa peak`);
-    // the reading the factor leaves out: marked on the case, and said once, with what the study leaves out of the factor
+    // what the factor leaves out is said once in every case; a higher reading there is also marked on the case
+    const words = section(page).locator('.case-stress__words > p').filter({ hasText: 'Strength not known' }), left = study.assumes.filter((a) => /\bfactor\b/.test(a));
+    if (left.length || c.raw) await expect(words).toContainText(left.length ? left.join(' ') : c.raw.why);
+    await expect(tile(page).locator('.case-stress__corner text')).toHaveCount(c.raw ? 1 : 0);
     if (c.raw) {
       await expect(tile(page).locator('.case-stress__corner text')).toContainText(`${mpa(c.raw.stress)} MPa, sharp corner`);
-      const words = section(page).locator('.case-stress__words > p').filter({ hasText: 'Strength not known' }), left = study.assumes.filter((a) => /\bfactor\b/.test(a));
-      await expect(words).toContainText(left.length ? left.join(' ') : c.raw.why);
+      await expect(words).toContainText(`The highest reading, ${mpa(c.raw.stress)} MPa`);
       if (left.length) await expect(words).not.toContainText(c.raw.why);
-    }
+    } else if (left.length) await expect(words).not.toContainText('The highest reading');
   }
   const panel = await viewerSettings(page, tile(page));
   await panel.getByLabel('Load case').selectOption({ label: study.cases[0].label });
