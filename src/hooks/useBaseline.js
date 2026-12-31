@@ -5,10 +5,10 @@
 // a compared profile's rear may be a trailing arm, which the 2D drawing and hardpoint table leave out); `candidate` is true for an optimizer result, `profile` for the
 // shown profile (wb, veh: its wheelbase and vehicle; otherwise the car's). A compared design is drawn on the car's current tires (saved designs have none of their own).
 import { useMemo } from 'react';
-import { DEFAULTS } from '../lib/constants.js';
 import { buildModel, fitTires, groundDesign } from '../lib/geometry.js';
 import { architectureOf } from '../lib/suspensionArchitecture.js';
 import { useOverlayCar } from '../state/overlay.js';
+import { START } from '../state/startCar.js';
 import { useStore } from '../state/store.js';
 
 export function baselineSource(s, ax) {
@@ -17,7 +17,7 @@ export function baselineSource(s, ax) {
   const c = s.compare[ax];
   const o = s.overlay;
   if (!c) return o && !o.error ? { g: o.geo[ax], M: o.models[ax], label: o.name, profile: true, wb: o.veh.wb, veh: o.veh } : null;
-  if (c === 'default') return { g: DEFAULTS[ax], label: 'Default design' };
+  if (c === 'default') return { g: START.designs[ax], label: 'Default design' };
   if (c === 'optimizer') return s.optBase[ax] ? { g: s.optBase[ax], label: 'Before optimizer' } : null;
   const d = s.library.find((x) => x.id === c && x.ax === ax);
   return d ? { g: d.g, label: d.name } : null;

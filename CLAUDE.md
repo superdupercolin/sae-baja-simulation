@@ -374,6 +374,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
 src/state/store.js      zustand store: designs + models, rack, slider positions, mode, vehicle, sim settings and results,
                         playback, link-load UI, optimizer (a run's result is `opt[ax].candidate`, previewed until applied or discarded), design editing (hist, edit, library, loaded, compare, optBase); all actions; animation loops (play, playback, optimizer);
                         sims rerun on the next frame after any design/vehicle/sim change. Persists to localStorage.
+src/state/startCar.js   START, the car a browser opens with and Default design / Default frame go back to: the built-in one, or
+                        in the public demo (lib/demo) the starting car with its engine inside the frame, unless that visitor
+                        had already changed the built-in car (test/demo.test.js)
 src/state/settingsDrawer.js  whether the Settings drawer (and its tab) or the Compare drawer is open: one at a time (UI only)
 src/state/drive.js      the saved drivetrain design (settings, engine curve), shared by the drivetrain page and profiles
 src/state/driveSims.js  drivetrain test inputs (saved separately from profiles). The shared store owns playback.
