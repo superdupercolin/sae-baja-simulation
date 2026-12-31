@@ -1,15 +1,15 @@
 // The app's starting cars: one per layout, the rear suspension (double A-arm or a trailing arm with two lateral
 // links) against the cage's fore-aft bracing (rear or front, B.3.2.13), and one long enough behind the seat to hold the
-// engine inside its frame (lib/powertrain). Each fails no design check and meets every roll
-// cage rule and the frame's yield margin with the default test inputs and drivetrain (test/templates.test.js); the
-// trailing arm's rear warns on four rules of thumb for a dirt car (camber gain and at full bump, a falling motion
-// ratio, clearance at full bump), traits of the layout. They
-// share a front suspension: double A-arms with the shock on the lower arm, its top on a tab from a joint braced to the
-// SIM. The front braced cars' upper front bracing runs from C through that joint to D at the front of the box; the rear
-// braced ones have a nose (B.3.2.9, B.3.2.10): it runs from C down to D by the lower rear pivots, which keeps the SIM
-// and LFS under 40 in, they carry on to G and E, and a bar joins the two shock tops. The roof is high enough for the
-// rules' tall driver. Loaded from the Profiles menu's
-// Start from (state/profiles loadTemplate), and by agents as the car "template:<id>" (server/study).
+// engine inside its frame (lib/powertrain). Each fails no design check and meets every roll cage rule and the frame's
+// yield margin with the default test inputs and drivetrain (test/templates.test.js); the trailing arm's rear warns on
+// three rules of thumb for a dirt car (camber gain and at full bump, a falling motion ratio), traits of the layout.
+// They share a front suspension, double A-arms with the shock on the lower arm. Each hoop lies in one plane with its
+// cross members, diagonal and belt bar (B.3.2.6). The rear braced ones have a nose (B.3.2.9, B.3.2.10): the upper front
+// bracing runs from C down to D over the lower rear pivots, which keeps the SIM and LFS under 40 in, and they carry on
+// to G and E, the SIM straight, with the shock's top on it. The front braced cars' upper front bracing runs from C
+// through a joint braced to the SIM, which the shock's top is on, to D at the front of the box. The roof is high enough
+// for the rules' tall driver. Loaded from the Profiles menu's Start from (state/profiles loadTemplate), and by agents as
+// the car "template:<id>" (server/study).
 import { readProfile } from './profiles.js';
 import trailingFront from './templates/trailing-front-braced.js';
 import trailingRear from './templates/trailing-rear-braced.js';
@@ -27,7 +27,7 @@ export const TEMPLATES = [
   { id: 'trailing-front-braced', name: 'Trailing arm, front braced', profile: trailingFront,
     about: 'The trailing-arm car braced ahead of the hoop (C to P on the SIM, P to Q), no B–R tubes, the rear vertical tied to S and the shoulder belt bar. The lightest frame of the four, and the stiffest in twist.' },
   { id: 'wishbone-engine-inside', name: 'Wishbone rear, engine inside', profile: wishboneInside,
-    about: 'The rear braced wishbone car, 6 in longer behind the seat: the engine sits over the gearbox and inside the frame, its muffler facing back. The rear arms are wider at the base, their front pivots still on the hoop, and the shock runs from the upper arm to the hoop.' },
+    about: 'The rear braced wishbone car, 6 in longer behind the seat: the engine sits over the gearbox against the firewall, both inside the frame, the muffler facing back. The rear arms are wider at the base, their front pivots still on the hoop, and the shock runs from the upper arm to the hoop.' },
 ].map((t) => ({ ...t, profile: readProfile(t.profile) }));
 
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) || null;

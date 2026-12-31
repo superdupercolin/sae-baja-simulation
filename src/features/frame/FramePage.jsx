@@ -2,7 +2,7 @@
 // in twist, every test's most stressed tube, and every tube. The frame's tubes and nodes are edited in the Settings
 // drawer's Frame tab; the analysis is the frame solver's (state/frame).
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bento, PageHeader, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageTitle, Section, Stack, Tile } from '../../components/layout/Bento.jsx';
 import { Viewer, ViewerCorner, ViewerNote } from '../../components/viewer/Viewer.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
 import { KeyValues, Legend, Message, Status } from '../../components/ui/display.jsx';
@@ -80,7 +80,7 @@ function statusText({ status, message, current, placed }) {
 
 export function FramePage() {
   return <main className="page frame-page" id="frame-content" aria-label="Frame">
-    <PageHeader title="Frame" hint={DEMO ? "Edit the frame tubes and nodes in Settings." : "The chassis frame as a 3D frame of round steel tubes, solved by OpenSees (the frame solver container). The suspension's pickups are frame nodes, loaded by the link loads of every simulation test at all four corners and held by the body's own inertia. Edit the tubes and nodes in Settings."} />
+    <PageTitle>Frame</PageTitle>
     <section id="frame-view" className="section" aria-label="The frame">
       <h2 className="visually-hidden">{DEMO ? 'Layout' : 'Stress'}</h2>
       <Bento className="viewer-grid">
@@ -148,7 +148,7 @@ function FrameView() {
       <DriverSwitch />
       {!DEMO && <SelectField row label="Test shown" size="sm" value={shown} onChange={setShown} options={options} />}
     </>}
-    help={`${ORBIT_HELP} Point at a tube or node for its name; tap a tube to pick it. ${DEMO ? '' : 'Each tube is colored along its length by its margin to yield in the test shown; paler is more margin. '}Tube widths follow their outside diameters, and dots are suspension pickups.`}>
+    help={`${ORBIT_HELP} Point at a tube or node for its name; tap a tube to pick it. ${DEMO ? '' : 'Each tube is colored along its length by its margin to yield in the test shown; paler is more margin. '}Tube widths follow their outside diameters, and dots are suspension pickups${DEMO ? '' : ', loaded by the link loads of every simulation test at all four corners and held by the body\'s own inertia; OpenSees solves it'}. Edit the tubes and nodes in the app's Settings.`}>
     <div className="viewer__drawing">
       <canvas ref={ref} tabIndex={0} className="drawing drawing--orbit" role="img"
         aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"}

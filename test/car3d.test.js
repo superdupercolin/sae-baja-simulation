@@ -192,7 +192,7 @@ test('a pickup marker hides little of the end stations of the default frame\'s l
       if (!placed.nodes[n].pickup) continue;
       const covers = r => Math.sqrt(Math.max(0, r * r - (tube.od / 2) ** 2));   // how far along the tube a ball of radius r hides it
       const added = covers(PICKUP_FIT * radii[n]) - covers(radii[n]), endStation = length / (2 * STATIONS);
-      assert.ok(added < 0.6 * endStation, `the marker hides ${added.toFixed(2)} in more of a ${endStation.toFixed(2)} in end station than the joint`);
+      assert.ok(added < 0.7 * endStation, `the marker hides ${added.toFixed(2)} in more of a ${endStation.toFixed(2)} in end station than the joint`);
       checked++;
     }
   }

@@ -2,7 +2,7 @@
    simulation workspace, for the wide-screen grid). */
 .simulation-page { --page-gap: 28px; display: flex; flex-direction: column; gap: var(--page-gap); container: simulation / inline-size; }
 .simulation-page .simulation-views { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-.simulation-views > .viewer { grid-column: auto; height: clamp(300px, 44svh, 420px); }
+.simulation-views > .viewer-slot { grid-column: auto; height: clamp(300px, 44svh, 420px); }
 .simulation-views .viewer__stage { min-height: 0; }
 /* Both chart sections follow the same rules, so the eight plots are always the same size: one column, then two,
    then four in a row. A tile is as tall as one with a 170 px plot (DRIVE_H): 74 px of padding, title and gap, and the
@@ -63,7 +63,7 @@
   .simulation-main > .section > .sim-notes { grid-row: 4; }
   .simulation-main > .note { grid-row: 2 / 4; } /* no suspension response: the reason, where its charts would be */
   .simulation-page .simulation-side .simulation-views { grid-template-columns: minmax(0, 1fr); }
-  .simulation-views > .viewer { height: auto; min-height: 0; }
+  .simulation-views > .viewer-slot { height: auto; min-height: 0; }
   .simulation-views > .car-view { grid-row: 1 / 7; }
   .simulation-views > .drive-powertrain { grid-row: 7 / 8; }
   .simulation-page :is(.response-chart, .drive-sim-chart) { min-height: 0; }

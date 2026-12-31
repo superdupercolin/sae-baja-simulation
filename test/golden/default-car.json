@@ -84,7 +84,7 @@
     "rc-front": {
       "label": "Roll center at ride height, front",
       "unit": "in",
-      "value": 6.569397508048622
+      "value": 6.569397508048621
     },
     "rc-rear": {
       "label": "Roll center at ride height, rear",
@@ -154,7 +154,7 @@
     "shockforce-front": {
       "label": "Static shock force, front",
       "unit": "lb",
-      "value": 228.71408073458753
+      "value": 228.7140807345876
     },
     "shockforce-rear": {
       "label": "Static shock force, rear",
@@ -199,7 +199,7 @@
     "geo-rcMove-front": {
       "label": "Roll center movement, ±2 in heave, front",
       "unit": "in",
-      "value": 0.6318750366338639
+      "value": 0.6318750366338657
     },
     "geo-rcMove-rear": {
       "label": "Roll center movement, ±2 in heave, rear",
@@ -229,7 +229,7 @@
     "geo-shockClear-front": {
       "label": "Shock clearance to the upper arm, front",
       "unit": "in",
-      "value": 1.6630708164371695
+      "value": 1.875459667165607
     },
     "geo-shockClear-rear": {
       "label": "Shock clearance to the upper arm, rear",
@@ -319,7 +319,7 @@
     "geo-rcLat-front": {
       "label": "Roll center shift in 2° roll, front",
       "unit": "in",
-      "value": 0.6431200676087343
+      "value": 0.6431200676087414
     },
     "geo-rcLat-rear": {
       "label": "Roll center shift in 2° roll, rear",
@@ -404,7 +404,7 @@
     "tiremin-front": {
       "label": "Least tire load, not the drop, front",
       "unit": "lb",
-      "value": 42.29457248135584
+      "value": 42.29457248135586
     },
     "tiremin-rear": {
       "label": "Least tire load, not the drop, rear",
@@ -474,7 +474,7 @@
     "gearmass": {
       "label": "Gear mass",
       "unit": "kg",
-      "value": 7.333793768893473
+      "value": 7.333793768893474
     },
     "bending-1": {
       "label": "Gear bending margin, stage 1",
@@ -514,7 +514,7 @@
     "load-legF-front": {
       "label": "Peak load, other arm, front leg, front",
       "unit": "lb",
-      "value": 207.49501172802496
+      "value": 217.82121402250397
     },
     "load-legF-rear": {
       "label": "Peak load, other arm, front leg, rear",
@@ -524,7 +524,7 @@
     "load-legR-front": {
       "label": "Peak load, other arm, rear leg, front",
       "unit": "lb",
-      "value": 237.7889954307724
+      "value": 250.18428844392605
     },
     "load-legR-rear": {
       "label": "Peak load, other arm, rear leg, rear",
@@ -544,7 +544,7 @@
     "load-rigBJ-front": {
       "label": "Peak load, shock arm, ball joint, front",
       "unit": "lb",
-      "value": 760.1708838333728
+      "value": 760.1708838333725
     },
     "load-rigBJ-rear": {
       "label": "Peak load, shock arm, ball joint, rear",
@@ -554,7 +554,7 @@
     "load-pivF-front": {
       "label": "Peak load, shock arm, front pivot, front",
       "unit": "lb",
-      "value": 649.5447510360068
+      "value": 688.4460939635879
     },
     "load-pivF-rear": {
       "label": "Peak load, shock arm, front pivot, rear",
@@ -564,7 +564,7 @@
     "load-pivR-front": {
       "label": "Peak load, shock arm, rear pivot, front",
       "unit": "lb",
-      "value": 717.1629594566659
+      "value": 677.1824789736811
     },
     "load-pivR-rear": {
       "label": "Peak load, shock arm, rear pivot, rear",
@@ -574,7 +574,7 @@
     "load-tie-front": {
       "label": "Peak load, tie rod or toe link, front",
       "unit": "lb",
-      "value": 83.1966145957738
+      "value": 83.19661459577551
     },
     "load-tie-rear": {
       "label": "Peak load, tie rod or toe link, rear",
@@ -735,7 +735,7 @@
     "wheellift-front": {
       "label": "Wheel lift, not the drop, front",
       "unit": "lb",
-      "value": 42.29457248135584,
+      "value": 42.29457248135586,
       "state": "good"
     },
     "wheellift-rear": {
@@ -855,7 +855,7 @@
     "rchcheck-front": {
       "label": "Roll center height, front",
       "unit": "in",
-      "value": 6.569397508048622,
+      "value": 6.569397508048621,
       "state": "good"
     },
     "rchcheck-rear": {

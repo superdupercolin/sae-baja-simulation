@@ -1,6 +1,6 @@
 // The Drivetrain page: the gearbox (shaft layout, tooth loads, design summary), performance charts, shaft comparison
 // and the tire and gear tradeoffs, for the design DriveWorkspace provides.
-import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageTitle, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Switch } from '../../components/ui/fields.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { useSaved } from '../../hooks/useSaved.js';
@@ -18,14 +18,14 @@ export default function Drivetrain() {
   const [showDrivetrain, setShowDrivetrain] = useSaved('baja-drivetrain-context-v1', [true, false]);
   const { c, curve, result, comparisons, landing, compared, preview, applyPreview, discardPreview } = useDrive();
   return <main className="page drive-page" id="drivetrain-content" aria-label="Drivetrain">
-    <PageHeader title="Drivetrain" hint="The gearbox, CVT and engine, and what they do for the car. Edit dimensions in Settings (Design tab) or size gears from performance and packaging targets (Size gears tab)." />
+    <PageTitle>Drivetrain</PageTitle>
     {preview && <div className="drive-preview glass" role="status"><span><strong>Previewing gear candidate.</strong> Page results show this candidate; your saved design is unchanged.</span><div className="actions"><Button size="sm" variant="primary" onClick={applyPreview}>Apply design</Button><Button size="sm" onClick={discardPreview}>Discard preview</Button></div></div>}
     <div className="drive-layout">
       <section id="drive-gears" className="section" aria-label="Gearbox">
         <h2 className="visually-hidden">Gearbox</h2>
         <Bento className="viewer-grid drive-gear-grid">
           <DriveView label="Shaft layout" className="drive-gear-view" data-focus="drive-shaft-layout" box={result.box} c={c} showDrivetrain={showDrivetrain}
-            settings={<Switch checked={showDrivetrain} onChange={setShowDrivetrain}>Show drivetrain</Switch>} help="The CVT is drawn at launch. Play a run on Simulation." />
+            settings={<Switch checked={showDrivetrain} onChange={setShowDrivetrain}>Show drivetrain</Switch>} help="The CVT is drawn at launch. Play a run on Simulation. Edit dimensions in the app's Settings, or size gears there from targets." />
           <div className="drive-tooth-loads">
             {result.box.gears.map((gear, index) => <Tile key={index} data-focus={`drive-tooth-loads-${index + 1}`} title={`Stage ${index + 1} tooth loads`} unit={`${f(gear.sigma, 0)} MPa bending, ${f(c.allowable, 0)} allowable`} hint="Tangential force is twice the shaft torque divided by pitch diameter. Radial force uses a 20° pressure angle. Loads are before the service factor; face width runs into the page. Bending stress is the Lewis stress at full throttle with the load factor; the allowable is in Settings (Design tab)."><ToothLoads gear={gear} stage={index + 1} /></Tile>)}
           </div>

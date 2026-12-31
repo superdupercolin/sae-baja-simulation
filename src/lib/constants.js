@@ -15,9 +15,9 @@ export const SHOCKS = {
 export const DEFAULTS = {
   front: {
     pts: {
-      lcaF: [6, 6.5, 11], lcaR: [-5, 6.5, 11], ucaF: [8.75, 9, 18.1], ucaR: [-4, 9, 18.1],
+      lcaF: [6, 6.5, 11], lcaR: [-4.25, 6.5, 11], ucaF: [8.75, 9, 18.1], ucaR: [-3.25, 9, 18.1],
       lbj: [0, 24.6, 8], ubj: [-0.95, 23, 17], tri: [-3.5, 7.5, 14.2], tro: [-3.5, 23.4, 12.2],
-      shkL: [-1.5, 16, 9.8], shkU: [-1.5, 10, 23.65],
+      shkL: [-0.75, 16, 9.8], shkU: [-0.75, 10, 23.65],
     },
     wc: [0, 27.5, 11.5], tireDia: 23, tireW: 7, rimDia: 10, staticCamber: -1, staticToe: 0,
     shockId: 'f3-165', shock: { ext: 16.5, stroke: 4.7 }, shockOn: 'lower', sagTarget: 30, prog: 1.7, zetaC: 0.3, zetaR: 0.6, // 1.7: the 2 ft drop uses under 90% of stroke

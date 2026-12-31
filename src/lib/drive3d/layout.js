@@ -67,7 +67,9 @@ export function driveLayout(gears, context, cvt, low, high) {
 // Project a cylinder's two ends and its circular section. This bounds the whole
 // sweep, including the CVT at either limit, so neither rotation nor shift pumps the zoom.
 // cased: leave room for the case round the gears (case.js), which reaches less than this past them.
-export function driveProjection(layout, cam, zoom, w, h, font, live, cased) {
+// pad: kept clear at each side, px (the viewer's rail).
+export function driveProjection(layout, cam, zoom, width, h, font, live, pad = 0, cased = false) {
+  const w = width - 2 * pad;
   const { R, wheels, shafts, tire, engine, belt, gears, low, high } = layout;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
   const raw = ([x, y, z]) => [x * sy + y * cy, (x * cy - y * sy) * sp - z * cp];
@@ -157,7 +159,10 @@ export function driveProjection(layout, cam, zoom, w, h, font, live, cased) {
     ...below.flatMap((row, i) => place(row, h - gap - lower + line * (i + 0.5), !i)),
     ...dimensions,
   ];
-  return { w, h, sc, cam, Pw, marks };
+  return {
+    w: width, h, sc, cam, Pw: p => { const [x, y] = Pw(p); return [x + pad, y]; },
+    marks: marks.map(m => ({ ...m, x: m.x + pad, ...(m.target !== undefined && { target: m.target + pad }) })),
+  };
 }
 
 // Keep a fixed text size. Reserve a conservative advance for Plex Sans (including

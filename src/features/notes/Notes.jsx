@@ -4,7 +4,7 @@
 // REFERENCE, each with its equations (or definitions, or a table) beside what it assumes, what it leaves out and its
 // sources. Every topic keeps its address, #ref-<id>; #resources (and #assumptions, its old name) opens the first.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bento, PageHeader, Section, Tile } from '../../components/layout/Bento.jsx';
+import { Bento, PageTitle, Section, Tile } from '../../components/layout/Bento.jsx';
 import { Icon } from '../../components/ui/Icon.jsx';
 import { Table } from '../../components/ui/Table.jsx';
 import { REFERENCE, TOPIC_GROUPS, TOPICS, topicOf } from '../../lib/assumptions.js';
@@ -173,7 +173,7 @@ export function Notes({ hash }) {
   }, [topic.id]);
   return (
     <div className={cx('page reference-page', split && 'reference-page--fill')}>
-      <PageHeader title="Resources" hint="How to do the common jobs and what each term means, then for each model: its equations, what it assumes, what it leaves out and where its numbers come from." />
+      <PageTitle>Resources</PageTitle>
       <div className="ref-doc">
         <TopicNav topic={topic} />
         <div className="ref-doc__main" ref={main}>

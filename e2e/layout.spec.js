@@ -45,42 +45,22 @@ test('the Compare drawer opens over every page and fits its table', async ({ pag
   errors.check();
 });
 
-// One title per page, named as in the navbar, at the top left above everything else (Simulation's once sat over its
-// right-hand column on wide screens) and larger than the section titles under it.
-for (const [hash, title] of [['suspension', 'Suspension'], ['frame', 'Frame'], ['drivetrain', 'Drivetrain'], ['simulation', 'Simulation'], ['resources', 'Resources']]) {
-  test(`${hash} page has one title, first and largest`, async ({ page }) => {
+// The navbar marks the page, so no page draws a title: its one h1, named as in the navbar, is for screen readers, and
+// the content starts right under the navbar, at one height on every page.
+test('every page starts right under the navbar, its title there for screen readers only', async ({ page }) => {
+  const tops = [];
+  for (const [hash, title, first] of [['suspension', 'Suspension', '.viewer'], ['frame', 'Frame', '.viewer'], ['drivetrain', 'Drivetrain', '.viewer'], ['simulation', 'Simulation', '.viewer'], ['resources', 'Resources', '.ref-doc']]) {
     await open(page, hash);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-    const { h1, below, h2Size, left } = await page.evaluate(() => {
-      const h1 = document.querySelector('h1').getBoundingClientRect();
-      const main = document.querySelector('.page').getBoundingClientRect();
-      const tops = [...document.querySelectorAll('.page h2, .page .tile')].map((el) => el.getBoundingClientRect().top);
-      const h2 = document.querySelector('.page h2');
-      return { h1: { left: h1.left, bottom: h1.bottom, size: parseFloat(getComputedStyle(document.querySelector('h1')).fontSize) },
-        below: Math.min(...tops) >= h1.bottom, h2Size: h2 ? parseFloat(getComputedStyle(h2).fontSize) : 0,
-        left: main.left + parseFloat(getComputedStyle(document.querySelector('.page')).paddingLeft) };
-    });
-    expect(below, 'every section and tile starts below the title').toBe(true);
-    expect(Math.abs(h1.left - left), 'title starts at the page\'s left edge').toBeLessThan(2);
-    expect(h1.size).toBeGreaterThan(h2Size);
-  });
-}
-
-// The Resources page is a document (a sidebar of topics, one topic on screen), under the same two-row navbar: its
-// title sits where Drivetrain's does on every kind of topic, so a page change keeps the title in place.
-test('the Resources page\'s title sits where Drivetrain\'s does, on every kind of topic', async ({ page }) => {
-  const head = async (hash, shown) => {
-    await open(page, hash);
-    await expect(page.locator(shown)).toBeVisible(); // past the page transition
-    return page.locator('.page__head').boundingBox();
-  };
-  const drive = await head('drivetrain', '#drive-gears');
-  for (const [hash, shown] of [['resources', '#ref-howto'], ['ref-terms', '#ref-terms'], ['ref-shock', '#ref-shock']]) {
-    const at = await head(hash, shown);
-    expect(Math.abs(at.y - drive.y), `${hash} title height`).toBeLessThanOrEqual(1);
-    expect(Math.abs(at.x - drive.x), `${hash} title's left edge`).toBeLessThanOrEqual(1);
+    expect((await page.locator('h1').boundingBox()).height).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(400); // past the page transition
+    const bar = await page.locator('.navbar').boundingBox(), top = (await page.locator(first).first().boundingBox()).y;
+    expect(top - bar.y - bar.height, hash).toBeGreaterThan(0);
+    expect(top - bar.y - bar.height, hash).toBeLessThan(24);
+    tops.push(Math.round(top));
   }
+  expect(new Set(tops).size, tops.join()).toBe(1);
 });
 
 // Terms: with room for two columns the topic takes the window (the page doesn't scroll; the list does, beside the
@@ -106,9 +86,8 @@ test('Terms fits the window beside its sidebar, or on a phone opens its picture 
     expect(fig.height, 'the picture has the window\'s height under the title').toBeGreaterThan(height * 0.7);
     // a wide screen gives the picture the room, not the list
     if (width >= 1800) expect(fig.width).toBeGreaterThan(box.width * 1.3);
-    // the sidebar starts under the page title, level with the list and the picture (the topic's title heads the list)
-    const [side, title] = [await sidebar.boundingBox(), await page.locator('.page__head').boundingBox()];
-    expect(side.y).toBeGreaterThanOrEqual(title.y + title.height);
+    // the sidebar is level with the list and the picture (the topic's title heads the list)
+    const side = await sidebar.boundingBox();
     expect(Math.abs(box.y - side.y), 'the list starts level with the sidebar').toBeLessThanOrEqual(1);
     expect(Math.abs(fig.y - side.y), 'and so does the picture').toBeLessThanOrEqual(1);
     expect(side.x + side.width).toBeLessThanOrEqual(box.x);
@@ -211,7 +190,6 @@ test('Suspension section links follow the page and land clear of the sticky bar'
     await expect(target).toBeInViewport({ ratio: 1 });
     const bar = await page.locator('.navbar').boundingBox();
     expect((await target.boundingBox()).y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    if (id === 'sec-geo') expect((await page.locator('h1').boundingBox()).y).toBeGreaterThanOrEqual(bar.y + bar.height);
   }
 });
 
@@ -235,13 +213,12 @@ test('Simulation and Drivetrain share columns on wide screens', async ({ page })
   test.skip(page.viewportSize().width < 1800, 'the pages stack their sections');
   const row = async (hash, ids) => {
     await open(page, hash);
-    const all = ['.page__head', ...ids.map((id) => `#${id}`)].map((s) => page.locator(s).first());
+    const all = ids.map((id) => page.locator(`#${id}`).first());
     for (const el of all) await expect(el).toBeVisible(); // past the page transition
     return Promise.all(all.map((el) => el.boundingBox()));
   };
-  const [driveHead, gears, performance] = await row('drivetrain', ['drive-gears', 'drive-performance']);
-  const [head, left, right] = await row('simulation', ['sec-vehicle', 'sec-sims']);
-  expect(Math.abs(head.y - driveHead.y), 'Simulation title').toBeLessThanOrEqual(1);
+  const [gears, performance] = await row('drivetrain', ['drive-gears', 'drive-performance']);
+  const [left, right] = await row('simulation', ['sec-vehicle', 'sec-sims']);
   for (const [s, d, name] of [[left, gears, 'left'], [right, performance, 'right']]) {
     for (const k of ['x', 'y', 'width']) expect(Math.abs(s[k] - d[k]), `${name} column ${k}`).toBeLessThanOrEqual(1);
   }
@@ -274,7 +251,7 @@ test('powered simulation views have usable widths with and without the settings 
   await open(page, 'simulation');
   await page.getByRole('button', { name: 'Acceleration', exact: true }).click();
   const widths = async () => {
-    for (const tile of await page.locator('.simulation-views > .viewer').all()) {
+    for (const tile of await page.locator('.simulation-views > .viewer-slot').all()) {
       const box = await tile.boundingBox();
       expect(box.width).toBeGreaterThan(260);
       expect(box.x).toBeGreaterThanOrEqual(0);
@@ -327,7 +304,7 @@ test('simulation fits a large monitor: views lined up with the rows of charts, a
         expect(charts).toHaveLength(8);
         expect(Math.max(...charts.map((c) => c.height)) - Math.min(...charts.map((c) => c.height))).toBeLessThanOrEqual(1);
         const rows = [...new Set(charts.map((c) => Math.round(c.top)))].map((top) => charts.find((c) => Math.round(c.top) === top));
-        const car = await box('.simulation-views .car-view'), power = await box('.simulation-views > .viewer:last-child');
+        const car = await box('.simulation-views .car-view'), power = await box('.simulation-views > .viewer-slot:last-child');
         const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
         near(car.y, main.y); // level with the charts' title: the views have none
         near(car.y + car.height, rows[carRows[1]].bottom);

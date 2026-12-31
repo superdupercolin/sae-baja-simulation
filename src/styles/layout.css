@@ -5,12 +5,8 @@
   margin: 0 auto;
   padding: var(--page-pad) var(--page-pad) 120px; /* room for the floating dock */
 }
-/* The page title (components/layout PageHeader): first, full width, and 16 px above the first section, closer than
-   sections are to each other. A page that spaces its children sets --page-gap to that gap. Size: h1 in base.css. */
-/* every page has one short title in one place; the design pages' viewer starts right under it */
+/* the navbar marks the page, so the page has no title on screen and its content starts under it */
 :is(.suspension-page, .frame-page, .drive-page, .simulation-page, .reference-page) { padding-top: var(--space-6); }
-:is(.suspension-page, .frame-page, .drive-page, .simulation-page, .reference-page) h1 { font-size: var(--fs-page-title); line-height: 1; }
-.page__head { display: flex; align-items: center; gap: var(--space-5); margin-bottom: calc(var(--space-8) - var(--page-gap, 0px)); }
 
 /* ---- navbar: brand, page links, theme; optional second row for the current page ---- */
 .navbar-wrap {

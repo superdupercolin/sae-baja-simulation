@@ -11,7 +11,7 @@ import { analyzeFrame, frameHealth, frameUrl } from '../server/frame.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { buildCar, checkList, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { DRIVE_SIM_DEF } from '../src/lib/driveSims.js';
-import { layoutFor } from '../src/lib/powertrain.js';
+import { JOINT, layoutFor, places, SPACE, toCar } from '../src/lib/powertrain.js';
 import { defaultProfile } from '../src/lib/evaluate.js';
 import { placeFrame } from '../src/lib/frame.js';
 import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
@@ -53,16 +53,44 @@ test('one starting car has room for the engine inside its frame, over the axle; 
     if (t.id !== INSIDE) continue;
     const at = (id) => placed.nodes.find((n) => n.id === id).xyz;
     const off = (a, b, c) => { const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = Math.hypot(...w); return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / n; };
-    for (const [a, b, c] of [['rear-lcaR-L', 'rear-ucaR-L', 'RL'], ['AL', 'rear-lcaF-L', 'SL'], ['AL', 'rear-ucaF-L', 'SL'], ['SL', 'rear-shkU-L', 'beltL']]) {
+    for (const [a, b, c] of [['rear-lcaR-L', 'rear-ucaR-L', 'RL'], ['AL', 'rear-lcaF-L', 'SL'], ['AL', 'rear-ucaF-L', 'SL'], ['SL', 'rear-shkU-L', 'BL']]) {
       assert.ok(off(at(a), at(b), at(c)) < 0.01, `${b} is on the line from ${a} to ${c}`);
     }
   }
 });
 
+test('the engine-inside car: the gearbox stands clear of the ground side of its rails and off the half shafts\' way, and the nose is square', () => {
+  const { profile } = templateById(INSIDE), car = buildCar(profile, TESTS), rear = car.models.rear, hub = rear.sw0.s0.wc[2];
+  const placed = placeFrame(profile.frame, car.geo, car.veh.wb), layout = layoutFor(placed, hub);
+  const at = (id) => placed.nodes.find((n) => n.id === id).xyz;
+  // the case as drawn, against the underside of the lower rail beside its output shaft
+  const [a, b] = [at('AL'), at('rear-lcaR-L')], rail = a[2] + (layout.ahead - a[0]) / (b[0] - a[0]) * (b[2] - a[2]) - 0.5;
+  const low = Math.min(...SPACE.gearbox.filter((s) => s.r).map((s) => toCar([...s.at, 0], places(layout).gearbox)[2] + hub - s.r / 25.4));
+  assert.ok(low > rail - 0.3, `the case reaches ${low.toFixed(2)} in, the rail's underside ${rail.toFixed(2)}`);
+  // each half shaft, 1 in, clear of every tube of the frame from full droop to full bump
+  for (const s of rear.sw.pts) for (const { i, j, tube } of placed.members) {
+    if (placed.nodes[i].xyz[1] < 0 && placed.nodes[j].xyz[1] < 0) continue;   // the right side's own
+    const gap = between([layout.ahead, JOINT, hub + layout.up], s.wc, placed.nodes[i].xyz, placed.nodes[j].xyz) - tube.od / 2 - 0.5;
+    assert.ok(gap > 0, `${placed.nodes[i].id} to ${placed.nodes[j].id}, ${gap.toFixed(2)} in at ${s.travel.toFixed(1)} in of travel`);
+  }
+  // the side rail runs level and straight from S to the nose, the shock's top on it, and the nose's front is upright
+  const S = at('SL'), G = at('noseL');
+  for (const id of ['simMidL', 'front-shkU-L']) { const p = at(id); assert.ok(Math.abs(S[2] + (p[0] - S[0]) / (G[0] - S[0]) * (G[2] - S[2]) - p[2]) < 0.05, `${id} on the rail`); }
+  for (const id of ['front-lcaF-L', 'front-ucaF-L']) assert.ok(Math.abs(at(id)[0] - G[0]) < 0.01, `${id} under the nose's corner`);
+});
+
+// The least distance between the segments p-q and r-s, by ternary search along the first (it is convex).
+function between(p, q, r, s) {
+  const on = (a, b, t) => a.map((v, k) => v + t * (b[k] - v)), d = s.map((v, k) => v - r[k]), l = d.reduce((t, v) => t + v * v, 0);
+  const to = (x) => Math.hypot(...on(r, s, Math.min(1, Math.max(0, x.reduce((t, v, k) => t + (v - r[k]) * d[k], 0) / l))).map((v, k) => v - x[k]));
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 60; n++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (to(on(p, q, a)) < to(on(p, q, b))) hi = b; else lo = a; }
+  return to(on(p, q, (lo + hi) / 2));
+}
+
 // The trailing arm's own traits, flagged by the rules of thumb for a dirt car (lib/checks GUIDES) and none of them a
-// failure: steep camber gain and −18° at full bump, a motion ratio that falls toward bump, and the arm's low point
-// under an inch off the ground at full bump. A change to any of them shows here.
-const KNOWN_WARNINGS = { 'trailing-rear-braced': ['camgaincheck-rear', 'cambcheck-rear', 'mrprogcheck-rear', 'clearancecheck-rear'] };
+// failure: steep camber gain and −18° at full bump, and a motion ratio that falls toward bump. A change to any of them shows here.
+const KNOWN_WARNINGS = { 'trailing-rear-braced': ['camgaincheck-rear', 'cambcheck-rear', 'mrprogcheck-rear'] };
 KNOWN_WARNINGS['trailing-front-braced'] = KNOWN_WARNINGS['trailing-rear-braced'];
 
 for (const t of TEMPLATES) {

@@ -12,6 +12,7 @@ import { GearDiagram, diagramName } from './GearDiagram.jsx';
 
 const VIEWS = [{ options: [{ value: 'iso', label: 'Iso' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }] }];
 const CASES = [{ value: 'hidden', label: 'Hidden' }, { value: 'glass', label: 'See-through' }, { value: 'solid', label: 'Solid' }];
+const RAIL = 48;   // px at each side for the viewer's rail
 const HELP = 'Drag to orbit, scroll or pinch to zoom, Shift-drag to pan, double-click to reset. Gears are to scale: labels give teeth, pitch diameter and shaft spacing in mm. Stage 1 is blue and stage 2 is green. The case, engine, pulleys, connections and wheel are schematic.';
 
 function Labels({ projection, layout, labels }) {
@@ -59,7 +60,7 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
   const solid = view && layout;
   const live = Number.isFinite(ratio);
   const projection = useMemo(() => solid && size.width && size.height
-    ? driveProjection(layout, cam, zoom, size.width, size.height, C.fs.small, live, casing !== 'hidden') : null,
+    ? driveProjection(layout, cam, zoom, size.width, size.height, C.fs.small, live, RAIL, casing !== 'hidden') : null,
   [solid, size, layout, cam, zoom, C, live, casing]);
   useLayoutEffect(() => {
     if (!view) return;
@@ -74,7 +75,7 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
     settings={<>{settings}
       <Field label="Case"><Segmented label="Case" options={CASES} value={casing} onChange={setCasing} disabled={!solid} /></Field>
       <Switch checked={showLabels} onChange={setShowLabels} disabled={!solid}>Show labels</Switch></>} help={`${HELP} ${help}`}>
-    <div className="viewer__drawing viewer__drawing--inset drive-viewport">
+    <div className="viewer__drawing drive-viewport">
       <svg ref={ref} className="drawing drawing--orbit drive-labels" role="img" aria-hidden={!solid} tabIndex={solid ? 0 : undefined}
         aria-label={diagramName(box, c, showDrivetrain)}
         aria-description={labels && `${description} ${labels.find(l => l.key === 'cvt')?.text ?? ''} ${ORBIT_KEYS}`}>

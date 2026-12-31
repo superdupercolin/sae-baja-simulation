@@ -4,7 +4,7 @@
 // that was clicked, or whose controls are in use, stays until Escape, a click elsewhere, focus moving off it or its button.
 // keyed: this opening came from the keyboard (a click with no detail), so focus goes into a menu and back to the button.
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { IconButton } from '../ui/Button.jsx';
+import { Icon } from '../ui/Icon.jsx';
 import { cx } from '../../lib/format.js';
 
 export function Flyout({ name, open, setOpen, icon, label, role = 'dialog', className, disabled, onKeyDown, children }) {
@@ -53,8 +53,10 @@ export function Flyout({ name, open, setOpen, icon, label, role = 'dialog', clas
   const onBlur = (e) => { if (mode === 'held' && e.relatedTarget && !root.current.contains(e.relatedTarget)) close(); };
   return (
     <div ref={root} className="flyout" onPointerEnter={enter} onPointerLeave={leave} onBlur={onBlur}>
-      <IconButton size="sm" icon={icon} label={label} title={mine ? undefined : label} disabled={disabled} aria-haspopup={role} aria-expanded={!!mine} aria-controls={id}
-        onClick={toggle} />
+      <button type="button" className="btn btn--icon btn--sm" aria-label={label} title={mine ? undefined : label} disabled={disabled} aria-haspopup={role} aria-expanded={!!mine} aria-controls={id}
+        onClick={toggle}>
+        {typeof icon === 'string' ? <Icon name={icon} /> : icon}
+      </button>
       <div id={id} className={cx('flyout__panel', className)} role={role} aria-label={label} hidden={!mine} onPointerDown={hold} onKeyDown={onKeyDown}
         onClick={(e) => { if (role === 'menu' && e.target.closest('[role="menuitemradio"]')) { close(); if (keyed) button().focus(); } }}>
         {children}
