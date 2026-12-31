@@ -5,7 +5,7 @@ import { drawer, open, openSettings, pickView, viewerSettings, watchErrors } fro
 
 const GEO_KEY = 'baja-aarm-kin-v1';
 
-const RAIL = [/^View/, 'Zoom in', 'Zoom out', 'Reset zoom', 'View settings'];
+const RAIL = [/^View/, 'Zoom in', 'Zoom out', 'Reset zoom', 'View settings', 'Full page'];
 const boxes = (page) => page.locator('.viewer').first().evaluate((el) => [el, el.querySelector('.viewer__stage'), el.querySelector('.viewer__rail'), ...el.querySelectorAll('.viewer__rail .btn')]
   .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round); }));
 
@@ -29,6 +29,137 @@ test('every design page has the viewer in one place, at one size, with the same 
   errors.check();
 });
 
+test('the controls stand inside the box, clear of its edges', async ({ page }) => {
+  for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation']) {
+    await open(page, hash);
+    await page.waitForTimeout(400); // past the page transition
+    for (const stage of await page.locator('.viewer__stage').all()) {
+      const box = await stage.boundingBox(), rail = await stage.locator('.viewer__rail').boundingBox(), drawing = await stage.locator('.viewer__drawing:not([hidden])').boundingBox();
+      expect(rail.x + rail.width).toBeLessThan(box.x + box.width - 4);
+      expect(rail.y).toBeGreaterThan(box.y + 4);
+      expect(rail.y + rail.height).toBeLessThan(box.y + box.height);
+      expect(drawing.width, 'the drawing fills the box').toBeGreaterThan(box.width - 4);
+    }
+  }
+});
+
+test('full page: any viewer fills the window, works there, and goes back where it was', async ({ page }) => {
+  const errors = watchErrors(page), { width, height } = page.viewportSize();
+  for (const hash of ['suspension', 'frame', 'drivetrain', 'simulation']) {
+    await open(page, hash);
+    await page.waitForTimeout(400); // past the page transition
+    const viewer = page.locator('.viewer').first(), stage = viewer.locator('.viewer__stage'), before = await stage.boundingBox();
+    const below = () => page.evaluate(() => document.documentElement.scrollHeight), tall = await below();
+    await viewer.getByRole('button', { name: 'Full page' }).click();
+    await expect(viewer).toHaveAttribute('aria-modal', 'true');
+    const big = await stage.boundingBox();
+    expect(big.width, hash).toBeGreaterThan(width * 0.94);
+    expect(big.height, hash).toBeGreaterThan(height * 0.82);
+    expect(await below(), 'the page behind keeps its height').toBe(tall);
+    const drawing = viewer.locator('.viewer__drawing:not([hidden]) > .drawing');
+    await expect.poll(async () => (await drawing.boundingBox()).width).toBeGreaterThan(big.width - 4);
+    await viewer.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(viewer.getByRole('button', { name: 'Reset zoom' })).toBeEnabled();
+    // Escape closes an open panel first, then the full page
+    await viewer.getByRole('button', { name: 'View settings' }).click();
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveAttribute('aria-modal', 'true');
+    await page.keyboard.press('Escape');
+    await expect(viewer).not.toHaveAttribute('aria-modal');
+    expect(await stage.boundingBox(), hash).toEqual(before);
+  }
+  errors.check();
+});
+
+test('full page keeps the focus inside, brings the dock on Simulation, and closes on a click outside', async ({ page }) => {
+  await open(page, 'simulation');
+  const viewer = page.locator('.viewer').first();
+  await viewer.getByRole('button', { name: 'Full page' }).click();
+  const dock = viewer.getByRole('toolbar', { name: 'Global scenario' });
+  await dock.getByRole('button', { name: 'Drop', exact: true }).click();
+  await dock.getByRole('button', { name: 'Play' }).click();
+  await dock.getByRole('button', { name: 'Pause' }).click();   // a still scene: each Tab is quick, on a busy machine too
+  await expect(dock.getByRole('button', { name: 'Play' })).toBeVisible();
+  for (let k = 0; k < 30; k++) {
+    await page.keyboard.press('Tab');
+    expect(await viewer.evaluate((el) => el.contains(document.activeElement)), `Tab ${k + 1}`).toBe(true);
+  }
+  await page.mouse.click(3, 3);
+  await expect(viewer).not.toHaveAttribute('aria-modal');
+  await expect(page.getByRole('toolbar', { name: 'Global scenario' })).toHaveCount(1);
+});
+
+test('full page: the travel sliders and the second viewer\'s dock come along, Shift+Tab stays inside, and the exit hands the focus back', async ({ page }) => {
+  await open(page);
+  await page.waitForTimeout(400);
+  const viewer = page.locator('.viewer').first();
+  await viewer.getByRole('button', { name: 'Full page' }).click();
+  const slider = viewer.locator('.travel-sliders input[type="range"]').first();
+  await expect(slider).toBeVisible();
+  const at = await slider.inputValue();
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await slider.inputValue()).not.toBe(at);
+  for (let k = 0; k < 30; k++) {
+    await page.keyboard.press('Shift+Tab');
+    expect(await viewer.evaluate((el) => el.contains(document.activeElement)), `Shift+Tab ${k + 1}`).toBe(true);
+  }
+  await viewer.getByRole('button', { name: 'Leave full page' }).click();
+  await expect(viewer.getByRole('button', { name: 'Full page' })).toBeFocused();
+
+  await open(page, 'simulation');
+  await page.waitForTimeout(400);
+  const power = page.locator('.viewer').nth(1);
+  await power.getByRole('button', { name: 'Full page' }).click();
+  const dock = power.getByRole('toolbar', { name: 'Global scenario' });
+  await expect(dock).toBeVisible();
+  await dock.getByRole('button', { name: 'Play' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(power).not.toHaveAttribute('aria-modal');
+  await expect(power.getByRole('button', { name: 'Full page' })).toBeFocused();
+});
+
+test('the view button shows the view in use, the roll axis too on a page whose list leaves it out', async ({ page }) => {
+  await open(page);
+  const icon = () => page.locator('.viewer').first().getByRole('button', { name: /^View(:|$)/ }).evaluate((b) => b.querySelector('svg').innerHTML);
+  const iso = await icon();
+  await pickView(page, 'Roll axis');
+  const axis = await icon();
+  expect(axis).not.toBe(iso);
+  await open(page, 'simulation');
+  await page.waitForTimeout(400);
+  expect(await icon(), 'Simulation has no Roll axis in its list, and still shows it').toBe(axis);
+});
+
+test('full page on a phone on its side: the view list scrolls inside the box', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 300 });
+  await open(page);
+  const viewer = page.locator('.viewer').first();
+  await viewer.getByRole('button', { name: 'Full page' }).click();
+  await viewer.getByRole('button', { name: /^View(:|$)/ }).click();
+  const menu = viewer.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(300);
+  const last = menu.getByRole('menuitemradio').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+});
+
+test('on a touch screen the six rail buttons fit the powertrain box of a wide, short Simulation page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1900, height: 1080 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await open(page, 'simulation');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+  for (const viewer of await page.locator('.viewer').all()) {
+    const stage = await viewer.locator('.viewer__stage').boundingBox(), last = await viewer.locator('.viewer__rail > :last-child').boundingBox();
+    expect(last.y + last.height, 'the last button is inside the box').toBeLessThanOrEqual(stage.y + stage.height);
+  }
+  await context.close();
+});
+
 test('nothing moves between the 3D and 2D views, and the sliders stay', async ({ page }) => {
   await open(page);
   const start = await boxes(page), sliders = await page.locator('.travel-sliders').boundingBox(), summary = await page.locator('[data-focus="geo-summary"]').boundingBox();
@@ -49,7 +180,7 @@ test('the view menu opens on hover, and from the keyboard', async ({ page }) => 
   await menu.getByRole('menuitemradio', { name: 'Top' }).hover();   // across the gap to the list
   await page.waitForTimeout(300);
   await expect(menu).toBeVisible();
-  await page.locator('h1').hover();
+  await page.locator('.travel-sliders').hover();
   await expect(menu).toBeHidden();
   await button.focus();
   await page.keyboard.press('Enter');
@@ -101,6 +232,7 @@ test('a 2D drawing zooms and pans, and a point still drags', async ({ page }) =>
 test('the settings panel holds each drawing\'s own options', async ({ page }) => {
   for (const [hash, options] of [['suspension', ['Show driver']], ['frame', ['Show driver', 'Test shown']], ['drivetrain', ['Show drivetrain', 'Show labels']]]) {
     await open(page, hash);
+    await page.waitForTimeout(400); // past the page transition, which keeps the last page's viewer first for a moment
     const panel = await viewerSettings(page);
     for (const name of options) await expect(panel.getByLabel(name)).toBeVisible();
     await expect(panel).toContainText('Drag to orbit');

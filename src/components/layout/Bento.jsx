@@ -2,15 +2,8 @@
 import { InfoTip } from '../ui/InfoTip.jsx';
 import { cx } from '../../lib/format.js';
 
-// The page's title, the one h1: first on every page and full width, named as in the navbar. hint as on Section.
-export function PageHeader({ title, hint }) {
-  return (
-    <header className="page__head">
-      <h1>{title}</h1>
-      {hint && <InfoTip label={title}>{hint}</InfoTip>}
-    </header>
-  );
-}
+// The page's title, the one h1, for screen readers and the browser's outline: the navbar marks the page on screen.
+export const PageTitle = ({ children }) => <h1 className="visually-hidden">{children}</h1>;
 
 // A titled page section. hint is the explanation behind the title's info button; actions sit to the right.
 export function Section({ id, title, hint, actions, children, label, className }) {

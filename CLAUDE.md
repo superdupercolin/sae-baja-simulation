@@ -4,11 +4,14 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 
 - **The viewer** (components/viewer `Viewer`) – the one box behind every 3D and 2D drawing: the car, the suspension
   drawings, the frame and the drivetrain. It is in the same place at the same height (`--viewer-h`) on every design page,
-  with nothing above it but the page's title, and has one rail of controls at its top right, always in this order: view (one
-  button, its list opens on hover, click or Enter), zoom in, zoom out, fit, settings (the drawing's own options, then how
-  to use it). A control a drawing can't use is disabled, never left out, and what a drawing says (its key, a message) lies
-  over it (ViewerCorner, ViewerNote), so nothing moves when the view changes. A new drawing goes in a Viewer; a new option
-  goes in its settings, not in a row above it. e2e/viewer.spec.js holds all of this.
+  right under the navbar (which marks the page: a page's h1, layout/Bento `PageTitle`, is for screen readers only), and has
+  one rail of controls inside its top right corner, always in this order: view (one button showing the view's icon,
+  viewer/ViewIcon; its list opens on hover, click or Enter), zoom in, zoom out, fit, settings (the drawing's own options,
+  then how to use it), full page. Full page lifts the same box, drawing and all, over the page in the browser's top layer
+  (nothing remounts; `fullFoot` brings what it covers, the simulation dock). A control a drawing can't use is disabled,
+  never left out, and what a drawing says (its key, a message) lies over it (ViewerCorner, ViewerNote), so nothing moves
+  when the view changes. A new drawing goes in a Viewer; a new option goes in its settings, not in a row above it.
+  e2e/viewer.spec.js holds all of this.
 - **Whole car** – 3D orbit view (iso / front / side / top / roll axis) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
 - **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged
   (a drag elsewhere pans), with a compare ghost, all from the one view menu; the travel sliders under the viewer stay for
@@ -135,7 +138,7 @@ DriveView fits the projected model and labels to the row). The rows share the wi
 a 32-inch monitor every row is in view above the dock. Past 3628 px of page (an 1800 px chart column) plots are four to a
 row, the car beside Suspension response and the powertrain beside its own. Each section's messages are one `.sim-notes`
 row. Wheel travel's and Tire load's headers give each axle's most stroke used and least tire load in the test on
-screen (lib/sims scenarioLimits), marked when lib/checks warns or fails; the drop's tires aren't judged for lift. The page title (above) and link loads (underneath) span both columns. Below 1800 px the wrappers are
+screen (lib/sims scenarioLimits), marked when lib/checks warns or fails; the drop's tires aren't judged for lift. Link loads (underneath) span both columns. Below 1800 px the wrappers are
 `display: contents` and the sections stack.
 
 `lib/sims.runSims` accepts optional `{ c, curve, inputs }` drivetrain inputs and returns one `{ scenarios, runs,
@@ -433,7 +436,7 @@ src/hooks/              useCurrents/useRollAxis (derived corner states; useSuspe
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
-  layout/Bento.jsx      PageHeader (the page's one h1, first and full width, named as in the navbar; optional hint),
+  layout/Bento.jsx      PageTitle (the page's one h1, named as in the navbar, for screen readers only),
                         Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
   layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset) and
@@ -712,7 +715,7 @@ the palette (hooks/useTheme: `C.family`, `C.fs`; lib/draw/canvas `font(C, size, 
 
 ## Design system
 
-Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. Geometry leads with the Suspension page title. The viewers have no tile and no surface (styles/components/viewer.css). Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. The Drivetrain design summary and data tiles on Suspension, Simulation and Frame use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
+Tokens and the design brief are at the top of src/styles/tokens.css. Most sections have a title row over a 12-column grid of rounded tiles. The viewers are a bordered box with a faint sheen (styles/components/viewer.css), not a tile; the travel sliders' glass bar sits under it. Design checks have no tiles of their own: width, sag and travel limit are pass / warn / fail rows in Readouts; bump steer is a band on the toe curve (toe near ride height and camber in the corner are rows in Compare and the optimizer's result table), drop bottom-out (full bump) and wheel lift (0 lb) are dashed lines on the sim charts. Palette (the project page's, pages/; dark first: the app opens dark until the user picks light or the system): warm brown from page to ink, dark #1a110a on #2a1e14, light sand #eedfbd on #fffaf0; the race orange of the car's frame (#ff7a33 dark, #b8420c light) is the only UI accent (primary actions, the current page, focus, selection, the playback cursor) and never a data color: a red-green color-blind reader can't tell it from the rear's lime. Data colors front blue #3f93f7 / #156cdd, rear lime #79a431 / #578c19, the shock, the CVT belt and the concept drawings' marks (Resources) violet #a991f9 / #6741ca, tension blue / compression rose, shaft plot amber and rose (status green / amber / red stays fixed, always with its icon and label). Keep the orange saturated: a muted clay or gold on warm paper reads as another product's brand. The backdrop is fixed with light from the top left. The Drivetrain design summary and data tiles on Suspension, Simulation and Frame use a solid `--surface` tint. Other tiles use the heavier `--tile-tint`. Floating surfaces (navbar, motion dock, Settings drawer, camera and zoom controls, slider bar, chart tooltips) use `.glass` / `.glass--strong`. Canvases are transparent. It falls back to solid without backdrop-filter or with prefers-reduced-transparency. Familjen Grotesk for headings, IBM Plex Sans for everything else. Sentence case, no all-caps labels, no "A · B" meta strings. Dark and light mode.
 
 ## Verification so far
 

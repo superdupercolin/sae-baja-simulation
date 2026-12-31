@@ -46,7 +46,6 @@
   --fs-heading: 21px;  /* large tile titles, the drawer's title */
   --fs-h2: 25px;       /* section titles */
   --fs-stat: 30px;     /* a stat's value */
-  --fs-page-title: 36px; /* every app page's title */
   --fs-h1: 52px;       /* a title anywhere else */
 
   /* space: --space-N is N × 2 px. Margins, padding and gaps use these; an odd pixel left in a rule is an optical
@@ -70,7 +69,7 @@
   --page-pad: var(--space-14);
   --gap: var(--space-8);          /* between tiles */
   --tile-pad: var(--space-8);
-  --viewer-h: clamp(520px, calc(100svh - 256px), 860px); /* the viewer on every design page (components/viewer), with the next heading in the window */
+  --viewer-h: clamp(520px, calc(100svh - 208px), 900px); /* the viewer on every design page (components/viewer), with the next heading in the window */
   --tile-r: 22px;
   --card-r: var(--radius-3xl);
   --section-gap: 44px;
