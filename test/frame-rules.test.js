@@ -278,19 +278,21 @@ test('where a support tube forks, the order its pieces are listed in doesn\'t ma
 });
 
 test('a joint of up to 5 deg is a butt joint in a straight member, past it a bend (B.3.2.1)', () => {
-  // an RHO 38 in long, over the bent limit and under the straight one, turned at its middle
-  const turned = (deg) => {
+  // an RHO about 38 in long, over the bent limit and under the straight one, turned at its middle
+  const turned = (deg, L = 38) => {
     const f = structuredClone(FRAME_DEF);
     for (const s of ['L', 'R']) {
       const b = node(f, `B${s}`), c = node(f, `C${s}`), m = ends(f, `B${s}`, `C${s}`), h = deg / 2 * Math.PI / 180;
-      Object.assign(c, { x: b.x + 38, y: b.y, z: b.z });
-      f.nodes.push({ id: `rho${s}`, x: b.x + 19, y: b.y, z: b.z + 19 * Math.tan(h) });
+      Object.assign(c, { x: b.x + L, y: b.y, z: b.z });
+      f.nodes.push({ id: `rho${s}`, x: b.x + L / 2, y: b.y, z: b.z + L / 2 * Math.tan(h) });
       f.members.push({ ...m, id: `${m.id}b`, i: `rho${s}`, j: `C${s}` });
       Object.assign(m, { i: `B${s}`, j: `rho${s}` });
     }
     return lengthRow(f);
   };
-  for (const deg of [4, 5]) assert.equal(turned(deg).state, 'good', `${deg} deg`);
+  assert.equal(turned(4).state, 'good');
+  // exactly 5 deg, at lengths whose rounding falls on either side of it
+  for (const L of [37.5, 37.6, 37.7, 37.8, 37.9, 38]) assert.equal(turned(5, L).state, 'good', `5 deg, ${L} in`);
   const r = turned(6);
   assert.equal(r.state, 'crit');
   assert.match(r.value, /^38\.\d in \(RHO, 6° bend, no support tube\)/);
