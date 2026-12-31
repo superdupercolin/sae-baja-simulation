@@ -81,7 +81,7 @@ const ICONS = {
 export function ViewIcon({ name }) {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true">
-      {ICONS[name]}
+      {ICONS[name] ?? ICONS.iso}
     </svg>
   );
 }

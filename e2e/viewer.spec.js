@@ -88,6 +88,77 @@ test('full page keeps the focus inside, brings the dock on Simulation, and close
   await expect(page.getByRole('toolbar', { name: 'Global scenario' })).toHaveCount(1);
 });
 
+test('full page: the travel sliders and the second viewer\'s dock come along, Shift+Tab stays inside, and the exit hands the focus back', async ({ page }) => {
+  await open(page);
+  await page.waitForTimeout(400);
+  const viewer = page.locator('.viewer').first();
+  await viewer.getByRole('button', { name: 'Full page' }).click();
+  const slider = viewer.locator('.travel-sliders input[type="range"]').first();
+  await expect(slider).toBeVisible();
+  const at = await slider.inputValue();
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await slider.inputValue()).not.toBe(at);
+  for (let k = 0; k < 30; k++) {
+    await page.keyboard.press('Shift+Tab');
+    expect(await viewer.evaluate((el) => el.contains(document.activeElement)), `Shift+Tab ${k + 1}`).toBe(true);
+  }
+  await viewer.getByRole('button', { name: 'Leave full page' }).click();
+  await expect(viewer.getByRole('button', { name: 'Full page' })).toBeFocused();
+
+  await open(page, 'simulation');
+  await page.waitForTimeout(400);
+  const power = page.locator('.viewer').nth(1);
+  await power.getByRole('button', { name: 'Full page' }).click();
+  const dock = power.getByRole('toolbar', { name: 'Global scenario' });
+  await expect(dock).toBeVisible();
+  await dock.getByRole('button', { name: 'Play' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(power).not.toHaveAttribute('aria-modal');
+  await expect(power.getByRole('button', { name: 'Full page' })).toBeFocused();
+});
+
+test('the view button shows the view in use, the roll axis too on a page whose list leaves it out', async ({ page }) => {
+  await open(page);
+  const icon = () => page.locator('.viewer').first().getByRole('button', { name: /^View(:|$)/ }).evaluate((b) => b.querySelector('svg').innerHTML);
+  const iso = await icon();
+  await pickView(page, 'Roll axis');
+  const axis = await icon();
+  expect(axis).not.toBe(iso);
+  await open(page, 'simulation');
+  await page.waitForTimeout(400);
+  expect(await icon(), 'Simulation has no Roll axis in its list, and still shows it').toBe(axis);
+});
+
+test('full page on a phone on its side: the view list scrolls inside the box', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 300 });
+  await open(page);
+  const viewer = page.locator('.viewer').first();
+  await viewer.getByRole('button', { name: 'Full page' }).click();
+  await viewer.getByRole('button', { name: /^View(:|$)/ }).click();
+  const menu = viewer.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(300);
+  const last = menu.getByRole('menuitemradio').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+});
+
+test('on a touch screen the six rail buttons fit the shortest powertrain box of a wide Simulation page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1900, height: 1080 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await open(page, 'simulation');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+  for (const viewer of await page.locator('.viewer').all()) {
+    const stage = await viewer.locator('.viewer__stage').boundingBox(), last = await viewer.locator('.viewer__rail > :last-child').boundingBox();
+    expect(last.y + last.height, 'the last button is inside the box').toBeLessThanOrEqual(stage.y + stage.height);
+  }
+  await context.close();
+});
+
 test('nothing moves between the 3D and 2D views, and the sliders stay', async ({ page }) => {
   await open(page);
   const start = await boxes(page), sliders = await page.locator('.travel-sliders').boundingBox(), summary = await page.locator('[data-focus="geo-summary"]').boundingBox();

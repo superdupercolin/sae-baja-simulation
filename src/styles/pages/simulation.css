@@ -46,6 +46,8 @@
     grid-template-rows: auto var(--sim-row) var(--sim-row) auto auto var(--sim-row) var(--sim-row) auto;
     column-gap: var(--page-gap); row-gap: var(--gap);
   }
+  /* a finger's rail of six buttons (40 px each) needs a row of 270 px */
+  @media (pointer: coarse) { .simulation-columns { --sim-row: clamp(270px, calc((100svh - 424px) / 4), 310px); } }
   .simulation-columns :is(.simulation-side, .simulation-main, .section, .bento) {
     display: grid; grid-template-rows: subgrid; row-gap: normal; min-width: 0;
   }
