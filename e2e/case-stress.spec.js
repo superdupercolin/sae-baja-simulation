@@ -41,10 +41,12 @@ test('a load case is picked from the table or the settings, and both follow', as
     await expect(tile(page).locator('.stress-key__case')).toHaveText(c.label);
     await expect(tile(page).getByRole('img')).toHaveAccessibleName(new RegExp(`Peak ${mpa(c.peak.stress)} MPa`));
     await expect(tile(page).locator('.case-stress__peak text')).toContainText(`${mpa(c.peak.stress)} MPa peak`);
-    // the reading the factor leaves out: marked on the case, and said with the study's own reason
+    // the reading the factor leaves out: marked on the case, and said once, with what the study leaves out of the factor
     if (c.raw) {
       await expect(tile(page).locator('.case-stress__corner text')).toContainText(`${mpa(c.raw.stress)} MPa, sharp corner`);
-      await expect(section(page).getByText(c.raw.why)).toBeVisible();
+      const words = section(page).locator('.case-stress__words > p').filter({ hasText: 'Strength not known' }), left = study.assumes.filter((a) => /\bfactor\b/.test(a));
+      await expect(words).toContainText(left.length ? left.join(' ') : c.raw.why);
+      if (left.length) await expect(words).not.toContainText(c.raw.why);
     }
   }
   const panel = await viewerSettings(page, tile(page));
