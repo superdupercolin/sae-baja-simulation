@@ -67,9 +67,9 @@ for (const layout of LAYOUTS) {
       toCar(p, at[name]).forEach((v, k) => assert.ok(Math.abs(v - seen[k]) < 1e-6, `${name} ${k}`));
       toPart(toCar(p, at[name]), at[name]).forEach((v, k) => assert.ok(Math.abs(v - p[k]) < 1e-9));
     }
-    // the output shaft is level with the wheel centers, `ahead` of them; the shafts' spacing is the case's and the CVT's
+    // the output shaft is `ahead` of the wheel centers and `up` from them; the shafts' spacing is the case's and the CVT's
     const output = toCar([218, 0, 86.5], at.gearbox), input = at.gearbox.origin, crank = at.engine.origin;
-    assert.ok(Math.hypot(output[0] - layout.ahead, output[1], output[2]) < 1e-9);
+    assert.ok(Math.hypot(output[0] - layout.ahead, output[1], output[2] - layout.up) < 1e-9);
     assert.ok(Math.abs(Math.hypot(input[0] - output[0], input[2] - output[2]) - 218 / 25.4) < 1e-9);
     assert.ok(Math.abs(Math.hypot(crank[0] - input[0], crank[2] - input[2]) - 8.5) < 1e-9);
     // the belt is on the same side of the engine and the gearbox: left when the engine is turned round

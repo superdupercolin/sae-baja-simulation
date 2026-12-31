@@ -47,7 +47,7 @@ function wishbones(batch, paint, ax, g, s, hubHeight, output) {
   tube(v(s.tri), v(s.tro), 0.33, paint.rim);
   for (const p of [s.tri, s.tro]) ball(v(p), 0.64, paint.gold);
   if (ax === 'rear') {
-    const inner = new Vector3(output, Math.sign(hub.y) * JOINT, hubHeight);
+    const inner = new Vector3(output.ahead, Math.sign(hub.y) * JOINT, hubHeight + output.up);
     tube(inner, hub, 0.5, paint.steel);
     tube(inner, inner.clone().lerp(hub, 0.15), 1.22, paint.rubber);
     tube(hub, hub.clone().lerp(inner, 0.14), 1.22, paint.rubber);
@@ -90,8 +90,8 @@ function trailing({ tube, ball }, paint, s) {
   tube(v(s.shkL), pivot.lerp(v(s.wc), 0.65), 0.48, paint.steel);
 }
 
-// output: the gearbox's output shaft ahead of the wheel centers, in.
-export function buildAxle(parent, { ax, g, M, xo }, paint, output = 0) {
+// output: the gearbox's output shaft ahead of the wheel centers and above them at ride height, in.
+export function buildAxle(parent, { ax, g, M, xo }, paint, output = { ahead: 0, up: 0 }) {
   const axle = new Group();
   axle.position.x = xo;
   parent.add(axle);

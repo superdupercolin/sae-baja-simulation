@@ -169,7 +169,7 @@ function profile({ a, b, ra, rb }) {
 //             nose's planes (B.3.2.10)
 //   back      the seat back's outer edge, bottom and top [[x, z], [x, z]]: the seat must be ahead of the RRH
 export function seatReference(settings) {
-  const { seatX: x, seatZ: z, recline } = readDriver(settings);
+  const { seatX: x, seatZ: z, recline, helmetWidth, helmetHeight } = readDriver(settings);
   const a = recline * Math.PI / 180, up = [-Math.sin(a), Math.cos(a)], front = [Math.cos(a), Math.sin(a)];
   const body = (height, depth) => [x + height * up[0] + depth * front[0], z + height * up[1] + depth * front[1]];
   const corner = body(-3, -5), bottomFront = [x + 14, z - 3], backTop = body(20, -5);
@@ -180,5 +180,5 @@ export function seatReference(settings) {
   const ref = [corner[0] + touch * along[0], corner[1] + touch * along[1]];
   const { joints, segments } = seatedDriver(settings), foot = segments.find((g) => g.name === 'foot');
   const feet = [{ at: [joints.ankle[0], joints.ankle[2]], r: foot.ra }, { at: [joints.toe[0], joints.toe[2]], r: foot.rb }];
-  return { bottomZ: ref[1], ref, heelX: joints.ankle[0], toeX: joints.toe[0], feet, back: [body(-4.5, -6.5), body(20, -6.5)] };
+  return { bottomZ: ref[1], ref, heelX: joints.ankle[0], toeX: joints.toe[0], feet, back: [body(-4.5, -6.5), body(20, -6.5)], position: { seatX: x, seatZ: z, recline, helmetWidth, helmetHeight } };
 }
