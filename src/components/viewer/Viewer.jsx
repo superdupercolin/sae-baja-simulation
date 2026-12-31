@@ -34,7 +34,7 @@ export function Viewer({ label, className, views, view, onView, zoom, onZoom, se
     if (e.key === 'Escape' && !open) { e.preventDefault(); leave(); return; }
     if (e.key !== 'Tab') return;
     // focus stays in the box
-    const all = [...box.current.querySelectorAll('button, input, select, a[href], [tabindex="0"]')].filter((el) => !el.disabled && el.getClientRects().length);
+    const all = [...box.current.querySelectorAll('button, input, select, a[href], [tabindex="0"]')].filter((el) => !el.disabled && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0));
     const out = !box.current.contains(document.activeElement), last = document.activeElement === (e.shiftKey ? all[0] : all.at(-1));
     if (out || last) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0).focus(); }
   });

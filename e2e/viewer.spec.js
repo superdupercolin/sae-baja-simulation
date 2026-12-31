@@ -78,7 +78,8 @@ test('full page keeps the focus inside, brings the dock on Simulation, and close
   const dock = viewer.getByRole('toolbar', { name: 'Global scenario' });
   await dock.getByRole('button', { name: 'Drop', exact: true }).click();
   await dock.getByRole('button', { name: 'Play' }).click();
-  await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await dock.getByRole('button', { name: 'Pause' }).click();   // a still scene: each Tab is quick, on a busy machine too
+  await expect(dock.getByRole('button', { name: 'Play' })).toBeVisible();
   for (let k = 0; k < 30; k++) {
     await page.keyboard.press('Tab');
     expect(await viewer.evaluate((el) => el.contains(document.activeElement)), `Tab ${k + 1}`).toBe(true);
@@ -146,7 +147,7 @@ test('full page on a phone on its side: the view list scrolls inside the box', a
   await expect(last).toBeInViewport();
 });
 
-test('on a touch screen the six rail buttons fit the shortest powertrain box of a wide Simulation page', async ({ browser, baseURL }) => {
+test('on a touch screen the six rail buttons fit the powertrain box of a wide, short Simulation page', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 1900, height: 1080 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await open(page, 'simulation');

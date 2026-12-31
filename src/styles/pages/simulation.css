@@ -46,8 +46,11 @@
     grid-template-rows: auto var(--sim-row) var(--sim-row) auto auto var(--sim-row) var(--sim-row) auto;
     column-gap: var(--page-gap); row-gap: var(--gap);
   }
-  /* a finger's rail of six buttons (40 px each) needs a row of 270 px */
-  @media (pointer: coarse) { .simulation-columns { --sim-row: clamp(270px, calc((100svh - 424px) / 4), 310px); } }
+  /* the rows are under 270 px in a window under 1496 px tall: the powertrain box has no room for a touch screen's six 40 px
+     buttons, so they take the pointer's size there */
+  @media (pointer: coarse) and (max-height: 1495px) {
+    .simulation-views > .viewer-slot:last-child .viewer__rail .btn--icon { width: var(--ctl-h-sm); height: var(--ctl-h-sm); }
+  }
   .simulation-columns :is(.simulation-side, .simulation-main, .section, .bento) {
     display: grid; grid-template-rows: subgrid; row-gap: normal; min-width: 0;
   }
