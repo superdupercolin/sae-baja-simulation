@@ -1,15 +1,18 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Switch } from '../../components/ui/fields.jsx';
+import { Field, Switch } from '../../components/ui/fields.jsx';
+import { Segmented } from '../../components/ui/Segmented.jsx';
 import { Viewer, ViewerCorner } from '../../components/viewer/Viewer.jsx';
 import { useOrbit } from '../../hooks/useCanvas.js';
 import { ZOOM_RESET } from '../../lib/draw/canvas.js';
 import { ORBIT_KEYS, useSolidViewport } from '../../hooks/useSolidViewport.js';
+import { useSaved } from '../../hooks/useSaved.js';
 import { usePalette } from '../../hooks/useTheme.js';
 import { CAMERAS, cvtLabel, drivable, driveLayout, driveProjection } from '../../lib/drive3d/layout.js';
 import { GearDiagram, diagramName } from './GearDiagram.jsx';
 
 const VIEWS = [{ options: [{ value: 'iso', label: 'Iso' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }] }];
-const HELP = 'Drag to orbit, scroll or pinch to zoom, Shift-drag to pan, double-click to reset. Gears are to scale: labels give teeth, pitch diameter and shaft spacing in mm. Stage 1 is blue and stage 2 is green. The engine, pulleys, connections and wheel are schematic.';
+const CASES = [{ value: 'hidden', label: 'Hidden' }, { value: 'glass', label: 'See-through' }, { value: 'solid', label: 'Solid' }];
+const HELP = 'Drag to orbit, scroll or pinch to zoom, Shift-drag to pan, double-click to reset. Gears are to scale: labels give teeth, pitch diameter and shaft spacing in mm. Stage 1 is blue and stage 2 is green. The case, engine, pulleys, connections and wheel are schematic.';
 
 function Labels({ projection, layout, labels }) {
   const { Pw } = projection;
@@ -47,6 +50,7 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
   const C = usePalette();
   const [cam, setCam] = useState(CAMERAS.iso);
   const [zoom, setZoom] = useState(ZOOM_RESET), [showLabels, setShowLabels] = useState(true);
+  const [casing, setCasing] = useSaved('baja-drivetrain-case-v1', CASES.map(o => o.value));
   useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, minPitch: -89 });
   // A design the model can't be built from safely (see drivable) is drawn as the 2D diagram.
   const buildable = drivable(box.gears, c.cvt, c.low, c.high);
@@ -55,19 +59,21 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
   const solid = view && layout;
   const live = Number.isFinite(ratio);
   const projection = useMemo(() => solid && size.width && size.height
-    ? driveProjection(layout, cam, zoom, size.width, size.height, C.fs.small, live) : null,
-  [solid, size, layout, cam, zoom, C, live]);
+    ? driveProjection(layout, cam, zoom, size.width, size.height, C.fs.small, live, casing !== 'hidden') : null,
+  [solid, size, layout, cam, zoom, C, live, casing]);
   useLayoutEffect(() => {
     if (!view) return;
     if (!layout) view.hide();
-    else if (projection) view.draw({ ...projection, layout, C, ratio: ratio ?? c.low, motion });
-  }, [projection, layout, C, ratio, c.low, motion, view]);
+    else if (projection) view.draw({ ...projection, layout, C, ratio: ratio ?? c.low, motion, casing });
+  }, [projection, layout, C, ratio, c.low, motion, casing, view]);
   const labels = projection?.marks.map(l => live && l.key === 'cvt' ? { ...l, text: cvtLabel(ratio) } : l);
   const description = box.gears.map((g, i) =>
     `Stage ${i + 1}, ${g.p} and ${g.g} teeth, pitch diameters ${g.dp} and ${g.dg} mm, centers ${g.center} mm apart.`).join(' ');
   return <Viewer {...viewer} views={VIEWS} view={solid ? VIEWS[0].options.find(v => CAMERAS[v.value] === cam)?.value : null}
     onView={key => { setCam(CAMERAS[key]); setZoom(ZOOM_RESET); }} zoom={zoom} onZoom={setZoom} disabled={!solid}
-    settings={<>{settings}<Switch checked={showLabels} onChange={setShowLabels} disabled={!solid}>Show labels</Switch></>} help={`${HELP} ${help}`}>
+    settings={<>{settings}
+      <Field label="Case"><Segmented label="Case" options={CASES} value={casing} onChange={setCasing} disabled={!solid} /></Field>
+      <Switch checked={showLabels} onChange={setShowLabels} disabled={!solid}>Show labels</Switch></>} help={`${HELP} ${help}`}>
     <div className="viewer__drawing viewer__drawing--inset drive-viewport">
       <svg ref={ref} className="drawing drawing--orbit drive-labels" role="img" aria-hidden={!solid} tabIndex={solid ? 0 : undefined}
         aria-label={diagramName(box, c, showDrivetrain)}

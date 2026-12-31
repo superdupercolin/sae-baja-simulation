@@ -99,7 +99,7 @@ export function createViewport(overlay, available) {
     const { cam, Pw, sc, w, h, C, placed, driver, margins, xform, items, grid } = data;
     const [x, y] = Pw([0, 0, 0]);
     const common = [cam.yaw, cam.pitch, x, y, sc, w, h, ratio, C];
-    if (data.layout) return [...common, data.layout.key, data.ratio, data.motion?.run, data.motion?.time];
+    if (data.layout) return [...common, data.layout.key, data.casing, data.ratio, data.motion?.run, data.motion?.time];
     return [...common, placed, driver, margins, xform, grid.x0, grid.x1, grid.y,
       ...(items ?? []).flatMap(it => [it.g, it.xo, it.cur])];
   };

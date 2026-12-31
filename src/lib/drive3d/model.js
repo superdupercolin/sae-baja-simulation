@@ -1,6 +1,7 @@
 import { BoxGeometry, Group, LatheGeometry, Vector2, Vector3 } from 'three';
 import { disposeObject, materials, mesh, parts } from '../car3d/parts.js';
 import { buildWheel } from '../car3d/wheel.js';
+import { buildCase } from './case.js';
 import { buildCVT } from './cvt.js';
 import { gearGeometry, meshPhase, webEnds, webPlate } from './gear.js';
 import { driveStep } from './motion.js';
@@ -95,15 +96,20 @@ export function buildDrive({ layout }) {
     wheel.position.set(tire.x, tire.y, 0);
   }
   const shift = belt && buildCVT(body, belt, paint);
-  let palette, previous, engineAngle = 0;
+  let palette, previous, engineAngle = 0, housing;   // housing: the case, built the first time it is shown
   return {
     body,
     matches: next => next.layout.key === layout.key,
-    update({ C, ratio, motion }) {
+    update({ C, ratio, motion, casing }) {
       if (palette !== C) {
         for (const material of Object.values(paint)) material.color.set(C[material.name]);
         palette = C;
       }
+      if (casing && casing !== 'hidden' && !housing) {
+        housing = buildCase(body, layout, paint);
+        Object.assign(paint, housing.paint);
+      }
+      housing?.show(casing);
       if (motion && previous && motion.time > previous.time && motion.run === previous.run) {
         const step = driveStep(gears, motion.diameter, motion.row, motion.time - previous.time);
         rotors.forEach((r, i) => { r.rotation.y += step.shafts[i]; });

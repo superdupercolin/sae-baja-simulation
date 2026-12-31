@@ -373,6 +373,9 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         refuses (a tooth count outside 8-240 or a module, face width or CVT ratio outside the design tools' limits, e.g.
                         from an imported profile: the model's size follows the tooth count); the saved values stay. Each stage has its own
                         plane, the first beside the CVT and the last nearest the eye, so the input shaft passes no other gear.
+                        case.js is the optional case (viewer settings, Case: hidden, see-through or solid; useSaved keeps
+                        the choice): one casting swept round the shafts and gears of any drivable design, built the
+                        first time it is shown and only shown or hidden after that. A picture: nothing reads it.
   draw/                 canvas renderers: frontView (editable, ghost), cornerSide (one corner from the side), scene3d
                         (orbit view; the frame's tubes when given; focus frames one place; returns its projection),
                         sideView (roll axis), loadsDiagram, frame3d (the Frame page's view, pickMember), concepts (the
@@ -646,8 +649,8 @@ Every viewer shares useOrbit; a flat drawing passes no onOrbit, and drags pan it
 hold Shift to pan, scroll or pinch to zoom, or use plus and minus. Home resets zoom and pan. WebGL2 is
 transparent with a pixel ratio capped at two. The car and frame keep interactive canvas wireframes as
 fallbacks. An incompatible frame keeps the pickup outline in Whole car. Roll axis stays on the canvas.
-Shaft layout and Powertrain have Iso, Side and Top views and a Show labels setting. Gear pitch diameters, center distances and face
-widths share one scale. The engine, drive connections, CVT and wheel are schematic. Stage 1 uses front
+Shaft layout and Powertrain have Iso, Side and Top views, and Case and Show labels settings. Gear pitch diameters, center distances and face
+widths share one scale. The case, engine, drive connections, CVT and wheel are schematic. Stage 1 uses front
 blue and stage 2 rear green. The belt uses shock violet. The simulation clock drives both 3D views.
 
 Suspension opens with Geometry, then Travel curves, then Ride and roll. The section links follow that order.
