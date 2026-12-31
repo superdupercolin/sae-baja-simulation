@@ -1,4 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Vector3 } from 'three';
+import { OUTPUT_JOINT } from '../powertrain.js';
 import { mesh, parts, v } from './parts.js';
 import { buildWheel, poseWheel } from './wheel.js';
 
@@ -46,7 +47,7 @@ function wishbones(batch, paint, ax, g, s, hubHeight) {
   tube(v(s.tri), v(s.tro), 0.33, paint.rim);
   for (const p of [s.tri, s.tro]) ball(v(p), 0.64, paint.gold);
   if (ax === 'rear') {
-    const inner = new Vector3(0, Math.sign(hub.y) * 4.5, hubHeight);
+    const inner = new Vector3(OUTPUT_JOINT.x, Math.sign(hub.y) * OUTPUT_JOINT.y, hubHeight);
     tube(inner, hub, 0.5, paint.steel);
     tube(inner, inner.clone().lerp(hub, 0.15), 1.22, paint.rubber);
     tube(hub, hub.clone().lerp(inner, 0.14), 1.22, paint.rubber);

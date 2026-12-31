@@ -350,6 +350,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         demand behind the orbit canvas. model.js places the body with playbackFrame's xform. Chassis,
                         driver, wheels and suspension use the same inches and axes as the solver. Frame shows the
                         stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
+                        powertrain.js draws the engine, CVT and gearbox behind the firewall on Whole car, for looks: no
+                        model reads them, and their size and place are fixed (only the height follows the rear wheels)
+  powertrain.js         the space that drawing takes, in car inches, and hasRoom: with a frame tube's centerline through
+                        it (the trailing-arm templates' narrow rear, an edited frame) the car is drawn without an engine.
+                        Changing the drawing changes SPACE (test/powertrain.test.js holds one inside the other)
   drive3d/              layout.js places the shafts and gear planes in mm, fits the projection and packs SVG labels
                         into screen-space rows. The lazy viewport imports model.js, gear.js (phased involute teeth),
                         cvt.js (belt sections and sheaves) and motion.js (slowed shaft rotation from run speeds).

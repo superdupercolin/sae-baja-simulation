@@ -1,7 +1,9 @@
 import { Group } from 'three';
 import { buildDriver } from './driver.js';
+import { hasRoom } from '../powertrain.js';
 import { buildAxle } from './suspension.js';
 import { buildChassis } from './chassis.js';
+import { buildPowertrain } from './powertrain.js';
 import { disposeObject, materials, v } from './parts.js';
 
 // playbackFrame already owns the pitch, roll and heave. Sample its rigid transform on the
@@ -22,6 +24,8 @@ export function buildModel({ placed, driver, items }) {
   const frameColors = buildChassis(body, placed, paint, !items);
   if (driver) buildDriver(body, driver, paint, items?.find(it => it.ax === 'front'));
   const axles = items?.map(item => buildAxle(body, item, paint));
+  const hub = items?.find(it => it.ax === 'rear')?.M.sw0.s0.wc[2];
+  if (hub && hasRoom(placed, hub)) buildPowertrain(body, hub, paint);
   let palette;
   return {
     body,
