@@ -249,17 +249,77 @@ test('a support tube drawn in two pieces counts while it runs straight on', () =
   assert.equal(lengthRow(split(4)).state, 'crit');
 });
 
+test('a support tube in pieces is judged where it ends, not at a joint near a named point', () => {
+  // past S: a joint 1.9 in under it, and a second piece straight on into space
+  const past = (fork) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `lfsMid${s}`), S = node(f, `S${s}`), m = ends(f, `lfsMid${s}`, `S${s}`), j = { x: S.x, y: S.y, z: S.z - 1.9 };
+    f.nodes.push({ id: `near${s}`, ...j }, { id: `far${s}`, x: j.x + (j.x - a.x) / 4, y: j.y + (j.y - a.y) / 4, z: j.z + (j.z - a.z) / 4 });
+    m.i = `lfsMid${s}`; m.j = `near${s}`;
+    // a fork: a second straight run, to S itself, listed after or before the one into space
+    const on = { ...m, id: `on${s}`, i: `near${s}`, j: `far${s}` };
+    const back = { ...m, id: `back${s}`, i: `far${s}`, j: `S${s}` };
+    f.members.push(...(fork ? [on, back] : [on]));
+  }));
+  assert.equal(lengthRow(past(false)).state, 'crit');
+  assert.equal(lengthRow(past(true)).state, 'crit', 'a run that turns back to S isn\'t straight');
+});
+
+test('where a support tube forks, the order its pieces are listed in doesn\'t matter', () => {
+  const fork = (first) => rearBraced((f) => ['L', 'R'].forEach((s) => {
+    const a = node(f, `lfsMid${s}`), S = node(f, `S${s}`), m = ends(f, `lfsMid${s}`, `S${s}`), half = ['x', 'y', 'z'].map((k) => (a[k] + S[k]) / 2);
+    f.nodes.push({ id: `half${s}`, x: half[0], y: half[1], z: half[2] });
+    f.nodes.push({ id: `stub${s}`, x: half[0] + (S.x - a.x) / 4, y: half[1] + (S.y - a.y) / 4, z: half[2] + (S.z - a.z) / 4 + 0.3 });
+    Object.assign(m, { i: `lfsMid${s}`, j: `half${s}` });
+    const good = { ...m, id: `good${s}`, i: `half${s}`, j: `S${s}` }, stub = { ...m, id: `stub${s}`, i: `half${s}`, j: `stub${s}` };
+    f.members.push(...(first ? [stub, good] : [good, stub]));
+  }));
+  assert.equal(lengthRow(fork(true)).state, 'good');
+  assert.equal(lengthRow(fork(false)).state, 'good');
+});
+
+test('a joint of up to 5 deg is a butt joint in a straight member, past it a bend (B.3.2.1)', () => {
+  // an RHO 38 in long, over the bent limit and under the straight one, turned at its middle
+  const turned = (deg) => {
+    const f = structuredClone(FRAME_DEF);
+    for (const s of ['L', 'R']) {
+      const b = node(f, `B${s}`), c = node(f, `C${s}`), m = ends(f, `B${s}`, `C${s}`), h = deg / 2 * Math.PI / 180;
+      Object.assign(c, { x: b.x + 38, y: b.y, z: b.z });
+      f.nodes.push({ id: `rho${s}`, x: b.x + 19, y: b.y, z: b.z + 19 * Math.tan(h) });
+      f.members.push({ ...m, id: `${m.id}b`, i: `rho${s}`, j: `C${s}` });
+      Object.assign(m, { i: `B${s}`, j: `rho${s}` });
+    }
+    return lengthRow(f);
+  };
+  for (const deg of [4, 5]) assert.equal(turned(deg).state, 'good', `${deg} deg`);
+  const r = turned(6);
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /^38\.\d in \(RHO, 6° bend, no support tube\)/);
+});
+
+test('no support lets a primary member\'s bend past 30 deg, and one to the member\'s own end is none', () => {
+  // the LFS bent out at its middle, supported there to S
+  const wide = (y) => rearBraced((f) => both(f, 'lfsMidL', (n, s) => { n.y = y * s; }));
+  assert.equal(lengthRow(wide(14)).state, 'good');
+  const r = lengthRow(wide(20));
+  assert.equal(r.state, 'crit');
+  assert.match(r.value, /LFS, \d+° bend, bent too far/);
+  const own = lengthRow(rearBraced((f) => ['L', 'R'].forEach((s) => { ends(f, `lfsMid${s}`, `S${s}`).j = `A${s}`; })));
+  assert.equal(own.state, 'crit');
+  assert.match(own.value, /LFS, its support ends at no named point/);
+});
+
 test('a secondary member past both its length and the bend limit needs supports to two named points (B.3.2.4.2)', () => {
   // the SIM bent out 40 deg or so at its middle, both its supports from the bend
   const wide = (second) => rearBraced((f) => ['L', 'R'].forEach((s) => {
     const n = node(f, `simMid${s}`);
     n.y = (s === 'L' ? 1 : -1) * 22;
-    if (second) f.members.push({ id: `two${s}`, i: `simMid${s}`, j: `A${s}`, type: 'secondary', group: 'SIM support', role: 'support' });
+    if (second) f.members.push({ id: `two${s}`, i: `simMid${s}`, j: `${second}${s}`, type: 'secondary', group: 'SIM support', role: 'support' });
   }));
-  const one = lengthRow(wide(false));
+  const one = lengthRow(wide(null));
   assert.equal(one.state, 'crit');
   assert.match(one.value, /SIM, 40° bend, needs supports to two named points/);
-  assert.equal(lengthRow(wide(true)).state, 'good');
+  assert.equal(lengthRow(wide('A')).state, 'good');
+  assert.equal(lengthRow(wide('C')).state, 'crit', 'two supports to the same point');
 });
 
 // The default frame as a 'nose' design (B.3.2.9, B.3.2.10, Figure B-10): its box's top corners are points G (the SIM

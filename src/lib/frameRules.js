@@ -111,20 +111,20 @@ export function frameRules(placed, seat) {
   // member lengths between named points (B.3.2.1), and the additional support tubes of the ones past them (B.3.2.4)
   const named = new Set(at.values());
   const supports = byRole('support');
-  // the named point a support tube leaving node k ends at (within the junction distance), or null; a tube drawn in
-  // pieces is followed while it runs straight on
-  const supportPoint = (m0, k0) => {
-    let m = m0, k = k0;
-    for (const seen = new Set(); !seen.has(m);) {
-      seen.add(m);
-      const end = m.i === k ? m.j : m.i, dir = sub(xyz(end), xyz(k));
-      const [name, d] = [...at].map(([p, n]) => [p, len(sub(xyz(n), xyz(end)))]).reduce((a, p) => (p[1] < a[1] ? p : a), [null, Infinity]);
-      if (d <= RULES.junction) return name;
-      const next = supports.find((x) => !seen.has(x) && (x.i === end || x.j === end) && angleBetween(dir, sub(xyz(x.i === end ? x.j : x.i), xyz(end))) <= RULES.miterMax);
-      if (!next) return null;
-      m = next; k = end;
-    }
-    return null;
+  // past the rule's angles, with room for rounding; each joint is judged on its own, as the rule does
+  const isBend = (a) => a > RULES.miterMax + 1e-6, tooSharp = (a) => a > RULES.bendMax + 1e-6;
+  // the named point a support tube leaving node k ends at (within the junction distance), or null. A tube drawn in
+  // pieces is followed while it runs straight on, to a named point's own node or to its far end: a joint partway that
+  // is only near a named point isn't its end. Where it runs on more than one way, any that gets there counts.
+  const supportPoint = (m, k, seen = new Set()) => {
+    const end = m.i === k ? m.j : m.i, dir = sub(xyz(end), xyz(k));
+    if (named.has(end)) return placed.nodes[end].point;
+    seen.add(m);
+    const on = supports.filter((x) => !seen.has(x) && (x.i === end || x.j === end) && !isBend(angleBetween(dir, sub(xyz(x.i === end ? x.j : x.i), xyz(end)))));
+    for (const x of on) { const point = supportPoint(x, end, seen); if (point) return point; }
+    if (on.length) return null;
+    const [name, d] = [...at].map(([p, n]) => [p, len(sub(xyz(n), xyz(end)))]).reduce((x, p) => (p[1] < x[1] ? p : x), [null, Infinity]);
+    return d <= RULES.junction ? name : null;
   };
   const chains = [];
   for (const role of ['RRH', 'RHO', 'FBM-up', 'FBM-low', 'LFS', 'SIM', 'FAB']) {
@@ -151,7 +151,7 @@ export function frameRules(placed, seat) {
   // A member along the nodes `path`: its length and largest bend against the limits, or with its support tubes, the
   // longest piece they leave. A straight member's support joins it near the middle, a bent one's at the bend, and the
   // other end is at a named point (B.3.2.4); a secondary member past both the length and the bend limit needs two, to
-  // two points. A primary member's bend is never past its limit.
+  // two points. No support lets a primary member's bend past its limit (B.3.2.4.1).
   function memberLength(path, primaryMember) {
     const s = [0], bends = path.map(() => 0);
     for (let k = 1; k < path.length; k++) {
@@ -159,16 +159,16 @@ export function frameRules(placed, seat) {
       if (k > 1) bends[k - 1] = angleBetween(sub(xyz(path[k - 1]), xyz(path[k - 2])), sub(xyz(path[k]), xyz(path[k - 1])));
     }
     const span = (a, b) => {
-      const bend = Math.max(0, ...bends.slice(a + 1, b)), max = bend > RULES.miterMax ? RULES.bentMax : RULES.straightMax;
-      return { total: s[b] - s[a], bend, max, ok: s[b] - s[a] <= max && bend <= RULES.bendMax };
+      const bend = Math.max(0, ...bends.slice(a + 1, b)), max = isBend(bend) ? RULES.bentMax : RULES.straightMax;
+      return { total: s[b] - s[a], bend, max, ok: s[b] - s[a] <= max && !tooSharp(bend) };
     };
-    const last = path.length - 1, whole = span(0, last), bent = whole.bend > RULES.miterMax, sharp = whole.bend > RULES.bendMax;
+    const last = path.length - 1, whole = span(0, last), bent = isBend(whole.bend), sharp = tooSharp(whole.bend);
     if (whole.ok) return whole;
     const own = new Set([path[0], path[last]].map((k) => placed.nodes[k].point));
     const joined = [];
     for (let k = 1; k < last; k++) for (const m of supports) if (m.i === path[k] || m.j === path[k]) {
       const point = supportPoint(m, path[k]), off = Math.abs(s[k] - s[last] / 2);
-      joined.push({ k, point: own.has(point) ? null : point, off, placed: bent ? bends[k] > RULES.miterMax : off <= RULES.supportReach });
+      joined.push({ k, point: own.has(point) ? null : point, off, placed: bent ? isBend(bends[k]) : off <= RULES.supportReach });
     }
     const good = joined.filter((j) => j.point && j.placed);
     const cuts = [0, ...new Set(good.map((j) => j.k)), last], pieces = cuts.slice(1).map((k, i) => span(cuts[i], k));
@@ -197,7 +197,7 @@ export function frameRules(placed, seat) {
     return false;
   }
   if (worst) {
-    const bent = worst.bend > RULES.miterMax, notes = [worst.role, bent && `${worst.bend.toFixed(0)}° bend`, worst.support].filter(Boolean).join(', ');
+    const bent = isBend(worst.bend), notes = [worst.role, bent && `${worst.bend.toFixed(0)}° bend`, worst.support].filter(Boolean).join(', ');
     row('member-length', 'B.3.2.1', 'Longest member between named points', `${f1(worst.total)} in (${notes})`, `≤ ${worst.max} in${bent ? `, bends ≤ ${RULES.bendMax}°` : ''}`, worst.ok);
   }
 
