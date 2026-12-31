@@ -99,8 +99,9 @@ test('it says when the car\'s gears are not the ones it was solved for', async (
   await expect(notice).toBeVisible();
 });
 
-test('without WebGL the numbers stand alone and say why', async ({ page }) => {
-  const errors = watchErrors(page);
+test('without WebGL the numbers stand alone and say why, and the surface is never fetched', async ({ page }) => {
+  const errors = watchErrors(page), surface = [];
+  page.on('request', (r) => { if (/surface-.*\.bin/.test(r.url())) surface.push(r.url()); });
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) { return kind === 'webgl2' ? null : original.call(this, kind, ...args); };
@@ -109,7 +110,16 @@ test('without WebGL the numbers stand alone and say why', async ({ page }) => {
   await expect(section(page).getByText(/The drawing needs WebGL/)).toBeVisible();
   await expect(tile(page)).toHaveCount(0);
   await expect(section(page).locator('tbody tr')).toHaveCount(study.cases.length);
+  expect(surface).toEqual([]);
   errors.check();
+});
+
+test('a surface that will not load leaves the numbers, and says so beside the drawing', async ({ page }) => {
+  await page.route(/surface-.*\.bin/, (route) => route.fulfill({ status: 404, body: '' }));
+  await open(page, 'drive-case');
+  await expect(tile(page).getByRole('status')).toContainText('The numbers beside it still hold', { timeout: 30_000 });
+  await expect(section(page).locator('tbody tr')).toHaveCount(study.cases.length);
+  await expect(section(page).getByText('Strength not known at sharp corners')).toBeVisible();
 });
 
 test('on a phone the drawing, its marks and the numbers fit', async ({ page }) => {

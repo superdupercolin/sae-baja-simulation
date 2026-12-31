@@ -362,7 +362,8 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
   caseStress/           the gearbox case's saved stress study, solved ahead of time (src/assets/gearbox-stress: study.json and
                         surface.bin, both needed or the section is absent; found by features/drivetrain/caseStudy, so Vite
-                        puts them in the app and the demo alike). study.js reads and checks both files; ramp.js is the stress
+                        puts them in the app and the demo alike; the numbers need only study.json, the surface is fetched
+                        once the viewport can draw, and a surface that won't read leaves the numbers standing). study.js reads and checks both files; ramp.js is the stress
                         color scale; view.js the projection (the study's axes stood up in drive3d's); and, loaded with
                         three.js: surface.js (openStudy, cutFaces, picker), section.js (a cut's closed outlines, filled),
                         model.js (stress, movement, slide and cut are shader numbers; a setting never rebuilds a mesh).

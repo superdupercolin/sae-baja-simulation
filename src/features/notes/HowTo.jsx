@@ -2,6 +2,7 @@
 // Show me takes the user to what it is about, the way an agent points at things (state/live applyShow): a chart or
 // view pulses on its page, a Settings tab or the Compare drawer opens, the Profiles menu opens.
 import { Bento, Section, Tile } from '../../components/layout/Bento.jsx';
+import { HAS_STUDY } from '../drivetrain/caseStudy.js';
 import { DEMO, README } from '../../lib/demo.js';
 import { HOWTO } from '../../lib/howto.js';
 import { applyShow } from '../../state/live.js';
@@ -37,7 +38,7 @@ export function HowTo() {
               {g.steps.map((s, i) => (
                 <li key={i}>
                   <RichText text={s.text} />
-                  {s.show && <> <button type="button" className="howto__show" aria-label={`Show me ${s.show.label}`} onClick={() => showStep(s.show)}>Show me</button></>}
+                  {s.show && (HAS_STUDY || s.show.focus !== 'drive-case-stress') && <> <button type="button" className="howto__show" aria-label={`Show me ${s.show.label}`} onClick={() => showStep(s.show)}>Show me</button></>}
                 </li>
               ))}
             </ol>

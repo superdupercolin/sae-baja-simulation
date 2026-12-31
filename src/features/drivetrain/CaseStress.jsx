@@ -16,7 +16,7 @@ import { sameGears, studyGears } from '../../lib/caseStress/study.js';
 import { ZOOM_RESET } from '../../lib/draw/canvas.js';
 import { CAMERAS } from '../../lib/drive3d/layout.js';
 import { cx, fixed as f, fmt } from '../../lib/format.js';
-import { useCaseStudy, useNear } from './caseStudy.js';
+import { useCaseStudy, useNear, useSurface } from './caseStudy.js';
 import { useDrive } from './DriveWorkspace.jsx';
 
 const VIEWS = [{ options: [{ value: 'iso', label: 'Iso' }, { value: 'side', label: 'Side' }, { value: 'top', label: 'Top' }] }];
@@ -25,7 +25,7 @@ const MOVES = [{ value: 0, label: 'Actual' }, { value: 50, label: '50×' }, { va
 const CUTS = [{ value: 'off', label: 'Off' }, { value: 'along', label: 'Along' }, { value: 'across', label: 'Across' }];
 const AXIS = { along: UP, across: ALONG };
 const ROOM = { left: 20, right: 56, top: 84, bottom: 24 };   // px clear of the key and the rail
-const HINT = 'How hard the gearbox\'s case works, solved ahead of time by finite elements and saved with the app. It is the case drawn for the built-in gears, and it does not follow a change to them. The gears\' own strength is in the Design summary.';
+const HINT = 'How hard the gearbox\'s case works, solved ahead of time by finite elements and saved with the app. It is a case designed for the built-in gears, not the schematic one the Gearbox view shows, and it does not follow a change to them. The gears\' own strength is in the Design summary.';
 const HELP = 'Drag to orbit, scroll or pinch to zoom, Shift-drag to pan, double-click to reset. Point at the case for the stress there. A section cut takes away the side facing you, along or across the shafts. Saved results: solved ahead of time with CalculiX for the built-in gears, the two halves as one piece.';
 const mpa = (x) => fmt(x, 0);
 const factor = (x) => (x < 99.5 ? x.toPrecision(2) : fmt(x, 0));   // two figures: the model isn't good for more
@@ -49,9 +49,10 @@ export function CaseStress() {
   </Section>;
 }
 
-function StressView({ study, surface, cutFaces, picker, k, setCase, near, onNever }) {
+function StressView({ study, k, setCase, near, onNever }) {
   const ref = useRef(null);
   const { view, size, never, lost } = useSolidViewport(ref, near);
+  const { surface, cutFaces, picker, error: surfaceError } = useSurface(study, !!view);
   const C = usePalette();
   const [cam, setCam] = useState(CAMERAS.iso), [zoom, setZoom] = useState(ZOOM_RESET), [pointer, setPointer] = useState(null);
   const [scale, setScale] = useState('all'), [amplify, setAmplify] = useState(0), [apart, setApart] = useState(0);
@@ -104,7 +105,7 @@ function StressView({ study, surface, cutFaces, picker, k, setCase, near, onNeve
         {under.stress === undefined ? 'Cut face' : `${mpa(under.stress)} MPa, ${study.parts[under.part].label}`}</div>}
     </div>
     {solid && <ViewerCorner><StressKey load={load} scale={key} amplify={amplify} /></ViewerCorner>}
-    <ViewerNote role="status">{!study ? 'Loading the saved results…' : lost ? 'The drawing has stopped: WebGL failed. The numbers beside it still hold.' : !solid ? 'Loading the drawing…' : ''}</ViewerNote>
+    <ViewerNote role="status">{!study ? 'Loading the saved results…' : lost ? 'The drawing has stopped: WebGL failed. The numbers beside it still hold.' : surfaceError ? `${surfaceError} The numbers beside it still hold.` : !solid ? 'Loading the drawing…' : ''}</ViewerNote>
   </Viewer>;
 }
 
@@ -175,16 +176,15 @@ function Marks({ surface, projection, shown, peak, corner, load, width }) {
   </>;
 }
 
-// What the study's assumptions add about the place a reading is left out for: the sentences, of those on what the factor
-// leaves out, whose subject the reason names ("The groove is sharp in the design too, ...").
-const aboutPlace = ({ assumes }, why) => assumes.filter((a) => /\bfactor\b/.test(a)).flatMap((a) => a.split(/(?<=\.) /))
-  .filter((s) => { const subject = /^The (\w+) /.exec(s)?.[1]; return subject && why.includes(` ${subject} `); });
+// What the study says the factor leaves out: its assumptions that name the factor, whole, so both kinds of sharp corner are
+// said in every load case, not only the one the picked case's highest reading is at.
+const leftOut = ({ assumes }) => assumes.filter((a) => /\bfactor\b/.test(a));
 
 function CaseNumbers({ study, k, setCase, drawn }) {
   const { result } = useDrive();
   if (!study) return <Tile title="Load cases" className="case-stress__numbers"><Message>Loading the saved results…</Message></Tile>;
   const load = study.cases[k], { raw } = load, gears = result.box.gears, same = sameGears(study, gears);
-  const rough = study.cases.some((c) => !c.peak.settled), more = raw ? aboutPlace(study, raw.why) : [];
+  const rough = study.cases.some((c) => !c.peak.settled), more = leftOut(study);
   return <Tile title="Load cases" className={cx('case-stress__numbers', !drawn && 'is-alone')} flush
     hint={`Highest: the highest von Mises stress anywhere. In this kind of model it sits at a sharp inside corner, where it climbs without end as the mesh gets finer, so it says little. Peak: the highest away from those corners, which holds as the mesh gets finer. Factor: the yield stress of ${study.material.name}, ${study.material.yield} MPa, over that peak, so it is not for the sharp corners. Moves: the farthest any point goes. Solved with ${study.solver}.`}>
     {!same && <div className="case-stress__other" role="status"><Status state="warn" label="Different gears" /><p>These numbers are not for this car's gears. The case was solved for {studyGears(study).map(stageText).join(', and ')}. The car has {gears.map(stageText).join(', and ')}.</p></div>}
@@ -206,8 +206,8 @@ function CaseNumbers({ study, k, setCase, drawn }) {
     <div className="case-stress__words">
       {rough && <p><Status size="sm" state="warn" label="Not settled" /> Not settled: this peak was still changing as the mesh was made finer.</p>}
       <p><strong>{load.label}.</strong> {load.what} The peak is on the {partLabel(study, load)}.</p>
-      {raw && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at one place.</strong> The highest reading, {mpa(raw.stress)} MPa, is not in the factor. {[raw.why, ...more].join(' ')}</p>}
-      <p>Saved results for the case drawn for the built-in gears, solved ahead of time with CalculiX, its two halves as one piece. They don't change with the gears, and a case you mean to make needs its own checks.</p>
+      {raw && <p><Status size="sm" state="warn" label="Not known" /> <strong>Strength not known at sharp corners.</strong> The highest reading, {mpa(raw.stress)} MPa, is not in the factor. {[raw.why, ...more].join(' ')}</p>}
+      <p>Saved results for a case designed for the built-in gears (the Gearbox view's case is a schematic shape, not this one), solved ahead of time with CalculiX, its two halves as one piece. They don't change with the gears, and a case you mean to make needs its own checks.</p>
       {!drawn && <p>The drawing needs WebGL, which this browser doesn't have or has turned off.</p>}
       {study.assumes.length > 0 && <Disclosure summary="What the study assumes"><ul>{study.assumes.map((a) => <li key={a}>{a}</li>)}</ul></Disclosure>}
     </div>
