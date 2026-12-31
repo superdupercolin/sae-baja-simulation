@@ -25,8 +25,8 @@
 // car (or point) then gets its score and the limits it breaks.
 // evaluate and compare judge each car's frame too (lib/frameCar frameMetrics on the frame solver's answer, server/frame
 // analyzeFrame) when metrics is left out or names a frame row, so they answer asynchronously; the frame's results are
-// kept by car and test inputs. The rules measure from the default seat (the user's drawn seat is a view setting the
-// server doesn't have).
+// kept by car and test inputs. The rules measure from the car's own seat if it carries one (lib/profiles `seat`),
+// else from the default seat (the user's drawn seat is a view setting the server doesn't have).
 // A bad request is a 400 saying what is wrong; an unknown profile id a 404.
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
@@ -34,8 +34,8 @@ import express from 'express';
 import { applyChanges, compareCars, defaultProfile, describeModel, evaluateCar, metricsCache, movedPoints, readObjective, readTests, scenarioHistory, sweepCar, testLimits } from '../src/lib/evaluate.js';
 import { BUDGET, readCarVariables } from '../src/lib/carOptimizer.js';
 import { buildCar, COMPARE_GROUPS, signature } from '../src/lib/compare.js';
-import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
 import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
+import { ruleSeat } from '../src/lib/frameRules.js';
 import { analyzeFrame } from './frame.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { TEMPLATES, templateById } from '../src/lib/templates.js';
@@ -45,7 +45,6 @@ const MAX_CARS = 8, OPTIMIZE_MS = 30000, FRAMES_KEPT = 50;
 // the rows that need the frame solver, and whether a request's metrics name one (all of them when left out)
 const FRAME_IDS = new Set(COMPARE_GROUPS.flatMap((g) => g.rows).filter((r) => r.frame).map((r) => r.id));
 const wantsFrame = (metrics) => metrics === undefined || (Array.isArray(metrics) && metrics.some((id) => FRAME_IDS.has(id)));
-const seatOf = (profile) => seatReference({ ...DRIVER_DEFAULTS, ...profile.seat });
 
 // lib/evaluate optimizeCar in a worker thread. Resolves to its result or { error }.
 function inWorker(data) {
@@ -87,7 +86,7 @@ export function studyHandlers(x) {
     if (car.error) return null;
     let answer;
     try { answer = await analyzeFrame(frameRequest(profile.frame, car)); } catch (e) { answer = { error: e.expose ? e.message : 'The frame analysis failed.', offline: e.status === 503 }; }
-    const f = frameMetrics(profile.frame, car, t, answer, seatOf(profile));
+    const f = frameMetrics(profile.frame, car, t, answer, ruleSeat(profile.seat));
     if (!f.offline) { frames.set(sig, f); if (frames.size > FRAMES_KEPT) frames.delete(frames.keys().next().value); }
     return f;
   };

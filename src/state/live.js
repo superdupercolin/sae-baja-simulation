@@ -14,6 +14,7 @@ import { useWorking } from './working.js';
 import { useObjectives } from './objectives.js';
 import { useOverlay } from './overlay.js';
 import { currentProfile, useProfiles } from './profiles.js';
+import { useDriver } from './driver.js';
 import { useFrame } from './frame.js';
 import { TEST_KEYS } from '../lib/evaluate.js';
 import { optSaved } from '../lib/optimizer.js';
@@ -114,7 +115,8 @@ async function checkBuild() {
 
 export function startLive() {
   applyLink();
-  // the car on screen, whenever the vehicle, a design, the drivetrain or a test input changes (and once now)
+  // the car on screen, whenever the vehicle, a design, the drivetrain, the frame, the seat of a car that carries its own
+  // or a test input changes (and once now)
   let timer = 0, last = '';
   const send = () => {
     timer = 0;
@@ -128,6 +130,7 @@ export function startLive() {
   useDriveStore.subscribe(soon);
   useDriveSims.subscribe(soon);
   useFrame.subscribe((s, prev) => { if (s.frame !== prev.frame) soon(); });
+  useDriver.subscribe((s) => { if (s.car) soon(); });
   soon();
   // the page in use is the one whose car counts: send it again (even unchanged) when it gets focus or comes into view
   // (and if the app was rebuilt while it was away, reload onto the new build)

@@ -132,7 +132,13 @@ test('a car that carries its own seat brings it along, and the next one gets thi
   assert.equal(state().settings.seatX, 26);
   load('wishbone-rear-braced');
   state().update({ ...DRIVER_DEFAULTS });
+  // a reload reads the same car's seat and this browser's own back; a broken save counts as none
+  const { readCarSeat } = await import('../src/state/driver.js');
+  const kept = { seat: inside.seat, own: { seatX: 21, seatZ: 16, recline: 20 } };
+  assert.deepEqual(readCarSeat((key, fallback) => (key === 'baja-driver-car-seat' ? JSON.parse(JSON.stringify(kept)) : fallback)), kept);
+  for (const saved of [undefined, null, {}, { seat: inside.seat }, { seat: {}, own: {} }]) assert.equal(readCarSeat((key, fallback) => saved ?? fallback), null);
   // a bad or missing seat never makes a profile unreadable
+  for (const seat of [{}, [], null, 26, { seatX: 'far' }]) assert.equal('seat' in readProfile({ ...inside, seat }), false, JSON.stringify(seat));
   assert.equal(readProfile({ ...inside, seat: 'front' }).seat, undefined);
   assert.deepEqual(readProfile({ ...inside, seat: { seatX: 400 } }).seat, { seatX: 20, seatZ: 16, recline: 18 });
 });

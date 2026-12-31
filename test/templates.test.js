@@ -11,7 +11,6 @@ import { analyzeFrame, frameHealth, frameUrl } from '../server/frame.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { buildCar, checkList, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { DRIVE_SIM_DEF } from '../src/lib/driveSims.js';
-import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
 import { layoutFor } from '../src/lib/powertrain.js';
 import { defaultProfile } from '../src/lib/evaluate.js';
 import { placeFrame } from '../src/lib/frame.js';
@@ -87,7 +86,7 @@ describe('the starting cars\' frames, solved', { skip: !up && `the frame solver 
   for (const t of TEMPLATES) {
     test(`${t.name}: the frame's least margin to yield passes`, async () => {
       const car = buildCar(t.profile, TESTS);
-      const f = frameMetrics(t.profile.frame, car, TESTS, await analyzeFrame(frameRequest(t.profile.frame, car)), seatReference({ ...DRIVER_DEFAULTS, ...t.profile.seat }));
+      const f = frameMetrics(t.profile.frame, car, TESTS, await analyzeFrame(frameRequest(t.profile.frame, car)), ruleSeat(t.profile.seat));
       assert.equal(f.solved, true, f.error);
       assert.equal(f.check[1], 'good', `least margin ${f.margin} at ${f.where}`);
       assert.equal(f.rules.state, 'good', f.rules.notMet.join('; '));

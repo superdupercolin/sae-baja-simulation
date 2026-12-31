@@ -52,7 +52,7 @@ const run = (f) => { try { return json(f()); } catch (e) { return fail(e); } };
 const runAsync = async (f) => { try { return json(await f()); } catch (e) { return fail(e); } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
-  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame }. Default: "default".');
+  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame, seat? } (seat: { seatX, seatZ, recline }, where the hips are in inches ahead of the rear axle and above the ground, and degrees from vertical; only for a car whose cockpit isn\'t where the default seat is, and the roll cage rules measure from it, so keep it when you copy a car). Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),

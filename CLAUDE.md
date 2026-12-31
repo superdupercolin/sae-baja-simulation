@@ -584,7 +584,8 @@ server/study.js         /api/study: GET /model, POST /evaluate, /compare, /sweep
                         thread (server/optimize-worker.js, 30 s limit). POST /optimize-car starts lib/carOptimizer as a
                         job (202); GET /jobs, GET / DELETE /jobs/:id read and cancel jobs. studyHandlers is shared with MCP.
                         evaluate and compare are async: when metrics is left out or names a frame row they judge each
-                        car's frame (analyzeFrame, lib/frameCar; kept by car and tests; the default seat for the rules),
+                        car's frame (analyzeFrame, lib/frameCar; kept by car and tests; the rules measure from the car's own
+                        seat, else the default one),
                         and statusBy.frame and the status count it. Changes take the frame ops (frameSplit, frameAdd,
                         frameRemove, frameNode; lib/evaluate FRAME_OPS on lib/frame's edits)
 server/jobs.js          background jobs (createJobs, on server/live as `jobs`): each in a worker thread

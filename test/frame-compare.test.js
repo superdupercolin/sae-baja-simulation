@@ -12,6 +12,7 @@ import { applyChanges, defaultProfile } from '../src/lib/evaluate.js';
 import { FRAME_DEF, addTube, mirrorNode, mirrorTube, placeFrame, placeNode, readFrame, removeTube, splitTube } from '../src/lib/frame.js';
 import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
 import { analyzeFrame, frameHealth, frameUrl } from '../server/frame.js';
+import { templateById } from '../src/lib/templates.js';
 import { studyHandlers } from '../server/study.js';
 import { openProfiles } from '../server/db.js';
 
@@ -156,5 +157,16 @@ describe('a car\'s frame judged by the solver', { skip: !up && `the frame solver
     const one = await h.evaluate({ car: 'default', testBase: 'defaults', metrics: ['framemargin', 'rulescheck'] });
     assert.ok(one.metrics[0].value > 0);
     assert.deepEqual([one.metrics[1].value, one.metrics[1].state], [0, 'good']);
+  });
+
+  test('evaluate and compare judge each car\'s roll cage rules, driver clearances included, from its own seat', async () => {
+    const h = studyHandlers(openProfiles(':memory:')), inside = templateById('wishbone-engine-inside').profile;
+    const { seat, ...seatless } = inside;
+    assert.equal(seat.seatX, 26);
+    // 3 in forward, the tall driver's shoes leave the default cage (test/frame-rules.test.js); the longer car needs its seat
+    const cars = [['default', 'good'], [{ ...base, seat: { seatX: 23, seatZ: 16, recline: 18 } }, 'crit'], ['template:wishbone-engine-inside', 'good'], [inside, 'good'], [seatless, 'crit']];
+    const out = await h.compare({ cars: cars.map(([one]) => ({ car: one })), testBase: 'defaults', metrics: ['rulescheck'] });
+    assert.deepEqual(out.rows[0].states, cars.map(([, state]) => state));
+    for (const [one, state] of cars) assert.equal((await h.evaluate({ car: one, testBase: 'defaults', metrics: ['rulescheck'] })).metrics[0].state, state);
   });
 });
