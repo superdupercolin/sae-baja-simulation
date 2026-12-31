@@ -18,6 +18,7 @@ import { profileOf, sameProfile } from '../../lib/profiles.js';
 import { TEMPLATES } from '../../lib/templates.js';
 import { useFrame } from '../../state/frame.js';
 import { useDriveStore } from '../../state/drive.js';
+import { carSeat, useDriver } from '../../state/driver.js';
 import { useOverlay } from '../../state/overlay.js';
 import { useCompareDrawer } from '../../state/settingsDrawer.js';
 import { useProfiles } from '../../state/profiles.js';
@@ -35,6 +36,7 @@ export function ProfilesMenu() {
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
   const frame = useFrame((s) => s.frame);
+  const driver = useDriver((s) => s.settings), car = useDriver((s) => s.car);
   const st = useProfiles.getState;
   const shownId = useOverlay((s) => s.id);
   const shown = list.find((p) => p.id === shownId);
@@ -47,8 +49,8 @@ export function ProfilesMenu() {
   const file = useRef(null);
   const saved = [...list].sort((a, b) => b.at - a.at);
   const current = list.find((p) => p.id === currentId);
-  const changed = useMemo(() => !!current && !sameProfile(current.profile, profileOf({ veh, geo, drive: { settings, curve }, frame })),
-    [current, veh, geo, settings, curve, frame]);
+  const changed = useMemo(() => !!current && !sameProfile(current.profile, profileOf({ veh, geo, drive: { settings, curve }, frame, seat: carSeat({ car, settings: driver }) })),
+    [current, veh, geo, settings, curve, frame, car, driver]);
 
   // Runs a server action once at a time and shows its message.
   const act = async (fn) => {

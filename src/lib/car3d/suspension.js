@@ -1,4 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Vector3 } from 'three';
+import { JOINT } from '../powertrain.js';
 import { mesh, parts, v } from './parts.js';
 import { buildWheel, poseWheel } from './wheel.js';
 
@@ -21,7 +22,7 @@ function shock({ tube, ball }, paint, s, spec, ax) {
   ball(b, 0.76, paint.gold);
 }
 
-function wishbones(batch, paint, ax, g, s, hubHeight) {
+function wishbones(batch, paint, ax, g, s, hubHeight, output) {
   const { tube, ball } = batch;
   const lower = v(s.lbj), upper = v(s.ubj), hub = v(s.wc);
   const mid = lower.clone().lerp(upper, 0.5);
@@ -46,7 +47,7 @@ function wishbones(batch, paint, ax, g, s, hubHeight) {
   tube(v(s.tri), v(s.tro), 0.33, paint.rim);
   for (const p of [s.tri, s.tro]) ball(v(p), 0.64, paint.gold);
   if (ax === 'rear') {
-    const inner = new Vector3(0, Math.sign(hub.y) * 4.5, hubHeight);
+    const inner = new Vector3(output, Math.sign(hub.y) * JOINT, hubHeight);
     tube(inner, hub, 0.5, paint.steel);
     tube(inner, inner.clone().lerp(hub, 0.15), 1.22, paint.rubber);
     tube(hub, hub.clone().lerp(inner, 0.14), 1.22, paint.rubber);
@@ -89,7 +90,8 @@ function trailing({ tube, ball }, paint, s) {
   tube(v(s.shkL), pivot.lerp(v(s.wc), 0.65), 0.48, paint.steel);
 }
 
-export function buildAxle(parent, { ax, g, M, xo }, paint) {
+// output: the gearbox's output shaft ahead of the wheel centers, in.
+export function buildAxle(parent, { ax, g, M, xo }, paint, output = 0) {
   const axle = new Group();
   axle.position.x = xo;
   parent.add(axle);
@@ -105,7 +107,7 @@ export function buildAxle(parent, { ax, g, M, xo }, paint) {
       if (plate) {
         plate(s);
         trailing(batch, paint, s);
-      } else wishbones(batch, paint, ax, g, s, M.sw0.s0.wc[2]);
+      } else wishbones(batch, paint, ax, g, s, M.sw0.s0.wc[2], output);
     };
   });
   return cur => {

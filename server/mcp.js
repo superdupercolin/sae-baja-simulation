@@ -25,7 +25,7 @@ export const INSTRUCTIONS = `Baja SAE car design tools: front and rear double A-
 
 How to work:
 - Start with describe_model: it lists every setting you can change (path, unit, limits), the test inputs, and every metric with what it means, which way is better, and where it is calculated. Use its ids and units; don't invent metrics.
-- A car is "current" (the car on the user's screen), "default" (the app's starting car), "template:<id>" (one of the four starting cars, one per layout: template:wishbone-rear-braced, template:trailing-rear-braced, template:wishbone-front-braced, template:trailing-front-braced), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by }, { op: "variable", axle, id, by } (an optimizer variable, e.g. lz = both lower pivots, track) or { op: "fitTieRod", axle }.
+- A car is "current" (the car on the user's screen), "default" (the app's starting car), "template:<id>" (one of the starting cars, one per layout: template:wishbone-rear-braced, template:trailing-rear-braced, template:wishbone-front-braced, template:trailing-front-braced, and template:wishbone-engine-inside, longer so the engine fits inside the frame), the id of a saved profile (list_profiles), or a profile object. changes edit it first: { path, value }, { path, by }, { op: "variable", axle, id, by } (an optimizer variable, e.g. lz = both lower pivots, track) or { op: "fitTieRod", axle }.
 - Results give status (the worst check) and statusBy { front, rear, drivetrain }: judge a question by the part it is about. checks lists the failing (crit) and warning (warn) check ids, and the checks the run could not make (unchecked, each with why): a design isn't cleared until unchecked is empty, so run what it names (usually evaluate_car with metrics left out, which solves the frame).
 - To show the user a design, propose_car saves it as a marked proposal with your reasoning and returns links that open it beside their car; give them the links.
 - For a whole-car judgement, score cars against the team's objective (list_objectives; objective on evaluate, compare and sweep). If there is none, ask the user for the goals and weights rather than inventing them; save_objective stores what they give you.
@@ -52,7 +52,7 @@ const run = (f) => { try { return json(f()); } catch (e) { return fail(e); } };
 const runAsync = async (f) => { try { return json(await f()); } catch (e) { return fail(e); } };
 
 const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
-  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame }. Default: "default".');
+  .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame, seat? } (seat: { seatX, seatZ, recline }, where the hips are in inches ahead of the rear axle and above the ground, and degrees from vertical; only for a car whose cockpit isn\'t where the default seat is, and the roll cage rules measure from it, so keep it when you copy a car). Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
   value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),

@@ -2,6 +2,7 @@
 // opts.solid draws the opaque model and grid underneath. Comparisons stay visible through it.
 import K from '../../engine/kin.js';
 import { mir, mirrorState } from '../geometry.js';
+import { corners as powertrainCorners, layoutFor } from '../powertrain.js';
 import { modelMembers } from '../suspensionModel.js';
 import { font, alpha, cgSymbol, fitCanvas } from './canvas.js';
 import { driverPrims, drawCGLabel } from './driver.js';
@@ -52,6 +53,8 @@ export function renderScene(cv, cam, items, C, ratio, mobileRatio, opts = {}) {
     };
     for (const p of opts.frame.xyz) include(p, 1.5);
     for (const p of opts.driver?.bounds || []) include(p, 0);
+    const hub = items.find(it => it.ax === 'rear')?.M.sw0.s0.wc[2], engine = hub && layoutFor(opts.frame.placed, hub);
+    if (engine) for (const p of powertrainCorners(engine, hub)) include(p, 0);
     for (const { g, M, xo } of items) {
       for (const sign of [-1, 1]) {
         for (const p of Object.values(g.pts)) include([xo + p[0], sign * p[1], p[2]], 1);
