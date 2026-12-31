@@ -33,18 +33,22 @@ export function openStudy(raw, buffer) {
     shafts: study.shafts.map(({ id, at: [x, y] }) => ({ id, at: stand([x, y, 0]) })),
   };
   surface.peaks = study.cases.map(({ peak }) => nearest(surface, peak));
+  surface.corners = study.cases.map(({ raw }) => (raw ? nearest(surface, raw) : null));
   return { study, surface };
 }
 
-// The surface's own point nearest a peak, on the peak's part, so its mark moves and hides with the surface.
+// The surface's own point nearest a place, on its part if it names one, so its mark moves and hides with the surface.
 function nearest({ positions, parts }, { at, part }) {
-  const p = stand(at), k = parts.findIndex((o) => o.id === part), [first, count] = parts[k].vertices;
-  let best = first, least = Infinity;
-  for (let i = first; i < first + count; i++) {
-    const d = (positions[3 * i] - p[0]) ** 2 + (positions[3 * i + 1] - p[1]) ** 2 + (positions[3 * i + 2] - p[2]) ** 2;
-    if (d < least) { least = d; best = i; }
-  }
-  return { part: k, vertex: best };
+  const p = stand(at);
+  let best = null, least = Infinity;
+  parts.forEach(({ id, vertices: [first, count] }, k) => {
+    if (part && part !== id) return;
+    for (let i = first; i < first + count; i++) {
+      const d = (positions[3 * i] - p[0]) ** 2 + (positions[3 * i + 1] - p[1]) ** 2 + (positions[3 * i + 2] - p[2]) ** 2;
+      if (d < least) { least = d; best = { part: k, vertex: i }; }
+    }
+  });
+  return best;
 }
 
 // cut: { axis, at, side } takes away what is past `at` on its side (1 or -1), or null. Each part's cut faces.
@@ -57,7 +61,7 @@ export function placed({ positions, cases }, shown, vertex, shift) {
 }
 
 // What is under a place on screen. at(x, y): { part, depth, stress } of the nearest surface, { part, depth } on a cut
-// face, or null. sees(peak): the peak's place on screen, and whether something is in front of it.
+// face, or null. sees(place): a peak's or a corner's place on screen, and whether something is in front of it.
 export function picker(surface, projection, shown) {
   const { index, positions, cases, parts } = surface, { stress } = cases[shown.k], { cut, faces } = shown;
   const eye = eyeOf(projection.cam), shifts = parts.map((p) => shiftOf(p, shown.apart, surface));

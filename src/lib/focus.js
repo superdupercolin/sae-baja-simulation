@@ -43,6 +43,7 @@ export const FOCUS = [
   { id: 'drive-tooth-loads-1', page: 'drivetrain', section: 'drive-gears', label: 'Gearbox: stage 1 tooth loads' },
   { id: 'drive-tooth-loads-2', page: 'drivetrain', section: 'drive-gears', label: 'Gearbox: stage 2 tooth loads' },
   { id: 'drive-summary', page: 'drivetrain', section: 'drive-gears', label: 'Gearbox: design summary (margins, packaging, performance)' },
+  { id: 'drive-case-stress', page: 'drivetrain', section: 'drive-case', label: 'Case stress: the gearbox case colored by its saved stress study, with each load case\'s peak, factor and movement' },
   { id: 'drive-force', page: 'drivetrain', section: 'drive-performance', label: 'Performance: tractive force against speed' },
   { id: 'drive-engine', page: 'drivetrain', section: 'drive-performance', label: 'Performance: engine torque and power' },
   { id: 'drive-cvt', page: 'drivetrain', section: 'drive-performance', label: 'Performance: CVT ratio against speed' },

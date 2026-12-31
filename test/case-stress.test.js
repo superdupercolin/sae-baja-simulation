@@ -1,6 +1,7 @@
 // The gearbox case's saved stress study (src/lib/caseStress): reading its files, the colors, the cut faces and what is
 // under the pointer, on a made-up case whose answers are known.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { defaultCurve, defaults, gearbox } from '../src/engine/drivetrain.js';
 import { CAMERAS } from '../src/lib/drive3d/layout.js';
@@ -47,7 +48,7 @@ test('a file that is short, long, from another version or inconsistent is refuse
   for (const [why, edit] of [
     [/version/, (s) => { s.version = 2; }], [/starts in the wrong place/, (s) => { s.parts[1].vertices[0]++; }], [/don't add up/, (s) => { s.triangles++; }],
     [/largest stress/, (s) => { s.cases[0].stressMax = 0; }], [/no load cases/, (s) => { s.cases = []; }], [/settled/, (s) => { delete s.cases[0].peak.settled; }],
-    [/on no part/, (s) => { s.cases[1].peak.part = 'lid'; }], [/not a point/, (s) => { s.position.min = [0, 0]; }], [/size is empty/, (s) => { s.position.max = s.position.min; }], [/design g2/, (s) => { delete s.design.g2; }],
+    [/highest stress isn't used/, (s) => { delete s.cases[0].raw.why; }], [/on no part/, (s) => { s.cases[1].peak.part = 'lid'; }], [/not a point/, (s) => { s.position.min = [0, 0]; }], [/size is empty/, (s) => { s.position.max = s.position.min; }], [/design g2/, (s) => { delete s.design.g2; }],
   ]) assert.throws(() => readStudy(change(edit)), why);
   assert.throws(() => readStudy(null), /version/);
   const wrong = buffer.slice(0);
@@ -157,4 +158,19 @@ test('the drawing cuts, slides and bends with numbers alone, and keeps its meshe
   assert.ok(mesh.material.uniforms.shift.value < 0 && model.body.children[3].material.uniforms.shift.value > 0, 'the halves move apart');
   assert.deepEqual([...geometry.attributes.stress.array.slice(0, 5)], [...surface.cases[1].stress.slice(0, 5)]);
   model.dispose();
+});
+
+test('the study the app ships reads whole, is for the built-in gears, and cuts closed anywhere', () => {
+  const file = (name) => fs.readFileSync(new URL(`../src/assets/gearbox-stress/${name}`, import.meta.url)), bin = file('surface.bin');
+  const real = openStudy(JSON.parse(file('study.json')), new Uint8Array(bin).buffer);
+  assert.doesNotMatch(real.study.solver, /made up/i);
+  assert.ok(sameGears(real.study, gearbox(defaults, defaultCurve).gears));
+  const { surface: s, study: { cases, material } } = real;
+  for (const { triangles } of s.parts) for (const axis of [ALONG, UP]) for (let at = s.min[axis] + 1.3; at < s.max[axis]; at += 7) assert.equal(outlines(s, triangles, axis, at).open, 0, `${axis} at ${at}`);
+  cases.forEach((c, k) => {
+    near(s.cases[k].stress[s.peaks[k].vertex], c.peak.stress, 0.02 * c.peak.stress, `${c.id}: the surface at its peak`);
+    near(s.cases[k].stress[s.corners[k].vertex], c.raw.stress, 0.05 * c.raw.stress, `${c.id}: the surface at its sharp corner`);
+    near(c.factor, material.yield / c.peak.stress, 0.02, `${c.id}: the factor`);
+    near(Math.max(...Array.from({ length: s.ids.length }, (_, i) => Math.hypot(...s.cases[k].move.subarray(3 * i, 3 * i + 3)))), c.movement, 0.02 * c.movement, `${c.id}: the movement`);
+  });
 });

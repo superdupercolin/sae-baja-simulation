@@ -131,7 +131,7 @@ for (const failure of ['unavailable', 'throw']) {
     await expect(page.locator('.drive-gear-svg')).toContainText('20T, Ø40');
     await expect(page.locator('.drive-context-belt')).toBeVisible();
     await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'View settings' })).toBeEnabled();
+    await expect(page.locator('.drive-gear-view').getByRole('button', { name: 'View settings' })).toBeEnabled();
     await expect(await viewerSettings(page)).toContainText('Show labels');
     await expect(page.getByRole('switch', { name: 'Show labels' })).toBeDisabled();
     errors.check();

@@ -51,6 +51,8 @@ export function readStudy(raw) {
     point(c.peak.at, `case ${c.id}'s peak`);
     if (typeof c.peak.settled !== 'boolean') bad(`case ${c.id} doesn't say whether its peak is settled`);
     if (!raw.parts.some((p) => p.id === c.peak.part)) bad(`case ${c.id}'s peak is on no part`);
+    // the highest anywhere, where it isn't the peak: a place the model has no answer for, and why
+    if (c.raw) { number(c.raw.stress, `case ${c.id}'s highest stress`, 0); point(c.raw.at, `case ${c.id}'s highest stress`); text(c.raw.why, `why case ${c.id}'s highest stress isn't used`); }
   }
   return raw;
 }

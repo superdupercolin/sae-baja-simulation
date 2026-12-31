@@ -360,7 +360,14 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         camber, with time and wheel) and axleEnvelope (an axle's worst over them), read by the checks,
                         Compare's every-test rows, agents' limits and Simulation's wheel travel and tire load headers
   chartLayout.js        layout of one line chart (plot box, scales, ticks, mark labels), pointer -> x, hover chip placement
-  car3d/                lazy three.js views for Whole car, Frame and the drivetrain (hooks/useSolidViewport). viewport.js draws on
+  caseStress/           the gearbox case's saved stress study, solved ahead of time (src/assets/gearbox-stress: study.json and
+                        surface.bin, both needed or the section is absent; found by features/drivetrain/caseStudy, so Vite
+                        puts them in the app and the demo alike). study.js reads and checks both files; ramp.js is the stress
+                        color scale; view.js the projection (the study's axes stood up in drive3d's); and, loaded with
+                        three.js: surface.js (openStudy, cutFaces, picker), section.js (a cut's closed outlines, filled),
+                        model.js (stress, movement, slide and cut are shader numbers; a setting never rebuilds a mesh).
+                        Nothing in the app reads its numbers as a check (test/case-stress.test.js, on a made-up study)
+  car3d/                lazy three.js views for Whole car, Frame, the drivetrain and Case stress (hooks/useSolidViewport). viewport.js draws on
                         demand behind the orbit canvas. model.js places the body with playbackFrame's xform. Chassis,
                         driver, wheels and suspension use the same inches and axes as the solver. Frame shows the
                         stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
@@ -489,6 +496,10 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         provides one performance model to Drivetrain and the drawer. DriveDesign holds typed inputs;
                         GearSizing and GearSizingActions hold targets, candidate cards and pinned preview/apply/discard
                         actions. Changes to search inputs invalidate candidates. Preview never writes saved settings.
+                        CaseStress is the saved study's section: its own Viewer beside the load cases' peak, factor and
+                        movement, on a row of its own on a wide page. It loads when it comes near the screen, says when the
+                        car's gears are not the study's, and never calls the case safe: the factor is headed as leaving out sharp
+                        corners, and the highest reading at one (study.json raw) is in the table, the words and on the model.
                         Drivetrain opens on the frameless DriveView with its solid Design summary, followed by
                         tooth loads, four performance charts, shaft comparison and
                         tire/gear sweeps, all on charts/Chart (DriveChart: one plot; DrivePlots: plots stacked on one x

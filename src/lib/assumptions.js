@@ -972,11 +972,12 @@ export const REFERENCE = [
       'Driven gears are drawn and weighed with a full-width rim, a thin web with seven swept windows and a hub on a 45 mm spline, and pinions as one piece with their shafts. The body was sized for the default gears in a separate stress study, where the windows left the driven gears\' teeth about as strong as their pinions\' (an estimate by two methods, not a measured result). It does not change the margins here.',
       'The landing shock is an upper bound: it needs a speed mismatch at the moment of peak load, ignores the torque that only spins the wheels up or down, and a slipping belt would limit what reaches the gears.',
       'Size gears is a bounded search for a first layout, not a global optimum.',
+      'Case stress on the Drivetrain page is a separate, saved result: the case drawn for the built-in gears, solved ahead of time with finite elements (CalculiX), its two halves as one piece. It shows where that case works hardest in each load case. Its factor leaves out sharp inside corners, where this kind of model has no true answer, so the strength there is not known. It is not solved in the app, does not follow a change to the gears, and takes no part in the margins here, which cover only the bending of the gear teeth.',
     ],
     omits: [
       'Contact (pitting) stress, dynamic and load-distribution factors: this is not the full AGMA or KHK/JGMA calculation.',
       'Rim, web and hub stress: a body for other gears, loads or steel needs its own check.',
-      'Shafts, bearings, keys and the case.',
+      'Shafts, bearings and keys, and the case for any other gears. The saved case results are not a check of a case you mean to make: its joint, screws, bearing fits, finish and fatigue need their own.',
     ],
     sources: [
       'Gear strength: [KHK spur gear technical information](https://khkgears.net/pdf/spur-tech.pdf) gives manufacturer guidance for geometry and strength.',
