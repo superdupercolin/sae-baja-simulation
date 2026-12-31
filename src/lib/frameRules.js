@@ -212,7 +212,9 @@ export function frameRules(placed, seat) {
   const plane = (id, rule, label, roles, [a, b, c]) => {
     if (missing([a, b, c]).length) return;
     const [u, v] = [sub(b, a), sub(c, a)], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const off = Math.max(...roles.flatMap(byRole).flatMap((m) => [m.i, m.j]).map((k) => Math.abs(sub(xyz(k), a).reduce((t, d, i) => t + d * n[i], 0)) / len(n)));
+    const ends = roles.flatMap(byRole).flatMap((m) => [m.i, m.j]);
+    if (!ends.length || len(n) < 1e-9) return row(id, rule, label, ends.length ? 'Points on a line' : 'Members not marked', '', null);
+    const off = Math.max(...ends.map((k) => Math.abs(sub(xyz(k), a).reduce((t, d, i) => t + d * n[i], 0)) / len(n)));
     row(id, rule, label, `${off.toFixed(2)} in off`, `≤ ${RULES.planeOff} in`, off <= RULES.planeOff);
   };
   plane('rrh-plane', 'B.3.2.6', 'RRH, its cross members, diagonal and belt bar in one plane', ['RRH', 'ALC', 'BLC', 'LDB', 'belt'], ['AL', 'AR', 'BL'].map(pt));
@@ -297,7 +299,8 @@ export function frameRules(placed, seat) {
   }
 
   // the shoes against a straight edge across the front of the cage (its tubes' inner side, in side view): 1 in, or the
-  // rules want more structure over the toes, which this can't see, so less is a warning. Both of the rules' drivers
+  // rules want more structure over the toes, which this can't see, so less is a warning. A nose's feet-behind row above
+  // says whether they are through the edge, this one how far clear of it with the tube's own width. Both of the rules' drivers
   const front = (nose ? [['GL', 'EL'], ['GR', 'ER']] : [['DL', 'FL'], ['DR', 'FR']]).map((e) => e.map(pt)).filter((e) => !missing(e).length);
   if (front.length) {
     const od = (byRole(nose ? 'GLC' : 'FBM-low')[0] ?? { tube: { od: 0 } }).tube.od;

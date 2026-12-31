@@ -138,6 +138,20 @@ test('a shoe under 1 in behind the front of the cage is a warning: more structur
   assert.equal(rowOf(frameRules(placed, ruleSeat({ seatX: 20.5, size: 'p5f' })), 'feet-edge').state, 'warn');
 });
 
+test('the shoe check follows the seat whether it comes from ruleSeat or a bare seatReference (B.3.2.10)', () => {
+  const placed = placeFrame(readFrame(FRAME_DEF), DEFAULTS, VEH_DEF.wb);
+  for (const settings of [{}, { seatX: 20.5 }, { seatX: 22 }]) {
+    const [a, b] = [ruleSeat(settings), seatReference(settings)].map((at) => rowOf(frameRules(placed, at), 'feet-edge'));
+    assert.deepEqual(b, a, `seatX ${settings.seatX ?? 'default'}`);
+  }
+  assert.equal(rowOf(frameRules(placed, seatReference({ seatX: 22 })), 'feet-edge').state, 'crit');
+});
+
+test('the plane rows warn, not pass, when the members to measure are not marked', () => {
+  const rows = check(...broken((f) => { f.members.forEach((m) => { delete m.role; }); }));
+  for (const id of ['rrh-plane', 'rho-plane']) assert.equal(rowOf(rows, id).state, 'warn', id);
+});
+
 test('the RRH\'s plane allows for typed numbers: an eighth of an inch reads as flat', () => {
   const moved = (d) => rowOf(check(...broken((f) => both(f, 'beltL', (n) => { n.x += d; }))), 'rrh-plane').state;
   assert.equal(moved(0.1), 'good');

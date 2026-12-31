@@ -69,7 +69,7 @@ test('the engine-inside car: the gearbox stands clear of the ground side of its 
   assert.ok(low > rail - 0.3, `the case reaches ${low.toFixed(2)} in, the rail's underside ${rail.toFixed(2)}`);
   // each half shaft, 1 in, clear of every tube of the frame from full droop to full bump
   for (const s of rear.sw.pts) for (const { i, j, tube } of placed.members) {
-    if (placed.nodes[i].xyz[1] < 0 || placed.nodes[j].xyz[1] < 0) continue;
+    if (placed.nodes[i].xyz[1] < 0 && placed.nodes[j].xyz[1] < 0) continue;   // the right side's own
     const gap = between([layout.ahead, JOINT, hub + layout.up], s.wc, placed.nodes[i].xyz, placed.nodes[j].xyz) - tube.od / 2 - 0.5;
     assert.ok(gap > 0, `${placed.nodes[i].id} to ${placed.nodes[j].id}, ${gap.toFixed(2)} in at ${s.travel.toFixed(1)} in of travel`);
   }

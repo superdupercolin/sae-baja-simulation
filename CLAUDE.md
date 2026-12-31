@@ -263,7 +263,7 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
   driver.js             the seated driver: DRIVER_SIZES (NHANES 2015–2018 presets), readDriver, driverSize,
                         seatedDriver (segments: tapered capsules and the helmet, what the 3D views draw and the
                         clearances measure; seat as 3D quads; side-view shapes; joints; an illustrative CG), seatReference
-                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back)
+                        (where the roll cage rules measure from: seat bottom, template point, heels, toes and feet, seat back, and the seat position the drivers are placed at)
   frame.js              the chassis frame: FRAME_DEF (the default frame, a rules-built cage), ROLE_INFO, TYPES_DEF, readFrame, placeFrame (nodes placed: pickups
                         from the hardpoints), frameMasses, unitRequest (a unit load per pickup and direction with its
                         inertia relief, on 3-2-1 supports), twistRequest / readTwist, unitTable + testStress (a test's peak
