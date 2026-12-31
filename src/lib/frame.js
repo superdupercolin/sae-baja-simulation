@@ -43,9 +43,9 @@ const DEFAULT_PICKUPS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU'];
 const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I', 'link2I'];
 
 // ---- the default frame ----
-// A simple rear-braced Baja SAE roll cage (2026 rules, lib/frameRules) around the default car, sized for the rules'
-// range of drivers in the default seat (B.3.3: the 95th percentile man's helmet 6 in under the roof). A starting point,
-// not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
+// A simple Baja SAE roll cage (2026 rules, lib/frameRules) around the default car, braced behind the rear roll hoop and
+// ahead of it, sized for the rules' range of drivers in the default seat (B.3.3: the 95th percentile man's helmet 6 in
+// under the roof). A starting point, not the team's frame. Left side here; the right is its mirror. Car coordinates, in.
 //   RRH: from A (x 13.3, just behind the seat back's foot) up and back at 18 deg (parallel to the seat back), 30 in wide,
 //        to B at 56.5 in (44.7 in over the seat bottom); S where the SIM meets it (25.5 in up, so the bent member S to
 //        B stays under 33 in), a shoulder belt bar at 35 in
@@ -55,8 +55,8 @@ const TWIST_POINTS = ['lcaF', 'lcaR', 'ucaF', 'ucaR', 'shkU', 'pivot', 'link1I',
 //        lower rear pivot) through the upper rear pivot up to D; their front pivots on the box's front vertical, one
 //        straight tube from the lower front pivot through the upper one to the box's top corner. Rails join the two at
 //        the bottom, the upper pivots and the top; the shock top sits on two short tubes off the top rail's ends
-//   LFS: A to F and SIM: S to D are over 40 in, so each has an additional support tube from its middle to a named
-//        point, kept out of the footwell: the SIM's up to C, the LFS's back to S
+//   LFS: A to F and SIM: S to D would run over 40 in between named points, so each side is front braced too (B.3.2.13.1):
+//        a tube from C down to P, the SIM's middle, and one from P down to Q, the LFS's
 //   rear bracing: the triangle B, S, R behind the RRH. The rear arms' front pivots are on the RRH's side legs, between
 //        A and S (on the firewall); their rear pivots on the rear vertical, one straight tube from the lower rear pivot
 //        through the upper one up to R; the engine bay's rails run back from the front pivots to it, tying R to A
@@ -80,8 +80,8 @@ const FREE = {
   boxTopL: BOX_TOP,                                                                      // front box, leaning forward
   boxShkL: atX(D_, BOX_TOP, pivot('front', 'shkU')[0]),                                  // on the top rail, by the shock top
 };
-// named points (the rules' A, B, C, D, F, S, R): free nodes by name, and the pickups that are
-const NAMED = ['A', 'B', 'C', 'D', 'S', 'R'];
+// named points (the rules' A, B, C, D, F, S, R, P, Q): the free nodes that are (left side), and the pickups that are
+const NAMED = { AL: 'A', BL: 'B', CL: 'C', DL: 'D', SL: 'S', RL: 'R', simMidL: 'P', lfsMidL: 'Q' };
 const NAMED_PICKUPS = { 'F.lcaR': 'F' };
 // the shock tops, on rigid brackets to the nearest node (no tube: brackets to design later)
 const BRACKETED = { 'F.shkU': 'boxShkL' };
@@ -92,7 +92,7 @@ const SIDE_MEMBERS = [
   ['BL', 'CL', 'RHO'], ['CL', 'DL', 'FBM-up'], ['DL', 'F.ucaR', 'FBM-low'], ['F.ucaR', 'F.lcaR', 'FBM-low'],
   ['AL', 'seatL', 'LFS'], ['seatL', 'lfsMidL', 'LFS'], ['lfsMidL', 'F.lcaR', 'LFS'],
   ['SL', 'simMidL', 'SIM'], ['simMidL', 'DL', 'SIM'],
-  ['simMidL', 'CL', 'support', 'SIM support'], ['lfsMidL', 'simMidL', 'support', 'LFS support'],
+  ['simMidL', 'CL', 'FAB', 'Front bracing'], ['lfsMidL', 'simMidL', 'FAB', 'Front bracing'],
   ['BL', 'RL', 'FAB'], ['SL', 'fabShkL', 'FAB', '', 'primary'], ['fabShkL', 'RL', 'FAB', '', 'primary'],   // primary: the shock top's post is on it
   ['R.shkU', 'fabShkL', 'frame', 'Shock post', 'primary'],
   // front box, ahead of the bulkhead: the lower front pivot is its bottom front corner, and its front vertical leans
@@ -142,7 +142,7 @@ function defaultFrame() {
     }
     for (const [name, [x, y, z]] of Object.entries(FREE)) {
       const id = sideId(name, side);
-      nodes.push({ id, x, y: side === 'left' ? y : -y, z, ...(NAMED.includes(name.slice(0, -1)) ? { point: id } : {}) });
+      nodes.push({ id, x, y: side === 'left' ? y : -y, z, ...(NAMED[name] ? { point: NAMED[name] + s } : {}) });
     }
   }
   const members = [];

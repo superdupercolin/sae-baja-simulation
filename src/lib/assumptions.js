@@ -594,7 +594,7 @@ export const REFERENCE = [
       'Crash and rollover loads, and the rules\' required strength of roll cage members.',
       'Loads at suspension points that aren\'t frame nodes: in the default frame, the tie rod forces into the steering rack\'s mounts and the toe link forces.',
       'Fatigue: a peak is one stress, at the recorded samples only.',
-      'The default frame is a simple rear-braced cage built to the 2026 Baja SAE rules around the default car and the rules\' range of drivers in the default seat, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
+      'The default frame is a simple cage, braced behind the rear roll hoop and ahead of it, built to the 2026 Baja SAE rules around the default car and the rules\' range of drivers in the default seat, not the team\'s: open the team\'s frame (Settings, Frame) before trusting a number.',
     ],
     sources: [
       ...serverOnly(

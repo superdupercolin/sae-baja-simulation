@@ -19,6 +19,12 @@ import { frameRules, ruleSeat } from '../src/lib/frameRules.js';
 import { readProfile } from '../src/lib/profiles.js';
 import { TEMPLATES, templateById } from '../src/lib/templates.js';
 
+// asked before any test is registered: the tests above an await start running during it, and their long synchronous
+// work outlasts the call's time limit
+const health = await frameHealth().catch((e) => e);
+const up = !(health instanceof Error);
+if (!up && process.env.FRAME_REQUIRED) throw new Error(`FRAME_REQUIRED is set but the frame solver at ${frameUrl()} isn't answering: ${health.message}`);
+
 const TESTS = { ...SIM_DEF, ...DRIVE_SIM_DEF };
 const layout = (p) => {
   const points = new Set(p.frame.nodes.map((n) => n.point).filter(Boolean));
@@ -77,10 +83,6 @@ for (const t of TEMPLATES) {
     assert.ok(rows.some((r) => r.id.startsWith('clear-roof')), 'the driver clearances are among them');
   });
 }
-
-const health = await frameHealth().catch((e) => e);
-const up = !(health instanceof Error);
-if (!up && process.env.FRAME_REQUIRED) throw new Error(`FRAME_REQUIRED is set but the frame solver at ${frameUrl()} isn't answering: ${health.message}`);
 
 describe('the starting cars\' frames, solved', { skip: !up && `the frame solver isn't running at ${frameUrl()} (docker compose up -d frame)` }, () => {
   for (const t of TEMPLATES) {
