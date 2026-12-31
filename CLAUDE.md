@@ -266,9 +266,12 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         /api/frame/analyze body for a buildCar car), frameMetrics (tube weight, tubes, rules verdict, and
                         from the solver's answer torsional stiffness, least margin and where, loads off the frame, the
                         checkFrame state; the layout's numbers alone when the solver isn't running), freeLabel
-  profiles.js           profile format { vehicle, designs (no tires), drive, frame (default when missing) }: profileOf, readProfile, sameProfile, files
+  profiles.js           profile format { vehicle, designs (no tires), drive, frame (default when missing), seat (only for a
+                        car whose cockpit isn't where the default seat is; loading one keeps this browser's own seat and
+                        puts it back with the next car, state/driver takeSeat) }: profileOf, readProfile, sameProfile, files
   templates.js          the app's starting cars, TEMPLATES (templates/*.js, one profile each): one per layout, the rear
-                        (double A-arm or trailing arm) against the cage's bracing (rear or front), each passing every design
+                        (double A-arm or trailing arm) against the cage's bracing (rear or front), and one with the engine inside the
+                        frame (6 in longer behind the seat, wider rear arms, the shock on the upper arm); each passing every design
                         check, roll cage rule and frame margin on the default tests and drivetrain (test/templates.test.js);
                         the Profiles menu's Start from, and agents' car "template:<id>" (server/study)
   compare.js            buildCar (a profile's designs on its tires, models and sims: the one way a saved car is put
@@ -351,10 +354,11 @@ src/lib/                pure functions on top of the engines (no React, no DOM e
                         driver, wheels and suspension use the same inches and axes as the solver. Frame shows the
                         stress stations on the tubes. The canvas retains labels, ghosts, picking and the fallback.
                         powertrain.js draws the engine, CVT and gearbox behind the firewall on Whole car, for looks: no
-                        model reads them, and their size and place are fixed (only the height follows the rear wheels)
-  powertrain.js         the space that drawing takes, in car inches, and hasRoom: with a frame tube's centerline through
-                        it (the trailing-arm templates' narrow rear, an edited frame) the car is drawn without an engine.
-                        Changing the drawing changes SPACE (test/powertrain.test.js holds one inside the other)
+                        model reads them
+  powertrain.js         where that drawing stands: LAYOUTS (inside the frame over the axle, or behind it), the SPACE each
+                        shape takes in its own axes, and layoutFor, the first layout with no frame tube's centerline
+                        through it, or null (the trailing-arm templates' narrow rear, an edited frame: no engine). Changing
+                        the drawing changes SPACE (test/powertrain.test.js holds one inside the other)
   drive3d/              layout.js places the shafts and gear planes in mm, fits the projection and packs SVG labels
                         into screen-space rows. The lazy viewport imports model.js, gear.js (phased involute teeth),
                         cvt.js (belt sections and sheaves) and motion.js (slowed shaft rotation from run speeds).

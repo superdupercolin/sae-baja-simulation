@@ -29,6 +29,10 @@ export function readDriver(saved) {
   if (Object.hasOwn(DRIVER_SIZES, saved?.size)) out.size = saved.size;
   return out;
 }
+// Where the seat is: the part of the settings a car can carry (lib/profiles `seat`), when its cockpit isn't where the
+// default seat is. Undefined unless one is given; a missing or bad value takes the default.
+export const seatOnly = ({ seatX, seatZ, recline }) => ({ seatX, seatZ, recline });
+export const readSeat = (saved) => (saved && typeof saved === 'object' ? seatOnly(readDriver(saved)) : undefined);
 // The driver's stature and weight: a preset's, or the custom values.
 export function driverSize(settings) {
   const s = readDriver(settings), preset = DRIVER_SIZES[s.size];

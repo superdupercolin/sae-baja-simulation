@@ -6,13 +6,14 @@ import { create } from 'zustand';
 import { profileFile, profileOf, readProfile, readProfileEntry, readProfileList, sameProfile } from '../lib/profiles.js';
 import { templateById } from '../lib/templates.js';
 import { useDriveStore } from './drive.js';
+import { carSeat, useDriver } from './driver.js';
 import { useFrame } from './frame.js';
 import { useStore } from './store.js';
 
 // The profile of what is on screen now.
 export const currentProfile = () => {
   const s = useStore.getState(), d = useDriveStore.getState();
-  return profileOf({ veh: s.veh, geo: s.geo, drive: d, frame: useFrame.getState().frame });
+  return profileOf({ veh: s.veh, geo: s.geo, drive: d, frame: useFrame.getState().frame, seat: carSeat(useDriver.getState()) });
 };
 
 // Puts a profile in place. Returns '' or an error.
@@ -21,6 +22,7 @@ function apply(profile) {
   if (!r.ok) return r.error;
   useDriveStore.getState().replaceDrive(profile.drive);
   useFrame.getState().replaceFrame(profile.frame);
+  useDriver.getState().takeSeat(profile.seat);
   return '';
 }
 

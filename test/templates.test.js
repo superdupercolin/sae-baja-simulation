@@ -1,5 +1,5 @@
 // The app's starting cars (src/lib/templates.js): one per layout (the rear suspension against the cage's fore-aft
-// bracing), each passing every design check, every roll cage rule and, with the frame solver, the frame's yield margin
+// bracing) and one with its engine inside the frame, each passing every design check, every roll cage rule and, with the frame solver, the frame's yield margin
 // with the default test inputs and drivetrain; agents reach them as the car "template:<id>". The solver part is skipped
 // without the solver, as in test/frame-compare.test.js, unless FRAME_REQUIRED.
 import assert from 'node:assert/strict';
@@ -12,6 +12,7 @@ import { SIM_DEF } from '../src/lib/constants.js';
 import { buildCar, checkList, profileMetrics, statusBy } from '../src/lib/compare.js';
 import { DRIVE_SIM_DEF } from '../src/lib/driveSims.js';
 import { DRIVER_DEFAULTS, seatReference } from '../src/lib/driver.js';
+import { layoutFor } from '../src/lib/powertrain.js';
 import { defaultProfile } from '../src/lib/evaluate.js';
 import { placeFrame } from '../src/lib/frame.js';
 import { frameMetrics, frameRequest } from '../src/lib/frameCar.js';
@@ -25,9 +26,11 @@ const layout = (p) => {
   return `${p.designs.rear.arch ?? 'aarm'} / ${points.has('RL') ? 'rear' : ''}${points.has('PL') ? 'front' : ''} braced`;
 };
 
-test('four starting cars, one per layout, each a profile that reads back as itself, on the default drivetrain', () => {
+const INSIDE = 'wishbone-engine-inside';
+
+test('a starting car per layout and one with the engine inside, each a profile that reads back as itself, on the default drivetrain', () => {
   assert.equal(new Set(TEMPLATES.map((t) => t.id)).size, TEMPLATES.length);
-  assert.deepEqual(TEMPLATES.map((t) => layout(t.profile)).sort(),
+  assert.deepEqual(TEMPLATES.filter((t) => t.id !== INSIDE).map((t) => layout(t.profile)).sort(),
     ['aarm / front braced', 'aarm / rear braced', 'trailing-links / front braced', 'trailing-links / rear braced']);
   for (const t of TEMPLATES) {
     assert.deepEqual(readProfile(JSON.parse(JSON.stringify(t.profile))), t.profile, t.id);
@@ -36,6 +39,19 @@ test('four starting cars, one per layout, each a profile that reads back as itse
     assert.equal(templateById(t.id), t);
   }
   assert.equal(templateById('nope'), null);
+});
+
+test('one starting car has room for the engine inside its frame, over the axle; its rear uprights and hoop run straight', () => {
+  for (const t of TEMPLATES) {
+    const car = buildCar(t.profile, TESTS), placed = placeFrame(t.profile.frame, car.geo, car.veh.wb);
+    assert.equal(layoutFor(placed, car.models.rear.sw0.s0.wc[2])?.id === 'inside', t.id === INSIDE, t.id);
+    if (t.id !== INSIDE) continue;
+    const at = (id) => placed.nodes.find((n) => n.id === id).xyz;
+    const off = (a, b, c) => { const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = Math.hypot(...w); return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / n; };
+    for (const [a, b, c] of [['rear-lcaR-L', 'rear-ucaR-L', 'RL'], ['AL', 'rear-lcaF-L', 'SL'], ['AL', 'rear-ucaF-L', 'SL'], ['SL', 'rear-shkU-L', 'beltL']]) {
+      assert.ok(off(at(a), at(b), at(c)) < 0.01, `${b} is on the line from ${a} to ${c}`);
+    }
+  }
 });
 
 // The trailing arm's own traits, flagged by the rules of thumb for a dirt car (lib/checks GUIDES) and none of them a
@@ -57,7 +73,7 @@ for (const t of TEMPLATES) {
 
   test(`${t.name}: every roll cage rule is met, for both of the rules' drivers`, () => {
     const car = buildCar(t.profile, TESTS);
-    const rows = frameRules(placeFrame(t.profile.frame, car.geo, car.veh.wb), ruleSeat({}));
+    const rows = frameRules(placeFrame(t.profile.frame, car.geo, car.veh.wb), ruleSeat(t.profile.seat));
     for (const r of rows) assert.equal(r.state, 'good', `${r.id} (${r.rule}): ${r.value} against ${r.limit}`);
     assert.ok(rows.some((r) => r.id.startsWith('clear-roof')), 'the driver clearances are among them');
   });
@@ -71,7 +87,7 @@ describe('the starting cars\' frames, solved', { skip: !up && `the frame solver 
   for (const t of TEMPLATES) {
     test(`${t.name}: the frame's least margin to yield passes`, async () => {
       const car = buildCar(t.profile, TESTS);
-      const f = frameMetrics(t.profile.frame, car, TESTS, await analyzeFrame(frameRequest(t.profile.frame, car)), seatReference(DRIVER_DEFAULTS));
+      const f = frameMetrics(t.profile.frame, car, TESTS, await analyzeFrame(frameRequest(t.profile.frame, car)), seatReference({ ...DRIVER_DEFAULTS, ...t.profile.seat }));
       assert.equal(f.solved, true, f.error);
       assert.equal(f.check[1], 'good', `least margin ${f.margin} at ${f.where}`);
       assert.equal(f.rules.state, 'good', f.rules.notMet.join('; '));

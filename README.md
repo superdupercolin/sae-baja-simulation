@@ -114,7 +114,8 @@ the car and frame show interactive wireframes and the drivetrain shows its 2D sh
 Iso, Side and Top presets. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the
 drawing focused, use the arrow keys to orbit, Shift and arrows to pan, plus and minus to zoom, and Home to reset
 zoom and pan. The driver's suit, belts and helmet details are illustrative, and so are the engine, CVT and gearbox
-behind the seat: no result uses them, and a car whose frame has a tube where they go is drawn without them.
+behind the seat: no result uses them. They sit inside a frame long enough for them, else behind the axle, and are left
+out where a tube is in the way.
 Clearance checks use the seated body and helmet dimensions in Vehicle settings.
 
 ### Frame

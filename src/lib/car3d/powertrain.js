@@ -1,17 +1,14 @@
-// The engine, CVT and gearbox in the rear of Whole car, for looks: no model reads them (lib/powertrain: where they are). The gearbox is a two-stage
-// case, split down the middle, stood on end over the rear axle so the engine clears the firewall and the default
-// frame's tubes. Shapes are in mm: the case's own axes are x from the input to the output shaft, y square to it and z
-// along the shafts toward the car's left; the engine's are x rearward, y up and z left, from the center of its crank.
+// The engine, CVT and gearbox in the rear of Whole car, for looks: no model reads them. lib/powertrain has their axes,
+// where they stand in the car and the space they take (a change to the shapes here changes its SPACE). The gearbox is
+// a two-stage case split down the middle; the engine a single cylinder leaning forward under a caged muffler.
 import { ExtrudeGeometry, Group, LatheGeometry, Matrix4, Path, Shape, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildCVT } from '../drive3d/cvt.js';
 import { sheaveRadii } from '../driveSims.js';
-import { OUTPUT_JOINT } from '../powertrain.js';
+import { places } from '../powertrain.js';
 import { mesh, parts } from './parts.js';
 
-const IN = 1 / 25.4, MIDDLE = 86, OUTPUT = 218, CENTERS = 215.9;     // shaft spacing; CVT centers, 8.5 in
-const HALF = 86.5, SPLIT = 60.75, BELT = -75;                        // z of the car's centerline, the joint and the belt
-const TURN = 100 * Math.PI / 180, CVT_LINE = 195 * Math.PI / 180;    // up from the car's front: the case, the CVT's centers
+const IN = 1 / 25.4, MIDDLE = 86, OUTPUT = 218, SPLIT = 60.75, BELT = -75;   // mm: shafts, the case's joint, the belt
 
 // A round part along z: [z, r] corners, each cut by its own chamfer so the edges catch the light.
 function turned(parent, x, y, corners, paint, edge = 2) {
@@ -51,7 +48,7 @@ function slab(parent, shape, z0, z1, round, paint) {
 const SCREWS = [[-54, 0], [30, 70], [30, -70], [116, 84], [116, -84], [240, 116], [240, -116], [320, 60], [320, -60]];
 const LUGS = [[14, -30, -30, -62], [236, -88, 268, -118], [124, 60, 123, 113]];
 
-function gearbox(body, up, paint) {
+function gearbox(body, { up, front }, paint) {
   // each half's walls close round its own pair of gears; the joint's flanges leave a thin shadow line between them
   slab(body, hull([0, 0, 45.5], [MIDDLE, 0, 76.5]), 7, SPLIT, 6, paint.coat);
   slab(body, hull([MIDDLE, 0, 49.5], [OUTPUT, 0, 109.5]), SPLIT, 112.5, 6, paint.coat);
@@ -83,23 +80,25 @@ function gearbox(body, up, paint) {
   drum(body, OUTPUT, 0, -28, 178, 20, paint.alloy, 1);
   for (const [z0, z1] of [[-30, 24], [146, 203]]) drum(body, OUTPUT, 0, z0, z1, 33, paint.steel, 4);
 
-  const { tube, finish } = parts(body);
+  const { tube, ball, finish } = parts(body);
   const at = (x, y, z) => new Vector3(x, y, z);
   for (const [x, y] of SCREWS) {
     tube(at(x, y, SPLIT + 7), at(x, y, SPLIT + 8.6), 6.2, paint.rim);
     tube(at(x, y, SPLIT + 8.6), at(x, y, SPLIT + 14.6), 5, paint.gold);
   }
-  // Oil drain at the lowest point and a bellows breather at the highest, wherever the case's turn puts them.
-  const low = at(OUTPUT, 0, 95).addScaledVector(up, -108), top = at(0, 0, 28).addScaledVector(up, 43);
-  const step = (from, sign, d) => from.clone().addScaledVector(up, sign * d);
-  tube(low, step(low, -1, 9), 11, paint.coat);
-  tube(step(low, -1, 9), step(low, -1, 16), 8, paint.rim);
-  tube(top, step(top, 1, 14), 12, paint.coat);
-  tube(step(top, 1, 14), step(top, 1, 32), 5, paint.rim);
+  // oil drain at the lowest point; a bellows breather off the front, clear of the engine
+  const step = (from, way, d) => from.clone().addScaledVector(way, d);
+  const low = step(at(OUTPUT, 0, 95), up, -108);
+  tube(low, step(low, up, -9), 11, paint.coat);
+  tube(step(low, up, -9), step(low, up, -16), 8, paint.rim);
+  const port = step(at(0, 0, 28), front, 43), foot = step(port, front, 52);
+  tube(port, step(port, front, 14), 12, paint.coat);
+  tube(step(port, front, 14), foot, 5, paint.rim);
+  ball(foot, 5, paint.rim);
   for (let i = 0; i < 8; i++) {
-    const foot = step(top, 1, 30 + 8 * i);
-    tube(foot, step(foot, 1, 8), 11.5, paint.rubber);
-    tube(step(foot, 1, 2.2), step(foot, 1, 5.8), 19, paint.rubber);
+    const fold = step(foot, up, 8 * i - 2);
+    tube(fold, step(fold, up, 8), 11.5, paint.rubber);
+    tube(step(fold, up, 2.2), step(fold, up, 5.8), 19, paint.rubber);
   }
   finish();
 }
@@ -132,24 +131,30 @@ function engine(body, paint) {
   plate(0, 72, 50, 58, 10, paint.steel);
   for (let i = 0; i < 6; i++) plate(12 + 10 * i, 17 + 10 * i, 62, 72, 2, paint.alloy);
   plate(70, 88, 56, 66, 6, paint.alloy);
-  // tank over the front, air cleaner beside it
-  block(-296, -124, 152, 300, -78, 74, 20, paint.shell);
-  block(-268, -152, 96, 156, -40, 40, 8, paint.steel);
+  // the muffler over the head, in its slotted cage, and the air cleaner beside it
+  block(-296, -124, 156, 300, -78, 74, 10, paint.steel);
+  for (let i = 0; i < 6; i++) {
+    const y = 176 + 20 * i;
+    block(-298, -290, y, y + 7, i > 1 && i < 5 ? 34 : -62, 62, 2, paint.shell);
+    block(-284, -136, y, y + 7, -80, -74, 2, paint.shell);
+    block(-284, -136, y, y + 7, 70, 76, 2, paint.shell);
+  }
+  // the rocker cover on the head's end
+  const cover = mesh(body, new RoundedBoxGeometry(26, 84, 104, 4, 12), paint.alloy);
+  cover.position.set(-116, 118, 26);
+  cover.rotation.z = 0.62;
 
   const { tube, finish } = parts(body);
   const at = (x, y, z) => new Vector3(x, y, z);
-  tube(at(-210, 298, -2), at(-210, 310, -2), 26, paint.gold);
+  tube(at(-298, 228, -22), at(-288, 228, -22), 34, paint.rim);
+  tube(at(-299, 228, -22), at(-298, 228, -22), 22, paint.shell);
   tube(at(-222, 26, 152), at(-222, 222, 152), 60, paint.mask);
   tube(at(-222, 100, 152), at(-222, 112, 152), 62, paint.rim);
   tube(at(-222, 222, 152), at(-222, 240, 152), 63, paint.steel);
   tube(at(-222, 60, 152), at(-96, 96, 96), 22, paint.steel);
-  // exhaust: out of the head, across to a muffler over the back
-  tube(at(-52, 108, -34), at(60, 118, -52), 13, paint.rim);
-  tube(at(60, 118, -52), at(112, 128, -30), 13, paint.rim);
-  tube(at(112, 128, -44), at(112, 128, 122), 36, paint.steel);
-  tube(at(112, 128, -36), at(112, 128, -30), 38, paint.rim);
-  tube(at(112, 128, 108), at(112, 128, 114), 38, paint.rim);
-  tube(at(112, 128, 122), at(152, 118, 150), 11, paint.rim);
+  // the exhaust, out of the head and up into the muffler
+  tube(at(-70, 104, -30), at(-150, 112, -46), 14, paint.rim);
+  tube(at(-150, 112, -46), at(-168, 160, -46), 14, paint.rim);
   // cover screws: round the shaft side and at the corners of the back plate
   for (let i = 0; i < 8; i++) {
     const t = (i + 0.5) * Math.PI / 4, x = 72 * Math.cos(t), y = 72 * Math.sin(t);
@@ -160,19 +165,18 @@ function engine(body, paint) {
   finish();
 }
 
-// Case axes to the car's: "ahead" of a part (its -x) points `angle` up from the car's front.
-const stand = (angle, [x, y, z], scale = IN) => {
+// A part's axes to the car's (lib/powertrain places), in `scale` inches to a unit.
+const stand = ({ angle, origin: [x, y, z], ...sign }, scale = IN) => {
   const c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
-  return new Matrix4().set(-c, -s, 0, x, 0, 0, scale, y, -s, c, 0, z, 0, 0, 0, 1);
+  return new Matrix4().set(sign.x * c, -s, 0, x, 0, 0, sign.z * scale, y, sign.x * s, c, 0, z, 0, 0, 0, 1);
 };
 
-// hub: the wheel centers' height at ride height, in. Everything follows the output shaft, level with them.
-export function buildPowertrain(parent, hub, paint) {
-  const side = -HALF * IN;
-  const input = [OUTPUT_JOINT.x + OUTPUT * IN * Math.cos(TURN), side, hub + OUTPUT * IN * Math.sin(TURN)];
-  const crank = [input[0] + CENTERS * IN * Math.cos(CVT_LINE), side + 80 * IN, input[2] + CENTERS * IN * Math.sin(CVT_LINE)];
-  const root = new Group();
+// layout: one of lib/powertrain's LAYOUTS. hub: the wheel centers' height at ride height, in, which the output shaft
+// is level with.
+export function buildPowertrain(parent, layout, hub, paint) {
+  const at = places(layout), root = new Group();
   root.name = 'powertrain';
+  root.position.z = hub;
   parent.add(root);
   const place = (name, matrix) => {
     const part = new Group();
@@ -182,10 +186,13 @@ export function buildPowertrain(parent, hub, paint) {
     root.add(part);
     return part;
   };
-  gearbox(place('gearbox', stand(TURN, input)), new Vector3(Math.sin(TURN) * -1, Math.cos(TURN), 0), paint);
-  engine(place('engine', stand(0, crank)), paint);
+  const { angle } = at.gearbox;
+  gearbox(place('gearbox', stand(at.gearbox)), {
+    up: new Vector3(-Math.sin(angle), Math.cos(angle), 0), front: new Vector3(-Math.cos(angle), -Math.sin(angle), 0),
+  }, paint);
+  engine(place('engine', stand(at.engine)), paint);
   // the CVT's own axes are x from the crank to the input shaft and y along them, in units of its shaft spacing
-  const span = CENTERS * IN, { primary, secondary } = sheaveRadii(3.9, 0.9);
-  const cvt = place('cvt', stand(CVT_LINE, [input[0], side + BELT * IN, input[2]], 1).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
+  const span = 215.9 * IN, { primary, secondary } = sheaveRadii(3.9, 0.9), { origin: [x, y, z], ...way } = at.cvt;
+  const cvt = place('cvt', stand({ ...way, origin: [x, y + way.z * BELT * IN, z] }, 1).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
   buildCVT(cvt, { span, y: 0, a: span * primary, b: span * secondary }, paint)(3.9, 0, 0);
 }

@@ -45,7 +45,7 @@ const MAX_CARS = 8, OPTIMIZE_MS = 30000, FRAMES_KEPT = 50;
 // the rows that need the frame solver, and whether a request's metrics name one (all of them when left out)
 const FRAME_IDS = new Set(COMPARE_GROUPS.flatMap((g) => g.rows).filter((r) => r.frame).map((r) => r.id));
 const wantsFrame = (metrics) => metrics === undefined || (Array.isArray(metrics) && metrics.some((id) => FRAME_IDS.has(id)));
-const SEAT = seatReference(DRIVER_DEFAULTS);
+const seatOf = (profile) => seatReference({ ...DRIVER_DEFAULTS, ...profile.seat });
 
 // lib/evaluate optimizeCar in a worker thread. Resolves to its result or { error }.
 function inWorker(data) {
@@ -87,7 +87,7 @@ export function studyHandlers(x) {
     if (car.error) return null;
     let answer;
     try { answer = await analyzeFrame(frameRequest(profile.frame, car)); } catch (e) { answer = { error: e.expose ? e.message : 'The frame analysis failed.', offline: e.status === 503 }; }
-    const f = frameMetrics(profile.frame, car, t, answer, SEAT);
+    const f = frameMetrics(profile.frame, car, t, answer, seatOf(profile));
     if (!f.offline) { frames.set(sig, f); if (frames.size > FRAMES_KEPT) frames.delete(frames.keys().next().value); }
     return f;
   };

@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import { buildDriver } from './driver.js';
-import { hasRoom } from '../powertrain.js';
+import { layoutFor } from '../powertrain.js';
 import { buildAxle } from './suspension.js';
 import { buildChassis } from './chassis.js';
 import { buildPowertrain } from './powertrain.js';
@@ -23,9 +23,9 @@ export function buildModel({ placed, driver, items }) {
   body.matrixAutoUpdate = false;
   const frameColors = buildChassis(body, placed, paint, !items);
   if (driver) buildDriver(body, driver, paint, items?.find(it => it.ax === 'front'));
-  const axles = items?.map(item => buildAxle(body, item, paint));
-  const hub = items?.find(it => it.ax === 'rear')?.M.sw0.s0.wc[2];
-  if (hub && hasRoom(placed, hub)) buildPowertrain(body, hub, paint);
+  const hub = items?.find(it => it.ax === 'rear')?.M.sw0.s0.wc[2], layout = hub ? layoutFor(placed, hub) : null;
+  if (layout) buildPowertrain(body, layout, hub, paint);
+  const axles = items?.map(item => buildAxle(body, item, paint, layout?.ahead));
   let palette;
   return {
     body,

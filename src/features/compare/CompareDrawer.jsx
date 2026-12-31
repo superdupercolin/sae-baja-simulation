@@ -13,7 +13,7 @@ import { signature } from '../../lib/compare.js';
 import { fmt } from '../../lib/format.js';
 import { ruleSeat } from '../../lib/frameRules.js';
 import { profileOf } from '../../lib/profiles.js';
-import { useDriver } from '../../state/driver.js';
+import { carSeat, settingsFor, useDriver } from '../../state/driver.js';
 import { useFrame } from '../../state/frame.js';
 import { useCompare } from '../../state/compare.js';
 import { useDriveStore } from '../../state/drive.js';
@@ -28,16 +28,20 @@ import { ResultsTable } from './ResultsTable.jsx';
 const CURRENT = 'current';
 
 // The columns: the car on screen, then the compared car if one is picked. [{ key, name, profile, sig, seat }]. The
-// seat is the one drawn (Settings, Vehicle): the frame's rules measure from it, so it is part of the signature.
+// seat is the car's own if it carries one, else the one set (Settings, Vehicle): the frame's rules measure from it, so
+// it is part of the signature.
 function useColumns() {
   const other = useOverlayEntry();
   const veh = useStore((s) => s.veh), geo = useStore((s) => s.geo), sim = useStore((s) => s.sim);
   const settings = useDriveStore((s) => s.settings), curve = useDriveStore((s) => s.curve);
-  const frame = useFrame((s) => s.frame), driver = useDriver((s) => s.settings);
-  const seat = useMemo(() => ruleSeat(driver), [driver]);
-  const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve }, frame }), [veh, geo, settings, curve, frame]);
+  const frame = useFrame((s) => s.frame), driver = useDriver((s) => s.settings), car = useDriver((s) => s.car);
+  const seat = useMemo(() => carSeat({ car, settings: driver }), [car, driver]);
+  const current = useMemo(() => profileOf({ veh, geo, drive: { settings, curve }, frame, seat }), [veh, geo, settings, curve, frame, seat]);
   return useMemo(() => [{ key: CURRENT, name: 'Car on screen', profile: current }, ...(other ? [{ key: other.id, name: other.name, profile: other.profile }] : [])]
-    .map((c) => ({ ...c, seat, sig: `${signature(c.profile, sim)}-${signature(seat, null)}` })), [current, other, sim, seat]);
+    .map((c) => {
+      const at = ruleSeat(c.key === CURRENT ? driver : settingsFor({ car, settings: driver }, c.profile.seat));
+      return { ...c, seat: at, sig: `${signature(c.profile, sim)}-${signature(at, null)}` };
+    }), [current, other, sim, driver, car]);
 }
 
 const HINT = 'The car on screen against one saved car (or an agent\'s proposal); cars are saved from the Profiles menu. Every car runs the same tests: the shared suspension test inputs (Simulation Settings, Tests tab) and fixed-distance coupled acceleration events. Each number shows its difference from the car on screen; the better of the two is highlighted where more or less is clearly better. The car picked here is also drawn dashed and dotted on every chart and drawing; Nothing turns both off.';

@@ -103,3 +103,36 @@ test('the helmet is one size for every driver: its width and height are the sett
   assert.deepEqual(round.a, round.b);
   assert.deepEqual(readDriver({ helmetWidth: 30, helmetHeight: 2 }), DRIVER_DEFAULTS);
 });
+
+test('a car that carries its own seat brings it along, and the next one gets this browser\'s back', async () => {
+  const { carSeat, settingsFor, useDriver } = await import('../src/state/driver.js');
+  const { currentProfile, useProfiles } = await import('../src/state/profiles.js');
+  const { readProfile, sameProfile } = await import('../src/lib/profiles.js');
+  const { templateById } = await import('../src/lib/templates.js');
+  const state = () => useDriver.getState(), load = (id) => useProfiles.getState().loadTemplate(id);
+  state().update({ ...DRIVER_DEFAULTS, seatX: 21, recline: 20, size: 'p50m' });
+  const inside = templateById('wishbone-engine-inside').profile;
+  assert.deepEqual(inside.seat, { seatX: 26, seatZ: 16, recline: 18 });
+  load('wishbone-engine-inside');
+  assert.deepEqual([state().settings.seatX, state().settings.recline, state().settings.size], [26, 18, 'p50m']);
+  assert.ok(sameProfile(currentProfile(), inside), 'saved as it was loaded');
+  // judged beside it, a car without a seat is measured from this browser's own
+  assert.equal(settingsFor(state(), undefined).seatX, 21);
+  assert.equal(settingsFor(state(), { seatX: 30, seatZ: 16, recline: 18 }).seatX, 30);
+  // moved while it is on screen, the seat is the car's; Reset puts it where the car had it
+  state().update({ seatX: 27 });
+  assert.equal(currentProfile().seat.seatX, 27);
+  state().reset();
+  assert.equal(state().settings.seatX, 26);
+  load('wishbone-rear-braced');
+  assert.deepEqual([state().settings.seatX, state().settings.recline, carSeat(state())], [21, 20, undefined]);
+  assert.equal('seat' in currentProfile(), false);
+  // Undo load goes back to the car with its seat
+  useProfiles.getState().restoreBefore();
+  assert.equal(state().settings.seatX, 26);
+  load('wishbone-rear-braced');
+  state().update({ ...DRIVER_DEFAULTS });
+  // a bad or missing seat never makes a profile unreadable
+  assert.equal(readProfile({ ...inside, seat: 'front' }).seat, undefined);
+  assert.deepEqual(readProfile({ ...inside, seat: { seatX: 400 } }).seat, { seatX: 20, seatZ: 16, recline: 18 });
+});

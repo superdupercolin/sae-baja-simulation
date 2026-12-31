@@ -1,26 +1,66 @@
-// Where the engine, CVT and gearbox drawn in Whole car sit, and whether a frame has room for them. Car inches: x
-// forward from the rear axle, y left, z up from the rear wheels' centers. Kept apart from lib/car3d/powertrain, which
-// draws them, so the canvas can use it without loading three.js.
-export const OUTPUT_JOINT = { x: 2, y: 4.5 };        // the half shafts' inner joints, 2 in ahead of the wheel centers
+// Where the engine, CVT and gearbox drawn in Whole car sit, and whether a frame has room for them. Kept apart from
+// lib/car3d/powertrain, which draws them, so the canvas can use it without loading three.js.
+//
+// Each shape is in its own part's axes, in mm. The gearbox's: x from the input to the output shaft, y square to it,
+// z along the shafts. The engine's, from the center of its crank: x away from its head, y up, z along the crank away
+// from the CVT. The breather's are the gearbox's, level. The car's, in inches: x forward from the rear axle, y left, z up.
+const MM = 25.4, OUTPUT = 218, CENTERS = 215.9, MIDDLE = 86.5, CRANK_Z = 80, RAD = Math.PI / 180;
 
-// The space the drawing takes: round parts as cylinders across the car, the rest as boxes.
-const drum = (at, r, y) => ({ at, r, y });
-const box = (x, y, z) => ({ x, y, z });
-const OUTPUT = [OUTPUT_JOINT.x, 0], INPUT = [0.51, 8.45], CRANK = [-7.71, 6.25];    // the shafts, [x, z]
-// the belt's straight runs: drums between the two pulleys, their radius running from one pulley's to the other's
-const BETWEEN = [0.2, 0.4, 0.6, 0.8].map(t => drum([INPUT[0] + t * (CRANK[0] - INPUT[0]), INPUT[1] + t * (CRANK[1] - INPUT[1])],
-  4.35 + t * (3.4 - 4.35), [-7.7, -4.9]));
-export const SPACE = [
-  // the gearbox: its output end and joints, its input end, the breather
-  drum(OUTPUT, 5.6, [-2.3, 0.9]), drum(OUTPUT, 4.45, [-3.7, 2.2]), drum(OUTPUT, 1.4, [-4.7, 4.7]),
-  box([-3.3, 5.2], [-4.3, 2.1], [3, 11]), box([-1.3, 2.5], [-3.2, -1.4], [10, 14.4]),
-  // the CVT and the end of the crank
-  drum(INPUT, 4.35, [-7.7, -4.9]), drum(CRANK, 3.4, [-7.7, -3.6]), drum(CRANK, 0.6, [-8.9, -7.4]), ...BETWEEN,
-  // the engine: crankcase, starter, head and muffler, tank, air cleaner and its elbow
-  box([-13.3, -2.8], [-3.9, 5.8], [0.9, 9.8]), drum(CRANK, 4.4, [5.2, 7.2]), drum(CRANK, 3.5, [7, 7.8]),
-  box([-14, -3.3], [-2.8, 6], [8, 12.8]), box([-2.9, 4.1], [-3.5, 2.8], [9.9, 18.6]),
-  box([-1.7, 3.7], [2.6, 8.3], [7.1, 15.9]), box([-4.6, -1.5], [2.4, 7.2], [7.4, 11.4]),
+// turn: the gearbox tipped up about its output shaft; cvt: the way from the input shaft to the crank; both in degrees
+// up from the car's front. ahead: the output shaft ahead of the wheel centers, in. turned: the engine faces the back
+// of the car, with the CVT on the left. The first one that a frame has room for is drawn: a bay long enough takes the
+// engine over the gearbox and inside the frame, a short one only behind the axle.
+export const LAYOUTS = [
+  { id: 'inside', turn: 26, cvt: 108, ahead: 1.06, turned: true },
+  { id: 'behind', turn: 100, cvt: 195, ahead: 2, turned: false },
 ];
+export const JOINT = 4.5;                             // in, the half shafts' inner joints from the centerline
+
+// The space the drawing takes: round parts as cylinders along the shafts, the rest as boxes.
+const drum = (at, r, z) => ({ at, r, z });
+const box = (x, y, z) => ({ x, y, z });
+const O = [OUTPUT, 0], I = [0, 0];
+export const SPACE = {
+  gearbox: [
+    drum(O, 142, [44, 110]), drum(O, 113, [28, 181]), drum(O, 36, [-33, 206]),
+    box([-64, 140], [-96, 96], [44, 78]), box([-48, 170], [-84, 84], [-24, 135]), drum([123, 113], 16, [44, 70]),
+    // the CVT, on the gearbox's input shaft
+    drum(I, 111, [-108, -34]),
+  ],
+  engine: [
+    box([-124, 142], [-136, 90], [-94, 156]), drum(I, 112, [138, 182]), drum(I, 90, [178, 202]),
+    drum(I, 87, [-188, -78]), drum(I, 16, [-222, -78]),
+    box([-196, 45], [40, 168], [-64, 118]), box([-300, -118], [92, 304], [-84, 80]), box([-290, -154], [20, 244], [84, 218]),
+    box([-240, -76], [34, 128], [70, 172]),
+  ],
+  // the belt between the pulleys: x from the crank to the input shaft, y square to it
+  cvt: [box([-CENTERS, 0], [-98, 98], [-108, -40])],
+  breather: [box([-116, -40], [-14, 66], [8, 48])],
+};
+
+const rotate = (angle, x, z) => [x * Math.cos(angle) + z * Math.sin(angle), z * Math.cos(angle) - x * Math.sin(angle)];
+// Each part's place in the car: angle (its front up from the car's), origin (in; z from the wheel centers), and
+// whether it is turned round (engine) or mirrored (gearbox and CVT, whose belt changes sides).
+export function places({ turn, cvt, ahead, turned }) {
+  const side = turned ? -1 : 1, a = turn * RAD, b = cvt * RAD;
+  const y = -side * MIDDLE / MM;
+  const input = [ahead + OUTPUT / MM * Math.cos(a), y, OUTPUT / MM * Math.sin(a)];
+  const crank = [input[0] + CENTERS / MM * Math.cos(b), y + side * CRANK_Z / MM, input[2] + CENTERS / MM * Math.sin(b)];
+  return {
+    gearbox: { angle: a, origin: input, x: -1, z: side }, engine: { angle: 0, origin: crank, x: -side, z: side },
+    cvt: { angle: b, origin: input, x: -1, z: side }, breather: { angle: 0, origin: input, x: -1, z: side },
+  };
+}
+// A point of the car (in, z from the wheel centers) in a part's axes (mm).
+export function toPart([x, y, z], { angle, origin, ...sign }) {
+  const [front, up] = rotate(angle, x - origin[0], z - origin[2]);
+  return [sign.x * front * MM, up * MM, sign.z * (y - origin[1]) * MM];
+}
+// And back.
+export function toCar([x, y, z], { angle, origin, ...sign }) {
+  const [dx, dz] = rotate(-angle, sign.x * x / MM, y / MM);
+  return [origin[0] + dx, origin[1] + sign.z * z / MM, origin[2] + dz];
+}
 
 // The part of the segment a-b with each listed coordinate in its range, as [from, to] along it, or null.
 function clip(a, b, ranges) {
@@ -35,28 +75,40 @@ function clip(a, b, ranges) {
   return from <= to ? [from, to] : null;
 }
 
-// Whether the line from a to b comes into a part's space.
-export function enters(a, b, part) {
-  if (part.x) return !!clip(a, b, [part.x, part.y, part.z].map(([lo, hi], k) => [k, lo, hi]));
-  const inside = clip(a, b, [[1, ...part.y]]);
+// Whether the line from a to b comes into a shape, all in the same axes.
+export function enters(a, b, shape) {
+  if (shape.x) return !!clip(a, b, [shape.x, shape.y, shape.z].map(([lo, hi], k) => [k, lo, hi]));
+  const inside = clip(a, b, [[2, ...shape.z]]);
   if (!inside) return false;
   // seen along the shaft, how near the line passes to its center
-  const [p, q] = inside.map(t => [0, 2].map((k, i) => a[k] + t * (b[k] - a[k]) - part.at[i]));
-  const dx = q[0] - p[0], dz = q[1] - p[1], length = dx * dx + dz * dz;
-  const t = length ? Math.min(1, Math.max(0, -(p[0] * dx + p[1] * dz) / length)) : 0;
-  return Math.hypot(p[0] + t * dx, p[1] + t * dz) < part.r;
+  const [p, q] = inside.map(t => [0, 1].map(k => a[k] + t * (b[k] - a[k]) - shape.at[k]));
+  const dx = q[0] - p[0], dy = q[1] - p[1], length = dx * dx + dy * dy;
+  const t = length ? Math.min(1, Math.max(0, -(p[0] * dx + p[1] * dy) / length)) : 0;
+  return Math.hypot(p[0] + t * dx, p[1] + t * dy) < shape.r;
 }
 
-// Whether the frame leaves the engine room: with a tube's centerline through it, Whole car is drawn without one. A tube
-// that only grazes it is let through, so the engine doesn't come and go as a rear hardpoint is dragged.
-// placed: lib/frame placeFrame. hub: the rear wheel centers' height at ride height, in.
-export function hasRoom({ nodes, members }, hub) {
-  const at = nodes.map(({ xyz: [x, y, z] }) => [x, y, z - hub]);
-  return members.every(({ i, j }) => SPACE.every(part => !enters(at[i], at[j], part)));
+// The first layout the frame leaves room for, or null: with a tube's centerline through every one, Whole car is drawn
+// without an engine. A tube that only grazes it is let through, so the engine doesn't come and go as a rear hardpoint
+// is dragged. placed: lib/frame placeFrame. hub: the rear wheel centers' height at ride height, in.
+export function layoutFor({ nodes, members }, hub) {
+  const ends = nodes.map(({ xyz: [x, y, z] }) => [x, y, z - hub]);
+  return LAYOUTS.find(layout => {
+    const at = places(layout);
+    return Object.entries(SPACE).every(([part, shapes]) => {
+      const local = ends.map(p => toPart(p, at[part]));
+      return members.every(({ i, j }) => !shapes.some(shape => enters(local[i], local[j], shape)));
+    });
+  }) ?? null;
 }
 
-// The corners of every part's space, from the ground, for framing the view.
-export const corners = hub => SPACE.flatMap(({ at, r, ...part }) => {
-  const [x, y, z] = at ? [[at[0] - r, at[0] + r], part.y, [at[1] - r, at[1] + r]] : [part.x, part.y, part.z];
-  return x.flatMap(a => y.flatMap(b => z.map(c => [a, b, c + hub])));
-});
+// The corners of every shape's space in the car, from the ground, for framing the view.
+export function corners(layout, hub) {
+  const at = places(layout);
+  return Object.entries(SPACE).flatMap(([part, shapes]) => shapes.flatMap(({ at: center, r, ...shape }) => {
+    const [x, y] = center ? center.map(c => [c - r, c + r]) : [shape.x, shape.y];
+    return x.flatMap(a => y.flatMap(b => shape.z.map(c => {
+      const p = toCar([a, b, c], at[part]);
+      return [p[0], p[1], p[2] + hub];
+    })));
+  }));
+}
