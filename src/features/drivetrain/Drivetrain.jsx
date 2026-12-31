@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button.jsx';
 import { useSaved } from '../../hooks/useSaved.js';
 import { fixed as f } from '../../lib/format.js';
 import { DiameterSweep } from './DiameterSweep.jsx';
+import { CaseStress } from './CaseStress.jsx';
+import { HAS_STUDY } from './caseStudy.js';
 import { useDrive } from './DriveWorkspace.jsx';
 import { EngineChart } from './EngineChart.jsx';
 import { ForceChart } from './ForceChart.jsx';
@@ -32,6 +34,7 @@ export default function Drivetrain() {
           <GearReadouts gears={result.box.gears} comparisons={comparisons} landing={landing} c={c} />
         </Bento>
       </section>
+      {HAS_STUDY && <CaseStress />}
       <Section id="drive-performance" title="Performance" hint="Preliminary estimates using the current vehicle, engine and gearing. Settings holds the engine curve and RPM limits.">
         <Bento className="drive-chart-grid">
           <Tile span={6} title="Tractive force versus speed" data-focus="drive-force" className="drive-chart-tile" hint="Available tire force after traction limiting, compared with rolling resistance and aerodynamic drag. Predicted top speed is the highest sampled speed with enough force to overcome resistance within the engine data. The RPM speed ceiling comes from the RPM limit and gearing; it may not be reachable."><ForceChart c={c} result={result} /></Tile>

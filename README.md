@@ -107,6 +107,10 @@ coupling and driven wheel. These parts and their connections are schematic. The 
 On Simulation, **Powertrain** tracks the test ratio during playback and scrubbing. Shaft rotation follows the run at
 reduced speed and stops on pause or with reduced motion. Resources keeps the 2D pitch circles for comparing sizes.
 
+**Case stress** shows a saved finite element study of a gearbox case designed for the built-in gears (not the schematic case the Gearbox view draws): its stress in each
+load case, its movement, and the case with its halves apart or cut through. It was solved ahead of time with CalculiX, so
+it needs no solver to look at and doesn't follow a change to the gears. It is not a check of a case you mean to make.
+
 ### 3D controls
 
 Whole car, Frame and the drivetrain open as solid models on browsers with WebGL2. During loading or WebGL loss,

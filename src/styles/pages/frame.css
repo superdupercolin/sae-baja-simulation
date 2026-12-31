@@ -22,11 +22,6 @@
   .frame-rules-tile thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
   .frame-tubes .table-wrap { max-height: max(560px, calc(100svh - 260px)); }
 }
-/* the name of the tube or node under the pointer, beside it (left / top set inline) */
-.frame-view__hover {
-  position: absolute; z-index: 1; pointer-events: none; transform: translate(12px, -50%); max-width: min(420px, 70%);
-  padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); font-size: var(--fs-small); color: var(--ink);
-}
 .frame-summary .msg { margin-top: var(--space-6); }
 /* a long value (Off the frame lists points) wraps under its label's line, right-aligned, rather than past the tile */
 .frame-summary .kv dd { white-space: normal; text-align: right; }

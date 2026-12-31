@@ -13,6 +13,8 @@
 /* WebGL below the transparent drawing that receives pointer gestures and labels. */
 .viewport__solid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .viewer .drawing:is(.drawing--orbit, .drawing--pan):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* a browser rings an svg on any focus, a drag's included */
+.viewer .drawing:focus:not(:focus-visible) { outline: none; }
 
 .viewer__rail {
   position: absolute; top: var(--space-5); right: var(--space-5); z-index: 2;
@@ -31,6 +33,13 @@
   position: absolute; bottom: var(--space-5); left: 50%; z-index: 1; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
   padding: var(--space-3) var(--space-6); border-radius: var(--radius-lg); font-size: var(--fs-ui); color: var(--ink); pointer-events: none;
 }
+
+/* what is under the pointer, named beside it (left / top set inline) */
+.viewer__hover {
+  position: absolute; z-index: 1; pointer-events: none; transform: translate(12px, -50%); max-width: min(420px, 70%);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); font-size: var(--fs-small); color: var(--ink);
+}
+.viewer__hover--left { transform: translate(calc(-100% - 12px), -50%); }
 
 /* a rail button's panel, to its left. The padding reaches back over the gap, so the pointer never leaves on the way */
 .flyout { position: relative; }

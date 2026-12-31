@@ -77,6 +77,7 @@ export const HOWTO = [
       { text: 'In **Size gears**, set the targets (top speed, launch force, starting grade and the space the gears must fit) and press **Find candidates**.', show: { page: 'drivetrain', settings: 'drive-sizing', label: 'the Size gears settings' } },
       { text: '**Preview design** puts a candidate on the page. **Apply design** keeps it, and **Discard preview** goes back to yours.' },
       { text: `The **Design summary** gives each stage's bending margin at full throttle and in the drop's landing. Under ${BENDING_MIN} fails at full throttle and warns in the landing.`, show: { focus: 'drive-summary', label: 'the gearbox Design summary' } },
+      { text: '**Case stress** shows where a case designed for the built-in gears works hardest. Its results are saved: they stay the same when you change the gears.', show: { focus: 'drive-case-stress', label: 'the case\'s stress' } },
     ],
   },
   {

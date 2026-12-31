@@ -153,7 +153,7 @@ function FrameView() {
       <canvas ref={ref} tabIndex={0} className="drawing drawing--orbit" role="img"
         aria-label={DEMO ? "The frame in 3D" : "The frame in 3D, tubes colored by margin to yield"}
         aria-description={`${ORBIT_KEYS} ${driver ? `The ${driver.size.label.toLowerCase()} seated in the cage, in a helmet.` : ''}`} />
-      {hoverOn && <div className="frame-view__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
+      {hoverOn && <div className="viewer__hover glass" style={{ left: hoverOn.x, top: hoverOn.y }}>{hoverText(placed, hoverOn, margins)}</div>}
     </div>
     {!DEMO && <ViewerCorner><span>{shown === 'all' ? 'All tests' : testLabel(shown)}</span>{legend}</ViewerCorner>}
     <ViewerNote role="status">{statusText(st)}</ViewerNote>

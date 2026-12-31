@@ -4,6 +4,7 @@ import {
   BufferGeometry, DataTexture, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial,
   LinearFilter, LineSegments, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { buildStress } from '../caseStress/model.js';
 import { buildDrive } from '../drive3d/model.js';
 import { buildModel } from './model.js';
 import { disposeObject, mesh } from './parts.js';
@@ -99,6 +100,7 @@ export function createViewport(overlay, available) {
     const { cam, Pw, sc, w, h, C, placed, driver, margins, xform, items, grid } = data;
     const [x, y] = Pw([0, 0, 0]);
     const common = [cam.yaw, cam.pitch, x, y, sc, w, h, ratio, C];
+    if (data.surface) return [...common, data.surface, data.shown];
     if (data.layout) return [...common, data.layout.key, data.casing, data.ratio, data.motion?.run, data.motion?.time];
     return [...common, placed, driver, margins, xform, grid.x0, grid.x1, grid.y,
       ...(items ?? []).flatMap(it => [it.g, it.xo, it.cur])];
@@ -114,8 +116,8 @@ export function createViewport(overlay, available) {
     if (!model?.matches(data)) {
       model?.dispose();
       if (ground) disposeObject(ground.root);
-      model = data.layout ? buildDrive(data) : buildModel(data);
-      ground = data.layout ? null : floor(data);
+      model = data.surface ? buildStress(data) : data.layout ? buildDrive(data) : buildModel(data);
+      ground = data.surface || data.layout ? null : floor(data);
       scene.add(model.body);
       if (ground) scene.add(ground.root);
     }
