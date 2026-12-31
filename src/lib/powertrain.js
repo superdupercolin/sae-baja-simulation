@@ -7,12 +7,15 @@ export const OUTPUT_JOINT = { x: 2, y: 4.5 };        // the half shafts' inner j
 const drum = (at, r, y) => ({ at, r, y });
 const box = (x, y, z) => ({ x, y, z });
 const OUTPUT = [OUTPUT_JOINT.x, 0], INPUT = [0.51, 8.45], CRANK = [-7.71, 6.25];    // the shafts, [x, z]
+// the belt's straight runs: drums between the two pulleys, their radius running from one pulley's to the other's
+const BETWEEN = [0.2, 0.4, 0.6, 0.8].map(t => drum([INPUT[0] + t * (CRANK[0] - INPUT[0]), INPUT[1] + t * (CRANK[1] - INPUT[1])],
+  4.35 + t * (3.4 - 4.35), [-7.7, -4.9]));
 export const SPACE = [
   // the gearbox: its output end and joints, its input end, the breather
   drum(OUTPUT, 5.6, [-2.3, 0.9]), drum(OUTPUT, 4.45, [-3.7, 2.2]), drum(OUTPUT, 1.4, [-4.7, 4.7]),
   box([-3.3, 5.2], [-4.3, 2.1], [3, 11]), box([-1.3, 2.5], [-3.2, -1.4], [10, 14.4]),
   // the CVT and the end of the crank
-  drum(INPUT, 4.35, [-7.7, -4.9]), drum(CRANK, 3.4, [-7.7, -3.6]), drum(CRANK, 0.6, [-8.9, -7.4]),
+  drum(INPUT, 4.35, [-7.7, -4.9]), drum(CRANK, 3.4, [-7.7, -3.6]), drum(CRANK, 0.6, [-8.9, -7.4]), ...BETWEEN,
   // the engine: crankcase, starter, head and muffler, tank, air cleaner and its elbow
   box([-13.3, -2.8], [-3.9, 5.8], [0.9, 9.8]), drum(CRANK, 4.4, [5.2, 7.2]), drum(CRANK, 3.5, [7, 7.8]),
   box([-14, -3.3], [-2.8, 6], [8, 12.8]), box([-2.9, 4.1], [-3.5, 2.8], [9.9, 18.6]),

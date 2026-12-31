@@ -10,7 +10,7 @@ import { buildCar } from '../src/lib/compare.js';
 import { SIM_DEF } from '../src/lib/constants.js';
 import { placeFrame } from '../src/lib/frame.js';
 import { rideState } from '../src/lib/geometry.js';
-import { corners, enters, hasRoom, SPACE } from '../src/lib/powertrain.js';
+import { corners, enters, hasRoom, OUTPUT_JOINT, SPACE } from '../src/lib/powertrain.js';
 import { TEMPLATES, templateById } from '../src/lib/templates.js';
 
 const carOf = template => {
@@ -58,19 +58,29 @@ test('the double A-arm cars have room for the engine, the narrower trailing-arm 
   }
 });
 
-test('one tube moved through the engine leaves it out, and it stands level with the wheel centers', () => {
+test('one tube moved through the engine leaves it out, and the parts stand level with the wheel centers', () => {
   const { placed, hub, items } = carOf(templateById('wishbone-rear-braced'));
   const nodes = [...placed.nodes, { xyz: [-8, -12, 18] }, { xyz: [-8, 12, 18] }], n = placed.nodes.length;
   assert.equal(hasRoom({ nodes, members: [...placed.members, { i: n, j: n + 1 }] }, hub), false);
   const model = buildModel({ placed, items });
   model.body.updateMatrixWorld(true);
-  const [, , crank] = model.body.getObjectByName('powertrain').children;
-  assert.ok(Math.abs(crank.getWorldPosition(new Vector3()).z - hub - 8.45) < 0.02);
+  const world = (name, point) => model.body.getObjectByName('powertrain').getObjectByName(name).localToWorld(new Vector3(...point));
+  // the gearbox's output shaft is where the half shafts end, level with the wheel centers (its case axes: x input to output, in mm)
+  const joint = world('gearbox', [218, 0, 0]);
+  assert.ok(Math.abs(joint.x - OUTPUT_JOINT.x) < 0.02 && Math.abs(joint.z - hub) < 0.02);
+  assert.ok(Math.abs(world('cvt', [0, 0, 0]).z - hub - 8.45) < 0.02, 'the CVT starts at the input shaft');
+  assert.ok(Math.abs(world('engine', [0, 0, 0]).z - hub - 6.25) < 0.02, 'the crank');
   model.dispose();
   // the Frame page's own drawing has no items, and no engine
   const frame = buildModel({ placed });
   assert.equal(frame.body.getObjectByName('powertrain'), undefined);
   frame.dispose();
+});
+
+test('a tube across the belt between the pulleys leaves the engine out', () => {
+  const { placed, hub } = carOf(templateById('wishbone-rear-braced'));
+  const nodes = [...placed.nodes, { xyz: [-3.78, -8, hub + 4.96] }, { xyz: [-3.78, -4.5, hub + 4.96] }], n = placed.nodes.length;
+  assert.equal(hasRoom({ nodes, members: [...placed.members, { i: n, j: n + 1 }] }, hub), false);
 });
 
 test('a line meets a round part by its distance from the shaft, only over the part\'s width', () => {

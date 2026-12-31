@@ -174,17 +174,18 @@ export function buildPowertrain(parent, hub, paint) {
   const root = new Group();
   root.name = 'powertrain';
   parent.add(root);
-  const place = matrix => {
+  const place = (name, matrix) => {
     const part = new Group();
+    part.name = name;
     part.matrixAutoUpdate = false;
     part.matrix.copy(matrix);
     root.add(part);
     return part;
   };
-  gearbox(place(stand(TURN, input)), new Vector3(Math.sin(TURN) * -1, Math.cos(TURN), 0), paint);
-  engine(place(stand(0, crank)), paint);
+  gearbox(place('gearbox', stand(TURN, input)), new Vector3(Math.sin(TURN) * -1, Math.cos(TURN), 0), paint);
+  engine(place('engine', stand(0, crank)), paint);
   // the CVT's own axes are x from the crank to the input shaft and y along them, in units of its shaft spacing
   const span = CENTERS * IN, { primary, secondary } = sheaveRadii(3.9, 0.9);
-  const cvt = place(stand(CVT_LINE, [input[0], side + BELT * IN, input[2]], 1).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
+  const cvt = place('cvt', stand(CVT_LINE, [input[0], side + BELT * IN, input[2]], 1).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
   buildCVT(cvt, { span, y: 0, a: span * primary, b: span * secondary }, paint)(3.9, 0, 0);
 }
