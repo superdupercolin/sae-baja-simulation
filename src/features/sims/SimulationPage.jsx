@@ -1,6 +1,6 @@
 import { gearbox } from '../../engine/drivetrain.js';
 import { useEffect, useMemo } from 'react';
-import { Bento, PageHeader } from '../../components/layout/Bento.jsx';
+import { Bento, PageTitle } from '../../components/layout/Bento.jsx';
 import { Viewer } from '../../components/viewer/Viewer.jsx';
 import { Note } from '../../components/ui/display.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
@@ -41,7 +41,7 @@ export function SimulationPage() {
     if (location.hash === '#sim-landing') useStore.getState().setMotion('drop');
   }, []);
   return <main className="page simulation-page" aria-label="Simulation">
-    <PageHeader title="Simulation" hint="Pick a test in the bar at the bottom. It uses the current saved vehicle and both applied designs. Acceleration and hill climb solve suspension motion and powertrain forces together; the other tests prescribe their road, braking or cornering input. The car, the CVT and the plots share one timeline." />
+    <PageTitle>Simulation</PageTitle>
     {/* on a wide screen the two columns share one grid of rows (simulation.css): the car beside the first three rows of
         charts, the powertrain beside the last */}
     <div className="simulation-columns">
@@ -49,7 +49,7 @@ export function SimulationPage() {
       <h2 className="visually-hidden">Vehicle response</h2>
       <Bento className="simulation-views">
         <Viewer label="Whole car" className="car-view" data-focus="sim-car" views={VIEWS} view={carView} onView={setCarView} zoom={carZoom} onZoom={setCarZoom}
-          settings={<DriverSwitch />} help={`${ORBIT_HELP} Axes as in ISO 8855: X forward, Y left, Z up.`}>
+          settings={<DriverSwitch />} fullFoot={<MotionDock />} help={`${ORBIT_HELP} Axes as in ISO 8855: X forward, Y left, Z up. Acceleration and hill climb solve suspension motion and powertrain forces together; the other tests prescribe their road, braking or cornering input.`}>
           <CarScene cur={cur} ra={ra}>{!DEMO && <FrameLine />}</CarScene>
         </Viewer>
         <PowertrainView c={c} curve={curve} shifting={shifting} />
@@ -73,7 +73,7 @@ export function SimulationPage() {
 // the CVT at its launch ratio.
 function PowertrainView({ c, curve, shifting }) {
   const box = useMemo(() => gearbox(c, curve), [c, curve]);
-  return <LiveGearDiagram label="Powertrain" className="drive-powertrain" data-focus="sim-powertrain" box={box} c={c} showDrivetrain
+  return <LiveGearDiagram label="Powertrain" fullFoot={<MotionDock />} className="drive-powertrain" data-focus="sim-powertrain" box={box} c={c} showDrivetrain
     note={shifting || !c.cvt ? undefined : 'CVT at launch ratio'}
     help="The CVT follows the test's ratio; Static, Brake and Drop show it at launch. Shaft rotation is slowed for playback." />;
 }

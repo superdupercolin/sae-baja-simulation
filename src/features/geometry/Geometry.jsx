@@ -4,7 +4,7 @@
 // tab of Settings and the optimizer in its Optimize tab.
 // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo design edits while a 2D drawing is shown.
 import { useEffect, useState } from 'react';
-import { Bento, PageHeader } from '../../components/layout/Bento.jsx';
+import { Bento, PageTitle } from '../../components/layout/Bento.jsx';
 import { Viewer } from '../../components/viewer/Viewer.jsx';
 import { useCurrents, useRollAxis } from '../../hooks/useSuspension.js';
 import { ZOOM_RESET } from '../../lib/draw/canvas.js';
@@ -53,7 +53,7 @@ export function Geometry() {
   };
   return (
     <>
-      <PageHeader title="Suspension" hint="Both suspensions on one chassis. The view menu on the drawing switches between the car in 3D and each axle in 2D, where its points can be dragged; Settings (the gear in the navigation bar) has the same points to type, the shock and the wheel, saved designs, and an optimizer. Undo and redo cover every design change (Cmd or Ctrl+Z, Shift for redo). Run vehicle tests on Simulation." />
+      <PageTitle>Suspension</PageTitle>
       <section id="sec-geo" className="section" aria-label="Geometry">
         <h2 className="visually-hidden">Geometry</h2>
         <Bento className="viewer-grid geo-main" style={{ '--axle': `var(--${ax})` }}>
@@ -61,8 +61,8 @@ export function Geometry() {
             views={VIEWS} view={car ? carView : `${ax}-${view}`} onView={pick}
             zoom={car ? carZoom : zoom} onZoom={car ? setCarZoom : setZoom}
             settings={car ? <DriverSwitch /> : <DesignOptions ax={ax} />}
-            help={car ? (axis ? 'Front on the left, with the roll centers, roll axis and CG. Drag to pan, scroll or pinch to zoom.' : `${ORBIT_HELP} The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up.`)
-              : `${trailing ? 'Trailing arm with two lateral links: the arm and carrier are one rigid body on a spherical front joint. ' : ''}Drag a point to move it (0.05 in steps, hold Alt for 0.01), or click it and use the arrow keys (Shift 0.25). The front view grabs both pivots of an arm together, the side view each on its own. Editing puts this axle at ride height with the wheels straight. Drag elsewhere to pan, scroll or pinch to zoom.`}
+            help={car ? (axis ? 'Front on the left, with the roll centers, roll axis and CG. Drag to pan, scroll or pinch to zoom.' : `${ORBIT_HELP} The dashed line is the roll axis. Axes as in ISO 8855: X forward, Y left, Z up. Pick a 2D view to move points; the app's Settings has the same points to type, the shock, the wheel and an optimizer.`)
+              : `${trailing ? 'Trailing arm with two lateral links: the arm and carrier are one rigid body on a spherical front joint. ' : ''}Drag a point to move it (0.05 in steps, hold Alt for 0.01), or click it and use the arrow keys (Shift 0.25). The front view grabs both pivots of an arm together, the side view each on its own. Editing puts this axle at ride height with the wheels straight. Undo with Cmd or Ctrl+Z, Shift for redo. Drag elsewhere to pan, scroll or pinch to zoom.`}
             foot={<TravelSliders cur={cur} />}>
             {car ? <CarScene cur={cur} ra={ra} axis={axis} /> : <DesignScene key={`${ax}-${view}`} ax={ax} cur={cur[ax]} zoom={zoom} onZoom={setZoom} />}
           </Viewer>

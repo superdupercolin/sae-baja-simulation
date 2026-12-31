@@ -33,8 +33,6 @@ const PATHS = {
       <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
     </>
   ),
-  // a box seen from a corner: the view menu
-  view: <path d="M8 1.9l5.4 3v6.2L8 14.1l-5.4-3V4.9zM2.8 5L8 7.9 13.2 5M8 7.9v6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />,
   fit: <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
   download: <path d="M8 2.6v7.4M4.9 7.1L8 10.2l3.1-3.1M3 13.3h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,
   upload: <path d="M8 10.2V2.8M4.9 5.9L8 2.8l3.1 3.1M3 13.3h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />,

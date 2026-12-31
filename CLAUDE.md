@@ -4,11 +4,14 @@ A browser tool for a Baja SAE team's suspension lead. It models front and rear d
 
 - **The viewer** (components/viewer `Viewer`) – the one box behind every 3D and 2D drawing: the car, the suspension
   drawings, the frame and the drivetrain. It is in the same place at the same height (`--viewer-h`) on every design page,
-  with nothing above it but the page's title, and has one rail of controls at its top right, always in this order: view (one
-  button, its list opens on hover, click or Enter), zoom in, zoom out, fit, settings (the drawing's own options, then how
-  to use it). A control a drawing can't use is disabled, never left out, and what a drawing says (its key, a message) lies
-  over it (ViewerCorner, ViewerNote), so nothing moves when the view changes. A new drawing goes in a Viewer; a new option
-  goes in its settings, not in a row above it. e2e/viewer.spec.js holds all of this.
+  right under the navbar (which marks the page: a page's h1, layout/Bento `PageTitle`, is for screen readers only), and has
+  one rail of controls inside its top right corner, always in this order: view (one button showing the view's icon,
+  viewer/ViewIcon; its list opens on hover, click or Enter), zoom in, zoom out, fit, settings (the drawing's own options,
+  then how to use it), full page. Full page lifts the same box, drawing and all, over the page in the browser's top layer
+  (nothing remounts; `fullFoot` brings what it covers, the simulation dock). A control a drawing can't use is disabled,
+  never left out, and what a drawing says (its key, a message) lies over it (ViewerCorner, ViewerNote), so nothing moves
+  when the view changes. A new drawing goes in a Viewer; a new option goes in its settings, not in a row above it.
+  e2e/viewer.spec.js holds all of this.
 - **Whole car** – 3D orbit view (iso / front / side / top / roll axis) with both axles, bump and roll playback, and readouts (with the ride-height design checks).
 - **Geometry** – the whole car in 3D, or one axle's front or side drawing (2D) where points can be dragged or nudged
   (a drag elsewhere pans), with a compare ghost, all from the one view menu; the travel sliders under the viewer stay for
@@ -432,7 +435,7 @@ src/hooks/              useCurrents/useRollAxis (derived corner states; useSuspe
                         wheel or pinch zooms at the pointer, shift/two-finger drag pans, double-click resets), useElementWidth
 
 src/components/         reusable UI, no app state:
-  layout/Bento.jsx      PageHeader (the page's one h1, first and full width, named as in the navbar; optional hint),
+  layout/Bento.jsx      PageTitle (the page's one h1, named as in the navbar, for screen readers only),
                         Section (title, hint, actions), Bento (12-col grid), Tile (span/spanMd/rows, title, unit, hint,
                         actions, flush), Stack. A hint is never shown inline: it sits behind an InfoTip "i" button
   layout/Dock.jsx       the floating bottom bar both pages use: Dock (scenario selector, play / pause, reset) and

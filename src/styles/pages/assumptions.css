@@ -104,7 +104,6 @@
 .vehicle-workspace:has(> .reference-page--fill) { display: flex; flex-direction: column; height: 100dvh; }
 .vehicle-workspace:has(> .reference-page--fill) > .navbar-wrap { flex: none; width: 100%; }
 .reference-page--fill { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--space-8); }
-.reference-page--fill > .page__head { flex: none; }
 /* under the title: the picker's row (no sidebar) then the topic, or the sidebar beside the topic */
 .reference-page--fill > .ref-doc { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
 .reference-page--fill .ref-doc__main { min-height: 0; }
