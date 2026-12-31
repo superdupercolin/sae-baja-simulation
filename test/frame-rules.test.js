@@ -25,7 +25,7 @@ const node = (f, id) => { const n = f.nodes.find((x) => x.id === id); assert.ok(
 const both = (f, id, fn) => ['L', 'R'].forEach((s) => fn(node(f, id.replace(/L$/, s)), s === 'L' ? 1 : -1));
 
 const IDS = ['material-kb', 'material-sb', 'material-sy', 'material-wall', 'material-secondary', 'primary-members', 'required', 'member-length', 'lc-length',
-  'rrh-lean', 'rrh-width', 'rrh-seat', 'ldb-ends', 'ldb-angle', 'rho-height', 'rho-ahead', 'sim-height', 'sim-reach', 'lfs-reach', 'fbm-angle', 'fab-angles', 'fab-rlc', 'fab-front-c', 'fab-front-angles', 'fab-front-pq', 'ust',
+  'rrh-plane', 'rho-plane', 'feet-edge', 'rrh-lean', 'rrh-width', 'rrh-seat', 'ldb-ends', 'ldb-angle', 'rho-height', 'rho-ahead', 'sim-height', 'sim-reach', 'lfs-reach', 'fbm-angle', 'fab-angles', 'fab-rlc', 'fab-front-c', 'fab-front-angles', 'fab-front-pq', 'ust',
   ...['p95m', 'p5f'].flatMap((size) => ['helmet', 'body', 'roof', 'side'].map((c) => `clear-${c}-${size}`))];
 
 const ends = (f, a, b) => { const m = f.members.find((x) => (x.i === a && x.j === b) || (x.i === b && x.j === a)); assert.ok(m, `no tube ${a}-${b}`); return m; };
@@ -94,6 +94,10 @@ const BREAKS = [
   ['rho-height', 'points B and C lowered', (f) => ['BL', 'CL'].forEach((id) => both(f, id, (n) => { n.z = 50; }))],
   ['rrh-width', 'the RRH narrowed', (f) => ['AL', 'SL', 'beltL', 'BL'].forEach((id) => both(f, id, (n, s) => { n.y = 13 * s; }))],
   ['rrh-lean', 'points B moved back', (f) => both(f, 'BL', (n) => { n.x = -12; })],
+  ['rrh-plane', 'the hoop bent back at S, its belt bar behind the line from A to B', (f) => both(f, 'beltL', (n) => { n.x -= 0.5; })],
+  ['rrh-plane', 'points B forward of the plane through A and S', (f) => both(f, 'BL', (n) => { n.x += 0.6; })],
+  ['rho-plane', 'one point C higher than the other', (f) => { node(f, 'CR').z += 0.6; }],
+  ['feet-edge', 'points D moved behind the toes', (f) => both(f, 'DL', (n) => { n.x = 54; })],
   ['rrh-seat', 'points A moved ahead of the seat back', (f) => both(f, 'AL', (n) => { n.x = 18; })],
   ['rho-ahead', 'points C moved back toward the seat', (f) => both(f, 'CL', (n) => { n.x = 28; })],
   ['sim-height', 'the SIM raised past 14 in', (f) => ['SL', 'simMidL'].forEach((id) => both(f, id, (n) => { n.z = 27; }))],
@@ -123,6 +127,22 @@ for (const [id, what, fn] of BREAKS) {
     assert.equal(r.state, 'crit', `${id}: ${r.value} against ${r.limit}`);
   });
 }
+
+test('a shoe under 1 in behind the front of the cage is a warning: more structure over the toes would settle it (B.3.2.10)', () => {
+  const placed = placeFrame(readFrame(FRAME_DEF), DEFAULTS, VEH_DEF.wb), at = (seatX) => rowOf(frameRules(placed, ruleSeat({ seatX })), 'feet-edge');
+  assert.equal(at(20).state, 'good');
+  assert.equal(at(20.5).state, 'warn');
+  assert.match(at(20.5).value, /^0\.\d in \(more structure needed over the toes\)$/);
+  assert.equal(at(22).state, 'crit');
+  // the drivers shown don't change it: both of the rules' are tried
+  assert.equal(rowOf(frameRules(placed, ruleSeat({ seatX: 20.5, size: 'p5f' })), 'feet-edge').state, 'warn');
+});
+
+test('the RRH\'s plane allows for typed numbers: an eighth of an inch reads as flat', () => {
+  const moved = (d) => rowOf(check(...broken((f) => both(f, 'beltL', (n) => { n.x += d; }))), 'rrh-plane').state;
+  assert.equal(moved(0.1), 'good');
+  assert.equal(moved(0.2), 'crit');
+});
 
 test('a missing required member is reported, not failed: it can\'t be checked', () => {
   const r = rowOf(check(...broken((f) => { f.members = f.members.filter((m) => m.role !== 'LDB'); })), 'required');
@@ -194,7 +214,7 @@ test('a support tube that ends at no named point doesn\'t count, whatever it joi
   // the LFS's to the SIM's middle, itself supported to C
   const r = lengthRow(rearBraced((f) => ['L', 'R'].forEach((s) => { ends(f, `lfsMid${s}`, `S${s}`).j = `simMid${s}`; })));
   assert.equal(r.state, 'crit');
-  assert.match(r.value, /^44\.5 in \(LFS, its support ends at no named point\)/);
+  assert.match(r.value, /^45\.3 in \(LFS, its support ends at no named point\)/);
 });
 
 test('one side\'s support tube missing fails', () => {
@@ -278,8 +298,8 @@ test('where a support tube forks, the order its pieces are listed in doesn\'t ma
 });
 
 test('a joint of up to 5 deg is a butt joint in a straight member, past it a bend (B.3.2.1)', () => {
-  // an RHO about 38 in long, over the bent limit and under the straight one, turned at its middle
-  const turned = (deg, L = 38) => {
+  // an RHO about 39 in long, over the bent limit and under the straight one, turned at its middle
+  const turned = (deg, L = 39) => {
     const f = structuredClone(FRAME_DEF);
     for (const s of ['L', 'R']) {
       const b = node(f, `B${s}`), c = node(f, `C${s}`), m = ends(f, `B${s}`, `C${s}`), h = deg / 2 * Math.PI / 180;
@@ -292,10 +312,10 @@ test('a joint of up to 5 deg is a butt joint in a straight member, past it a ben
   };
   assert.equal(turned(4).state, 'good');
   // exactly 5 deg, at lengths whose rounding falls on either side of it
-  for (const L of [37.5, 37.6, 37.7, 37.8, 37.9, 38]) assert.equal(turned(5, L).state, 'good', `5 deg, ${L} in`);
+  for (const L of [38.5, 38.6, 38.7, 38.8, 38.9, 39]) assert.equal(turned(5, L).state, 'good', `5 deg, ${L} in`);
   const r = turned(6);
   assert.equal(r.state, 'crit');
-  assert.match(r.value, /^38\.\d in \(RHO, 6° bend, no support tube\)/);
+  assert.match(r.value, /^39\.\d in \(RHO, 6° bend, no support tube\)/);
 });
 
 test('no support lets a primary member\'s bend past 30 deg, and one to the member\'s own end is none', () => {
@@ -319,7 +339,7 @@ test('a secondary member past both its length and the bend limit needs supports 
   }));
   const one = lengthRow(wide(null));
   assert.equal(one.state, 'crit');
-  assert.match(one.value, /SIM, 40° bend, needs supports to two named points/);
+  assert.match(one.value, /SIM, 39° bend, needs supports to two named points/);
   assert.equal(lengthRow(wide('A')).state, 'good');
   assert.equal(lengthRow(wide('C')).state, 'crit', 'two supports to the same point');
 });
