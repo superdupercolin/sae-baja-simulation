@@ -56,7 +56,7 @@ gh auth login
 
 ### Suspension
 
-Suspension opens on the whole car. Choose a camera above the drawing and use the travel and steering sliders below it.
+Suspension opens on the whole car. Choose a camera from the view menu at the top right of the drawing, and use the travel and steering sliders under it.
 Pick a 2D view from the menu at the top right of the drawing to edit an axle. The Design summary sits beside the drawing or below it on narrow screens.
 
 Front and rear are independent designs. The solver mirrors the left corner to get the right corner.

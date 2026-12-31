@@ -130,7 +130,10 @@ for (const failure of ['unavailable', 'throw']) {
     await expect(page.locator('.drive-gear-svg')).toBeVisible();
     await expect(page.locator('.drive-gear-svg')).toContainText('20T, Ø40');
     await expect(page.locator('.drive-context-belt')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View: Iso' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'View settings' })).toBeEnabled();
+    await expect(await viewerSettings(page)).toContainText('Show labels');
+    await expect(page.getByRole('switch', { name: 'Show labels' })).toBeDisabled();
     errors.check();
   });
 }
@@ -173,7 +176,7 @@ test('a saved design too large to build in 3D is drawn as the 2D diagram and kee
   await expect(page.locator('.drive-gear-svg')).toBeVisible();
   await expect(page.locator('.drive-gear-svg')).toContainText('100000T');
   await expect(page.locator('.drive-viewport .viewport__solid')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'View: Iso' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('baja-drivetrain-v1')).g1)).toBe(100000);
   errors.check();
 });

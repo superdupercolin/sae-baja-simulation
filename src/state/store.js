@@ -239,6 +239,13 @@ export const useStore = create((set, get) => {
     movePoints: (ax, updates, opts) => editGeo(ax, (g) => {
       Object.entries(updates).forEach(([k, p]) => { if (k === 'wc') g.wc = [p[0], p[1], g.wc[2]]; else g.pts[k] = p.map((v) => +v.toFixed(4)); });
     }, opts),
+    // Puts a design and its undo history back as they were (a drag given up): no undo step is left, the sims run once.
+    restoreEdit: (ax, design, hist) => {
+      if (!applyGeo(ax, clone(design), { sims: false }).ok) return false;
+      set((st) => ({ hist: { ...st.hist, [ax]: hist } }));
+      scheduleSims();
+      return true;
+    },
     undo: (ax) => {
       const s = get(), r = undoHistory(s.hist[ax], s.geo[ax]);
       if (!r || !applyGeo(ax, clone(r.design), { resetF: true }).ok) return false;

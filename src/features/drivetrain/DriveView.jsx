@@ -65,9 +65,9 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
   const labels = projection?.marks.map(l => live && l.key === 'cvt' ? { ...l, text: cvtLabel(ratio) } : l);
   const description = box.gears.map((g, i) =>
     `Stage ${i + 1}, ${g.p} and ${g.g} teeth, pitch diameters ${g.dp} and ${g.dg} mm, centers ${g.center} mm apart.`).join(' ');
-  return <Viewer {...viewer} views={VIEWS} view={VIEWS[0].options.find(v => CAMERAS[v.value] === cam)?.value}
+  return <Viewer {...viewer} views={VIEWS} view={solid ? VIEWS[0].options.find(v => CAMERAS[v.value] === cam)?.value : null}
     onView={key => { setCam(CAMERAS[key]); setZoom(ZOOM_RESET); }} zoom={zoom} onZoom={setZoom} disabled={!solid}
-    settings={<>{settings}<Switch checked={showLabels} onChange={setShowLabels}>Show labels</Switch></>} help={`${HELP} ${help}`}>
+    settings={<>{settings}<Switch checked={showLabels} onChange={setShowLabels} disabled={!solid}>Show labels</Switch></>} help={`${HELP} ${help}`}>
     <div className="viewer__drawing viewer__drawing--inset drive-viewport">
       <svg ref={ref} className="drawing drawing--orbit drive-labels" role="img" aria-hidden={!solid} tabIndex={solid ? 0 : undefined}
         aria-label={diagramName(box, c, showDrivetrain)}

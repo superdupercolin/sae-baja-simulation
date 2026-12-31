@@ -18,10 +18,11 @@ export function useCanvas(draw, deps) {
 // With onZoom (view = { z, px, py }):
 //   scroll wheel or pinch: zoom at the pointer; shift-drag or two-finger drag: pan; double-click: reset.
 // onOrbit null: a flat drawing, where a drag and the arrow keys pan. own(event) true: the drawing uses this press or key
-// itself (a point it lets you drag), so it doesn't move the view.
-export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, view, onZoom, own } = {}) {
+// itself (a point it lets you drag), so it doesn't move the view; the press is still counted as a finger, so a second one
+// starts a pinch, and onPinch() then tells the drawing to give up what it was doing with the first.
+export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, view, onZoom, own, onPinch } = {}) {
   const st = useRef({});
-  useLayoutEffect(() => { Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom, own }); });
+  useLayoutEffect(() => { Object.assign(st.current, { cam, onOrbit, onTap, onHover, view, onZoom, own, onPinch }); });
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return undefined;
@@ -35,13 +36,14 @@ export function useOrbit(ref, cam, onOrbit, { minPitch = -10, onTap, onHover, vi
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], view: s.view };
       drag = null;
+      s.onPinch?.();
     };
     const down = (e) => {
-      if (s.own?.(e)) return;
+      const owned = s.own?.(e);
       cv.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, local(e));
       if (pointers.size === 2 && s.onZoom) { startPinch(); return; }
-      if (pointers.size > 1) return;
+      if (owned || pointers.size > 1) return;
       drag = { x: e.clientX, y: e.clientY, yaw: s.cam?.yaw, pitch: s.cam?.pitch, view: s.view, pan: !!((e.shiftKey || !s.onOrbit) && s.onZoom), moved: false };
     };
     const move = (e) => {

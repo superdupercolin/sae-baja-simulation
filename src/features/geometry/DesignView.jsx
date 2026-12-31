@@ -64,8 +64,15 @@ export function DesignScene({ ax, cur, zoom, onZoom }) {
     return best;
   };
   // a press on a point, a drag under way and the selected point's arrow keys are this drawing's; the rest move the view
-  useOrbit(ref, null, null, { view: zoom, onZoom, own: (e) => (e.type === 'keydown' ? !!sel && e.key.startsWith('Arrow') : !!hit(e)) });
+  // A second finger turns a drag on a point into a pinch: the point goes back to where it was pressed.
+  const giveUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) useStore.getState().restoreEdit(ax, d.g0, d.hist0);
+  };
+  useOrbit(ref, null, null, { view: zoom, onZoom, onPinch: giveUp, own: (e) => (e.type === 'keydown' ? !!sel && e.key.startsWith('Arrow') : !!hit(e)) });
   const onPointerDown = (e) => {
+    if (!e.isPrimary) return;   // a second finger is a pinch, never a grab
     const h = hit(e);
     if (!h) { setEdit({ sel: null }); return; }
     e.preventDefault();
@@ -75,10 +82,11 @@ export function DesignScene({ ax, cur, zoom, onZoom }) {
     st.beginEdit(ax);
     setEdit({ sel: h.key });
     setMsg('');
-    drag.current = { h, at: local(e), xf: xfRef.current, g0: clone(useStore.getState().geo[ax]), tag: `drag-${Date.now()}`, moved: false };
+    drag.current = { h, pid: e.pointerId, hist0: useStore.getState().hist[ax], at: local(e), xf: xfRef.current, g0: clone(useStore.getState().geo[ax]), tag: `drag-${Date.now()}`, moved: false };
   };
   const onPointerMove = (e) => {
     const d = drag.current;
+    if (d && e.pointerId !== d.pid) return;   // only the finger that grabbed the point moves it
     if (!d) { const h = hit(e); const k = h ? h.key : null; if (k !== hover) setHover(k); return; }
     const [x, y] = local(e), dx = x - d.at[0], dy = y - d.at[1];
     if (!d.moved && Math.hypot(dx, dy) < 3) return;
@@ -88,10 +96,11 @@ export function DesignScene({ ax, cur, zoom, onZoom }) {
     const r = useStore.getState().movePoints(ax, movedBy(d.g0, d.h.key, delta, e.altKey ? 0.01 : SNAP), { tag: d.tag, merge: Infinity, sims: false });
     setMsg(r.ok ? '' : 'The linkage does not assemble there.');
   };
-  const endDrag = () => {
+  const endDrag = (e) => {
     const d = drag.current;
+    if (!d || e.pointerId !== d.pid) return;
     drag.current = null;
-    if (d && d.moved) useStore.getState().flushSims();
+    if (d.moved) useStore.getState().flushSims();
   };
 
   // ---------- keyboard: arrows nudge the selected point ----------

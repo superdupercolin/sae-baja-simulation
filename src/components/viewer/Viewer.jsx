@@ -8,23 +8,26 @@
 // views: [{ label?, options: [{ value, label }] }], the groups of the view menu. view: the one shown, or null.
 // settings: this drawing's own options (Switch, SelectField, ...). help: how to use it, under them.
 // foot: a bar under the drawing (the travel sliders), inside the box.
+import { useState } from 'react';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_RESET, zoomAbout } from '../../lib/draw/canvas.js';
 import { cx } from '../../lib/format.js';
 import { IconButton } from '../ui/Button.jsx';
 import { Flyout } from './Flyout.jsx';
 
 export function Viewer({ label, className, views, view, onView, zoom, onZoom, settings, help, foot, disabled, children, ...rest }) {
+  const [open, setOpen] = useState(null);   // the rail's one open panel (see Flyout)
+  const panel = { open, setOpen };
   const by = (factor) => onZoom(zoomAbout(zoom, factor, 0, 0, 0, 0));
   return (
     <figure className={cx('viewer', className)} aria-label={label} {...rest}>
       <div className="viewer__stage">
         {children}
         <div className="viewer__rail glass" role="toolbar" aria-label={`${label} view controls`} aria-orientation="vertical">
-          <ViewMenu views={views} view={view} onView={onView} disabled={disabled} />
+          <ViewMenu views={views} view={view} onView={onView} disabled={disabled} {...panel} />
           <IconButton size="sm" icon="plus" label="Zoom in" disabled={disabled || zoom.z >= ZOOM_MAX} onClick={() => by(1.25)} />
           <IconButton size="sm" icon="minus" label="Zoom out" disabled={disabled || zoom.z <= ZOOM_MIN} onClick={() => by(0.8)} />
           <IconButton size="sm" icon="fit" label="Reset zoom" disabled={disabled || (zoom.z === 1 && !zoom.px && !zoom.py)} onClick={() => onZoom(ZOOM_RESET)} />
-          <Flyout icon="settings" label="View settings" className="viewer__settings">
+          <Flyout name="settings" {...panel} icon="settings" label="View settings" className="viewer__settings">
             {settings}
             {help && <p>{help}</p>}
           </Flyout>
@@ -35,20 +38,20 @@ export function Viewer({ label, className, views, view, onView, zoom, onZoom, se
   );
 }
 
-function ViewMenu({ views, view, onView, disabled }) {
+function ViewMenu({ views, view, onView, disabled, ...panel }) {
   const all = views.flatMap((g) => g.options), current = all.find((o) => o.value === view);
-  // arrows move through the list, as in any menu
+  // arrows move through the whole list, both groups, wrapping at the ends; Home and End go to its first and last
   const onKeyDown = (e) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
     const items = [...e.currentTarget.querySelectorAll('[role="menuitemradio"]')], at = items.indexOf(document.activeElement);
-    items[(at + step + items.length) % items.length].focus();
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    items[(to + items.length) % items.length].focus();
   };
   return (
-    <Flyout icon="view" label={current ? `View: ${current.name ?? current.label}` : 'View'} role="menu" className="viewer__views" disabled={disabled}>
+    <Flyout name="view" {...panel} icon="view" label={current ? `View: ${current.name ?? current.label}` : 'View'} role="menu" className="viewer__views" disabled={disabled} onKeyDown={onKeyDown}>
       {views.map((group, i) => (
-        <div key={group.label ?? i} role="group" aria-label={group.label} onKeyDown={onKeyDown}>
+        <div key={group.label ?? i} role="group" aria-label={group.label}>
           {group.label && <span className="viewer__group" aria-hidden="true">{group.label}</span>}
           {group.options.map((o) => (
             <button key={o.value} type="button" role="menuitemradio" aria-checked={o.value === view} onClick={() => onView(o.value)}>{o.label}</button>
