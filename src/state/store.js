@@ -15,6 +15,7 @@ import { OPT, activeVars, canChange, finishRun, initOpt, optContext, optSaved, r
 export { OPT, activeVars, canChange, initOpt, optContext };
 import { useDriveStore } from './drive.js';
 import { useDriveSims } from './driveSims.js';
+import { START } from './startCar.js';
 import { readVehicle, vehicleDriveInputs } from '../lib/vehicle.js';
 import { assertAppDesign } from '../lib/suspensionArchitecture.js';
 
@@ -30,7 +31,7 @@ const simulate = (geo, models, veh, sim) => {
 // ---------- initial state from localStorage ----------
 // The vehicle, gathered once from the older places its values lived and saved in its own key from then on.
 function initialVehicle() {
-  const veh = readVehicle(loadJSON(STORE_KEYS.veh, null), {
+  const veh = readVehicle(loadJSON(STORE_KEYS.veh, START.vehicle), {
     sim: loadJSON(STORE_KEYS.sim, null), setup: loadJSON(LEGACY_VEHICLE_KEYS.setup, null),
     drive: loadJSON(LEGACY_VEHICLE_KEYS.drive, null), geo: loadJSON(STORE_KEYS.geo, null),
   });
@@ -44,7 +45,7 @@ function initialDesigns(tires) {
   // shock tuning used to be one setting for both axles, kept with the sim settings
   const old = loadJSON(STORE_KEYS.sim, null) || {};
   const carry = valid && AXES.some((ax) => !Number.isFinite(saved[ax].prog));
-  for (const geo of valid ? [saved, clone(DEFAULTS)] : [clone(DEFAULTS)]) {
+  for (const geo of valid ? [saved, clone(START.designs)] : [clone(START.designs)]) {
     try { AXES.forEach((ax) => assertAppDesign(geo[ax], ax)); } catch { continue; }
     // designs saved before tire changes moved the car could have the tire off the ground
     AXES.forEach((ax) => {
@@ -355,10 +356,10 @@ export const useStore = create((set, get) => {
       setOpt(ax, { msg });
       return msg;
     },
-    // Back to the built-in design, on this car's tires (editGeo fits them).
+    // Back to the design the app opens with (startCar), on this car's tires (editGeo fits them).
     resetDesign: (ax) => {
       if (ax === 'front') set({ rack: 0 });
-      editGeo(ax, (g) => { Object.keys(g).forEach((k) => delete g[k]); Object.assign(g, clone(DEFAULTS[ax])); }, { resetF: true, tag: 'reset' });
+      editGeo(ax, (g) => { Object.keys(g).forEach((k) => delete g[k]); Object.assign(g, clone(START.designs[ax])); }, { resetF: true, tag: 'reset' });
       set((st) => ({ loaded: { ...st.loaded, [ax]: null } }));
     },
 

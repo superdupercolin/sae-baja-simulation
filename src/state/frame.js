@@ -6,11 +6,12 @@
 import { create } from 'zustand';
 import { AXES, D2R } from '../lib/constants.js';
 import { clone, loadJSON, saveJSON } from '../lib/format.js';
-import { FRAME_DEF, FRAME_KEY, TUBE_TYPES, TYPE_LIMITS, addTube, placeFrame, placeNode, readFrame, removeTube, splitTube, testStress, unitTable } from '../lib/frame.js';
+import { FRAME_KEY, TUBE_TYPES, TYPE_LIMITS, addTube, placeFrame, placeNode, readFrame, removeTube, splitTube, testStress, unitTable } from '../lib/frame.js';
 import { frameLoadSampler } from '../lib/sims.js';
+import { START } from './startCar.js';
 import { useStore } from './store.js';
 
-const initial = () => { try { return readFrame(loadJSON(FRAME_KEY, null)); } catch { return clone(FRAME_DEF); } };
+const initial = () => { try { return readFrame(loadJSON(FRAME_KEY, START.frame)); } catch { return clone(START.frame); } };
 const ANALYZE_AFTER = 500;
 
 // What the analysis depends on: the frame, the pickups' hardpoints and wheel centers, and the vehicle's weights.
@@ -76,7 +77,7 @@ export const useFrame = create((set, get) => {
     replaceFrame: (frame) => {
       try { save(readFrame(frame)); return ''; } catch (e) { return `Can't use that frame: ${e.message}`; }
     },
-    resetFrame: () => save(clone(FRAME_DEF)),
+    resetFrame: () => save(clone(START.frame)),
   };
 });
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { loadJSON, saveJSON } from '../lib/format.js';
 import { DRIVER_DEFAULTS, readDriver, readSeat, seatOnly } from '../lib/driver.js';
+import { START } from './startCar.js';
 
 // View preferences only: changing the drawing must not rerun or change the physics. A v2 save from before the driver
 // had a size (size, stature, weight) reads with the default size.
@@ -11,12 +12,13 @@ export function readDriverView(load = loadJSON) {
   const saved = load(KEY, null);
   if (saved) return readDriver(saved);
   const { show: _show, ...seat } = load(OLD_KEY, null) || {};
-  return readDriver(seat);
+  return readDriver({ ...seat, ...START.seat });
 }
 // While a car that carries its own seat is on screen (lib/profiles `seat`): { seat: as it was loaded, own: where this
 // browser's seat was, put back when a car without one is loaded }. Null for any other car.
 export function readCarSeat(load = loadJSON) {
-  const saved = load(CAR_KEY, null), seat = readSeat(saved?.seat), own = readSeat(saved?.own);
+  const first = START.seat ? { seat: START.seat, own: seatOnly(DRIVER_DEFAULTS) } : null;
+  const saved = load(CAR_KEY, first), seat = readSeat(saved?.seat), own = readSeat(saved?.own);
   return seat && own ? { seat, own } : null;
 }
 // The seat to save with the car on screen, if it carries one.
