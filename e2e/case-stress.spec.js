@@ -25,7 +25,7 @@ test('the study loads only when its section comes near', async ({ page }) => {
   expect(asked).toEqual([]);
   await page.locator('.navbar').getByRole('link', { name: 'Case stress' }).click();
   await expect(tile(page).locator('.viewport__solid')).toBeVisible({ timeout: 30_000 });
-  expect(asked).toHaveLength(2);
+  await expect.poll(() => asked.length).toBe(2);
   errors.check();
 });
 
