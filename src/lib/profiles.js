@@ -13,7 +13,7 @@ import { AXES, DEFAULTS } from './constants.js';
 import { checkFileVersion, designOnly, readDesign } from './designs.js';
 import { readSeat } from './driver.js';
 import { architectureOf, assertDesignAxle } from './suspensionArchitecture.js';
-import { readCurve, readDriveSettings, validCurve } from './driveSettings.js';
+import { readCurve, readDriveSettings, validCurve, validateAxleSettings } from './driveSettings.js';
 import { readFrame } from './frame.js';
 import { readVehicle } from './vehicle.js';
 
@@ -31,9 +31,10 @@ export const profileOf = ({ veh, geo, drive, frame, seat }) => readProfile({
 const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
 export const sameProfile = (a, b) => canon(a) === canon(b);
 
-// A profile from parsed JSON (a profile file or a saved entry). Missing or bad vehicle and drivetrain values take
-// their defaults; a design must have its hardpoints. Throws with a readable message.
-export function readProfile(o) {
+// A profile from parsed JSON (a profile file or a saved entry). Missing vehicle and drivetrain values take
+// their defaults; a design must have its hardpoints. Throws with a readable message. A file or a request with a value
+// the axle settings don't allow is refused; lenient (a saved entry, already checked when it was saved) reads it as the default.
+export function readProfile(o, { lenient = false } = {}) {
   if (!o || typeof o !== 'object') throw new Error('this is not a profile file.');
   if (o.profile || o.app) checkFileVersion(o);
   const src = o.profile && typeof o.profile === 'object' ? o.profile : o;
@@ -50,6 +51,7 @@ export function readProfile(o) {
   }
   if (o.profile && AXES.some((ax) => architectureOf(designs[ax]) !== 'aarm') && o.version !== 2) throw new Error('A trailing-arm profile file requires version 2.');
   const drive = src.drive && typeof src.drive === 'object' ? src.drive : {};
+  if (!lenient) validateAxleSettings(drive.settings);
   if (drive.curve !== undefined && !validCurve(drive.curve)) throw new Error('the engine curve needs at least two rows of increasing RPM and positive torque.');
   let frame;
   try { frame = readFrame(src.frame); } catch (e) { throw new Error(`the frame: ${e.message}`, { cause: e }); }
@@ -63,7 +65,7 @@ export const profileFile = (name, profile) => JSON.stringify({ app: APP, kind: '
 export function readProfileEntry(p) {
   if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') return null;
   try {
-    return { id: p.id, name: p.name, at: p.at || 0, version: p.version || 1, note: typeof p.note === 'string' ? p.note : '', author: p.author === 'agent' ? 'agent' : '', profile: readProfile(p.profile) };
+    return { id: p.id, name: p.name, at: p.at || 0, version: p.version || 1, note: typeof p.note === 'string' ? p.note : '', author: p.author === 'agent' ? 'agent' : '', profile: readProfile(p.profile, { lenient: true }) };
   } catch { return null; }
 }
 // Saved profiles from the server: entries that read as profiles, others dropped.

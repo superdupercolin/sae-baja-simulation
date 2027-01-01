@@ -9,6 +9,7 @@
 // them with units and limits.
 import { AXES, DEFAULTS, HARDPOINTS, NAME, SHOCKS, SIM_DEF, SIM_LIMITS, TIRE_LIMITS, TUNING_LIMITS, VEH_DEF, VEH_LIMITS } from './constants.js';
 import { bestColumns, buildCar, checkList, COMPARE_GROUPS, overallState, profileMetrics, signature, statusBy } from './compare.js';
+import { AXLE_OPTIONS } from './driveSettings.js';
 import { DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS } from './driveSims.js';
 import { SCENARIO_INPUTS, SCENARIOS } from './scenarios.js';
 import { referenceText } from './assumptions.js';
@@ -49,12 +50,14 @@ const DRIVE = [
   ['allowable', 'Allowable bending stress of the gear material (the default 380 is a carburized, case-hardened alloy gear steel, AGMA grade 1; a through-hardened or plain steel is about 180 to 250)', 'MPa', [50, 2000]],
   ['service', 'Service factor on engine torque for the bending check (not used for the landing shock)', '', [1, 4]],
   ['mesh', 'Efficiency of each gear mesh', '', [0.8, 1]], ['cvt', 'CVT fitted (true or false)', '', undefined],
+  ['axle', 'Driven axle type (solid or locking)', '', undefined, AXLE_OPTIONS.axle],
+  ['axleLocked', 'Lock the differential (false for open, true for locked, only with a locking axle)', '', undefined, AXLE_OPTIONS.axleLocked],
   ['low', 'CVT lowest ratio', ':1', [1, 6]], ['high', 'CVT highest ratio', ':1', [0.2, 2]], ['efficiency', 'CVT efficiency', '', [0.4, 1]],
   ['engagement', 'Clutch engagement', 'rpm', [800, 5000]], ['shift', 'CVT target shift speed', 'rpm', [1000, 6000]], ['governor', 'Governed engine speed', 'rpm', [1500, 8000]],
   ['engineInertia', 'Engine and primary clutch rotating inertia', 'kg·m²', [0, 1]], ['wheelInertia', 'One wheel and tire\'s rotating inertia (gears add none)', 'kg·m²', [0, 5]],
 ];
 
-// [{ path, label, unit, limits? }]: what a change may name. Hardpoints are inches in the car's axes (X forward, Y left /
+// [{ path, label, unit, limits?, values? }]: what a change may name. Hardpoints are inches in the car's axes (X forward, Y left /
 // outboard, Z up, origin on the ground at the axle centerline), left corner only (the right is mirrored).
 export const PARAMETERS = [
   ...VEH.map(([k, label, unit]) => ({ path: `vehicle.${k}`, label, unit, limits: VEH_LIMITS[k] })),
@@ -70,7 +73,7 @@ export const PARAMETERS = [
     { path: `designs.${ax}.shockOn`, label: `${NAME[ax]} arm the shock's lower eye is on: lower or upper`, unit: '' },
     ...DESIGN.map(([k, label, unit]) => ({ path: `designs.${ax}.${k}`, label: `${NAME[ax]} ${label.toLowerCase()}`, unit, limits: TUNING_LIMITS[k] })),
   ]),
-  ...DRIVE.map(([k, label, unit, limits]) => ({ path: `drive.settings.${k}`, label, unit, ...(limits ? { limits } : {}) })),
+  ...DRIVE.map(([k, label, unit, limits, values]) => ({ path: `drive.settings.${k}`, label, unit, ...(limits && { limits }), ...(values && { values }) })),
 ];
 
 // Every scenario's test conditions; event comparisons still use fixed 100/150 ft runs.
@@ -116,7 +119,7 @@ export const valueAt = (obj, path) => { const at = locate(obj, path); return at 
 const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i])) : typeof a === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
 const LISTS = 'describe_model (GET /api/study/model) lists them';
 const noSetting = (path) => `there is no setting "${path}"; ${LISTS}.`;
-const limitsOf = (path) => PARAMETERS.find((p) => p.path === path)?.limits;
+const parameter = (path) => PARAMETERS.find((p) => p.path === path);
 
 // Operations a change can name instead of a path: { op, axle }.
 //   fitTieRod: the inner tie rod (front) or toe link (rear) end moved for the least toe swing over the travel, as the
@@ -214,10 +217,11 @@ export function applyChanges(profile, changes = []) {
       if (typeof now !== 'number' || !Number.isFinite(c.by)) throw new Error(`${c.path}: "by" needs a number setting and a number.`);
       v = now + c.by;
     } else v = c.value;
+    const { limits: lim, values } = parameter(c.path) || {};
+    if (values && !values.includes(v)) throw new Error(`${c.path} must be one of ${values.join(', ')}.`);
     if (Array.isArray(now) ? !Array.isArray(v) || v.length !== now.length || !v.every(Number.isFinite) : typeof v !== typeof now || (typeof v === 'number' && !Number.isFinite(v))) {
       throw new Error(`${c.path} must be ${Array.isArray(now) ? `[${now.map(() => 'number').join(', ')}]` : `a ${typeof now}`}.`);
     }
-    const lim = limitsOf(c.path);
     if (lim && (v < lim[0] || v > lim[1])) throw new Error(`${c.path} must be from ${lim[0]} to ${lim[1]} (asked for ${+v.toFixed(4)}).`);
     at.o[at.key] = Array.isArray(v) ? [...v] : v;
     // the shared module or face width is both stages': it replaces each stage's own
@@ -471,10 +475,12 @@ export function compareCars(cars, tests, { baseline = 0, metrics, objective, run
 }
 
 // The values a sweep visits: `values`, or `steps` evenly from `from` to `to`.
-export function sweepValues({ values, from, to, steps }) {
+export function sweepValues({ values, from, to, steps }, choices) {
   const v = values ?? (Number.isFinite(from) && Number.isFinite(to) && Number.isInteger(steps) && steps >= 2
     ? Array.from({ length: steps }, (_, i) => from + (to - from) * i / (steps - 1)) : null);
-  if (!Array.isArray(v) || !v.length || !v.every((x) => Number.isFinite(x) || (Array.isArray(x) && x.every(Number.isFinite)))) {
+  // Each categorical value is checked by applyChanges so errors name the choices at that point.
+  const numeric = (x) => Number.isFinite(x) || (Array.isArray(x) && x.every(Number.isFinite));
+  if (!Array.isArray(v) || !v.length || (!choices && !v.every(numeric))) {
     throw new Error('give values: [...] or from, to and steps (2 or more).');
   }
   if (v.length > MAX_SWEEP) throw new Error(`a sweep visits at most ${MAX_SWEEP} values.`);
@@ -487,7 +493,7 @@ export function sweepValues({ values, from, to, steps }) {
 // setting (or the test's) instead of replacing it. after: changes made at each point after the swept one (e.g.
 // { op: 'fitTieRod', axle } to re-solve bump steer). A value that can't be taken gives that point an error, not the sweep.
 export function sweepCar(profile, tests, { path, variable, by = false, after = [], metrics, objective, run = direct, ...range }) {
-  const rs = pick(metrics), xs = sweepValues(range);
+  const rs = pick(metrics), xs = sweepValues(range, parameter(path)?.values);
   const test = typeof path === 'string' && path.startsWith('tests.') ? path.slice(6) : null;
   // an optimizer variable instead of a path: { axle, id }, moved by each value from where the car has it
   if (variable) {

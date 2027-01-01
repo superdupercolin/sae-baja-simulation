@@ -679,6 +679,7 @@ export const REFERENCE = [
         ['Cornering', 'No wheel lifts', '', 'An inside wheel lifts'],
         ['Wheel lift, every test but the drop', 'Every tire carries load', 'A tire reaches 0 lb', ''],
         ['Gear bending margin', `${BENDING_MIN} or more`, '', `Under ${BENDING_MIN}`],
+        ['Differential landing torque', 'At or below 2,400 N·m', 'Above the tested torque', ''],
         ['Landing shock margin', `${BENDING_MIN} or more`, `Under ${BENDING_MIN}`, ''],
         ...serverOnly(['Frame tube margin to yield', `${FRAME_WARN} or more`, `1 to ${FRAME_WARN}`, 'Under 1']),
         // the rules of thumb for a dirt car, from their one home (lib/checks GUIDES)
@@ -891,15 +892,27 @@ export const REFERENCE = [
     equations: [
       {
         name: 'Held speed',
-        tex: T`F = R(v) \qquad n_e,\ i_{cvt} \text{ from the shift law at } v \qquad F_{\text{grip}} = \mu\,N_d(t)`,
-        where: T`Bump and Roll hold the road speed and Corner its speed sweep. $F$ is the force the driven tires need against road load, and $N_d(t)$ their load from the suspension response at that instant. Where $F > F_{\text{grip}}$ the tires would spin.`,
+        tex: T`F = R(v) \qquad n_e,\ i_{cvt} \text{ from the shift law at } v \qquad F_{\text{grip}} = \sum_{\text{axles}} F_{\text{axle}}`,
+        where: T`Bump and Roll hold the road speed and Corner its speed sweep. $F$ is the force the driven tires need against road load, and each tire has grip $F_i = \mu N_i(t)$ from its load in the suspension response. The axle combines the two sides as below. Where $F > F_{\text{grip}}$ the tires would spin.`,
         home: 'src/lib/driveSims.js#powertrainTraces',
       },
       {
         name: 'Grip left for drive in a corner',
-        tex: T`F_{\text{grip}} = \sum_{\text{driven}} N_i\,\sqrt{\max\!\left(0,\ \mu^2 - a_y^2\right)}`,
+        tex: T`F_i = N_i\,\sqrt{\max\!\left(0,\ \mu^2 - a_y^2\right)}`,
         where: T`The friction circle: each tire carries its load times the lateral acceleration $a_y$ (g) sideways, and what grip is left can drive.`,
         home: 'src/engine/drivetrain.js#cornerGrip',
+      },
+      {
+        name: 'Driven axle grip',
+        tex: T`F_{\text{axle}} = \begin{cases}F_L+F_R & \text{solid or locked}\\2\min(F_L,F_R)&\text{open}\end{cases}`,
+        where: 'The two tires can use their own grip on a solid or locked axle. An open differential gives both sides equal torque, so the weaker tire limits both.',
+        home: 'src/engine/drivetrain.js#axleGrip',
+      },
+      {
+        name: 'Turn scrub',
+        tex: T`S = 100\,t/R \quad \text{(solid or locked)} \qquad S = 0 \quad \text{(open)}`,
+        where: 'The difference in the paths of the two wheels as a percentage of the center path, with track and radius in the same units. All-wheel drive shows the larger value. This geometry adds no drag or yaw moment.',
+        home: 'src/engine/drivetrain.js#axleScrub',
       },
       {
         name: 'Braking',
@@ -915,6 +928,8 @@ export const REFERENCE = [
       },
     ],
     assumes: [
+      'Static, full throttle, hill and brake use symmetric loads, so the lock does not change those tests.',
+      'All-wheel drive adds the grip of each axle separately. With a locking differential the model assumes one on each axle and ties the axles together.',
       'At a held speed the throttle is just enough to hold it, and the engine and CVT sit where the full-throttle shift law puts them at that speed.',
       'Static is at rest with the clutch open. Brake has the throttle closed. A drop is vertical, with no forward speed.',
     ],
@@ -959,6 +974,18 @@ export const REFERENCE = [
         tex: T`T_{\text{land}} = \mu\,N_{\text{peak}}\,r \qquad F_t = \frac{2\,T}{d_g} \qquad T_{k-1} = T_k\,\frac{z_p}{z_g}`,
         where: T`$N_{\text{peak}}$ is the drop's peak load on the driven tires. The torque passes up through every stage with no losses and is screened with the Lewis formula at $K_s = 1$, since the shock is the load.`,
         home: 'src/engine/drivetrain.js#backdriven',
+      },
+      {
+        name: 'Differential mass',
+        tex: T`\Delta m = 2.1\,\text{kg}`,
+        where: 'Added mass of one locking unit over a solid shaft, with one unit on each axle in all-wheel drive. The CAD design has 16 and 10 tooth bevel gears inside a 48 tooth gear, and includes the case, lock and servo. Add the weight to the car yourself.',
+        home: 'src/engine/drivetrain.js#axleMass',
+      },
+      {
+        name: 'Differential landing torque',
+        tex: T`M = 2400\,\text{N}\,\text{m}/T_{\text{land}}`,
+        where: 'The last gear carries both wheels’ torque in every lock state. The CAD design was tested at 2,400 N·m in a linear static study. Its weakest part, a housing, reached a factor of 1.3 on yield. The study excluded the bolts, bearings, locking collar and the fitted case. The model warns above the tested torque.',
+        home: 'src/lib/checks.js#checkDiff',
       },
       {
         name: 'Size gears',

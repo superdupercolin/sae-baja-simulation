@@ -456,6 +456,16 @@
       "unit": "%",
       "value": 57.14782608695644
     },
+    "scrub": {
+      "label": "Driven axle scrub in the turn",
+      "unit": "%",
+      "value": 15.11149723993662
+    },
+    "axlemass": {
+      "label": "Differential's added mass",
+      "unit": "kg",
+      "value": 0
+    },
     "bending": {
       "label": "Gear bending margin",
       "unit": "×",
@@ -896,6 +906,11 @@
     "rulescheck": {
       "label": "Roll cage rules",
       "unit": "",
+      "value": null
+    },
+    "diffcheck": {
+      "label": "Differential landing torque",
+      "unit": "×",
       "value": null
     },
     "landingcheck": {

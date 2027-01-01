@@ -36,6 +36,7 @@ How to work:
 - optimize_car searches the whole car against an objective over the variables you choose (geometry on both axles and number settings), in the background; check_job reads its progress and result.
 - optimize_axle runs the app's optimizer on one axle with the targets and variables you choose (describe_model part "optimizer" has its cost function and defaults); it can save its result as a proposal.
 - size_gears finds gearboxes that meet speed, launch, grade, packaging and bending targets (the drivetrain page's Size gears search), each judged on the whole car including the landing shock check; its changes go straight into evaluate_car, compare_cars or propose_car.
+- Compare solid, open and locked axles for grip in Roll and Corner and scrub in a turn.
 - Evaluate before claiming anything. For a trade-off, sweep_setting one setting and read how each metric moves; compare_cars for a few alternatives side by side.
 - Settings are coupled: moving a ball joint or pivot also changes bump steer, roll center and travel. Check the Checks rows (good / warn / crit) of every car you recommend.
 - These are engineering models with stated assumptions (quasi-static cornering, pitch-plane drop, ideal CVT, Lewis bending); read them and their equations with describe_model part "assumptions", and say which result a recommendation rests on and how large the change is.
@@ -55,7 +56,7 @@ const car = z.union([z.string(), z.record(z.string(), z.any())]).optional()
   .describe('"current" (the car on the user\'s screen), "default" (the app\'s starting car), "template:<id>" (a starting car per layout), a saved profile id, or a profile object { vehicle, designs, drive, frame, seat? } (seat: { seatX, seatZ, recline }, where the hips are in inches ahead of the rear axle and above the ground, and degrees from vertical; only for a car whose cockpit isn\'t where the default seat is, and the roll cage rules measure from it, so keep it when you copy a car). Default: "default".');
 const change = z.object({
   path: z.string().optional().describe('A setting path from describe_model, e.g. vehicle.weight, designs.front.pts.ubj.z, drive.settings.g2'),
-  value: z.any().optional().describe('The new value (a number, text, or [x, y, z] for a point)'),
+  value: z.any().optional().describe('The new value (a number, text, boolean, or [x, y, z] for a point)'),
   by: z.number().optional().describe('Added to the current number instead of value'),
   op: z.enum(['fitTieRod', 'variable', 'frameSplit', 'frameAdd', 'frameRemove', 'frameNode']).optional().describe('Instead of a path: fitTieRod moves the inner tie rod (front) or toe link (rear) end for the least bump steer, on the car as changed so far; variable moves one of the optimizer\'s variables (id) by `by`, e.g. lz = both lower pivots up, track = upright and wheel out (shock eyes follow, sag held). The frame\'s layout (no axle; both sides unless both is false): frameSplit splits tube `member` at `node`, frameAdd adds a tube from node `i` to node `j` (type primary | secondary), frameRemove removes tube `member`, frameNode adds a free node at `at` [x, y, z] (or moves node `id` there)'),
   axle: z.enum(['front', 'rear']).optional().describe('The axle an op works on (fitTieRod, variable)'),
@@ -145,7 +146,7 @@ export function mcpServer(x, h = studyHandlers(x), origin = 'http://127.0.0.1:30
       car, changes,
       path: z.string().optional().describe('The setting to move (describe_model parameters), or tests.<key> for a test input, e.g. tests.H for the drop height'),
       variable: z.object({ axle: z.enum(['front', 'rear']), id: z.string() }).optional().describe('Instead of path: one of the optimizer\'s variables, moved by each value (in, or °), e.g. { axle: "rear", id: "lz" } for both lower pivots'),
-      values: z.array(z.union([z.number(), z.array(z.number())])).optional(),
+      values: z.array(z.union([z.number(), z.array(z.number()), z.string(), z.boolean()])).optional(),
       from: z.number().optional(), to: z.number().optional(), steps: z.number().int().min(2).max(25).optional(),
       by: z.boolean().optional().describe('Values are offsets from the car\'s own setting'),
       after: z.array(change).optional().describe('Changes made at every point after the swept one, e.g. [{ "op": "fitTieRod", "axle": "rear" }] to re-solve bump steer as a hardpoint moves'),

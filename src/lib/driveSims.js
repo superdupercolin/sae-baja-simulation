@@ -1,6 +1,7 @@
 // The drivetrain page's simulations: the scenarios its dock plays, their test inputs, the runs, the event numbers of
 // one design and the landing shock check. Pure; the equations are engine/drivetrain's.
-import { acceleration, backdriven, cornerGrip, gripTorque, operatingPoint, roadLoad, steepestGrade } from '../engine/drivetrain.js';
+import { checkDiff } from './checks.js';
+import { acceleration, axleGrip, axleMass, axleScrub, backdriven, cornerGrip, gripTorque, openAxle, operatingPoint, roadLoad, steepestGrade } from '../engine/drivetrain.js';
 import { brakeLevel } from '../engine/response.js';
 
 // One selection for the four response plots and playback (as lib/scenarios is for the suspension page).
@@ -61,6 +62,16 @@ export const POWERTRAIN_HINT = {
   drop: 'A vertical drop: no forward speed or engine speed is modeled. Tire force is the landing shock: the driven tires slipping under their landing load (friction × load), the force the gearbox landing check takes back through the gears.',
 };
 
+// In all-wheel drive report the larger of the two path differences, and the mass of a unit on each axle.
+export function axleMetrics(c, driveAxle, track, radius, landing) {
+  const width = driveAxle === 'all' ? Math.max(track.front, track.rear) : track[driveAxle ?? 'rear'];
+  return {
+    scrub: axleScrub(c, width, radius),
+    axleMass: axleMass(c, driveAxle === 'all' ? 2 : 1),
+    diffCheck: checkDiff(c, landing?.torque),
+  };
+}
+
 // The powertrain through the tests that don't drive the car at full throttle (static, bump, roll, corner, brake,
 // drop), on each test's own clock (the suspension scenario's t, so playback and the response plots line up), with
 // the rows of an acceleration run: { rows: [{ time, mph, feet, force, grip (N), rpm, cvt, phase }], final, splits,
@@ -69,12 +80,27 @@ export const POWERTRAIN_HINT = {
 // doesn't model is null. force: drive force at the driven tires (road load at a held speed), braking force of all four
 // tires in Brake, the landing shock in Drop. grip: what the same tires can take (μ × load; in the corner, the
 // friction circle's share left after the lateral g). Engine speed and ratio follow the CVT's shift law at the speed.
+// On an open differential limitingWheels names the weaker tire of each unequal pair, also on the spin mark.
 // scenarios: lib/scenarioResults (tire loads in lb per wheel); p: the test inputs; corner: engine/simcore corner.
 const WHEEL_KEYS = ['fl', 'fr', 'rl', 'rr'];
 const DRIVEN = { front: [0, 1], rear: [2, 3], all: [0, 1, 2, 3] };
 export function powertrainTraces(c, curve, box, scenarios, p, { corner, driveAxle }) {
   const driven = DRIVEN[driveAxle] || DRIVEN.rear;
   const load = (r, i, wheels = driven) => wheels.reduce((sum, w) => sum + r.tireLoad[WHEEL_KEYS[w]][i], 0) * LBF;
+  // Keep the summed load for a solid or locked axle: the friction circle is linear in load.
+  const gripAt = (r, i, ay = 0) => {
+    if (!openAxle(c)) return { grip: cornerGrip(c.mu, load(r, i), ay) };
+    const limitingWheels = [];
+    let grip = 0;
+    for (let j = 0; j < driven.length; j += 2) {
+      const leftKey = WHEEL_KEYS[driven[j]], rightKey = WHEEL_KEYS[driven[j + 1]];
+      const left = cornerGrip(c.mu, r.tireLoad[leftKey][i] * LBF, ay);
+      const right = cornerGrip(c.mu, r.tireLoad[rightKey][i] * LBF, ay);
+      grip += axleGrip(c, left, right);
+      if (left !== right) limitingWheels.push(left < right ? leftKey : rightKey);
+    }
+    return { grip, limitingWheels };
+  };
   // held at a speed (mph): the engine and CVT where the shift law puts them, and whether the drivetrain can hold it
   const cruise = (mph) => {
     const op = operatingPoint(c, curve, box, mph), need = roadLoad(c, mph * MPH);
@@ -93,17 +119,17 @@ export function powertrainTraces(c, curve, box, scenarios, p, { corner, driveAxl
   const still = { rpm: null, cvt: null, phase: null };
   const out = {};
   const s = scenarios;
-  if (s.static) out.static = trace(s.static, (i) => ({ mph: 0, force: 0, grip: c.mu * load(s.static, i), ...still }));
+  if (s.static) out.static = trace(s.static, (i) => ({ mph: 0, force: 0, ...gripAt(s.static, i), ...still }));
   for (const kind of ['heave', 'roll']) {
     if (!s[kind]) continue;
     const held = cruise(p.roadSpeed), { held: ok, ...at } = held;
-    out[kind] = trace(s[kind], (i) => ({ mph: p.roadSpeed, grip: c.mu * load(s[kind], i), ...at }));
+    out[kind] = trace(s[kind], (i) => ({ mph: p.roadSpeed, ...gripAt(s[kind], i), ...at }));
     if (!ok) out[kind].short = { mph: p.roadSpeed };
   }
   if (s.corner && corner?.rows?.length === s.corner.t.length) {
     out.corner = trace(s.corner, (i) => {
       const row = corner.rows[i], { held, ...at } = cruise(row.v);
-      return { mph: row.v, grip: cornerGrip(c.mu, load(s.corner, i), row.ay), ...at };
+      return { mph: row.v, ...gripAt(s.corner, i, row.ay), ...at };
     });
     const top = corner.rows.at(-1).v;
     if (!cruise(top).held) out.corner.short = { mph: top };
@@ -120,7 +146,7 @@ export function powertrainTraces(c, curve, box, scenarios, p, { corner, driveAxl
   // where a held speed first asks more of the driven tires than their grip: they would spin
   for (const kind of ['heave', 'roll', 'corner']) {
     const row = out[kind]?.rows.find((r) => r.grip < r.force);
-    if (row) out[kind].spin = { time: row.time, mph: row.mph };
+    if (row) out[kind].spin = { time: row.time, mph: row.mph, ...(row.limitingWheels?.length && { limitingWheels: row.limitingWheels }) };
   }
   if (s.drop) out.drop = trace(s.drop, (i) => ({ mph: null, force: c.mu * load(s.drop, i), grip: null, ...still }));
   return out;

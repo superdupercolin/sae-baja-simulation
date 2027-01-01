@@ -101,6 +101,11 @@ times, the equilibrium steepest launch grade and the drop test's landing bending
 Force-versus-speed, engine/CVT curves and acceleration-versus-reduction remain here to support design decisions.
 Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
+**Driven axle** defaults to a solid axle. Choose **Locking differential** to compare open and locked grip in Roll
+and Corner. Open limits both wheels to the weaker tire’s grip. Locked behaves like a solid axle. The design summary
+shows turn scrub, added mass and the ratio of tested torque to landing torque for a locking unit. Add 5 lb per driven
+axle to the vehicle weight. [Settings and metrics](docs/driven-axle.md)
+
 **Shaft layout** shows the live gearbox in 3D. Pitch diameters, face widths and shaft center distances share a
 millimeter scale. Blue marks stage 1 and green marks stage 2. **Show drivetrain** adds the engine, CVT or fixed
 coupling and driven wheel. These parts and their connections are schematic. The design view shows the launch ratio.
@@ -332,7 +337,7 @@ Claude Code or Codex can reason about trade-offs with the same models the pages 
 
 | Tool | What it does |
 | --- | --- |
-| `describe_model` | Every setting a change can name (path, unit, limits), the test inputs, and every metric: what it means, which way is better, where it is calculated |
+| `describe_model` | Every setting a change can name (path, unit, limits or allowed values), the test inputs, and every metric: what it means, which way is better, where it is calculated |
 | `list_profiles`, `get_profile` | The team's saved profiles |
 | `evaluate_car` | One car, optionally changed (`{ path, value }`, `{ path, by }`, `{ op: "variable", axle, id, by }` to move one of the optimizer's variables such as both lower pivots or the track, or `{ op: "fitTieRod", axle }` to re-solve bump steer as the Design tab does), through the geometry, sims, drivetrain runs and checks; lists the hardpoints the changes moved; `history` adds one scenario over time (drop, corner…) with its peaks |
 | `compare_cars` | Up to 8 cars side by side: values, differences from a baseline car, the best of each row |

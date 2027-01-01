@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import { defaults as drive, defaultCurve, performance } from '../src/engine/drivetrain.js';
-import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, signature } from '../src/lib/compare.js';
+import { bestColumns, COMPARE_GROUPS, overallState, profileMetrics, rowShown, signature } from '../src/lib/compare.js';
 import { driveEvents } from '../src/lib/driveSims.js';
 import { buildModel, wheelTravel } from '../src/lib/geometry.js';
 import { readProfile } from '../src/lib/profiles.js';
@@ -68,4 +68,11 @@ test('the best of a row is judged as shown: ties are all marked, a hidden differ
   assert.deepEqual([...bestColumns([1, null, 2], 'lower', 0)], [0]);
   assert.deepEqual([...bestColumns([1, 2], null, 0)], [], 'no better direction');
   assert.deepEqual([...bestColumns([5], 'lower', 0)], [], 'one number');
+});
+
+test('the differential check row shows only when a car has a locking unit', () => {
+  const row = COMPARE_GROUPS.flatMap((g) => g.rows).find((r) => r.id === 'diffcheck');
+  assert.equal(rowShown(row, [{ axleMass: 0 }, null]), false);
+  assert.equal(rowShown(row, [{ axleMass: 0 }, { axleMass: 2.1 }]), true);
+  assert.equal(rowShown(COMPARE_GROUPS[0].rows[0], [{ axleMass: 0 }]), true);
 });

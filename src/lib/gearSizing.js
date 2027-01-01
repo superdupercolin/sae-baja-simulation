@@ -15,7 +15,7 @@ export const SIZING_LIMITS = {
 export const ARCHITECTURES = ['both', '1', '2'];
 // The gear settings a candidate sets (lib/driveSettings keeps all of them); the stage-2 ones only matter with two stages.
 const STAGE1 = ['stages', 'p1', 'g1', 'module1', 'face1'], STAGE2 = ['p2', 'g2', 'module2', 'face2'];
-export const SIZING_METRICS = ['bending', 'landing', 'bending-1', 'bending-2', 'landing-1', 'landing-2', 'gearsize', 'gearspan', 'gearmass', 'reduction', 'top', 't100', 't150', 'steepest'];
+export const SIZING_METRICS = ['bending', 'landing', 'bending-1', 'bending-2', 'landing-1', 'landing-2', 'gearsize', 'gearspan', 'gearmass', 'scrub', 'axlemass', 'diffcheck', 'reduction', 'top', 't100', 't150', 'steepest'];
 
 // The full target: sizingDefaults, then each given value. Throws naming the bad key.
 export function readSizingTarget(t = {}) {
