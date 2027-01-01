@@ -1,6 +1,6 @@
 {
  "version": 1,
- "made": "2026-12-31",
+ "made": "2027-01-01",
  "solver": "CalculiX 2.21, Gmsh 4.12.1",
  "design": {
   "p1": 20,
@@ -13,23 +13,23 @@
   "face2": 39
  },
  "material": {
-  "name": "6061-T6",
-  "yield": 276
+  "name": "7075-T6",
+  "yield": 503
  },
  "mesh": {
   "size": 9,
-  "elements": 125992,
-  "nodes": 235879
+  "elements": 128988,
+  "nodes": 246592
  },
  "assumes": [
   "The two halves are joined as one piece over the whole joint face. Screws, preload, dowels, the seal and any slipping or opening of the joint are left out, so the joint is stiffer here than a bolted one.",
   "The insides of the three frame bolt holes are held completely still. A real frame bends and a real bolt has clearance.",
   "Each bearing pushes evenly on the whole of its seat. A real bearing presses on one side of it.",
   "Bearing forces are worked out from the gear forces and a 1,500 N belt pull on the input shaft. Shafts, bearings and gears are not in the model.",
-  "The landing shock is a steady 1,700 N·m at the output shaft, 3.3 times full throttle, standing in for a 2 ft drop. It is not a time history of the impact.",
+  "The landings are a steady 2,400 N·m at the output shaft for a 4 ft drop and 2,960 N·m for 6 ft, 4.7 and 5.7 times full throttle. They are not a time history of the impact.",
   "One kind of place is left out of the factor because it is a sharp inside corner, where this model has no true answer: the joint face at the waist, where the edges of the two gear pockets cross. Its strength is not known.",
   "Elements are up to 9 mm across, and 0.9 mm at the places that carry the most stress. The surface shown is a finer copy of the shape, thinned out for the web, with the solved values read onto it.",
-  "The metal is 6061-T6 that stays elastic, with a yield strength of 276 MPa. Fatigue, heat, the weight of the parts, casting flaws and machining stress are left out."
+  "The metal is 7075-T6 that stays elastic, with a yield strength of 503 MPa. Fatigue, heat, the weight of the parts, casting flaws and machining stress are left out."
  ],
  "parts": [
   {
@@ -37,38 +37,38 @@
    "label": "CVT side half",
    "vertices": [
     0,
-    19873
+    16230
    ],
    "triangles": [
     0,
-    35504
+    27558
    ]
   },
   {
    "id": "far",
    "label": "Wheel side half",
    "vertices": [
-    19873,
-    17729
+    16230,
+    13050
    ],
    "triangles": [
-    35504,
-    30494
+    27558,
+    19442
    ]
   }
  ],
- "vertices": 37602,
- "triangles": 65998,
+ "vertices": 29280,
+ "triangles": 47000,
  "position": {
   "min": [
-   -62.3,
-   -130.999,
-   -20
+   -66.299,
+   -132.984,
+   -20.001
   ],
   "max": [
-   344.3,
-   126.299,
-   140.65
+   337.5,
+   128.234,
+   140.651
   ]
  },
  "axes": "x from the input to the output shaft, z along the shafts, in the case's own millimetres",
@@ -101,78 +101,100 @@
    "label": "Full throttle",
    "what": "Steady full throttle, taken as 516 N·m at the output shaft.",
    "torque": 58.6,
-   "stressMax": 56.95,
-   "moveMax": 0.04699,
+   "stressMax": 38.29,
+   "moveMax": 0.05179,
    "peak": {
-    "stress": 32.9,
+    "stress": 38.3,
     "at": [
-     158.8,
-     -26.4,
-     51
+     158,
+     -25.3,
+     45.8
     ],
     "part": "near",
     "settled": true
    },
-   "raw": {
-    "stress": 56.9,
-    "at": [
-     115.6,
-     -66.7,
-     60.8
-    ],
-    "why": "It is at a sharp inside corner on the joint face, where the edges of the two gear pockets cross at the waist. A sharp corner has no true value in this kind of model: the number keeps climbing as the mesh gets finer."
-   },
-   "factor": 8.39,
-   "movement": 0.063
+   "factor": 13.13,
+   "movement": 0.067
   },
   {
-   "id": "landing",
-   "label": "Landing shock, driving",
-   "what": "The shock of landing from a 2 ft drop while driving, taken as 1,700 N·m at the output shaft.",
-   "torque": 193.2,
-   "stressMax": 149.18,
-   "moveMax": 0.13024,
+   "id": "drop4",
+   "label": "4 ft landing, driving",
+   "what": "The shock of landing from a 4 ft drop on the throttle, taken as 2,400 N·m at the output shaft.",
+   "torque": 272.7,
+   "stressMax": 166.34,
+   "moveMax": 0.18711,
    "peak": {
-    "stress": 100.9,
+    "stress": 166.3,
     "at": [
-     89.7,
-     -47.8,
-     112.7
+     172.1,
+     33.4,
+     121.8
     ],
     "part": "far",
     "settled": true
    },
-   "raw": {
-    "stress": 149.2,
-    "at": [
-     115.6,
-     -66.7,
-     60.8
-    ],
-    "why": "It is at a sharp inside corner on the joint face, where the edges of the two gear pockets cross at the waist. A sharp corner has no true value in this kind of model: the number keeps climbing as the mesh gets finer."
-   },
-   "factor": 2.74,
-   "movement": 0.131
+   "factor": 3.02,
+   "movement": 0.202
   },
   {
-   "id": "landing-reverse",
-   "label": "Landing shock, reversed",
-   "what": "The same landing shock with the torque the other way, as when the wheels drive the engine.",
-   "torque": 193.2,
-   "stressMax": 101.8,
-   "moveMax": 0.12741,
+   "id": "drop4-reverse",
+   "label": "4 ft landing, reversed",
+   "what": "The same 4 ft landing with the torque the other way, as when the wheels drive the engine.",
+   "torque": 272.7,
+   "stressMax": 168.87,
+   "moveMax": 0.17661,
    "peak": {
-    "stress": 101.8,
+    "stress": 168.9,
     "at": [
-     88,
-     47.8,
-     112.7
+     172.2,
+     -33.4,
+     122
     ],
     "part": "far",
     "settled": true
    },
-   "factor": 2.71,
-   "movement": 0.128
+   "factor": 2.98,
+   "movement": 0.195
+  },
+  {
+   "id": "drop6",
+   "label": "6 ft landing, driving",
+   "what": "The shock of landing from a 6 ft drop on the throttle, taken as 2,960 N·m at the output shaft.",
+   "torque": 336.4,
+   "stressMax": 206.03,
+   "moveMax": 0.2275,
+   "peak": {
+    "stress": 206,
+    "at": [
+     172.1,
+     33.4,
+     121.8
+    ],
+    "part": "far",
+    "settled": true
+   },
+   "factor": 2.44,
+   "movement": 0.246
+  },
+  {
+   "id": "drop6-reverse",
+   "label": "6 ft landing, reversed",
+   "what": "The same 6 ft landing with the torque the other way.",
+   "torque": 336.4,
+   "stressMax": 208.72,
+   "moveMax": 0.21712,
+   "peak": {
+    "stress": 208.7,
+    "at": [
+     172.2,
+     -33.4,
+     122
+    ],
+    "part": "far",
+    "settled": true
+   },
+   "factor": 2.41,
+   "movement": 0.241
   }
  ]
 }
