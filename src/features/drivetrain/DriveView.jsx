@@ -55,8 +55,8 @@ export function DriveView({ box, c, showDrivetrain, ratio, motion, note, setting
   useOrbit(ref, cam, setCam, { view: zoom, onZoom: setZoom, minPitch: -89 });
   // A design the model can't be built from safely (see drivable) is drawn as the 2D diagram.
   const buildable = drivable(box.gears, c.cvt, c.low, c.high);
-  const layout = useMemo(() => buildable ? driveLayout(box.gears, showDrivetrain, c.cvt, c.low, c.high) : null,
-    [buildable, box.gears, showDrivetrain, c.cvt, c.low, c.high]);
+  const layout = useMemo(() => buildable ? driveLayout(box.gears, showDrivetrain, c.cvt, c.low, c.high, { axle: c.axle, axleLocked: c.axleLocked }) : null,
+    [buildable, box.gears, showDrivetrain, c.cvt, c.low, c.high, c.axle, c.axleLocked]);
   const solid = view && layout;
   const live = Number.isFinite(ratio);
   const projection = useMemo(() => solid && size.width && size.height

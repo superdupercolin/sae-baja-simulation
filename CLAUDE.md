@@ -220,6 +220,9 @@ src/engine/             calculation engines, plain ES modules with no DOM use (d
                         load transfer onto the driven tires, grip limit solved with the acceleration) behind the
                         acceleration event, the hill climb, steepestGrade and reductionSweep; roadLoad; gripTorque and
                         backdriven (the landing shock through the gears)
+                        Driven axle settings are axle (solid by default or locking) and axleLocked (false for open).
+                        axleGrip combines tire grip per driven axle. axleScrub and axleMass feed lib/driveSims
+                        axleMetrics with lib/checks checkDiff. Compare names them scrub, axlemass and diffcheck.
 
 src/lib/                pure functions on top of the engines (no React, no DOM except draw/ and car3d/viewport.js):
   constants.js          shock presets, default designs, vehicle/sim defaults and limits, camera presets, storage keys

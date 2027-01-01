@@ -31,6 +31,22 @@ test('mcp: tools, the numbers through them, tool errors, and local-only requests
 
     const metrics = data(await client.callTool({ name: 'describe_model', arguments: { part: 'metrics' } })).metrics;
     assert.ok(metrics.find((m) => m.id === 'dropg').about);
+    const { parameters } = data(await client.callTool({ name: 'describe_model', arguments: { part: 'parameters' } }));
+    for (const [key, values, value, allowed] of [
+      ['axle', ['solid', 'locking'], 'locked', /solid, locking/],
+      ['axleLocked', [false, true], 'true', /false, true/],
+    ]) {
+      const path = `drive.settings.${key}`;
+      assert.deepEqual(parameters.find(p => p.path === path).values, values);
+      const bad = await client.callTool({ name: 'evaluate_car', arguments: { changes: [{ path, value }] } });
+      assert.equal(bad.isError, true);
+      assert.match(bad.content[0].text, allowed);
+    }
+    for (const id of ['scrub', 'axlemass', 'diffcheck']) assert.ok(metrics.some(m => m.id === id));
+    const axles = data(await client.callTool({ name: 'sweep_setting', arguments: {
+      path: 'drive.settings.axle', values: ['solid', 'locking'], metrics: ['axlemass'],
+    } }));
+    assert.deepEqual(axles.points.map(p => p.values.axlemass), [0, 2.1]);
     const { assumptions } = data(await client.callTool({ name: 'describe_model', arguments: { part: 'assumptions' } }));
     assert.ok(assumptions.find((g) => g.title === 'Drop').equations.length > 3, 'each model with its equations');
     assert.deepEqual(data(await client.callTool({ name: 'list_profiles', arguments: {} })).map((x) => x.name), ['Endurance']);

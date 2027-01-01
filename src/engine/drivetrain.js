@@ -11,7 +11,7 @@ export const defaultCurve = [[1800,17],[2200,18.2],[2600,18.8],[3000,18.6],[3400
 // Size gears search at a 2.2× bending target with a 3.0 low ratio (1.7× at the Gaged GX9's 3.9, for which they were not re-sized; the CVT's
 // low and high are its 8 in driven pulley's nominal 3.90 and 0.90), and allowable is a carburized, case-hardened alloy gear steel
 // (AGMA grade 1, 380 MPa), the usual choice for Baja gearboxes.
-export const defaults = { stages:2, p1:20, g1:66, p2:18, g2:48, module:3, face:30, module1:2, face1:41, module2:4, face2:39, allowable:380, service:2, mesh:.97, cvt:true, low:3.9, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800, engineInertia:.03, wheelInertia:.35 };
+export const defaults = { stages:2, p1:20, g1:66, p2:18, g2:48, module:3, face:30, module1:2, face1:41, module2:4, face2:39, allowable:380, service:2, mesh:.97, cvt:true, axle:'solid', axleLocked:false, low:3.9, high:.9, efficiency:.85, engagement:1800, shift:3400, governor:3800, engineInertia:.03, wheelInertia:.35 };
 const MPH=.44704, INCH=.0254, GRAV=9.80665, FT=.3048; // m/s per mph, m per in, m/s², m per ft
 // Wheel speed (rpm) at a road speed (mph) on a rolling diameter (in), and the road speed back from wheel rpm.
 export const wheelRpm=(mph,diameter)=>mph*MPH/(Math.PI*diameter*INCH)*60;
@@ -70,6 +70,14 @@ export function gearbox(c,curve,stages=c.stages) {
   });
   return {ratio,gears,torque,efficiency:c.mesh**stages*(c.cvt?c.efficiency:1)};
 }
+// An open differential gives both tires the same torque, so the weaker side sets the limit for both.
+// Grip (N) on one driven axle, from the left and right tires' grip (N).
+export const openAxle=c=>c.axle==='locking'&&!c.axleLocked;
+export const axleGrip=(c,left,right)=>openAxle(c)?2*Math.min(left,right):left+right;
+// Difference in wheel paths as a percentage of the center path. Track in inches, turn radius in feet.
+export const axleScrub=(c,track,radius)=>openAxle(c)?0:100*track*INCH/(radius*FT);
+// Added mass (kg) over a solid shaft, from the CAD design with its case, lock and servo: one unit per driven axle.
+export const axleMass=(c,axles=1)=>c.axle==='locking'?2.1*axles:0;
 // Torque (N·m) on the output shaft when the driven tires slip under a vertical load (N): grip × load × rolling radius.
 // Longitudinal force (N) the tires can still take while each also carries lateral g (its load × lateral g sideways):
 // the friction circle, load × √(μ² − a_y²), never below 0. load in N.

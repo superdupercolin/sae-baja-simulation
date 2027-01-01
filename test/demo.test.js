@@ -76,6 +76,12 @@ const visit = async (saves = {}, refuses = () => false) => {
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
 };
 
+test('the demo keeps both differential settings from a saved drivetrain', async () => {
+  const saved = { axle: 'locking', axleLocked: true };
+  const { opened } = await visit({ 'baja-drivetrain-v1': saved });
+  assert.deepEqual(opened.drive.settings, { ...defaultProfile().drive.settings, ...saved });
+});
+
 test('the demo opens with the engine inside the frame, and its resets go back to that car', async () => {
   const inside = templateById('wishbone-engine-inside').profile, seen = { ...VEH_DEF };
   for (const [who, saves] of [['a first visit', {}], ['back, nothing changed', { [STORE_KEYS.veh]: seen, 'baja-driver-view-v2': { ...DRIVER_DEFAULTS, show: false } }]]) {

@@ -214,6 +214,13 @@ export const checkWheelLift = (env) => (!env?.tire ? [null, null] : [env.tire.va
 // short load the gears may survive). The landing margin is null without a drop result.
 export const BENDING_MIN = 1;
 export const checkBending = (margin) => [margin, margin < BENDING_MIN ? 'crit' : 'good'];
+// How the landing torque (N·m) compares with the load tested on the CAD differential.
+export const DIFF_TEST_TORQUE = 2400;
+export function checkDiff(c, torque) {
+  if (c.axle !== 'locking' || torque == null) return [null, null];
+  const margin = DIFF_TEST_TORQUE / torque;
+  return [margin, margin < 1 ? 'warn' : 'good'];
+}
 export const checkLanding = (margin) => (margin === null ? [null, 'warn'] : [margin, margin < BENDING_MIN ? 'warn' : 'good']);
 
 // All checks for one axle, as rows for a table: { id, label, value, state }. `value` is display-ready text.

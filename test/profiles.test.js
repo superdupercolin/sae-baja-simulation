@@ -42,6 +42,41 @@ test('a profile file reads back as the same profile, and bad files say why', () 
   assert.equal(readProfileList([{ id: 'a', name: 'A', profile: p }, { id: 'b', name: 'B', profile: {} }, null]).length, 1);
 });
 
+test('a bad axle value refuses a file or request, but a saved entry reads it as the default', () => {
+  const bad = currentProfile();
+  bad.drive.settings.axle = 'open';
+  assert.throws(() => readProfile(bad), /solid, locking/);
+  const [entry] = readProfileList([{ id: 'x', name: 'Odd', profile: bad }]);
+  assert.equal(entry.profile.drive.settings.axle, 'solid');
+});
+
+test('the differential survives save, export, import, load and Undo load', async () => {
+  const old = currentProfile();
+  delete old.drive.settings.axle;
+  delete old.drive.settings.axleLocked;
+  assert.deepEqual(readProfile(old).drive.settings, driveDefaults);
+  D().setDrive('axle', 'locking');
+  D().setDrive('axleLocked', true);
+  const expected = { ...driveDefaults, axle: 'locking', axleLocked: true };
+  await P().saveProfile('Locked');
+  const id = P().current;
+  const { text } = P().exportProfile(id);
+  assert.deepEqual(JSON.parse(text).profile.drive.settings, expected);
+  await P().importProfile(text);
+  const imported = P().list.find(p => p.id !== id);
+  assert.deepEqual(imported.profile.drive.settings, expected);
+  D().replaceDrive(old.drive);
+  await P().loadProfile(imported.id);
+  assert.deepEqual(D().settings, expected);
+  P().loadTemplate('wishbone-rear-braced');
+  assert.deepEqual(D().settings, driveDefaults);
+  P().restoreBefore();
+  assert.deepEqual(D().settings, expected);
+  await P().deleteProfile(imported.id);
+  await P().deleteProfile(id);
+  D().replaceDrive(old.drive);
+});
+
 test('store: save, change everything, load puts the whole car back', async () => {
   const lbj = [...S().geo.rear.pts.lbj];
   assert.equal(await P().saveProfile('Baseline'), 'Saved "Baseline".');
