@@ -4,7 +4,7 @@ import { AXES, HARDPOINTS, NAME, SHOCKS } from './constants.js';
 import { BENDING_MIN, FRAME_WARN, GUIDES, unitAfter, GUIDE_AXLE, axleGuides, guideOn, guideText, judgeGuide, REAR_TOE_OUT, ROLL_CAMBER_OK, ROLL_CAMBER_WARN, TOE_SLOPE_FAIL, TOE_SLOPE_OK, checkRollCamber, checkToeSlope, rearToesOut, checkBending, checkBottom, checkDrop, checkLanding, checkLift, checkLimit, checkSag, checkSteer, checkWheelLift, checkWidth, DROP_WARN, STEER_FAIL, STEER_OK, WIDTH_MAX, worst } from './checks.js';
 import { gearMass, performance } from '../engine/drivetrain.js';
 import { readDriveSettings } from './driveSettings.js';
-import { driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
+import { axleMetrics, driveEvents, landingCheck, readDriveSimInputs } from './driveSims.js';
 import { TOE_SPAN, buildModel, bumpClearance, bumpClearancePoint, fitTires, groundDesign, halfTrackSpan, rcOf, rideState, rollAxis, trailingMetrics, travelSplit, wheelTravel } from './geometry.js';
 import { axleEnvelope, runSims, scenarioLimits, scenarioLoad, scenarioLoadRanges } from './sims.js';
 import { SCENARIOS } from './scenarios.js';
@@ -148,6 +148,7 @@ export function profileMetrics(profile, sim, { need = null, keepCar = false } = 
     top: perf.top,
     launch: c.cvt && perf.launch.valid ? perf.launch.force : null,
     t100: events.t100, t150: events.t150, steepest: events.steepest,
+    ...axleMetrics(c, veh.driveAxle, { front: axle.front.track, rear: axle.rear.track }, sim.R, landing),
     landingMargin, bending,
     stageBending: gears.map((g) => g.safety), stageLanding: landing ? landing.stages.map((s) => s.safety) : null,
     bendingCheck: checkBending(bending), landingCheck: checkLanding(landingMargin),
@@ -261,6 +262,8 @@ export const COMPARE_GROUPS = [
     { id: 't100', label: 'Time to 100 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t100, about: 'Full throttle from rest on level ground, with rotating inertia, load transfer and the grip limit.', source: 'engine/drivetrain acceleration' },
     { id: 't150', label: 'Time to 150 ft', unit: 's', dec: 2, better: 'lower', get: (m) => m.t150, about: 'As the 100 ft time, to 150 ft.', source: 'engine/drivetrain acceleration' },
     { id: 'steepest', label: 'Steepest grade from rest', unit: '%', dec: 0, better: 'higher', get: (m) => m.steepest?.grade ?? null, about: 'Steepest grade the car pulls away on from rest (engine or grip limited).', source: 'engine/drivetrain steepestGrade' },
+    { id: 'scrub', label: 'Driven axle scrub in the turn', unit: '%', dec: 1, better: 'lower', get: (m) => m.scrub, about: 'Track divided by turn radius, as a percentage, for a solid or locked axle. Open is zero. All-wheel drive shows the larger value. Geometry only. The model adds no tire drag or yaw moment from scrub.', source: 'engine/drivetrain axleScrub' },
+    { id: 'axlemass', label: "Differential's added mass", unit: 'kg', dec: 1, better: 'lower', get: (m) => m.axleMass, about: 'One CAD design with 16 and 10 tooth bevel gears inside a 48 tooth gear, its case, lock and servo, compared with the same gearbox with a solid shaft. Add this mass to the vehicle weight yourself. The model counts one unit.', source: 'engine/drivetrain axleMass' },
     { id: 'bending', label: 'Gear bending margin', unit: '×', dec: 2, better: 'higher', get: (m) => m.bending, about: 'Smallest Lewis bending margin of any gear (allowable / factored stress) at peak engine torque in the lowest ratio.', source: 'engine/drivetrain gearbox' },
     { id: 'gearsize', label: 'Largest gear, outside diameter', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearDia, about: 'The biggest outside diameter of any gear: packaging (Size gears defaults to a 250 mm limit).', source: 'engine/drivetrain gearbox' },
     { id: 'gearspan', label: 'Shaft span', unit: 'mm', dec: 0, better: 'lower', get: (m) => m.gearSpan, about: 'Input to output shaft, the sum of the stages\' center distances with the shafts in line (Size gears defaults to a 350 mm limit).', source: 'engine/drivetrain gearbox' },
@@ -314,6 +317,7 @@ export const COMPARE_GROUPS = [
     { id: 'gearcheck', label: 'Gear bending', unit: '×', check: (m) => m.bendingCheck, show: (v, f) => `${f(v, 2)}×`, about: `Smallest gear bending margin at the engine's peak torque; fails under ${BENDING_MIN}×.`, source: 'lib/checks checkBending' },
     { id: 'framecheck', frame: true, label: 'Frame yield', unit: '×', check: (m) => m.frame?.check ?? [null, null], show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `The frame's least margin to yield in any test; fails under 1× (a tube yields), warns under ${FRAME_WARN}×.`, source: 'lib/checks checkFrame', num: true, dec: 2 },
     { id: 'rulescheck', frame: true, label: 'Roll cage rules', unit: '', check: (m) => (m.frame?.rules ? [m.frame.rules.failing, m.frame.rules.state] : [null, null]), show: (v) => (v === null ? '–' : v ? `${v} not met` : 'All met'), about: `The ${RULEBOOK.title} (${RULEBOOK.revision}) roll cage rules of Article B.3 that can be checked on the frame, measured from the car's own seat if it carries one, else the seat as drawn (for agents, the default seat): fails if a rule is broken, warns if one can't be checked (a named point or member isn't marked). The value is how many aren't met.`, source: 'lib/frameRules frameRules', num: true, dec: 0 },
+    { id: 'diffcheck', label: 'Differential landing torque', unit: '×', check: (m) => m.diffCheck, show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: 'Test torque divided by landing torque on the output shaft. The CAD design was stress tested at 2,400 N·m, about a 4 ft drop on the default car. Its weakest part, a housing, reached a factor of 1.3 on yield in a linear static test. The test excluded the bolts, bearings, locking collar and the fitted case. Higher torque is outside what was tested and gives a warning below 1×.', source: 'lib/checks checkDiff', num: true, dec: 2 },
     { id: 'landingcheck', label: 'Gear landing shock', unit: '×', check: (m) => m.landingCheck, show: (v, f) => (v === null ? '–' : `${f(v, 2)}×`), about: `Smallest gear margin under the drop's landing shock; warns under ${BENDING_MIN}×.`, source: 'lib/checks checkLanding' },
   ] },
 ];
@@ -327,11 +331,11 @@ const frameStates = (m) => (m.frame ? [m.frame.check?.[1], m.frame.rules?.state]
 const axleStates = (m, ax) => [...AXLE_CHECKS.map((k) => m.axle[ax][k][1]), ...GUIDE_AXLE.map((k) => m.axle[ax].guide[k][1]), m.rollGradCheck[1]];
 export const statusBy = (m) => ({
   ...Object.fromEntries(AXES.map((ax) => [ax, worst(...axleStates(m, ax))])),
-  drivetrain: worst(m.bendingCheck[1], m.landingCheck[1]),
+  drivetrain: worst(m.bendingCheck[1], m.landingCheck[1], m.diffCheck[1]),
   ...(m.frame ? { frame: worst(...frameStates(m)) } : {}),
 });
 // The worst check state of one profile (suspension, gear and, once judged, frame checks), for its column header.
-export const overallState = (m) => worst(...AXES.flatMap((ax) => axleStates(m, ax)), m.bendingCheck[1], m.landingCheck[1], ...frameStates(m));
+export const overallState = (m) => worst(...AXES.flatMap((ax) => axleStates(m, ax)), m.bendingCheck[1], m.landingCheck[1], m.diffCheck[1], ...frameStates(m));
 
 // Every check of one car by state, for agents: { crit: [id], warn: [id], unchecked: [{ id, why }] }. A check this run
 // couldn't make is unchecked, with why (the tests a request's metrics left out, the frame, a failed simulation), so
@@ -341,6 +345,7 @@ export function checkList(m) {
   const out = { crit: [], warn: [], unchecked: [] };
   for (const r of CHECK_ROWS()) {
     const [v, state] = r.check(m);
+    if (r.id === 'diffcheck' && v === null && !m.axleMass) continue;
     const why = uncheckedWhy(r, m, v, state);
     if (why) out.unchecked.push({ id: r.id, why });
     else if (state === 'crit' || state === 'warn') out[state].push(r.id);

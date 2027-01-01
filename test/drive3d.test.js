@@ -17,6 +17,25 @@ function design(changes = {}, context = true) {
 const home = { z: 1, px: 0, py: 0 };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} vs ${b}`);
 
+test('the differential sits in the last gear and the collar slides toward it outside the case', () => {
+  for (const stages of [1, 2]) {
+    const c = { ...defaults, stages, axle: 'locking' };
+    const gears = gearbox(c, defaultCurve).gears;
+    const layout = driveLayout(gears, true, c.cvt, c.low, c.high, c);
+    const locked = driveLayout(gears, true, c.cvt, c.low, c.high, { ...c, axleLocked: true });
+    const { housing, collar } = layout.differential;
+    const gear = layout.wheels.at(-1);
+    assert.deepEqual(housing, { x: gear.x, y: gear.y, r: 47 });
+    assert.equal(collar.r, 32);
+    close(collar.y - locked.differential.collar.y, 9.5);
+    assert.ok(locked.differential.collar.y - collar.half > caseShape(layout).front.top);
+    assert.equal(design({ stages }).differential, undefined);
+    const model = buildDrive({ layout });
+    assert.equal(model.matches({ layout: locked }), false);
+    model.dispose();
+  }
+});
+
 test('true shaft spacing, pitch diameters and separate axial planes survive projection', () => {
   const layout = design();
   assert.deepEqual(layout.shafts.map(s => s.x), [0, 86, 218]);

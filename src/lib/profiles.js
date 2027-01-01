@@ -13,7 +13,7 @@ import { AXES, DEFAULTS } from './constants.js';
 import { checkFileVersion, designOnly, readDesign } from './designs.js';
 import { readSeat } from './driver.js';
 import { architectureOf, assertDesignAxle } from './suspensionArchitecture.js';
-import { readCurve, readDriveSettings, validCurve } from './driveSettings.js';
+import { readCurve, readDriveSettings, validCurve, validateAxleSettings } from './driveSettings.js';
 import { readFrame } from './frame.js';
 import { readVehicle } from './vehicle.js';
 
@@ -31,7 +31,7 @@ export const profileOf = ({ veh, geo, drive, frame, seat }) => readProfile({
 const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
 export const sameProfile = (a, b) => canon(a) === canon(b);
 
-// A profile from parsed JSON (a profile file or a saved entry). Missing or bad vehicle and drivetrain values take
+// A profile from parsed JSON (a profile file or a saved entry). Missing vehicle and drivetrain values take
 // their defaults; a design must have its hardpoints. Throws with a readable message.
 export function readProfile(o) {
   if (!o || typeof o !== 'object') throw new Error('this is not a profile file.');
@@ -50,6 +50,7 @@ export function readProfile(o) {
   }
   if (o.profile && AXES.some((ax) => architectureOf(designs[ax]) !== 'aarm') && o.version !== 2) throw new Error('A trailing-arm profile file requires version 2.');
   const drive = src.drive && typeof src.drive === 'object' ? src.drive : {};
+  validateAxleSettings(drive.settings);
   if (drive.curve !== undefined && !validCurve(drive.curve)) throw new Error('the engine curve needs at least two rows of increasing RPM and positive torque.');
   let frame;
   try { frame = readFrame(src.frame); } catch (e) { throw new Error(`the frame: ${e.message}`, { cause: e }); }

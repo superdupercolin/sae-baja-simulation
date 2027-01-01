@@ -49,6 +49,10 @@ export function DriveDesign() {
         {field(`face${stage}`, `Stage ${stage} face width`, 'mm', 5, 100, .5)}
       </SettingGroup>;
     })}
+    <SettingGroup title="Driven axle" hint="Open lets the wheels turn at different speeds and limits both to the weaker tire’s grip. Locked ties the wheels together like a solid axle. Add 2.1 kg (5 lb) to the vehicle weight for the differential.">
+      <SelectField row label="Axle" value={c.axle} options={[['solid', 'Solid axle'], ['locking', 'Locking differential']]} onChange={value => update('axle', value)} />
+      {c.axle === 'locking' && <SelectField row label="Lock" value={c.axleLocked ? 'locked' : 'open'} options={[['open', 'Open'], ['locked', 'Locked']]} onChange={value => update('axleLocked', value === 'locked')} />}
+    </SettingGroup>
     <SettingGroup title="Strength screen" hint="Preliminary Lewis bending screen only. Allowable stress must reflect material, heat treatment and life. Contact fatigue, shafts, bearings, keys and the housing need separate checks.">
       {field('service', 'Load factor', '', 1, 5, .1)}
       {field('allowable', 'Allowable bending stress', 'MPa', 20, 1000)}

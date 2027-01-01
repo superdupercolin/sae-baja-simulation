@@ -14,13 +14,14 @@ import { comparedSeries, SIM_PLOT_MIN } from './DrivePlots.jsx';
 import { useDrive } from './DriveWorkspace.jsx';
 
 const xFmt = (t) => `${fmt(t, 2)} s`;
+const WHEEL = { fl: 'front left', fr: 'front right', rl: 'rear left', rr: 'rear right' };
 const LIMIT = { grip: 'the driven tires run out of grip', engine: 'the engine can\'t put enough force on the tires' };
 const NO_RUN = { error: 'Vehicle response unavailable. Check the suspension and vehicle settings.' };
 const METRICS = [
   { key: 'mph', focus: 'sim-speed', title: 'Speed', unit: 'mph', dec: 1, sfx: ' mph', minSpan: 5 },
   { key: 'feet', focus: 'sim-distance', title: 'Distance', unit: 'ft', dec: 0, sfx: ' ft', minSpan: 20 },
   { key: 'force', focus: 'sim-tire-force', title: 'Tire force', unit: 'N, driven tires together', dec: 0, sfx: ' N', minSpan: 100,
-    hint: 'The force the driven tires put on the ground, and the most their grip allows (dashed). Where the two meet the tires are the limit: more torque or reduction would only spin them. Grip follows the load on the driven tires from the suspension response. In Brake it is the braking force of all four tires; in Drop, the landing shock the slipping tires drive back into the gearbox.' },
+    hint: 'The force the driven tires put on the ground, and the most their grip allows (dashed). Where the two meet the tires are the limit: more torque or reduction would only spin them. Grip follows the load on the driven tires from the suspension response. An open differential limits both sides to the weaker tire’s grip. Static, full throttle and hill climb use equal loads on both sides, so the lock makes no difference there or in braking. In Brake it is the braking force of all four tires; in Drop, the landing shock the slipping tires drive back into the gearbox.' },
   { key: 'rpm', focus: 'sim-engine-speed', title: 'Engine speed', unit: 'rpm', dec: 0, sfx: ' rpm', minSpan: 500,
     hint: 'At full throttle: flat at the engagement RPM while the clutch slips, rising in the lowest ratio, flat at the target shift RPM while the CVT shifts, then rising again once it is shifted out. At a held speed, where the shift law puts it at that speed.' },
 ];
@@ -94,7 +95,9 @@ export function DriveSimulations() {
       {!problem && run.short && <Message>The drivetrain can't hold {fmt(run.short.mph, 0)} mph: road load there is more than it can put on the tires.</Message>}
       {!problem && run.spin && <Message>{scenario === 'corner'
         ? `From ${fmt(run.spin.mph, 1)} mph the lateral g leaves the driven tires less grip than holding speed needs: they would spin.`
-        : `At ${fmt(run.spin.time, 2)} s the driven tires have less grip than holding speed needs: they would spin.`}</Message>}
+        : `At ${fmt(run.spin.time, 2)} s the driven tires have less grip than holding speed needs: they would spin.`}
+        {run.spin.limitingWheels && ` Grip is limited by the ${run.spin.limitingWheels.map(k => WHEEL[k]).join(' and ')} ${run.spin.limitingWheels.length === 1 ? 'tire' : 'tires'}.`}
+      </Message>}
     </div>
   </Section>;
 }

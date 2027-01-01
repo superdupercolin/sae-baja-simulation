@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, LatheGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, Group, LatheGeometry, SphereGeometry, Vector2, Vector3 } from 'three';
 import { disposeObject, materials, mesh, parts } from '../car3d/parts.js';
 import { buildWheel } from '../car3d/wheel.js';
 import { buildCase } from './case.js';
@@ -87,6 +87,15 @@ export function buildDrive({ layout }) {
       ring(rotor, y + sign * (face / 2 + 0.22 * module), bore, hub, 0.44 * module, color);
       ring(rotor, y + sign * (face / 2 + 0.02 * module), line - root * 0.02, line + root * 0.02, 0.04 * module, color);
     }
+  }
+  if (layout.differential) {
+    const { housing, collar } = layout.differential;
+    const rotor = rotors.at(-1), shaft = shafts.at(-1);
+    mesh(rotor, new SphereGeometry(housing.r, 32, 20), paint.steel).position.y = housing.y;
+    const { tube, finish } = parts(rotor);
+    tube(new Vector3(0, shaft.front, 0), new Vector3(0, collar.y + collar.half + 5, 0), shaft.r, paint.alloy);
+    finish();
+    ring(rotor, collar.y, shaft.r, collar.r, 2 * collar.half, paint.gold);
   }
   let wheel;
   if (engine) {

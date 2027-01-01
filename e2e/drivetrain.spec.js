@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { drawer, open, openSettings, pickView, viewerSettings, watchErrors } from './helpers.js';
 
+test('the locking differential shows its readouts and keeps the lock after reload', async ({ page }) => {
+  await open(page, 'drivetrain');
+  await openSettings(page, 'Design');
+  const axle = drawer(page).getByLabel('Axle', { exact: true });
+  const lock = drawer(page).getByLabel('Lock', { exact: true });
+  const scrub = page.locator('.drive-readouts').getByRole('row', { name: /Scrub in the turn/ });
+  await expect(scrub).toHaveCount(0);
+  await axle.selectOption('locking');
+  await expect(lock).toHaveValue('open');
+  await expect(scrub).toContainText('0.0');
+  await lock.selectOption('locked');
+  await expect(scrub).toContainText('15.1');
+  await page.reload();
+  await expect(scrub).toContainText('15.1');
+});
+
 test('drivetrain context toggles without changing the design and remembers the view', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'drivetrain');

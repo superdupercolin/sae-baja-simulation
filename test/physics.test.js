@@ -7,8 +7,9 @@ import K from '../src/engine/kin.js';
 import Sim from '../src/engine/simcore.js';
 import LoadsEngine from '../src/engine/loads.js';
 import Opt from '../src/engine/optcore.js';
+import { axleGrip, axleMass, axleScrub, defaults } from '../src/engine/drivetrain.js';
 import { response } from '../src/engine/response.js';
-import { checkLimit, checkSag, limitFaults, limitText } from '../src/lib/checks.js';
+import { checkDiff, checkLimit, checkSag, limitFaults, limitText } from '../src/lib/checks.js';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
 import {
   axleWidth, buildModel, bumpClearance, fitShock, groundDesign, halfTrackSpan, interp, kingpinFacts, mirrorState, rideFacts, rideState, rollAxis,
@@ -26,6 +27,26 @@ const AX = ['front', 'rear'];
 const wuOf = (ax) => (ax === 'front' ? VEH_DEF.wuF : VEH_DEF.wuR);
 const vv = { W: VEH_DEF.weight, fpct: VEH_DEF.fpct, wb: VEH_DEF.wb, cgh: VEH_DEF.cgh };
 const Wu = { front: VEH_DEF.wuF, rear: VEH_DEF.wuR };
+
+test('axle grip, turn scrub and the tested differential load', () => {
+  const open = { axle: 'locking', axleLocked: false }, locked = { ...open, axleLocked: true };
+  for (const c of [defaults, locked]) {
+    assert.equal(axleGrip(c, 200, 500), 700);
+    assert.equal(axleGrip(c, 0, 500), 500);
+    near(axleScrub(c, 54, 30), 100 * 54 / 360, 1e-12, '54 inches across a 30 ft radius');
+  }
+  assert.equal(axleGrip(open, 200, 500), 400);
+  assert.equal(axleGrip(open, 500, 0), 0);
+  assert.equal(axleScrub(open, 54, 30), 0);
+  assert.equal(axleMass(defaults), 0);
+  for (const c of [open, locked]) {
+    assert.equal(axleMass(c), 2.1);
+    assert.deepEqual(checkDiff(c, 1200), [2, 'good']);
+    assert.deepEqual(checkDiff(c, 2400), [1, 'good']);
+    assert.deepEqual(checkDiff(c, 3000), [0.8, 'warn']);
+  }
+  assert.deepEqual(checkDiff(defaults, 3000), [null, null]);
+});
 
 // A front design with both pivot axes tilted, as the optimizer's tilt variables make: upper axis `side`° in side
 // view, lower axis `top`° in top view.

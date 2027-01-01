@@ -326,6 +326,27 @@ test('the model description: every metric says what it is and where it is calcul
   assert.equal(readTests({ brake: 1, grade: 45 }).grade, 45, 'all vehicle scenarios accept their test inputs');
 });
 
+test('the model and studies expose both axle settings and the three differential metrics', () => {
+  const { parameters, metrics } = describeModel();
+  const axle = 'drive.settings.axle', lock = 'drive.settings.axleLocked';
+  assert.deepEqual(parameters.find(p => p.path === axle).values, ['solid', 'locking']);
+  assert.deepEqual(parameters.find(p => p.path === lock).values, [false, true]);
+  const ids = ['scrub', 'axlemass', 'diffcheck'];
+  for (const id of ids) assert.ok(metrics.some(m => m.id === id));
+  const open = applyChanges(base, [{ path: axle, value: 'locking' }]);
+  const locked = applyChanges(open, [{ path: lock, value: true }]);
+  const values = car => evaluateCar(car, SIM_DEF, { metrics: ids }).metrics.map(m => m.value);
+  const [scrub, mass, check] = values(base);
+  assert.deepEqual([mass, check], [0, null]);
+  assert.deepEqual(values(open), [0, 2.1, values(locked)[2]]);
+  assert.equal(values(locked)[0], scrub);
+  const sweep = sweepCar(open, SIM_DEF, { path: lock, values: [false, true], metrics: ['scrub'] });
+  assert.deepEqual(sweep.points.map(p => p.values.scrub), [0, scrub]);
+  const heavy = evaluateCar(locked, { ...SIM_DEF, H: 8 }, { metrics: ids });
+  assert.equal(heavy.metrics[2].state, 'warn');
+  assert.ok(heavy.checks.warn.includes('diffcheck'));
+});
+
 test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for an unknown id', async () => {
   const store = openProfiles(':memory:');
   const saved = store.create('Endurance', applyChanges(base, [{ path: 'vehicle.weight', value: 650 }]));
@@ -338,6 +359,14 @@ test('/api/study routes: saved cars by id, changes, 400s that say why, 404 for a
     const model = await (await fetch(`${url}/model`)).json();
     assert.ok(model.metrics.length > 40 && model.parameters.length > 50);
 
+    for (const [key, value, allowed] of [['axle', 'open', /solid, locking/], ['axleLocked', 1, /false, true/]]) {
+      const bad = await post('/evaluate', { changes: [{ path: `drive.settings.${key}`, value }] });
+      assert.equal(bad.status, 400);
+      assert.match(bad.body.error, allowed);
+      const car = structuredClone(base);
+      car.drive.settings[key] = value;
+      assert.match((await post('/evaluate', { car })).body.error, allowed);
+    }
     const e = await post('/evaluate', { car: saved.id, changes: [{ path: 'vehicle.weight', by: 10 }], metrics: ['weight'], withProfile: true });
     assert.equal(e.status, 200);
     assert.equal(e.body.name, 'Endurance (changed)');

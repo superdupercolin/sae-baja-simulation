@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acceleration, backdriven, defaults as design, defaultCurve, gearbox, steepestGrade } from '../src/engine/drivetrain.js';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
-import { advance, beltRadii, CVT_EVEN, sheaveRadii, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
+import { powertrainTraces, advance, beltRadii, CVT_EVEN, sheaveRadii, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
 import { buildModel } from '../src/lib/geometry.js';
 import { runSims } from '../src/lib/sims.js';
 import { vehicleDriveInputs } from '../src/lib/vehicle.js';
@@ -13,6 +13,43 @@ const c = { ...design, ...vehicleDriveInputs(VEH_DEF) };
 const geo = structuredClone(DEFAULTS);
 const drop = runSims(geo, { front: buildModel(geo.front), rear: buildModel(geo.rear) }, VEH_DEF, SIM_DEF).drop;
 const LBF = 4.4482216152605;
+
+test('locked matches solid in every trace and open limits each driven axle separately', () => {
+  const models = { front: buildModel(geo.front), rear: buildModel(geo.rear) };
+  const run = settings => runSims(geo, models, VEH_DEF, SIM_DEF, { c: settings, curve: defaultCurve, inputs: DRIVE_SIM_DEF });
+  const solid = run(c), open = run({ ...c, axle: 'locking' }), locked = run({ ...c, axle: 'locking', axleLocked: true });
+  assert.deepEqual(locked.powertrain, solid.powertrain);
+  assert.deepEqual(open.landing, solid.landing);
+  for (const kind of ['static', 'heave', 'roll', 'corner']) {
+    const rows = open.powertrain[kind].rows;
+    const { rl, rr } = solid.scenarios[kind].tireLoad;
+    rows.forEach((row, i) => {
+      const limit = solid.powertrain[kind].rows[i].grip;
+      assert.ok(row.grip <= limit + 1e-9);
+      if (rl[i] === rr[i]) assert.ok(Math.abs(row.grip - limit) < 1e-9);
+    });
+    if (kind === 'roll' || kind === 'corner') {
+      assert.ok(rows.some((row, i) => row.grip < solid.powertrain[kind].rows[i].grip - 1e-9));
+      const spin = rows.find(row => row.grip < row.force);
+      assert.equal(open.powertrain[kind].spin?.time, spin?.time);
+    }
+  }
+});
+
+test('open all-wheel drive uses the weaker side of each pair, including a lifted tire', () => {
+  const settings = { ...c, axle: 'locking', mu: 1 };
+  const tireLoad = { fl: [10, 100], fr: [100, 100], rl: [200, 150], rr: [0, 150] };
+  const samples = { t: [0, 1], tireLoad };
+  const corner = { rows: [{ v: 0, ay: 0.6 }, { v: 10, ay: 0.6 }] };
+  const traces = powertrainTraces(settings, defaultCurve, gearbox(settings, defaultCurve),
+    { roll: samples, corner: samples }, SIM_DEF, { driveAxle: 'all', corner });
+  assert.deepEqual(traces.roll.rows[0].limitingWheels, ['fl', 'rr']);
+  assert.equal(traces.roll.spin.time, 0);
+  for (const [i, load] of [20, 500].entries()) {
+    assert.ok(Math.abs(traces.roll.rows[i].grip - load * LBF) < 1e-9);
+    assert.ok(Math.abs(traces.corner.rows[i].grip - load * LBF * 0.8) < 1e-9);
+  }
+});
 
 test('test inputs: every input has a default inside its limits, and a bad save falls back to it', () => {
   const keys = DRIVE_SIM_INPUTS.flatMap((g) => g.inputs.map((i) => i[0]));

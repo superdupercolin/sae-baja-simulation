@@ -1,9 +1,17 @@
-// The drivetrain design as saved: gear, CVT and strength settings (engine/drivetrain `defaults` plus per-stage
+// The drivetrain design as saved: gear, CVT, axle and strength settings (engine/drivetrain `defaults` plus per-stage
 // module1/2 and face1/2) and the engine torque curve. Pure helpers for reading them from a save, a profile or a file.
 import { defaultCurve, defaults } from '../engine/drivetrain.js';
 import { DRIVE_VEHICLE_KEYS } from './vehicle.js';
 
 export const DRIVE_KEYS = { settings: 'baja-drivetrain-v1', curve: 'baja-drivetrain-curve-v1' };
+export const AXLE_OPTIONS = { axle: ['solid', 'locking'], axleLocked: [false, true] };
+export function validateAxleSettings(settings) {
+  for (const [key, values] of Object.entries(AXLE_OPTIONS)) {
+    if (settings?.[key] !== undefined && !values.includes(settings[key])) {
+      throw new Error(`drive.settings.${key} must be one of ${values.join(', ')}.`);
+    }
+  }
+}
 const STAGE_KEYS = ['module1', 'module2', 'face1', 'face2'];
 
 // At least two rows of [rpm, torque (N·m)], both positive, rpm increasing.
@@ -17,6 +25,7 @@ export function readDriveSettings(saved) {
   if (!saved || typeof saved !== 'object') return out;
   for (const [k, v] of Object.entries(saved)) {
     if (DRIVE_VEHICLE_KEYS.includes(k)) continue;
+    if (Object.hasOwn(AXLE_OPTIONS, k) && !AXLE_OPTIONS[k].includes(v)) continue;
     if (k in defaults ? typeof v === typeof defaults[k] && (typeof v !== 'number' || Number.isFinite(v)) : STAGE_KEYS.includes(k) && Number.isFinite(v)) out[k] = v;
   }
   // A save without a stage's own module or face width (every save from before the defaults had them) keeps its

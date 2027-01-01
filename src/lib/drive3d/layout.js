@@ -3,6 +3,7 @@
 // input shaft is short and passes no other gear.
 import { gearBody } from '../../engine/drivetrain.js';
 import { sheaveRadii } from '../driveSims.js';
+import { caseShape } from './case.js';
 import { fixed } from '../format.js';
 
 export const CAMERAS = {
@@ -27,7 +28,7 @@ export function drivable(gears, cvt, low, high) {
 // The live ratio's words, one format for the label and for the width reserved for it.
 export const cvtLabel = ratio => `CVT ${fixed(ratio, 2)}:1`;
 
-export function driveLayout(gears, context, cvt, low, high) {
+export function driveLayout(gears, context, cvt, low, high, { axle, axleLocked } = {}) {
   const R = Math.max(...gears.flatMap(g => [g.outerP, g.outerG])) / 2;
   const gap = R * 0.32;
   const shafts = [{ x: 0 }], wheels = [];
@@ -60,8 +61,21 @@ export function driveLayout(gears, context, cvt, low, high) {
     y: belt ? belt.y - span * 0.32 : shafts[0].back - gap, r: R * 0.53 };
   // A new strength limit or vehicle setting also yields a new gearbox
   // result, but it leaves all the meshes intact.
-  const key = [context, !!belt, belt && low, belt && high, ...gears.flatMap(g => [g.p, g.g, g.module, g.face])].join('/');
-  return { R, gears, shafts, wheels, tire, belt, engine, low, high, key };
+  const differential = axle === 'locking';
+  const key = [context, differential, differential && axleLocked, !!belt, belt && low, belt && high, ...gears.flatMap(g => [g.p, g.g, g.module, g.face])].join('/');
+  const layout = { R, gears, shafts, wheels, tire, belt, engine, low, high, key };
+  if (differential) {
+    const gear = wheels.at(-1);
+    const casing = caseShape(layout);
+    const seat = casing.seats.find(s => s.i === gear.i && s.way === 1);
+    const edge = Math.max(casing.front.top, seat?.top ?? 0, gear.y + 47);
+    const travel = 9.5, half = 6;
+    layout.differential = {
+      housing: { x: out.x, y: gear.y, r: 47 },
+      collar: { x: out.x, y: edge + half + 1 + (axleLocked ? 0 : travel), r: 32, half },
+    };
+  }
+  return layout;
 }
 
 // Project a cylinder's two ends and its circular section. This bounds the whole
@@ -84,6 +98,11 @@ export function driveProjection(layout, cam, zoom, width, h, font, live, pad = 0
   const room = cased ? 0.24 * R : 0;
   for (const gear of wheels) include({ ...gear, r: gear.r + room }, gear.face / 2 + room / 3);
   for (const { x, front, back, r, grip } of shafts) include({ x, y: (front + back) / 2, r: 2.1 * r }, (front - back) / 2 + 2.2 * grip);
+  if (layout.differential) {
+    const { housing, collar } = layout.differential;
+    include(housing, housing.r);
+    include(collar, collar.half);
+  }
   if (tire) {
     include(tire, tire.r * 0.42);
     include({ ...engine, r: R * 0.87 }, R * 0.35);
