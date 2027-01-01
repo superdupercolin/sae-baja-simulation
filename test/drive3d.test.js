@@ -17,6 +17,15 @@ function design(changes = {}, context = true) {
 const home = { z: 1, px: 0, py: 0 };
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} vs ${b}`);
 
+test('a small last gear gets a smaller unit, inside its teeth', () => {
+  const c = { ...defaults, axle: 'locking', module2: 1 };
+  const gears = gearbox(c, defaultCurve).gears;
+  const { housing, collar } = driveLayout(gears, true, c.cvt, c.low, c.high, c).differential;
+  const gear = gearbox(c, defaultCurve).gears.at(-1);
+  assert.ok(housing.r < 47 && housing.r < gear.dg / 2 - 1.25 * gear.module, `${housing.r}`);
+  close(collar.r / housing.r, 32 / 47);
+});
+
 test('the differential sits in the last gear and the collar slides toward it outside the case', () => {
   for (const stages of [1, 2]) {
     const c = { ...defaults, stages, axle: 'locking' };

@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { Status } from '../../components/ui/display.jsx';
 import { Group, Remark, Table } from '../../components/ui/Table.jsx';
-import { bestColumns, COMPARE_GROUPS, overallState } from '../../lib/compare.js';
+import { bestColumns, COMPARE_GROUPS, overallState, rowShown } from '../../lib/compare.js';
 import { scoreMetrics } from '../../lib/evaluate.js';
 import { fmt } from '../../lib/format.js';
 import { useCompare } from '../../state/compare.js';
@@ -85,7 +85,7 @@ export function ResultsTable({ columns }) {
           ...(g.title === 'Frame' && ms.some((m) => m?.frame?.error) ? [
             <Remark key="frame-error" colSpan={n + 1}>{columns.map((c, i) => ms[i]?.frame?.error && `${n > 1 ? `${i ? 'Compared car' : c.name}: ` : ''}${ms[i].frame.error}`).filter(Boolean).join(' ')}</Remark>,
           ] : []),
-          ...g.rows.map((row) => {
+          ...g.rows.filter((row) => rowShown(row, ms)).map((row) => {
             const values = ms.map((m) => (m && !m.error && row.get ? row.get(m) : null));
             const best = bestColumns(values, row.better, row.dec);
             return (

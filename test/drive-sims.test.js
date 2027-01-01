@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acceleration, backdriven, defaults as design, defaultCurve, gearbox, steepestGrade } from '../src/engine/drivetrain.js';
 import { DEFAULTS, SIM_DEF, VEH_DEF } from '../src/lib/constants.js';
-import { powertrainTraces, advance, beltRadii, CVT_EVEN, sheaveRadii, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
+import { axleMetrics, powertrainTraces, advance, beltRadii, CVT_EVEN, sheaveRadii, DRIVE_SCENARIOS, DRIVE_SIM_DEF, DRIVE_SIM_INPUTS, DRIVE_SIM_LIMITS, driveEvents, HILL_TIME, landingCheck, landingLoad, readDriveSimInputs, rowAt, runDriveSims } from '../src/lib/driveSims.js';
 import { buildModel } from '../src/lib/geometry.js';
 import { runSims } from '../src/lib/sims.js';
 import { vehicleDriveInputs } from '../src/lib/vehicle.js';
@@ -34,6 +34,13 @@ test('locked matches solid in every trace and open limits each driven axle separ
       assert.equal(open.powertrain[kind].spin?.time, spin?.time);
     }
   }
+});
+
+test('all-wheel drive counts the differential on each axle', () => {
+  const track = { front: 48, rear: 50 }, locking = { ...c, axle: 'locking' };
+  assert.equal(axleMetrics(locking, 'rear', track, 30, null).axleMass, 2.1);
+  assert.equal(axleMetrics(locking, 'all', track, 30, null).axleMass, 4.2);
+  assert.equal(axleMetrics(c, 'all', track, 30, null).axleMass, 0);
 });
 
 test('open all-wheel drive uses the weaker side of each pair, including a lifted tire', () => {

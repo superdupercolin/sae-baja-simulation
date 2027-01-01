@@ -978,7 +978,7 @@ export const REFERENCE = [
       {
         name: 'Differential mass',
         tex: T`\Delta m = 2.1\,\text{kg}`,
-        where: 'Added mass of one locking unit over a solid shaft. The CAD design has 16 and 10 tooth bevel gears inside a 48 tooth gear, and includes the case, lock and servo. Add the weight to the car yourself.',
+        where: 'Added mass of one locking unit over a solid shaft, with one unit on each axle in all-wheel drive. The CAD design has 16 and 10 tooth bevel gears inside a 48 tooth gear, and includes the case, lock and servo. Add the weight to the car yourself.',
         home: 'src/engine/drivetrain.js#axleMass',
       },
       {

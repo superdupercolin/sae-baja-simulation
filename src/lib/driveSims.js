@@ -62,12 +62,12 @@ export const POWERTRAIN_HINT = {
   drop: 'A vertical drop: no forward speed or engine speed is modeled. Tire force is the landing shock: the driven tires slipping under their landing load (friction × load), the force the gearbox landing check takes back through the gears.',
 };
 
-// In all-wheel drive report the larger of the two path differences.
+// In all-wheel drive report the larger of the two path differences, and the mass of a unit on each axle.
 export function axleMetrics(c, driveAxle, track, radius, landing) {
   const width = driveAxle === 'all' ? Math.max(track.front, track.rear) : track[driveAxle ?? 'rear'];
   return {
     scrub: axleScrub(c, width, radius),
-    axleMass: axleMass(c),
+    axleMass: axleMass(c, driveAxle === 'all' ? 2 : 1),
     diffCheck: checkDiff(c, landing?.torque),
   };
 }

@@ -42,6 +42,14 @@ test('a profile file reads back as the same profile, and bad files say why', () 
   assert.equal(readProfileList([{ id: 'a', name: 'A', profile: p }, { id: 'b', name: 'B', profile: {} }, null]).length, 1);
 });
 
+test('a bad axle value refuses a file or request, but a saved entry reads it as the default', () => {
+  const bad = currentProfile();
+  bad.drive.settings.axle = 'open';
+  assert.throws(() => readProfile(bad), /solid, locking/);
+  const [entry] = readProfileList([{ id: 'x', name: 'Odd', profile: bad }]);
+  assert.equal(entry.profile.drive.settings.axle, 'solid');
+});
+
 test('the differential survives save, export, import, load and Undo load', async () => {
   const old = currentProfile();
   delete old.drive.settings.axle;

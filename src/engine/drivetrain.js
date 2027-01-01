@@ -76,8 +76,8 @@ export const openAxle=c=>c.axle==='locking'&&!c.axleLocked;
 export const axleGrip=(c,left,right)=>openAxle(c)?2*Math.min(left,right):left+right;
 // Difference in wheel paths as a percentage of the center path. Track in inches, turn radius in feet.
 export const axleScrub=(c,track,radius)=>openAxle(c)?0:100*track*INCH/(radius*FT);
-// Added mass (kg) over a solid shaft, from the CAD design with its case, lock and servo.
-export const axleMass=c=>c.axle==='locking'?2.1:0;
+// Added mass (kg) over a solid shaft, from the CAD design with its case, lock and servo: one unit per driven axle.
+export const axleMass=(c,axles=1)=>c.axle==='locking'?2.1*axles:0;
 // Torque (N·m) on the output shaft when the driven tires slip under a vertical load (N): grip × load × rolling radius.
 // Longitudinal force (N) the tires can still take while each also carries lateral g (its load × lateral g sideways):
 // the friction circle, load × √(μ² − a_y²), never below 0. load in N.

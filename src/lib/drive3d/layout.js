@@ -68,11 +68,13 @@ export function driveLayout(gears, context, cvt, low, high, { axle, axleLocked }
     const gear = wheels.at(-1);
     const casing = caseShape(layout);
     const seat = casing.seats.find(s => s.i === gear.i && s.way === 1);
-    const edge = Math.max(casing.front.top, seat?.top ?? 0, gear.y + 47);
+    // The CAD unit is 94 mm across in a 48 tooth gear; a smaller gear gets it drawn smaller, inside its teeth.
+    const scale = Math.min(1, 0.9 * (gear.d / 2 - 1.25 * gear.module) / 47), r = 47 * scale;
+    const edge = Math.max(casing.front.top, seat?.top ?? 0, gear.y + r);
     const travel = 9.5, half = 6;
     layout.differential = {
-      housing: { x: out.x, y: gear.y, r: 47 },
-      collar: { x: out.x, y: edge + half + 1 + (axleLocked ? 0 : travel), r: 32, half },
+      housing: { x: out.x, y: gear.y, r },
+      collar: { x: out.x, y: edge + half + 1 + (axleLocked ? 0 : travel), r: 32 * scale, half },
     };
   }
   return layout;

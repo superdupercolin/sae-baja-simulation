@@ -46,6 +46,8 @@ test('axle grip, turn scrub and the tested differential load', () => {
     assert.deepEqual(checkDiff(c, 3000), [0.8, 'warn']);
   }
   assert.deepEqual(checkDiff(defaults, 3000), [null, null]);
+  assert.equal(axleMass(open, 2), 4.2, 'all-wheel drive carries a unit on each axle');
+  assert.equal(axleMass(defaults, 2), 0);
 });
 
 // A front design with both pivot axes tilted, as the optimizer's tilt variables make: upper axis `side`° in side

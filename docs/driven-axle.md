@@ -14,7 +14,7 @@ after applying the same choice to each pair. Both wheels’ torque still passes 
 | Compare metric | Meaning |
 | --- | --- |
 | `scrub` | Track divided by turn radius as a percentage. Open gives zero. All-wheel drive shows the larger value. This geometry adds no drag or yaw moment. |
-| `axlemass` | One locking unit adds 2.1 kg over the solid shaft. Add 5 lb to the vehicle weight yourself. |
+| `axlemass` | One locking unit adds 2.1 kg over the solid shaft, and all-wheel drive counts a unit on each axle. Add 5 lb per unit to the vehicle weight yourself. |
 | `diffcheck` | Tested torque divided by landing torque. Below 1× the landing torque exceeds the 2,400 N·m test load and gives a warning. The solid axle has no reading. |
 
 The CAD design uses 16 and 10 tooth bevel gears inside a 48 tooth gear. Its mass includes the case,

@@ -103,8 +103,8 @@ Vehicle mass, weight split and tires are shared with Suspension and Simulation.
 
 **Driven axle** defaults to a solid axle. Choose **Locking differential** to compare open and locked grip in Roll
 and Corner. Open limits both wheels to the weaker tire’s grip. Locked behaves like a solid axle. The design summary
-shows turn scrub, added mass and the ratio of tested torque to landing torque for a locking unit. Add 5 lb to the
-vehicle weight for the differential. [Settings and metrics](docs/driven-axle.md)
+shows turn scrub, added mass and the ratio of tested torque to landing torque for a locking unit. Add 5 lb per driven
+axle to the vehicle weight. [Settings and metrics](docs/driven-axle.md)
 
 **Shaft layout** shows the live gearbox in 3D. Pitch diameters, face widths and shaft center distances share a
 millimeter scale. Blue marks stage 1 and green marks stage 2. **Show drivetrain** adds the engine, CVT or fixed
