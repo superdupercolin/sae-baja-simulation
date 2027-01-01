@@ -503,7 +503,9 @@ src/features/drivetrain/ DriveWorkspace reads the saved design from state/drive,
                         CaseStress is the saved study's section: its own Viewer beside the load cases' peak, factor and
                         movement, on a row of its own on a wide page. It loads when it comes near the screen, says when the
                         car's gears are not the study's, and never calls the case safe: the factor is headed as leaving out sharp
-                        corners; the words say what it leaves out in every load case, and a case whose highest reading is at one (study.json raw) also has it in the table and marked on the model.
+                        corners; the words say what it leaves out in every load case. A case whose highest reading is at
+                        one (study.json raw) also has it marked on the model, and the table has a Highest column only
+                        while some case has one.
                         Drivetrain opens on the frameless DriveView with its solid Design summary, followed by
                         tooth loads, four performance charts, shaft comparison and
                         tire/gear sweeps, all on charts/Chart (DriveChart: one plot; DrivePlots: plots stacked on one x

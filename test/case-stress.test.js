@@ -169,6 +169,7 @@ test('the study the app ships reads whole, is for the built-in gears, and cuts c
   for (const { triangles } of s.parts) for (const axis of [ALONG, UP]) for (let at = s.min[axis] + 1.3; at < s.max[axis]; at += 7) assert.equal(outlines(s, triangles, axis, at).open, 0, `${axis} at ${at}`);
   cases.forEach((c, k) => {
     near(s.cases[k].stress[s.peaks[k].vertex], c.peak.stress, 0.02 * c.peak.stress, `${c.id}: the surface at its peak`);
+    near(Math.max(...s.cases[k].stress), (c.raw ?? c.peak).stress, 0.02 * (c.raw ?? c.peak).stress, `${c.id}: no reading above the highest the study names`);
     if (c.raw) near(s.cases[k].stress[s.corners[k].vertex], c.raw.stress, 0.05 * c.raw.stress, `${c.id}: the surface at its sharp corner`);
     near(c.factor, material.yield / c.peak.stress, 0.02, `${c.id}: the factor`);
     near(Math.max(...Array.from({ length: s.ids.length }, (_, i) => Math.hypot(...s.cases[k].move.subarray(3 * i, 3 * i + 3)))), c.movement, 0.02 * c.movement, `${c.id}: the movement`);

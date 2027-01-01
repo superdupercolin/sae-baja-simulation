@@ -35,8 +35,11 @@ test('a load case is picked from the table or the settings, and both follow', as
   const rows = section(page).locator('tbody tr');
   await expect(rows).toHaveCount(study.cases.length);
   await expect(section(page).getByRole('columnheader', { name: 'Sharp corners left out' })).toBeVisible();
+  // a Highest column only while some case has a reading above its peak
+  const higher = study.cases.some((c) => c.raw);
+  await expect(section(page).getByRole('columnheader', { name: 'Highest' })).toHaveCount(higher ? 1 : 0);
   for (const [i, c] of study.cases.entries()) {
-    await expect(rows.nth(i).getByRole('cell')).toHaveText([mpa((c.raw ?? c.peak).stress), mpa(c.peak.stress), `${c.factor.toPrecision(2)}×`, c.movement.toFixed(2)]);
+    await expect(rows.nth(i).getByRole('cell')).toHaveText([...higher ? [mpa((c.raw ?? c.peak).stress)] : [], mpa(c.peak.stress), `${c.factor.toPrecision(2)}×`, c.movement.toFixed(2)]);
     await rows.nth(i).getByRole('button', { name: c.label }).click();
     await expect(tile(page).locator('.stress-key__case')).toHaveText(c.label);
     await expect(tile(page).getByRole('img')).toHaveAccessibleName(new RegExp(`Peak ${mpa(c.peak.stress)} MPa`));
@@ -61,6 +64,28 @@ test('a load case is picked from the table or the settings, and both follow', as
   expect(all).toBeGreaterThanOrEqual(Math.max(...study.cases.map((c) => c.peak.stress)));
   await panel.getByRole('button', { name: 'This case' }).click();
   await expect.poll(async () => parseFloat(await end.textContent())).toBeLessThanOrEqual(all);
+  errors.check();
+});
+
+// the shipped study has no reading above a peak, so a made-up one stands in: the second case gets one 40 MPa higher
+test('a case with a higher reading at a sharp corner has its column, its diamond and its words', async ({ page }) => {
+  const errors = watchErrors(page), at = study.cases[1].peak.at, stress = study.cases[1].peak.stress + 40;
+  await page.route(/study-.*\.json/, async (route) => {
+    const made = JSON.parse(await (await route.fetch()).text());
+    made.cases[1].raw = { stress, at, why: 'A made-up sharp corner.' };
+    await route.fulfill({ json: made });
+  });
+  await openCase(page);
+  const rows = section(page).locator('tbody tr'), words = section(page).locator('.case-stress__words > p').filter({ hasText: 'Strength not known' });
+  await expect(section(page).getByRole('columnheader', { name: 'Highest' })).toHaveCount(1);
+  await expect(rows.nth(1).getByRole('cell')).toHaveText([mpa(stress), mpa(study.cases[1].peak.stress), `${study.cases[1].factor.toPrecision(2)}×`, study.cases[1].movement.toFixed(2)]);
+  await expect(rows.nth(2).getByRole('cell').first()).toHaveText(mpa(study.cases[2].peak.stress));
+  await rows.nth(1).getByRole('button').click();
+  await expect(tile(page).locator('.case-stress__corner text')).toContainText(`${mpa(stress)} MPa, sharp corner`);
+  await expect(words).toContainText(`The highest reading, ${mpa(stress)} MPa`);
+  await rows.nth(2).getByRole('button').click();
+  await expect(tile(page).locator('.case-stress__corner text')).toHaveCount(0);
+  await expect(words).not.toContainText('The highest reading');
   errors.check();
 });
 

@@ -185,18 +185,19 @@ function CaseNumbers({ study, k, setCase, drawn }) {
   if (!study) return <Tile title="Load cases" className="case-stress__numbers"><Message>Loading the saved results…</Message></Tile>;
   const load = study.cases[k], { raw } = load, gears = result.box.gears, same = sameGears(study, gears);
   const rough = study.cases.some((c) => !c.peak.settled), more = leftOut(study);
+  const higher = study.cases.some((c) => c.raw);   // a column for the highest reading only while some case has one above its peak
   return <Tile title="Load cases" className={cx('case-stress__numbers', !drawn && 'is-alone')} flush
-    hint={`Highest: the highest von Mises stress anywhere. Where it is above the peak it sits at a sharp inside corner. There this kind of model has no true value: the number climbs without end as the mesh gets finer, so it says little. Peak: the highest away from those corners, which holds as the mesh gets finer. Factor: the yield stress of ${study.material.name}, ${study.material.yield} MPa, over that peak, so it is not for the sharp corners. Moves: the farthest any point goes. Solved with ${study.solver}.`}>
+    hint={`${higher ? 'Highest: the highest von Mises stress anywhere. Where it is above the peak it sits at a sharp inside corner. There this kind of model has no true value: the number climbs without end as the mesh gets finer, so it says little. ' : ''}Peak: the highest von Mises stress away from sharp inside corners, which holds as the mesh gets finer. Factor: the yield stress of ${study.material.name}, ${study.material.yield} MPa, over that peak, so it is not for the sharp corners. Moves: the farthest any point goes. Solved with ${study.solver}.`}>
     {!same && <div className="case-stress__other" role="status"><Status state="warn" label="Different gears" /><p>These numbers are not for this car's gears. The case was solved for {studyGears(study).map(stageText).join(', and ')}. The car has {gears.map(stageText).join(', and ')}.</p></div>}
     <Table className="frame-table" wrap={false}>
       <thead>
-        <tr><th scope="col" rowSpan={2}>Load case</th><th scope="col" rowSpan={2} className="num">Highest <span>MPa</span></th><th scope="colgroup" colSpan={2} className="case-stress__less">Sharp corners left out</th><th scope="col" rowSpan={2} className="num">Moves <span>mm</span></th></tr>
+        <tr><th scope="col" rowSpan={2}>Load case</th>{higher && <th scope="col" rowSpan={2} className="num">Highest <span>MPa</span></th>}<th scope="colgroup" colSpan={2} className="case-stress__less">Sharp corners left out</th><th scope="col" rowSpan={2} className="num">Moves <span>mm</span></th></tr>
         <tr><th scope="col" className="num">Peak <span>MPa</span></th><th scope="col" className="num">Factor <span>to yield</span></th></tr>
       </thead>
       <tbody>
         {study.cases.map((c, i) => <tr key={c.id} className={cx('frame-table__row', i === k && 'is-picked')} onClick={() => setCase(i)}>
           <th scope="row"><button type="button" className="case-stress__pick" aria-pressed={i === k}>{c.label}</button></th>
-          <td className="num">{mpa((c.raw ?? c.peak).stress)}</td>
+          {higher && <td className="num">{mpa((c.raw ?? c.peak).stress)}</td>}
           <td className="num">{mpa(c.peak.stress)}{!c.peak.settled && <Status size="sm" state="warn" label="Not settled: this peak was still changing as the mesh was made finer" />}</td>
           <td className="num">{factor(c.factor)}×</td>
           <td className="num">{fmt(c.movement, 2)}</td>
